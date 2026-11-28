@@ -11,7 +11,7 @@
 		<constructionSkillPrerequisite>7</constructionSkillPrerequisite>
 		<graphicData>
 			<texPath>Things/Building/M406mm2A3</texPath>
-			<drawSize>(27,27)</drawSize>
+			<drawSize>(18,18)</drawSize>
 			<shadowData>
 				<volume>(0.27,0.25,0.4)</volume>
 				<offset>(0,0,-0.1)</offset>
@@ -35,63 +35,80 @@
 			<ai_combatDangerous>true</ai_combatDangerous>
 			<turretBurstCooldownTime>0</turretBurstCooldownTime>
 			<spawnedConceptLearnOpportunity>CE_MortarDirectFire</spawnedConceptLearnOpportunity>
-      <turretTopDrawSize>28</turretTopDrawSize>
+      <turretTopDrawSize>18</turretTopDrawSize>
 		</building>
 		<comps>
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretBarrel" />
-			<li Class="AbsolutelyMoreCannons.CompProperties_TurretSmoker"> <!-- PLACEHOLDER: copied unadjusted, needs visual tuning (values from 75mmPak40) -->
+			<li Class="AbsolutelyMoreCannons.CompProperties_TurretSmoker">
+				<!-- Muzzle Smoke -->
 				<muzzleEnabled>true</muzzleEnabled>
 				<muzzleFleckDef>AMC_MuzzleSmoke</muzzleFleckDef>
-				<muzzleParticleCount>2</muzzleParticleCount>
-				<muzzleSpawnDuration>5</muzzleSpawnDuration>
-				<muzzleOffset>(0, 0, 3)</muzzleOffset>
-				<muzzleVelocity>15</muzzleVelocity>
-				<muzzleVelDuration>30</muzzleVelDuration>
-				<muzzleParticleSize>1.5</muzzleParticleSize>
-				<muzzleSpawnDelay>1</muzzleSpawnDelay>
+				<muzzleParticleCount>5</muzzleParticleCount>
+				<muzzleSpawnDuration>5</muzzleSpawnDuration> <!-- ticks to spread out particle spawning -->
+				<muzzleOffset>(0, 0, 6.7)</muzzleOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<muzzleVelocity>25</muzzleVelocity> <!-- cells per second initial velocity -->
+				<muzzleVelDuration>10~15</muzzleVelDuration> <!-- ticks for directional motion before transitioning to wind -->
+				<directionCone>4</directionCone>
+				<muzzleParticleSize>4~6</muzzleParticleSize> <!-- size multiplier (1.0 = default) -->
+				<muzzleSpawnDelay>1</muzzleSpawnDelay> <!-- ticks to delay spawn after firing -->
+				
+				<!-- Heat Smoke -->
 				<heatEnabled>true</heatEnabled>
 				<heatFleckDef>AMC_HeatSmoke</heatFleckDef>
-				<heatThreshold>4</heatThreshold>
-				<heatDecayRate>0.9</heatDecayRate>
-				<decayIncrease>0.12</decayIncrease>
-				<heatOffset>(0, 0, 1.5)</heatOffset>
-				<heatEmissionRate>2</heatEmissionRate>
-				<emissionIncrease>0.4</emissionIncrease>
-				<heatParticleSize>0.6</heatParticleSize>
-				<heatEmissionPoints>3</heatEmissionPoints>
-				<heatEmissionSpacing>0.5</heatEmissionSpacing>
+				<heatThreshold>1</heatThreshold> <!-- shots required to start emitting heat smoke -->
+				<heatDecayRate>0.1</heatDecayRate> <!-- heat loss per second -->
+				<decayIncrease>0.08</decayIncrease>
+
+				<heatOffset>(0, 0, 6.7)</heatOffset> <!-- offset in cells (x, y, z) from turret center -->
+
+				<heatEmissionRate>3.5</heatEmissionRate> <!-- particles per second while above threshold -->
+				<emissionIncrease>0.9</emissionIncrease>
+
+				<heatParticleSize>3</heatParticleSize> <!-- size multiplier (1.0 = default) -->
+				<heatEmissionPoints>1</heatEmissionPoints> <!-- number of emission points along barrel -->
+				<heatEmissionSpacing>0.3</heatEmissionSpacing> <!-- distance between points in cells -->
+				
+				<!-- Shockwave Smoke -->
 				<shockwaveEnabled>true</shockwaveEnabled>
 				<shockwaveFleckDef>AMC_ShockwaveSmoke</shockwaveFleckDef>
-				<shockwaveRadius>4</shockwaveRadius>
-				<shockwaveDensity>40</shockwaveDensity>
-				<shockwaveOffset>(0, 0, 4)</shockwaveOffset>
-				<shockwaveParticleSize>1.5</shockwaveParticleSize>
+				<shockwaveRadius>7</shockwaveRadius> <!-- radius in cells -->
+				<shockwaveDensity>80</shockwaveDensity> <!-- number of particles in the ring -->
+				<shockwaveOffset>(0, 0, 6)</shockwaveOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<shockwaveParticleSize>3</shockwaveParticleSize> <!-- size multiplier (1.0 = default) -->
+				<shockwaveFadeOutSpeed>0.3</shockwaveFadeOutSpeed> <!-- fade out speed multiplier (1.0 = default) -->
+				<shockwaveGradientDensity>false</shockwaveGradientDensity> <!-- gradient density (1.0 = 100% at center, 0.1 = 10% at edge) -->
+				<shockwaveGradientParticleSize>true</shockwaveGradientParticleSize> <!-- gradient particle size (1.0 = 100% at center, 0.1 = 10% at edge) -->
 			</li>
 			<li Class="CompProperties_Power">
 				<compClass>CompPowerTrader</compClass>
 				<basePowerConsumption>600</basePowerConsumption>
 			</li>
 		</comps>
-    <size>(7,7)</size>
+    <size>(12,12)</size>
 		<terrainAffordanceNeeded>Heavy</terrainAffordanceNeeded>
 		<researchPrerequisites>
 			<li>Research_406mm2A3</li>
 		</researchPrerequisites>
-    <interactionCellOffset>(2,0,-4)</interactionCellOffset>
+    <interactionCellOffset>(5,0,5)</interactionCellOffset>
     <modExtensions>
 		<li Class="AbsolutelyMoreCannons.TurretBarrelExtension"> <!-- PLACEHOLDER: copied unadjusted, needs visual tuning (values from 152mmMsta) -->
-			<barrelHeight>2.8</barrelHeight>
+			<barrelHeight>4</barrelHeight>
 			<barrelGraphic>
 				<texPath>Things/Building/M406mm2A3_Barrel_Indirect</texPath>
 				<graphicClass>Graphic_Single</graphicClass>
 				<drawSize>(3,3)</drawSize>
 			</barrelGraphic>
+			<underBarrelGraphic>
+				<texPath>Things/Building/M406mm2A3_UnderBarrel_Indirect</texPath>
+				<graphicClass>Graphic_Single</graphicClass>
+				<drawSize>(3,3)</drawSize>
+			</underBarrelGraphic>
 			<barrelOffset>(0,0,0.0)</barrelOffset>
-			<barrelDrawSize>28.0</barrelDrawSize>
+			<barrelDrawSize>18.0</barrelDrawSize>
 			<drawOnTop>false</drawOnTop>
 			<barrelAmount>1</barrelAmount>
 			<recoilAnimation>
-				<maxDistance>1</maxDistance>
+				<maxDistance>0.6</maxDistance>
 				<recoilDuration>30</recoilDuration>
 				<returnDuration>100</returnDuration>
 				<useRecoilCurve>true</useRecoilCurve>
@@ -100,11 +117,12 @@
 			</recoilAnimation>
 			<firingAnimation>
 				<enabled>true</enabled>
+				<projectileSpawnOffset>6</projectileSpawnOffset>
 				<durationTicks>10</durationTicks>
 				<drawFlash>true</drawFlash>
 				<flashColor>(1,0.7,0.3,1)</flashColor>
-				<flashSize>35</flashSize>
-				<flashBrightness>3.0</flashBrightness>
+				<flashSize>45</flashSize>
+				<flashBrightness>3.5</flashBrightness>
 				<flashOffset>-4</flashOffset>
 				<muzzleFlashEffect>AMC_MuzzleFlashLight</muzzleFlashEffect>
 				<flashIntensityCurve>

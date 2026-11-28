@@ -345,6 +345,13 @@ namespace AbsolutelyMoreCannons
         public bool preSpinOnWarmup = true;
 
         /// <summary>
+        /// When preSpinOnWarmup is true, the barrel only begins spinning up once the remaining warmup timer
+        /// (and physical turret alignment time) is strictly less than this threshold in seconds (default 1.0s).
+        /// Set <= 0 to spin up immediately when warmup begins regardless of remaining time.
+        /// </summary>
+        public float preSpinWarmupMaxSeconds = 1.0f;
+
+        /// <summary>
         /// Optional seconds to accelerate from zero to max RPM (RPMBased mode only).
         /// If <= 0, defaults to the weapon verb's warmupTime.
         /// </summary>

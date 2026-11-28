@@ -187,15 +187,15 @@
 				<verbClass>CombatExtended.Verb_ShootCE</verbClass>
 				<hasStandardCommand>true</hasStandardCommand>
 				<defaultProjectile>Bullet_75mmPAK40_APHE</defaultProjectile>
-				<warmupTime>0.5</warmupTime>
-        <minRange>4</minRange>
+				<warmupTime>1.5</warmupTime>
+        		<minRange>4</minRange>
 				<range>100</range>
 				<soundCast>Sound_75mm</soundCast>
 				<soundCastTail>GunTail_Heavy</soundCastTail>
 				<muzzleFlashScale>50</muzzleFlashScale>
-        <targetParams>
-          <canTargetLocations>true</canTargetLocations>
-        </targetParams>
+				<targetParams>
+					<canTargetLocations>true</canTargetLocations>
+				</targetParams>
 				<ticksBetweenBurstShots>0</ticksBetweenBurstShots>
 				<burstShotCount>1</burstShotCount>
 				<recoilPattern>Mounted</recoilPattern>

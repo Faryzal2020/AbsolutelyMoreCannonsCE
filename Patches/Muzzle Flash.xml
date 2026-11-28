@@ -167,7 +167,7 @@
 							<def>MF_StandardMuzzleFalsh</def>
 							<drawSize>(3.2,3.2)</drawSize>
 							<offsets>
-								<li>(4.5,0)</li>
+								<li>(5.1,0)</li>
 							</offsets>
 						</li>
 					</value>
@@ -206,7 +206,7 @@
 							<def>MF_StandardMuzzleFalsh</def>
 							<drawSize>(3.6,3.2)</drawSize>
 							<offsets>
-								<li>(6.5,0)</li>
+								<li>(6.6,0)</li>
 							</offsets>
 						</li>
 					</value>
@@ -419,6 +419,19 @@
 							<drawSize>(3,3)</drawSize>
 							<offsets>
 								<li>(2.9,0)</li>
+							</offsets>
+						</li>
+					</value>
+				</li>
+			
+				<li Class="PatchOperationAddModExtension">
+					<xpath>Defs/ThingDef[defName="Turret_406mm2A3_indirect_Weapon"]</xpath>
+					<value>
+						<li Class="MuzzleFlash.MuzzleFlashProps">
+							<def>MF_StandardMuzzleFalsh</def>
+							<drawSize>(6,8)</drawSize>
+							<offsets>
+								<li>(6.5,0)</li>
 							</offsets>
 						</li>
 					</value>

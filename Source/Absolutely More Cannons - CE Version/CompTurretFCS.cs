@@ -114,8 +114,8 @@ namespace AbsolutelyMoreCannons
             {
                 Texture2D ejectIcon = ContentFinder<Texture2D>.Get("UI/Commands/EjectFCS", false);
                 options.Add(new FloatMenuOption(
-                    label: "Unload / Clear FCS Target",
-                    action: () =>
+                    "Unload / Clear FCS Target",
+                    () =>
                     {
                         targetFCSDef = null;
                         if (HasFCS && parent.Map != null)
@@ -124,8 +124,8 @@ namespace AbsolutelyMoreCannons
                             Messages.Message($"Ejected Fire Control System from {parent.LabelCap}.", parent, MessageTypeDefOf.NeutralEvent);
                         }
                     },
-                    itemIcon: ejectIcon,
-                    iconColor: Color.white
+                    ejectIcon,
+                    Color.white
                 ));
             }
 
@@ -147,8 +147,8 @@ namespace AbsolutelyMoreCannons
                 string optionLabel = $"{fcsDef.LabelCap} ({statusText})";
 
                 options.Add(new FloatMenuOption(
-                    label: optionLabel,
-                    action: () =>
+                    optionLabel,
+                    () =>
                     {
                         targetFCSDef = fcsDef;
                         // Eject current FCS if a different one is selected
@@ -158,8 +158,8 @@ namespace AbsolutelyMoreCannons
                         }
                         Messages.Message($"Assigned {fcsDef.LabelCap} to {parent.LabelCap}. Colonists will haul and install it.", parent, MessageTypeDefOf.NeutralEvent);
                     },
-                    itemIcon: fcsDef.uiIcon,
-                    iconColor: Color.white
+                    fcsDef.uiIcon,
+                    Color.white
                 ));
             }
 

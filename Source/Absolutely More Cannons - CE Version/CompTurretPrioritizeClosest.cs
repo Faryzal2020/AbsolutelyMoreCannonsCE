@@ -614,7 +614,7 @@ namespace AbsolutelyMoreCannons
         public string GetStatusSummary(Building_Turret turret)
         {
             if (IsLockedBySprayDiscipline)
-                return "OFF (Locked by Spray Discipline)";
+                return "OFF (Locked by Continuous Firing)";
 
             if (!prioritizeClosestEnabled)
                 return "OFF";
@@ -704,7 +704,7 @@ namespace AbsolutelyMoreCannons
 
             if (lockedBySpray)
             {
-                toggleCmd.Disable("Disabled while Spray Discipline is active.");
+                toggleCmd.Disable("Disabled while Continuous Firing is active.");
             }
 
             yield return toggleCmd;

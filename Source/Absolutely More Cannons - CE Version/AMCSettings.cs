@@ -286,7 +286,7 @@ namespace AbsolutelyMoreCannons
             listing.CheckboxLabeled(
                 "Show Live Turret Targeting Viewer (on-screen)",
                 ref showTargetingOverlay,
-                "Display a live HUD below Ballistics HUD monitoring the selected turret's firing stage, timers, targets, burst counts, ammo, and spray discipline"
+                "Display a live HUD below Ballistics HUD monitoring the selected turret's firing stage, timers, targets, burst counts, ammo, and continuous firing"
             );
 
             listing.Gap(12);

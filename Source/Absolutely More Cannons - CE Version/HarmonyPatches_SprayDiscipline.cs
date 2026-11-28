@@ -99,7 +99,7 @@ namespace AbsolutelyMoreCannons
                     {
                         string targetName = newTarget.HasThing ? newTarget.Thing.LabelCap.ToString() : newTarget.Cell.ToString();
                         float targetAngle = (newTarget.Cell - caster.Position).AngleFlat;
-                        AMCLogger.LogTurretTarget($"[Spray Discipline Pre-Shot] {caster.LabelCap} @ {caster.Position} retargeted ({switchWhy}) mid-burst to: {targetName} @ {newTarget.Cell} (Heading: {targetAngle:F1}°)");
+                        AMCLogger.LogTurretTarget($"[Continuous Firing Pre-Shot] {caster.LabelCap} @ {caster.Position} retargeted ({switchWhy}) mid-burst to: {targetName} @ {newTarget.Cell} (Heading: {targetAngle:F1}°)");
                     }
 
                     return true;
@@ -123,7 +123,7 @@ namespace AbsolutelyMoreCannons
                     var settings = TurretBarrelAnimationMod.settings;
                     if (settings != null && settings.logTurretTarget)
                     {
-                        AMCLogger.LogTurretTarget($"[Spray Discipline Pre-Shot] {caster.LabelCap} @ {caster.Position} releasing trigger ({switchWhy} and no standing hostiles in cone)");
+                        AMCLogger.LogTurretTarget($"[Continuous Firing Pre-Shot] {caster.LabelCap} @ {caster.Position} releasing trigger ({switchWhy} and no standing hostiles in cone)");
                     }
 
                     __result = false;
@@ -183,7 +183,7 @@ namespace AbsolutelyMoreCannons
                     {
                         string targetName = newTarget.HasThing ? newTarget.Thing.LabelCap.ToString() : newTarget.Cell.ToString();
                         float targetAngle = (newTarget.Cell - caster.Position).AngleFlat;
-                        AMCLogger.LogTurretTarget($"[Spray Discipline] {caster.LabelCap} @ {caster.Position} cycled target mid-burst to: {targetName} @ {newTarget.Cell} (Target Heading: {targetAngle:F1}°, 0°=North, 90°=East)");
+                        AMCLogger.LogTurretTarget($"[Continuous Firing] {caster.LabelCap} @ {caster.Position} cycled target mid-burst to: {targetName} @ {newTarget.Cell} (Target Heading: {targetAngle:F1}°, 0°=North, 90°=East)");
                     }
                 }
                 else if (caster is Building_Turret failedCycleTurret)
@@ -225,7 +225,7 @@ namespace AbsolutelyMoreCannons
                         if (settings != null && settings.logTurretTarget)
                         {
                             float lastAngle = (updatedTarget.Cell - caster.Position).AngleFlat;
-                            AMCLogger.LogTurretTarget($"[Spray Discipline] {caster.LabelCap} @ {caster.Position} releasing trigger (No standing hostiles in rolling cone relative to last heading {lastAngle:F1}°)");
+                            AMCLogger.LogTurretTarget($"[Continuous Firing] {caster.LabelCap} @ {caster.Position} releasing trigger (No standing hostiles in rolling cone relative to last heading {lastAngle:F1}°)");
                         }
                         if (caster is Building_Turret sprayTurret && sprayTurret.Map != null)
                         {

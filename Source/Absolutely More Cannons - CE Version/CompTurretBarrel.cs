@@ -202,16 +202,28 @@ namespace AbsolutelyMoreCannons
             // Burst Count Gizmo
             if (Extension.selectableBurstCounts != null && Extension.selectableBurstCounts.Count > 1)
             {
-                yield return new Command_Action
+                var sprayComp = parent?.TryGetComp<CompTurretSprayDiscipline>();
+                bool lockedByContinuousFiring = sprayComp != null && sprayComp.sprayDisciplineEnabled;
+
+                var burstCmd = new Command_Action
                 {
                     defaultLabel = $"Burst: {GetCurrentBurstCount()}",
                     defaultDesc = "Select burst shot count.",
                     icon = ContentFinder<Texture2D>.Get($"UI/Buttons/AMC_burstCount_{GetCurrentBurstCount()}", true) ?? ContentFinder<Texture2D>.Get("UI/Buttons/Reload", true),
                     action = () =>
                     {
+                        if (sprayComp != null && sprayComp.sprayDisciplineEnabled)
+                            return;
                         selectedBurstCountIndex = (selectedBurstCountIndex + 1) % Extension.selectableBurstCounts.Count;
                     }
                 };
+
+                if (lockedByContinuousFiring)
+                {
+                    burstCmd.Disable("Disabled while Continuous Firing is active.");
+                }
+
+                yield return burstCmd;
             }
         }
 
@@ -544,9 +556,9 @@ namespace AbsolutelyMoreCannons
         /// <summary>
         /// Called when component is despawned. Clean up sound sustainers.
         /// </summary>
-        public override void PostDeSpawn(Map map)
+        public override void PostDeSpawn(Map map, DestroyMode mode = DestroyMode.Vanish)
         {
-            base.PostDeSpawn(map);
+            base.PostDeSpawn(map, mode);
             StopBurstSound();
             StopDrySpinLoopSound();
             StopOneShotSound(spinUpSoundDef);
@@ -599,13 +611,15 @@ namespace AbsolutelyMoreCannons
                 // Manage pre-spin warmup and dry-spin interruption lifecycle
                 if (Extension.spinningAnimation != null && Extension.spinningAnimation.enabled && !isCyclingMode)
                 {
-                    bool isWarmingUp = GetTurretWarmupTicksLeft() > 0 && CheckTurretIsActive();
+                    int warmupTicksLeft = GetTurretWarmupTicksLeft();
+                    bool isWarmingUp = warmupTicksLeft > 0 && CheckTurretIsActive();
                     if (isWarmingUp)
                     {
                         if (Extension.spinningAnimation.preSpinOnWarmup &&
-                            (spinningState == SpinningState.Idle || spinningState == SpinningState.SpinningDown))
+                            (spinningState == SpinningState.Idle || spinningState == SpinningState.SpinningDown) &&
+                            CanStartWarmupPreSpin(warmupTicksLeft))
                         {
-                            OnWarmupStarted();
+                            StartWarmupPreSpin();
                         }
                     }
                     else
@@ -854,18 +868,80 @@ namespace AbsolutelyMoreCannons
                 }
                 else if (Extension.spinningAnimation.preSpinOnWarmup)
                 {
-                    // RPMBased mode with pre-spin on warmup (e.g. Vulcan): transition to SpinningUp state
-                    if (spinningState == SpinningState.Idle || spinningState == SpinningState.SpinningDown)
+                    int warmupTicksLeft = GetTurretWarmupTicksLeft();
+                    if (CanStartWarmupPreSpin(warmupTicksLeft))
                     {
-                        hasFiredThisSpinCycle = false;
-                        spinningState = SpinningState.SpinningUp;
-                        StopDrySpinLoopSound();
-                        StopOneShotSound(spinDownSoundDef);
-                        StopOneShotSound(drySpinDownSoundDef);
-                        PlaySpinUpSound();
+                        StartWarmupPreSpin();
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Begins the RPM-based pre-spin sequence and plays the spin-up sound.
+        /// </summary>
+        private void StartWarmupPreSpin()
+        {
+            if (spinningState == SpinningState.Idle || spinningState == SpinningState.SpinningDown)
+            {
+                hasFiredThisSpinCycle = false;
+                spinningState = SpinningState.SpinningUp;
+                StopDrySpinLoopSound();
+                StopOneShotSound(spinDownSoundDef);
+                StopOneShotSound(drySpinDownSoundDef);
+                PlaySpinUpSound();
+            }
+        }
+
+        /// <summary>
+        /// Returns true if the remaining warmup timer (including NonSnap turret alignment) is within the pre-spin threshold (< 1 second by default).
+        /// </summary>
+        private bool CanStartWarmupPreSpin(int warmupTicksLeft)
+        {
+            if (Extension.spinningAnimation == null || !Extension.spinningAnimation.preSpinOnWarmup)
+                return false;
+
+            float maxStartSec = Extension.spinningAnimation.preSpinWarmupMaxSeconds;
+            if (maxStartSec <= 0f)
+                return true;
+
+            int maxStartTicks = Mathf.RoundToInt(maxStartSec * 60f);
+
+            // 1. Check turret burstWarmupTicksLeft (< 60 ticks for < 1.0s)
+            if (warmupTicksLeft >= maxStartTicks)
+                return false;
+
+            // 2. For NonSnap turrets, CE holds burstWarmupTicksLeft at 1 while slewing to the target.
+            // Ensure remaining physical slewing time is also < maxStartSec so the barrel doesn't spin up early during long rotations.
+            if (Turret is CombatExtended.Building_TurretGunCE ceTurret && ceTurret.NonSnap && ceTurret.CurrentTarget.IsValid)
+            {
+                float estTraverseSec = EstimateRemainingTraverseSeconds(ceTurret);
+                if (estTraverseSec >= maxStartSec)
+                    return false;
+            }
+
+            return true;
+        }
+
+        private float EstimateRemainingTraverseSeconds(CombatExtended.Building_TurretGunCE ceTurret)
+        {
+            float absAngle = Mathf.Abs(ceTurret.DeltaAngle);
+            if (absAngle <= 0.1f)
+                return 0f;
+
+            var prioComp = parent?.TryGetComp<CompTurretPrioritizeClosest>();
+            if (prioComp != null)
+            {
+                return prioComp.EstimateTraverseTimeSeconds(ceTurret, absAngle);
+            }
+
+            float maxSpeedDegPerTick = ceTurret.NonSnapExtension != null ? Mathf.Max(0.01f, ceTurret.NonSnapExtension.speed) : 2.0f;
+            float accelDegPerTickSq = TurretTrackingUtility.GetAngularAcceleration(ceTurret, out _, out _);
+            float critAngle = (maxSpeedDegPerTick * maxSpeedDegPerTick) / Mathf.Max(0.0001f, accelDegPerTickSq);
+            float traverseTicks = absAngle <= critAngle
+                ? 2f * Mathf.Sqrt(absAngle / Mathf.Max(0.0001f, accelDegPerTickSq))
+                : (absAngle / maxSpeedDegPerTick) + (maxSpeedDegPerTick / Mathf.Max(0.0001f, accelDegPerTickSq));
+            return traverseTicks / 60f;
         }
 
         /// <summary>

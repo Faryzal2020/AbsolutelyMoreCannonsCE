@@ -325,8 +325,8 @@ namespace AbsolutelyMoreCannons
 
             yield return new Command_Toggle
             {
-                defaultLabel = sprayDisciplineEnabled ? "Spray Discipline: ON" : "Spray Discipline: OFF",
-                defaultDesc = $"When enabled, the rotary gunner will dynamically switch targets mid-burst after firing {ShotsPerTarget} rounds if another standing hostile is within a {CycleConeDegrees}° visual cone.",
+                defaultLabel = sprayDisciplineEnabled ? "Continuous Firing: ON" : "Continuous Firing: OFF",
+                defaultDesc = $"When enabled, the rotary gunner will hold the trigger continuously and dynamically switch targets mid-burst after firing {ShotsPerTarget} rounds (or when a target is downed) as long as standing hostiles remain within a {CycleConeDegrees}° visual cone.",
                 icon = icon,
                 isActive = () => sprayDisciplineEnabled,
                 toggleAction = () =>
@@ -339,7 +339,7 @@ namespace AbsolutelyMoreCannons
                     var settings = TurretBarrelAnimationMod.settings;
                     if (settings != null && settings.logTurretTarget)
                     {
-                        AMCLogger.LogTurretTarget($"[Spray Discipline Toggle] {parent.LabelCap} @ {parent.Position} set to: {sprayDisciplineEnabled}");
+                        AMCLogger.LogTurretTarget($"[Continuous Firing Toggle] {parent.LabelCap} @ {parent.Position} set to: {sprayDisciplineEnabled}");
                     }
                 }
             };

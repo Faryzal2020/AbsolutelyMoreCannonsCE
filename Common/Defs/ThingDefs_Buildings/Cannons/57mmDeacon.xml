@@ -188,7 +188,7 @@
 				<verbClass>CombatExtended.Verb_ShootCE</verbClass>
 				<hasStandardCommand>true</hasStandardCommand>
 				<defaultProjectile>Bullet_57mmOQF_AP</defaultProjectile>
-				<warmupTime>0.5</warmupTime>
+				<warmupTime>1.5</warmupTime>
         		<minRange>4</minRange>
 				<range>90</range>
 				<soundCast>Sound_6Pdr</soundCast>

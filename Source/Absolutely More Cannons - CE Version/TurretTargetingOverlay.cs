@@ -292,8 +292,8 @@ namespace AbsolutelyMoreCannons
             rec.PendingConeSnapshot = coneReport;
 
             string refStr = FormatTargetNameAndState(refTarget);
-            rec.PendingBurstEndReason = $"Spray Discipline: Cone Clear after Shot #{shotNum} (Ref: {refStr})";
-            AppendBurstEvent(rec, $"Shot#{shotNum} [Spray Release] Cone clear from {refStr}");
+            rec.PendingBurstEndReason = $"Continuous Firing: Cone Clear after Shot #{shotNum} (Ref: {refStr})";
+            AppendBurstEvent(rec, $"Shot#{shotNum} [Cont.Fire Release] Cone clear from {refStr}");
         }
 
         public void NotifyPreserveAmmoRetarget(
@@ -667,7 +667,7 @@ namespace AbsolutelyMoreCannons
             }
             else
             {
-                rec.LastBurstConeSummary = "Spray Discipline not present on turret";
+                rec.LastBurstConeSummary = "Continuous Firing not present on turret";
                 rec.LastBurstStoppedWithEnemiesInCone = false;
             }
 
@@ -1154,12 +1154,12 @@ namespace AbsolutelyMoreCannons
             Widgets.DrawLineHorizontal(inner.x, y, inner.width);
             y += 4f;
 
-            // 6. Spray Discipline & Turret Comps
-            DrawLine(ref y, inner, "SPRAY DISCIPLINE & TURRET COMPS", new Color(1f, 0.88f, 0.55f));
+            // 6. Continuous Firing & Turret Comps
+            DrawLine(ref y, inner, "CONTINUOUS FIRING & TURRET COMPS", new Color(1f, 0.88f, 0.55f));
             var sprayComp = turret.TryGetComp<CompTurretSprayDiscipline>();
             if (sprayComp == null)
             {
-                DrawLine(ref y, inner, "  Spray Discipline: Not Enabled on Turret", new Color(0.6f, 0.65f, 0.7f));
+                DrawLine(ref y, inner, "  Continuous Firing: Not Enabled on Turret", new Color(0.6f, 0.65f, 0.7f));
             }
             else
             {
@@ -1174,10 +1174,10 @@ namespace AbsolutelyMoreCannons
                         : new Color(0.45f, 1f, 0.55f);
 
                 DrawLine(ref y, inner,
-                    $"  Spray Discipline: {statusText} | Shots/Targ: {sprayComp.shotsFiredAtCurrentTarget}/{sprayComp.ShotsPerTarget} | Cone: {sprayComp.CycleConeDegrees:F0} deg",
+                    $"  Continuous Firing: {statusText} | Shots/Targ: {sprayComp.shotsFiredAtCurrentTarget}/{sprayComp.ShotsPerTarget} | Cone: {sprayComp.CycleConeDegrees:F0} deg",
                     statusColor);
 
-                // While bursting, Spray Discipline evaluates cone from verbTarget; while warming up/idle, evaluate from curTarget
+                // While bursting, Continuous Firing evaluates cone from verbTarget; while warming up/idle, evaluate from curTarget
                 LocalTargetInfo liveConeRef = isBursting && verbTarget.IsValid
                     ? verbTarget
                     : (curTarget.IsValid ? curTarget : verbTarget);
@@ -1188,7 +1188,9 @@ namespace AbsolutelyMoreCannons
             }
 
             var preserveComp = turret.TryGetComp<CompTurretPreserveAmmo>();
-            string preserveStr = preserveComp != null ? (preserveComp.preserveAmmo ? "ON" : "OFF") : "N/A";
+            string preserveStr = preserveComp != null
+                ? ((sprayComp != null && sprayComp.sprayDisciplineEnabled) ? "ON (Locked by Continuous Firing)" : (preserveComp.preserveAmmo ? "ON" : "OFF"))
+                : "N/A";
 
             var fcsComp = turret.TryGetComp<CompTurretFCS>();
             string fcsStr = fcsComp != null
@@ -1272,7 +1274,7 @@ namespace AbsolutelyMoreCannons
                 bool preShotAbort = rec.LastBurstEndReason.StartsWith("Pre-Shot Abort") || rec.LastBurstEndReason.StartsWith("Preserve Ammo Prefix");
                 Color reasonColor = preShotAbort || rec.LastBurstStoppedWithEnemiesInCone
                     ? new Color(1f, 0.52f, 0.38f)
-                    : rec.LastBurstEndReason.StartsWith("Reached Burst Limit") || rec.LastBurstEndReason.StartsWith("Spray") || rec.LastBurstEndReason == "Target Killed"
+                    : rec.LastBurstEndReason.StartsWith("Reached Burst Limit") || rec.LastBurstEndReason.StartsWith("Spray") || rec.LastBurstEndReason.StartsWith("Continuous Firing") || rec.LastBurstEndReason == "Target Killed"
                         ? new Color(0.5f, 1f, 0.6f)
                         : rec.LastBurstEndReason.StartsWith("Preserve Ammo") || rec.LastBurstEndReason.StartsWith("Magazine") || rec.LastBurstEndReason == "Target Downed"
                             ? new Color(1f, 0.88f, 0.4f)

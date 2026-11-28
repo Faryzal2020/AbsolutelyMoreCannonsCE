@@ -203,15 +203,15 @@
 				<verbClass>CombatExtended.Verb_ShootCE</verbClass>
 				<hasStandardCommand>true</hasStandardCommand>
 				<defaultProjectile>Bullet_100mmBS3_APHE</defaultProjectile>
-				<warmupTime>0.5</warmupTime>
-        <minRange>7</minRange>
+				<warmupTime>1</warmupTime>
+        		<minRange>7</minRange>
 				<range>110</range>
 				<soundCast>Sound_Russian100mm</soundCast>
 				<soundCastTail>GunTail_Heavy</soundCastTail>
 				<muzzleFlashScale>70</muzzleFlashScale>
-        <targetParams>
-          <canTargetLocations>true</canTargetLocations>
-        </targetParams>
+				<targetParams>
+					<canTargetLocations>true</canTargetLocations>
+				</targetParams>
 				<ticksBetweenBurstShots>0</ticksBetweenBurstShots>
 				<burstShotCount>1</burstShotCount>
 				<recoilPattern>Mounted</recoilPattern>

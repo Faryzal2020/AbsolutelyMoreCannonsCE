@@ -50,7 +50,7 @@ namespace AbsolutelyMoreCannons
                 $"MaxVel={maxVel:F2}c/s | VelDur={duration} ticks");
         }
 
-        public override void Tick()
+        protected override void Tick()
         {
             base.Tick();
 

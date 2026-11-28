@@ -62,9 +62,9 @@ namespace AbsolutelyMoreCannons
             AMCLogger.LogTurretSmoke($"Initialized smoke system for {parent.def.defName}");
         }
 
-        public override void PostDeSpawn(Map map)
+        public override void PostDeSpawn(Map map, DestroyMode mode = DestroyMode.Vanish)
         {
-            base.PostDeSpawn(map);
+            base.PostDeSpawn(map, mode);
             
             // Unregister from map component
             map?.GetComponent<MapComponent_TurretSmokeManager>()?.UnregisterSmoker(this);

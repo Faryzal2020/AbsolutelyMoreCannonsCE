@@ -55,16 +55,15 @@
 		<isMortarAmmo>true</isMortarAmmo>
 		<detonateProjectile>Bullet_406mm2A3_indirect_Nuclear</detonateProjectile>
 		<comps>
-			<!-- Vanilla values -->
 			<li Class="CompProperties_Explosive">
-				<explosiveRadius>14.9</explosiveRadius>
-				<damageAmountBase>300</damageAmountBase>
+				<explosiveRadius>50</explosiveRadius>
+				<damageAmountBase>50000</damageAmountBase>
 				<explosiveDamageType>BombSuper</explosiveDamageType>
 				<startWickHitPointsPercent>0.7</startWickHitPointsPercent>
-				<chanceToStartFire>0.22</chanceToStartFire>
+				<chanceToStartFire>1.0</chanceToStartFire>
 				<damageFalloff>true</damageFalloff>
-				<explosionEffect>GiantExplosion</explosionEffect>
-				<explosionSound>Explosion_GiantBomb</explosionSound>
+				<explosionEffect>AMC_NukeEffect</explosionEffect>
+				<explosionSound>AMC_NukeExplosionSound</explosionSound>
 				<wickTicks>60~120</wickTicks>
 				<explodeOnKilled>True</explodeOnKilled>
 				<applyDamageToExplosionCellsNeighbors>true</applyDamageToExplosionCellsNeighbors>
@@ -107,7 +106,7 @@
 		</graphicData>
 		<projectile Class="CombatExtended.ProjectilePropertiesCE">
 			<damageDef>BombSuper</damageDef>
-			<damageAmountBase>31620</damageAmountBase>
+			<damageAmountBase>50000</damageAmountBase>
 	        <postExplosionSpawnThingDef>Filth_Ash</postExplosionSpawnThingDef>
 	        <postExplosionSpawnChance>1</postExplosionSpawnChance>
 	        <postExplosionSpawnThingCount>1</postExplosionSpawnThingCount>
@@ -117,22 +116,14 @@
 			<applyDamageToExplosionCellsNeighbors>true</applyDamageToExplosionCellsNeighbors>
 			<explosionEffect>AMC_NukeEffect</explosionEffect>
 			<soundExplode>AMC_NukeExplosionSound</soundExplode>
-			<screenShakeFactor>1.0</screenShakeFactor>
+			<screenShakeFactor>8.0</screenShakeFactor>
 			<soundImpactAnticipate>AMC_Directfire_PreImpact</soundImpactAnticipate>
 			<soundAmbient>MortarRound_Ambient</soundAmbient>
-			<explosionDelay>30</explosionDelay>
 			<shellingProps>
-				<damage>5.2</damage>
+				<damage>25.0</damage>
 			</shellingProps>
 		</projectile>
 		<comps>
-			<li Class="CombatExtended.CompProperties_ExplosiveCE">
-				<screenShakeFactor>1.0</screenShakeFactor>
-				<damageAmountBase>50</damageAmountBase>
-				<explosiveDamageType>Thermobaric</explosiveDamageType>
-				<explosiveRadius>100</explosiveRadius>
-				<applyDamageToExplosionCellsNeighbors>true</applyDamageToExplosionCellsNeighbors>
-			</li>
 			<li Class="CombatExtended.CompProperties_Fragments">
 				<fragments>
 					<Fragment_Large>40</Fragment_Large>
@@ -140,6 +131,52 @@
 				</fragments>
 			</li>
 		</comps>
+		<modExtensions>
+			<li Class="AbsolutelyMoreCannons.ImpactGroundDecalExtension">
+				<spawnCrater>true</spawnCrater>
+				<spawnSoot>true</spawnSoot>
+				<craterScaleMultiplier>1.6</craterScaleMultiplier>
+				<sootScaleMultiplier>2.4</sootScaleMultiplier>
+				<craterOpacity>1.0</craterOpacity>
+				<sootOpacity>0.85</sootOpacity>
+				<craterSolidTicks>240000</craterSolidTicks>
+				<craterFadeTicks>3600</craterFadeTicks>
+				<sootSolidTicks>120000</sootSolidTicks>
+				<sootFadeTicks>1800</sootFadeTicks>
+			</li>
+			<li Class="AbsolutelyMoreCannons.NuclearDetonationExtension">
+				<!-- Zone 1: Inner Fireball Core (augments native 50-tile BombSuper propagation with roof stripping & ash) -->
+				<zone1CoreRadius>22</zone1CoreRadius>
+				<zone1PropagationSpeed>1.15</zone1PropagationSpeed>
+				<zone1StripRoofs>true</zone1StripRoofs>
+
+				<!-- Zone 2: Expanding Mach Stem Overpressure Shockwave (ring-by-ring beyond GenRadial's 56.4 cap) -->
+				<zone2InnerRadius>22</zone2InnerRadius>
+				<zone2OuterRadius>75</zone2OuterRadius>
+				<zone2WaveSpeed>1.15</zone2WaveSpeed>
+				<zone2MaxDamage>2200</zone2MaxDamage>
+				<zone2MinDamage>120</zone2MinDamage>
+				<zone2BuildingDamageMultiplier>1.75</zone2BuildingDamageMultiplier>
+				<zone2RoofCollapseRadius>52</zone2RoofCollapseRadius>
+
+				<!-- Zone 3: Instant T+1 Tick Thermal Flash & EMP Pulse (hits distant targets before Zone 1 wave arrives) -->
+				<zone3DelayTicks>1</zone3DelayTicks>
+				<zone3ThermalRadius>95</zone3ThermalRadius>
+				<zone3MaxThermalDamage>95</zone3MaxThermalDamage>
+				<zone3MinThermalDamage>14</zone3MinThermalDamage>
+				<zone3MaxFireChance>0.65</zone3MaxFireChance>
+				<zone3EmpRadius>105</zone3EmpRadius>
+				<zone3EmpDamage>250</zone3EmpDamage>
+
+				<!-- Zone 4: Delayed / Gradual Fallout Cloud & Residual Radiation -->
+				<zone4StartDelayTicks>120</zone4StartDelayTicks>
+				<zone4DurationTicks>18000</zone4DurationTicks>
+				<zone4TickInterval>60</zone4TickInterval>
+				<zone4FalloutRadius>60</zone4FalloutRadius>
+				<zone4BaseToxicSeverityPerPulse>0.035</zone4BaseToxicSeverityPerPulse>
+				<zone4InnerRadBurnChance>0.25</zone4InnerRadBurnChance>
+			</li>
+		</modExtensions>
 	</ThingDef>
 
 	<!-- ==================== Recipes ========================== -->

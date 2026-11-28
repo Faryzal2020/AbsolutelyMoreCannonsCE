@@ -163,12 +163,12 @@
           </li>
         </grains>
         <pitchRange>
-          <min>0.8</min>        
-          <max>1</max>
+          <min>0.7</min>        
+          <max>0.9</max>
         </pitchRange>       
         <volumeRange>
-          <min>100</min>        
-          <max>100</max>
+          <min>190</min>        
+          <max>200</max>
         </volumeRange>
         <sustainLoop>False</sustainLoop>
       </li>

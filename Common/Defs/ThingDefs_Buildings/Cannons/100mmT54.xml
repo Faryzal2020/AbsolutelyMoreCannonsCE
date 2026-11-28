@@ -137,8 +137,8 @@
 			<barrelAmount>1</barrelAmount>
 			<recoilAnimation>
 				<maxDistance>0.25</maxDistance>
-				<recoilDuration>12</recoilDuration>
-				<returnDuration>12</returnDuration>
+				<recoilDuration>9</recoilDuration>
+				<returnDuration>10</returnDuration>
 				<useRecoilCurve>true</useRecoilCurve>
 				<useReturnCurve>false</useReturnCurve>
 				<affectsRotation>false</affectsRotation>
@@ -188,15 +188,15 @@
 				<verbClass>CombatExtended.Verb_ShootCE</verbClass>
 				<hasStandardCommand>true</hasStandardCommand>
 				<defaultProjectile>Bullet_100mmBS3_APHE</defaultProjectile>
-				<warmupTime>0.5</warmupTime>
-        <minRange>8</minRange>
+				<warmupTime>1.5</warmupTime>
+        		<minRange>8</minRange>
 				<range>110</range>
 				<soundCast>Sound_Russian100mm</soundCast>
 				<soundCastTail>GunTail_Heavy</soundCastTail>
 				<muzzleFlashScale>70</muzzleFlashScale>
-        <targetParams>
-          <canTargetLocations>true</canTargetLocations>
-        </targetParams>
+				<targetParams>
+					<canTargetLocations>true</canTargetLocations>
+				</targetParams>
 				<ticksBetweenBurstShots>0</ticksBetweenBurstShots>
 				<burstShotCount>1</burstShotCount>
 				<recoilPattern>Mounted</recoilPattern>

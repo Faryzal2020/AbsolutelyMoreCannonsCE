@@ -167,6 +167,7 @@
 					<enabled>true</enabled>
 					<animationMode>RPMBased</animationMode>
 					<preSpinOnWarmup>true</preSpinOnWarmup>
+					<preSpinWarmupMaxSeconds>1.0</preSpinWarmupMaxSeconds>
 					<spindownTime>1.5</spindownTime>
 					<frameCount>4</frameCount>
 					<spinUpSound>AMC_Vulcan_SpinUp</spinUpSound>

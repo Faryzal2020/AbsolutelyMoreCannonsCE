@@ -56,11 +56,14 @@ namespace AbsolutelyMoreCannons
                 yield break;
             }
 
+            var sprayComp = parent?.TryGetComp<CompTurretSprayDiscipline>();
+            bool lockedByContinuousFiring = sprayComp != null && sprayComp.sprayDisciplineEnabled;
+
             Texture2D icon = preserveAmmo
                 ? (ContentFinder<Texture2D>.Get("UI/Buttons/AMC_preserveAmmoON", false) ?? ContentFinder<Texture2D>.Get("UI/Buttons/AMC_preserveAmmo", false))
                 : (ContentFinder<Texture2D>.Get("UI/Buttons/AMC_preserveAmmoOFF", false) ?? ContentFinder<Texture2D>.Get("UI/Buttons/AMC_preserveAmmo", false));
 
-            yield return new Command_Toggle
+            var toggleCmd = new Command_Toggle
             {
                 defaultLabel = preserveAmmo ? "Preserve Ammo: ON" : "Preserve Ammo: OFF",
                 defaultDesc = "When enabled, the turret will immediately abort burst fire when its target is downed (unless another standing target is in line of fire), saving ammunition.",
@@ -68,6 +71,9 @@ namespace AbsolutelyMoreCannons
                 isActive = () => preserveAmmo,
                 toggleAction = () =>
                 {
+                    if (sprayComp != null && sprayComp.sprayDisciplineEnabled)
+                        return;
+
                     preserveAmmo = !preserveAmmo;
                     var settings = TurretBarrelAnimationMod.settings;
                     if (settings != null && settings.logTurretTarget)
@@ -76,6 +82,13 @@ namespace AbsolutelyMoreCannons
                     }
                 }
             };
+
+            if (lockedByContinuousFiring)
+            {
+                toggleCmd.Disable("Disabled while Continuous Firing is active.");
+            }
+
+            yield return toggleCmd;
         }
     }
 }
