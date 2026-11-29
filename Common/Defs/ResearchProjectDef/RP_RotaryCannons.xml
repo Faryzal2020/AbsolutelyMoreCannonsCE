@@ -3,7 +3,7 @@
   <ResearchProjectDef>
     <defName>Research_20mmM61Vulcan</defName>
     <label>20mm M163 VADS</label>
-    <description>M163 VADS is a moderately durable turret, effective from 3 to 80 meters. This turret 20x102mm NATO Ammunition type. It has internal ammunition storage capacity of 1500 rounds, requiring 5 seconds per reload.</description>
+    <description>Multi-barreled rotary cannon with an extreme rate of fire, a massive ammunition drum, and CIWS capability to intercept incoming projectiles and drop pods. Cheaper and lower power draw than the GAU-8 Avenger, but has shorter range and lower armor penetration.</description>
     <baseCost>500</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -16,7 +16,7 @@
   <ResearchProjectDef>
     <defName>Research_30mmGAU8Avenger</defName>
     <label>30mm GAU-8 Avenger</label>
-    <description>Gatling turret designed AROUND the GAU-8 Avenger. It has internal ammunition storage capacity of 1500 rounds, requiring 5 seconds per reload.</description>
+    <description>Apex heavy rotary cannon designed around the GAU-8 Avenger with full CIWS interception capability. Upgrades the M163 VADS with longer engagement range, higher peak fire rate, and heavy armor-piercing rounds that shred both heavy armor and massed raids.</description>
     <baseCost>1000</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -31,7 +31,7 @@
   <ResearchProjectDef>
     <defName>UnmannedRotaryCannons</defName>
     <label>Unmanned Rotary Gun Turrets</label>
-    <description>Allows you to research and build the unmanned variant of rotary gun turrets.</description>
+    <description>Unlocks automated, remote-controlled rotary gun systems capable of crewless high-volume fire and CIWS interception.</description>
     <baseCost>2000</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>

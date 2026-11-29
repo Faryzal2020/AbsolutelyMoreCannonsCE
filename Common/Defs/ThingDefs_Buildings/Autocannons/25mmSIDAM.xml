@@ -27,7 +27,7 @@
 			<Steel>340</Steel>
 			<Plasteel>5</Plasteel>
         <ComponentIndustrial>6</ComponentIndustrial>
-        <ComponentSpacer>6</ComponentSpacer>
+        <ComponentSpacer>2</ComponentSpacer>
 		</costList>
 		<building>
 			<turretGunDef>Turret_25mmSIDAM_Weapon</turretGunDef>

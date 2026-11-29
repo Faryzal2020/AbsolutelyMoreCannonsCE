@@ -313,6 +313,11 @@
 				<gizmoDesc>Change this turret into direct fire mode (flat trajectory)\nRequires line of sight, higher accuracy</gizmoDesc>
 				<gizmoIcon>UI/Buttons/DirectMode</gizmoIcon>
 			</li>
+			<li Class="AbsolutelyMoreCannons.CompProperties_AccuracyOverride">
+				<swayReduction>0.8</swayReduction>
+				<recoilReduction>0.8</recoilReduction>
+				<spreadReduction>0.8</spreadReduction>
+			</li>
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretFCS" />
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretAmmoCookOff">
 				<maxExplosiveRadius>10.0</maxExplosiveRadius>

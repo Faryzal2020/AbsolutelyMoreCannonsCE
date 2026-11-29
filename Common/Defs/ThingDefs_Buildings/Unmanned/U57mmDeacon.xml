@@ -3,11 +3,6 @@
 									
 	<!--=============== Auto AEC Deacon ===============-->
 
-	<DesignatorDropdownGroupDef>
-		<defName>Group_AMC_U57mmDeacon</defName>
-		<label>Auto AEC Deacon</label>
-	</DesignatorDropdownGroupDef>
-
 	<ThingDef ParentName="AMCTurretAutoBase"> <!-- AMCTurretAutoBase -->
 		<defName>Turret_U57mmDeacon_Base</defName>
 		<label>Auto AEC Deacon (Auto)</label>
@@ -43,7 +38,6 @@
 			<turretBurstCooldownTime>4</turretBurstCooldownTime>
 			<spawnedConceptLearnOpportunity>CE_MortarDirectFire</spawnedConceptLearnOpportunity>
 		</building>
-		<designatorDropdown>Group_AMC_U57mmDeacon</designatorDropdown>
 		<comps>
 			<li Class="CompProperties_Power">
 				<compClass>CompPowerTrader</compClass>
@@ -110,6 +104,12 @@
 			<li>Research_U57mmDeacon</li>
 		</researchPrerequisites>
 		<modExtensions>
+		<li Class="CombatExtended.NonSnapTurretExtension">
+			<speed>1.5</speed>
+			<preferedAngleRange>30</preferedAngleRange>
+			<angleWeightMultiplier>1.5</angleWeightMultiplier>
+			<minAngleWeight>0.1</minAngleWeight>
+		</li>
 		<li Class="AbsolutelyMoreCannons.TurretBarrelExtension">
 			<barrelHeight>1.4</barrelHeight>
 			<barrelGraphic>
@@ -192,10 +192,10 @@
 				<reloadTime>0.5</reloadTime>
 				<ammoSet>AmmoSet_57mmOQF_Shells</ammoSet>
 			</li>
-      <li Class="CombatExtended.CompProperties_FireModes">
-        <aiUseBurstMode>FALSE</aiUseBurstMode>
-        <aiAimMode>AimedShot</aiAimMode>
-      </li>
+			<li Class="CombatExtended.CompProperties_FireModes">
+				<aiUseBurstMode>FALSE</aiUseBurstMode>
+				<aiAimMode>AimedShot</aiAimMode>
+			</li>
 		</comps>
 		<modExtensions>
 			<li Class="CombatExtended.GunDrawExtension">

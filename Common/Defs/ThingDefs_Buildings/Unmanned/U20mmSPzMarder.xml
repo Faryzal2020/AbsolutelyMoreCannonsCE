@@ -3,11 +3,6 @@
 									
 	<!--=============== Auto Spz Marder ===============-->
 
-	<DesignatorDropdownGroupDef>
-		<defName>Group_AMC_U20mmSPzMarder</defName>
-		<label>Auto Spz Marder</label>
-	</DesignatorDropdownGroupDef>
-
 	<ThingDef ParentName="AMCTurretAutoBase"> 
 		<defName>Turret_U20mmSPzMarder_Base</defName>
 		<label>Auto Spz Marder (Auto)</label>
@@ -40,10 +35,9 @@
 			<turretGunDef>Turret_U20mmSPzMarder_Weapon</turretGunDef>
 			<ai_combatDangerous>true</ai_combatDangerous>
       		<turretTopDrawSize>13</turretTopDrawSize>
-			<turretBurstCooldownTime>1</turretBurstCooldownTime>
+			<turretBurstCooldownTime>1.5</turretBurstCooldownTime>
 			<spawnedConceptLearnOpportunity>CE_MortarDirectFire</spawnedConceptLearnOpportunity>
 		</building>
-		<designatorDropdown>Group_AMC_U20mmSPzMarder</designatorDropdown>
 		<comps>
 			<li Class="CompProperties_Power">
 				<compClass>CompPowerTrader</compClass>

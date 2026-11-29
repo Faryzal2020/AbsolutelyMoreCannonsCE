@@ -233,7 +233,7 @@
 				<!-- <ticksBetweenBurstShots>24</ticksBetweenBurstShots> Disabled for rotary gun-->
 				<!--<burstShotCount>8</burstShotCount> Disabled for rotary gun-->
 				<recoilPattern>Mounted</recoilPattern>
-		    	<ignorePartialLoSBlocker>true</ignorePartialLoSBlocker> <!--
+		    	<ignorePartialLoSBlocker>false</ignorePartialLoSBlocker> <!--
 				<requireLineOfSight>false</requireLineOfSight>
 				<circularError>10</circularError>
 				<indirectFirePenalty>0.125</indirectFirePenalty>

@@ -237,6 +237,8 @@
 			<screenShakeFactor>0.4</screenShakeFactor>
 			<damageDef>Bullet</damageDef>
 			<damageAmountBase>822</damageAmountBase>
+			<armorPenetrationSharp>150</armorPenetrationSharp>
+			<armorPenetrationBlunt>203200</armorPenetrationBlunt>
 		</projectile>
 		<comps>
 			<li Class="CombatExtended.CompProperties_ExplosiveCE">

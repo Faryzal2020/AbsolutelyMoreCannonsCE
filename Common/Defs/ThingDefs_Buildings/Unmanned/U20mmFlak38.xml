@@ -3,11 +3,6 @@
 									
 	<!--=============== Auto Flak 38 ===============-->
 
-	<DesignatorDropdownGroupDef>
-		<defName>Group_AMC_U20mmFlak38</defName>
-		<label>Auto Flak 38</label>
-	</DesignatorDropdownGroupDef>
-
 	<ThingDef ParentName="AMCTurretAutoBase"> 
 		<defName>Turret_U20mmFlak38_Base</defName>
 		<label>Auto Flak 38 (Unmanned)</label>
@@ -40,10 +35,9 @@
 			<turretGunDef>Turret_U20mmFlak38_Weapon</turretGunDef>
 			<ai_combatDangerous>true</ai_combatDangerous>
       		<turretTopDrawSize>9</turretTopDrawSize>
-			<turretBurstCooldownTime>1</turretBurstCooldownTime>
+			<turretBurstCooldownTime>0.4</turretBurstCooldownTime>
 			<spawnedConceptLearnOpportunity>CE_MortarDirectFire</spawnedConceptLearnOpportunity>
 		</building>
-		<designatorDropdown>Group_AMC_U20mmFlak38</designatorDropdown>
 		<comps>
       		<li Class="AbsolutelyMoreCannons.CompProperties_TurretBarrel"/>
 			<!-- Smoke Effects -->
@@ -78,24 +72,10 @@
 				<!-- Shockwave Smoke -->
 				<shockwaveEnabled>false</shockwaveEnabled>
 			</li>
-			<li Class="AbsolutelyMoreCannons.CompProperties_TurretSmoker">
-				<muzzleEnabled>true</muzzleEnabled>
-				<muzzleFleckDef>AMC_MuzzleSmoke</muzzleFleckDef>
-				<muzzleParticleCount>1</muzzleParticleCount>
-				<muzzleVelocity>15</muzzleVelocity>
-				<muzzleParticleSize>1.5</muzzleParticleSize>
-				<heatEnabled>true</heatEnabled>
-				<heatFleckDef>AMC_HeatSmoke</heatFleckDef>
-				<heatThreshold>40</heatThreshold>
-				<heatDecayRate>0.6</heatDecayRate>
-				<heatEmissionRate>1</heatEmissionRate>
-				<shockwaveEnabled>false</shockwaveEnabled>
-			</li>
 			<li Class="CompProperties_Power">
 				<compClass>CompPowerTrader</compClass>
 				<basePowerConsumption>200</basePowerConsumption>
 			</li>
-      		<li Class="AbsolutelyMoreCannons.CompProperties_TurretBarrel" />
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretFCS" />
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretAmmoCookOff">
 				<maxExplosiveRadius>4.5</maxExplosiveRadius>

@@ -36,7 +36,7 @@
 		<building>
 			<turretGunDef>Turret_122mmGvozdika_Weapon</turretGunDef>
       <turretTopDrawSize>13</turretTopDrawSize>
-			<turretBurstCooldownTime>10</turretBurstCooldownTime>
+			<turretBurstCooldownTime>12</turretBurstCooldownTime>
 			<spawnedConceptLearnOpportunity>CE_MortarDirectFire</spawnedConceptLearnOpportunity>
 		</building>
 		<designatorDropdown>Group_AMC_122mmGvozdika</designatorDropdown>
@@ -175,7 +175,7 @@
 			<SightsEfficiency>5</SightsEfficiency>
 			<ShotSpread>0.25</ShotSpread>
 			<SwayFactor>0.18</SwayFactor>
-			<RangedWeapon_Cooldown>10</RangedWeapon_Cooldown>
+			<RangedWeapon_Cooldown>12</RangedWeapon_Cooldown>
 			<Mass>1</Mass>
 		</statBases>
 		<soundInteract>AMC_Large_Interact</soundInteract>
@@ -240,13 +240,19 @@
 		<building>
 			<turretGunDef>Turret_122mmGvozdika_indirect_Weapon</turretGunDef>
 			<ai_combatDangerous>true</ai_combatDangerous>
-			<turretBurstCooldownTime>10</turretBurstCooldownTime>
+			<turretBurstCooldownTime>12</turretBurstCooldownTime>
 			<spawnedConceptLearnOpportunity>CE_MortarDirectFire</spawnedConceptLearnOpportunity>
       <turretTopDrawSize>13</turretTopDrawSize>
 		</building>
 		<designatorDropdown>Group_AMC_122mmGvozdika</designatorDropdown>
 		<comps>
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretBarrel" />
+			<li Class="AbsolutelyMoreCannons.CompProperties_EnclosedTurret">
+				<bulletProtection>1.0</bulletProtection>     <!-- 100% immunity to bullets -->
+				<explosiveProtection>0.8</explosiveProtection>  <!-- 80% reduced explosive/bomb damage -->
+				<temperatureProtection>0.5</temperatureProtection> <!-- Safe even inside burning/freezing rooms -->
+				<hidePawnGraphics>true</hidePawnGraphics>
+			</li>
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretSmoker">
 				<!-- Muzzle Smoke -->
 				<muzzleEnabled>true</muzzleEnabled>
@@ -375,7 +381,7 @@
 			<SightsEfficiency>1.5</SightsEfficiency>
 			<ShotSpread>0.01</ShotSpread>
 			<SwayFactor>0.5</SwayFactor>
-			<RangedWeapon_Cooldown>10</RangedWeapon_Cooldown>
+			<RangedWeapon_Cooldown>12</RangedWeapon_Cooldown>
 			<Mass>1</Mass>
 		</statBases>
 		<weaponTags>

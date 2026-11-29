@@ -25,7 +25,7 @@
     </subSounds>
   </SoundDef>
 
-  <SoundDef>
+  <!-- <SoundDef>
     <defName>Sound_288mm</defName>  
     <context>MapOnly</context>
     <eventNames />  
@@ -48,7 +48,7 @@
         <sustainLoop>False</sustainLoop>
       </li>
     </subSounds>
-  </SoundDef>
+  </SoundDef> -->
 
   <SoundDef>
     <defName>Sound_600mm</defName>  

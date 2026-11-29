@@ -3,7 +3,7 @@
   <ResearchProjectDef>
     <defName>Research_20mmFlak38</defName>
     <label>20mm Flak 38</label>
-    <description>Flak 38 is a relatively weak turret, effective from 2 to 50 meters. This turret supports multiple ammunition types: 20x138mm Swiss (armor-piercing, 43.0 damage per shot, 107.5 DPS). It has a magazine capacity of 8 rounds, requiring 1 seconds per reload.</description>
+    <description>Entry-level unpowered light autocannon. Cheap and quick to reload, but limited to shorter range, armor-piercing-only ammunition, and a basic frontal gun shield.</description>
     <baseCost>200</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -17,7 +17,7 @@
   <ResearchProjectDef>
     <defName>Research_40mmDCA40</defName>
     <label>40mm DCA 40</label>
-    <description>DCA 40 is a moderately durable turret, effective from 4 to 60 meters. This turret supports multiple ammunition types: 40x365mm M811 (explosive, 36.0 damage per shot, 1.0-meter blast radius, 45.0 DPS); 40x365mm M822 (armor-piercing, 123.0 damage per shot, 153.8 DPS). It has a magazine capacity of 80 rounds, requiring 5 seconds per reload.</description>
+    <description>Unpowered heavy Bofors mount with an all-around gun shield. Trades the Flak M42's deep ammo capacity for heavier per-shot damage, high-explosive and armor-piercing shells, and full-circle crew protection.</description>
     <baseCost>500</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -30,7 +30,7 @@
   <ResearchProjectDef>
     <defName>Research_30mmFV510</defName>
     <label>30mm FV 510 Warrior</label>
-    <description>FV 510 Warrior: FV 510 Warrior is a moderately durable turret, effective from 4 to 70 meters. This turret supports multiple ammunition types: 30x170mm (explosive, 20.0 damage per shot, 1.0-meter blast radius, 13.3 DPS); 30x170mm (armor-piercing, 71.0 damage per shot, 47.3 DPS). It has a magazine capacity of 100 rounds, requiring 5 seconds per reload.</description>
+    <description>Precision-oriented enclosed IFV turret. Fires much slower than the SPz Marder or BMP-2, but delivers pinpoint accuracy and the highest armor penetration of any autocannon without requiring spacer components.</description>
     <baseCost>800</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -43,7 +43,7 @@
   <ResearchProjectDef>
     <defName>Research_30mmKugelblitz</defName>
     <label>30mm FlakPz IV Kugelblitz</label>
-    <description>FlakPz IV Kugelblitz is a heavily armored turret, effective from 3 to 70 meters. This turret supports multiple ammunition types: 30x184mm M.Gr. (explosive, 15.0 damage per shot, 0.5-meter blast radius, 75.0 DPS); 30x184mm Pz.Gr. H (armor-piercing, 74.0 damage per shot, 370.0 DPS). It has a magazine capacity of 200 rounds, requiring 5 seconds per reload.</description>
+    <description>Heavily armored twin-barrel autocannon turret built for frontline brawling. More durable and faster-cycling between bursts than the BMP-2, though with wider dispersion and a smaller internal magazine.</description>
     <baseCost>1000</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -56,7 +56,7 @@
   <ResearchProjectDef>
     <defName>Research_40mmM247</defName>
     <label>40mm M247</label>
-    <description>M247 is a heavily armored turret, effective from 4 to 80 meters. This turret supports multiple ammunition types: 40x365mm M811 (explosive, 36.0 damage per shot, 1.0-meter blast radius, 180.0 DPS); 40x365mm M822 (armor-piercing, 123.0 damage per shot, 615.0 DPS). It has a magazine capacity of 580 rounds, requiring 5 seconds per reload.</description>
+    <description>Heavily armored twin Bofors turret and direct enclosed upgrade to the DCA 40. Unleashes devastating heavy bursts at long range from a deep internal magazine.</description>
     <baseCost>1200</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -70,7 +70,7 @@
   <ResearchProjectDef>
     <defName>Research_37mmFlakM42</defName>
     <label>37mm Flak M42</label>
-    <description>3.7cm Flak M42 is a relatively weak turret, effective from 4 to 60 meters. This turret supports multiple ammunition types: 37x249mm (explosive, 29.0 damage per shot, 1.0-meter blast radius, 96.7 DPS); 37x249mm (armor-piercing, 90.0 damage per shot, 300.0 DPS). It has a magazine capacity of 300 rounds, requiring 5 seconds per reload.</description>
+    <description>Unpowered medium autocannon with a large magazine and tight dispersion. Sustains fire much longer and more accurately than the DCA 40, but hits slightly softer per shell and only shields the gunner from the front.</description>
     <baseCost>500</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -83,7 +83,7 @@
   <ResearchProjectDef>
     <defName>Research_20mmSPzMarder</defName>
     <label>20mm SPz Marder</label>
-    <description>SPz Marder is a moderately durable turret, effective from 3 to 70 meters. This turret supports multiple ammunition types: 20x139mm (explosive, 16.0 damage per shot, 1.0-meter blast radius, 10.7 DPS); 20x139mm (armor-piercing, 42.0 damage per shot, 28.0 DPS). It has a magazine capacity of 1250 rounds, requiring 5 seconds per reload.</description>
+    <description>High-velocity enclosed IFV turret with an enormous internal magazine and blistering burst fire rate. Ideal for saturating soft targets compared to the slower, anti-armor-focused FV 510 Warrior.</description>
     <baseCost>800</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -96,7 +96,7 @@
   <ResearchProjectDef>
     <defName>Research_30mmBMP2</defName>
     <label>30mm BMP-2</label>
-    <description>BMP-2 is a moderately durable turret, effective from 3 to 70 meters. This turret supports multiple ammunition types: 30x165mm (explosive, 22.0 damage per shot, 1.0-meter blast radius, 22.0 DPS); 30x165mm (armor-piercing, 69.0 damage per shot, 69.0 DPS). It has a magazine capacity of 500 rounds, requiring 5 seconds per reload.</description>
+    <description>Versatile enclosed IFV turret balancing a high cyclic fire rate with a deep internal magazine. Holds more ammunition than the Kugelblitz with better optics, at the cost of lighter turret armor.</description>
     <baseCost>1000</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -109,7 +109,7 @@
   <ResearchProjectDef>
     <defName>Research_25mmSIDAM</defName>
     <label>25mm SIDAM 25</label>
-    <description>SIDAM 25 is a moderately durable turret, effective from 3 to 80 meters. This turret supports multiple ammunition types: 25x137mm M792 (explosive, 23.0 damage per shot, 1.0-meter blast radius, 230.0 DPS); 25x137mm M791 (armor-piercing, 56.0 damage per shot, 560.0 DPS). It has a magazine capacity of 600 rounds, requiring 5 seconds per reload.</description>
+    <description>Quad-barrel rapid-fire saturation turret with a near-continuous burst cycle and long engagement range. Trades the M247's heavy blast radius for a relentless stream of high-velocity rounds. Has varied range of ammo type choices for different uses.</description>
     <baseCost>1200</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -124,7 +124,7 @@
   <ResearchProjectDef>
     <defName>UnmannedLargeAutocannons</defName>
     <label>Unmanned Autocannon Turrets</label>
-    <description>Allows you to research and build the unmanned variant of autocannon turrets.</description>
+    <description>Unlocks automated weapon stations based on autocannon turrets. Operates without a crewman, reloads rapidly, and supports FCS hardware upgrades in exchange for continuous power draw.</description>
     <baseCost>2000</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -138,7 +138,7 @@
   <ResearchProjectDef>
     <defName>Research_U20mmFlak38</defName>
     <label>Unmanned 20mm Flak 38</label>
-    <description>Allows you to build Unmanned Flak 38</description>
+    <description>Compact automated Flak 38 turret. Upgrades the manned version with a much larger internal magazine, longer range, and selectable bursts, at the cost of power draw and wider base dispersion.</description>
     <baseCost>500</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -153,7 +153,7 @@
   <ResearchProjectDef>
     <defName>Research_U20mmSPzMarder</defName>
     <label>Unmanned Spz Marder</label>
-    <description>Allows you to build Unmanned Spz Marder Turret</description> 
+    <description>Remote weapon station variant of the SPz Marder. Extends effective range with faster traverse and rapid magazine reloads while freeing up a colonist gunner.</description> 
     <baseCost>500</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -168,7 +168,7 @@
   <ResearchProjectDef>
     <defName>Research_U40mmDCA40</defName>
     <label>Unmanned DCA 40</label>
-    <description>Allows you to build Unmanned DCA 40 Turret</description> 
+    <description>Automated twin Bofors turret in a more compact footprint. Doubles the manned DCA 40's internal magazine capacity and extends engagement range with selectable burst fire.</description> 
     <baseCost>500</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>

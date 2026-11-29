@@ -3,7 +3,7 @@
   <ResearchProjectDef>
     <defName>Research_127mmSKC34</defName>
     <label>127mm SK C/34</label>
-    <description>Allows you to build 12.7cm SK C/34 Naval Turret</description> 
+    <description>Entry-level naval turret mounting a single destroyer gun inside a compact armored gun house. Direct-fire only and single-shot, offering a brisker firing cycle than heavy field cannons before advancing to larger naval batteries.</description> 
     <baseCost>500</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -17,7 +17,7 @@
   <ResearchProjectDef>
     <defName>Research_150mmKC36</defName>
     <label>15cm Tbts KC/36</label>
-    <description>Allows you to build 15cm Tbts KC/36 Naval Turret</description> 
+    <description>Heavy single-barrel destroyer turret. Greatly increases durability over the SK C/34 and adds devastating armor-piercing shells for direct-fire anti-armor defense, at the cost of a slower firing cycle.</description> 
     <baseCost>1000</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -30,7 +30,7 @@
   <ResearchProjectDef>
     <defName>Research_127mmTypeC</defName>
     <label>12.7cm 3rd Year Type C</label>
-    <description>Allows you to build 12.7cm 3rd Year Type C Naval Turret</description> 
+    <description>Twin-barrel enclosed destroyer turret and the only Heavy Naval Gun with indirect bombardment capability. Fires two-shell salvos from an internal magazine, trading the KC/36's armor-piercing punch for over-the-wall salvo fire.</description> 
     <baseCost>1500</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -43,7 +43,7 @@
   <ResearchProjectDef>
     <defName>Research_150mmKC36T</defName>
     <label>15cm Tbts KC/36T</label>
-      <description>Allows you to build 15cm Tbts KC/36T Naval Turret</description> 
+    <description>Twin-gun armored destroyer turret that doubles the firepower of the single KC/36 by firing two-round salvos. Direct-fire only with massive structural durability for frontline fortification.</description> 
     <baseCost>1500</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -56,7 +56,7 @@
   <ResearchProjectDef>
     <defName>Research_203mmSKC34</defName>
     <label>20.3cm SK C/34</label>
-      <description>Allows you to build 20.3cm SK C/34 Naval Turret</description> 
+    <description>Apex heavy cruiser main battery with colossally thick armor and a deep internal magazine. Unleashes twin high-explosive, armor-piercing, or airburst salvos that obliterate any direct-fire threat on the map.</description> 
     <baseCost>2000</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -72,7 +72,7 @@
   <ResearchProjectDef>
     <defName>Research_127mmMark16</defName>
     <label>5"/54 (12.7 cm) Mark 16</label>
-      <description>Allows you to build 5"/54 (12.7 cm) Mark 16 Naval Turret</description> 
+    <description>Entry-level rapid-firing dual-purpose naval gun operated from an external control panel. Combines a large internal magazine and quick firing cycle with both direct-fire and long-range indirect artillery modes.</description> 
     <baseCost>500</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -85,7 +85,7 @@
   <ResearchProjectDef>
     <defName>Research_127mmOtobredaC</defName>
     <label>Otobreda 127/54C</label>
-      <description>Allows you to build Otobreda 127/54C Naval Turret</description> 
+    <description>Modernized autoloading upgrade to the Mark 16 using the same ammunition. Trades a bit of hull durability and higher power draw for selectable multi-shot bursts, a larger drum magazine, and faster traverse.</description> 
     <baseCost>1000</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -98,7 +98,7 @@
   <ResearchProjectDef>
     <defName>Research_100mmModel1953</defName>
     <label>10cm/55 Model 1953</label>
-    <description>Allows you to build 10cm/55 Model 1953 Naval Turret</description> 
+    <description>Compact French rapid-fire naval turret with a deep magazine and a very fast single-shot firing cycle. Hits softer per shell than larger naval mounts, but delivers rapid, steady high-explosive suppression in a smaller footprint.</description> 
     <baseCost>1500</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -111,7 +111,7 @@
   <ResearchProjectDef>
     <defName>Research_120mmTAK120</defName>
     <label>12cm/46 TAK120</label>
-    <description>Allows you to build 12cm/46 TAK120 Naval Turret</description> 
+    <description>Swedish autoloading coastal defense gun capable of firing rapid multi-round bursts of high-explosive or high-penetration armor-piercing shells. Tougher and better at armor-cracking than the Otobreda, though with a smaller magazine.</description> 
     <baseCost>2000</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -124,7 +124,7 @@
   <ResearchProjectDef>
     <defName>Research_76mmOtomelaraC</defName>
     <label>OTO Melara 76/62C</label>
-      <description>Allows you to build OTO Melara 76/62C Naval Turret</description> 
+    <description>High-tech multi-role naval mount with a massive internal magazine and specialized ammunition including Semi-Armor-Piercing, Airburst, and Guided shells. Trades raw caliber for extreme versatility, rapid burst saturation, and precision fire.</description> 
     <baseCost>2500</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -138,7 +138,7 @@
   <ResearchProjectDef>
     <defName>UnmannedNavalGuns</defName>
     <label>Unmanned Naval Guns</label>
-    <description>Allows you to research and build the unmanned variant of naval gun turrets.</description>
+    <description>Unlocks automated naval gun batteries with expanded below-deck magazines and FCS module slots for crewless long-range bombardment.</description>
     <baseCost>3000</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>
@@ -152,7 +152,7 @@
   <ResearchProjectDef>
     <defName>Research_U127mmMark16</defName>
     <label>Unmanned 5"/54 Mark 16</label>
-    <description>Allows you to build Unmanned 5"/54 Mark 16 Turret</description> 
+    <description>Automated variant of the Mark 16 naval turret featuring a quadrupled internal magazine, higher durability, and a more compact footprint, eliminating the exposed external operator at the cost of higher power draw.</description> 
     <baseCost>700</baseCost>
     <techLevel>Industrial</techLevel>
     <prerequisites>

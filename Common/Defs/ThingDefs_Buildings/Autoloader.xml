@@ -2,7 +2,7 @@
 <Defs>
 	<ThingDef ParentName="BuildingBase" Name="AMC_AutoloaderBase" Abstract="True">
 		<description>Allows storing and automatically feeding designated ammunitions to nearby turrets.</description>
-		<thingClass>CombatExtended.Building_AutoLoaderCE</thingClass>
+		<thingClass>CombatExtended.Building_AutoloaderCE</thingClass>
 		<tickerType>Normal</tickerType>
 		<drawerType>MapMeshAndRealTime</drawerType>
 		<altitudeLayer>Building</altitudeLayer>
@@ -26,11 +26,11 @@
 		<thingCategories Inherit="false"/>
 	</ThingDef>
 
-	<!-- Small Autoloader (20mm - 76mm) -->
+	<!-- Small Autoloader (20mm - 75mm) -->
 	<ThingDef ParentName="AMC_AutoloaderBase">
 		<defName>AMC_Autoloader_Small</defName>
 		<label>Small Autoloader</label>
-		<description>Allows storing and automatically feeding small-caliber ammunition (20mm - 76mm) to nearby turrets.</description>
+		<description>Allows storing and automatically feeding small-caliber ammunition (20mm - 75mm) to nearby turrets.</description>
 		<size>(2,2)</size>
 		<costList>
 			<Steel>200</Steel>
@@ -43,6 +43,10 @@
 			<Flammability>0.5</Flammability>
 			<ReloadSpeed>5</ReloadSpeed>
 		</statBases>
+		<researchPrerequisites>
+			<li>HeavyCannons</li>
+			<li>Fabrication</li>
+		</researchPrerequisites>
 		
 		<graphicData>
 			<texPath>Things/Building/Autoloader/AutoloaderS</texPath>
@@ -68,10 +72,7 @@
 					<li>AmmoSet_40x365mm_Shells</li>
 					<li>AmmoSet_57mmOQF_Shells</li>
 					<li>AmmoSet_75mmLEIG18_Shells</li>
-					<li>AmmoSet_75mmLEIG18_indirect_Shells</li>
 					<li>AmmoSet_75mmPAK40_Shells</li>
-					<li>AmmoSet_76mmOtomelaraC_Shells</li>
-					<li>AmmoSet_76mmOtomelaraC_indirect_Shells</li>
 				</additionalAmmoSets>
 			</li>
 			<li Class="CompProperties_Power">
@@ -106,23 +107,27 @@
 		</modExtensions>
 	</ThingDef>
 
-	<!-- Medium Autoloader (88mm - 155mm) -->
+	<!-- Medium Autoloader (76mm - 128mm) -->
 	<ThingDef ParentName="AMC_AutoloaderBase">
 		<defName>AMC_Autoloader_Medium</defName>
 		<label>Medium Autoloader</label>
-		<description>Allows storing and automatically feeding medium-caliber ammunition (88mm - 155mm) to nearby turrets.</description>
+		<description>Allows storing and automatically feeding medium-caliber ammunition (76mm - 128mm) to nearby turrets.</description>
 		<size>(3,2)</size>
 		<costList>
 			<Steel>300</Steel>
 			<ComponentIndustrial>6</ComponentIndustrial>
 		</costList>
 		<statBases>
-			<MaxHitPoints>300</MaxHitPoints>
-			<WorkToBuild>1800</WorkToBuild>
-			<Mass>20</Mass>
+			<MaxHitPoints>450</MaxHitPoints>
+			<WorkToBuild>2700</WorkToBuild>
+			<Mass>35</Mass>
 			<Flammability>0.5</Flammability>
 			<ReloadSpeed>5</ReloadSpeed>
 		</statBases>
+		<researchPrerequisites>
+			<li>HeavyCannons</li>
+			<li>Fabrication</li>
+		</researchPrerequisites>
 		
 		<graphicData>
 			<texPath>Things/Building/Autoloader/AutoloaderM</texPath>
@@ -137,29 +142,18 @@
 				<reloadTime>9.8</reloadTime>
 				<ammoSet>AmmoSet_88mmFLAK41_Shells</ammoSet>
 				<additionalAmmoSets>
+					<li>AmmoSet_76mmOtomelaraC_Shells</li>
 					<li>AmmoSet_90mmM26_Shells</li>
 					<li>AmmoSet_100mmBS3_Shells</li>
 					<li>AmmoSet_100mmModel1953_Shells</li>
-					<li>AmmoSet_100mmModel1953_indirect_Shells</li>
 					<li>AmmoSet_105mmL7A3_Shells</li>
 					<li>AmmoSet_106mmM40_Shells</li>
 					<li>AmmoSet_120mmTAK120_Shells</li>
-					<li>AmmoSet_120mmTAK120_indirect_Shells</li>
 					<li>AmmoSet_122mm2A12_Shells</li>
-					<li>AmmoSet_122mm2A12_indirect_Shells</li>
 					<li>AmmoSet_127mmMark16_Shells</li>
-					<li>AmmoSet_127mmMark16_indirect_Shells</li>
 					<li>AmmoSet_127mmSKC34_Shells</li>
 					<li>AmmoSet_127mmTypeC_Shells</li>
-					<li>AmmoSet_127mmTypeC_indirect_Shells</li>
 					<li>AmmoSet_128mmPAK44_Shells</li>
-					<li>AmmoSet_150mmKC36_Shells</li>
-					<li>AmmoSet_150mmSIG33_Shells</li>
-					<li>AmmoSet_150mmSIG33_indirect_Shells</li>
-					<li>AmmoSet_152mm2A65_Shells</li>
-					<li>AmmoSet_152mm2A65_indirect_Shells</li>
-					<li>AmmoSet_155mmGCT_Shells</li>
-					<li>AmmoSet_155mmGCT_indirect_Shells</li>
 				</additionalAmmoSets>
 			</li>
 			<li Class="CompProperties_Power">
@@ -205,12 +199,15 @@
 			<ComponentIndustrial>10</ComponentIndustrial>
 		</costList>
 		<statBases>
-			<MaxHitPoints>300</MaxHitPoints>
-			<WorkToBuild>1800</WorkToBuild>
-			<Mass>20</Mass>
+			<MaxHitPoints>600</MaxHitPoints>
+			<WorkToBuild>3600</WorkToBuild>
+			<Mass>60</Mass>
 			<Flammability>0.5</Flammability>
 			<ReloadSpeed>2.5</ReloadSpeed>
 		</statBases>
+		<researchPrerequisites>
+			<li>Howitzers</li>
+		</researchPrerequisites>
 		
 		<graphicData>
 			<texPath>Things/Building/Autoloader/AutoloaderL</texPath>
@@ -225,13 +222,13 @@
 				<reloadTime>9.8</reloadTime>
 				<ammoSet>AmmoSet_150mmKC36_Shells</ammoSet>
 				<additionalAmmoSets>
-					<li>AmmoSet_150mmKC36_indirect_Shells</li>
+					<li>AmmoSet_150mmSIG33_Shells</li>
+					<li>AmmoSet_152mm2A65_Shells</li>
+					<li>AmmoSet_155mmGCT_Shells</li>
 					<li>AmmoSet_203mmSKC34_Shells</li>
-					<li>AmmoSet_203mmSKC34_indirect_Shells</li>
-					<li>AmmoSet_233mmBLMK1_Shells</li>
-					<li>AmmoSet_233mmBLMK1_indirect_Shells</li>
+					<!-- <li>AmmoSet_233mmBLMK1_Shells</li>
+					<li>AmmoSet_233mmBLMK1_indirect_Shells</li> -->
 					<li>AmmoSet_406mm2A3_indirect_Shells</li>
-					<li>AmmoSet_600mmKarlGerat_Shells</li>
 					<li>AmmoSet_600mmKarlGerat_indirect_Shells</li>
 				</additionalAmmoSets>
 			</li>

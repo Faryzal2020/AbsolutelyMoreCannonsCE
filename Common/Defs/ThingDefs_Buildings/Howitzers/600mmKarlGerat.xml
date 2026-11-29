@@ -19,7 +19,7 @@
 		</graphicData>
 		<uiIconPath>Things/Icons/M600mmKarlGerat_MenuIcon</uiIconPath>
 		<statBases>
-			<MaxHitPoints>2160</MaxHitPoints>
+			<MaxHitPoints>6000</MaxHitPoints>
 			<WorkToBuild>87500</WorkToBuild>
 			<Mass>1</Mass>
 			<Bulk>1</Bulk>

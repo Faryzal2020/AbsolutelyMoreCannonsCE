@@ -347,7 +347,7 @@
 					</value>
 				</li>
 			
-				<li Class="PatchOperationAddModExtension">
+				<!-- <li Class="PatchOperationAddModExtension">
 					<xpath>Defs/ThingDef[defName="Turret_152mmAkatsiya_Weapon"]</xpath>
 					<value>
 						<li Class="MuzzleFlash.MuzzleFlashProps">
@@ -358,7 +358,7 @@
 							</offsets>
 						</li>
 					</value>
-				</li>
+				</li> -->
 			
 				<li Class="PatchOperationAddModExtension">
 					<xpath>Defs/ThingDef[defName="Turret_152mmMsta_Weapon"]</xpath>
@@ -411,7 +411,7 @@
 					</value>
 				</li>
 			
-				<li Class="PatchOperationAddModExtension">
+				<!-- <li Class="PatchOperationAddModExtension">
 					<xpath>Defs/ThingDef[defName="Turret_233mmBLMK1_Weapon"]</xpath>
 					<value>
 						<li Class="MuzzleFlash.MuzzleFlashProps">
@@ -422,7 +422,7 @@
 							</offsets>
 						</li>
 					</value>
-				</li>
+				</li> -->
 			
 				<li Class="PatchOperationAddModExtension">
 					<xpath>Defs/ThingDef[defName="Turret_406mm2A3_indirect_Weapon"]</xpath>

@@ -3,11 +3,6 @@
 									
 	<!--=============== Auto DCA 40 ===============-->
 
-	<DesignatorDropdownGroupDef>
-		<defName>Group_AMC_U40mmDCA40</defName>
-		<label>Auto DCA 40</label>
-	</DesignatorDropdownGroupDef>
-
 	<ThingDef ParentName="AMCTurretAutoBase"> <!-- AMCTurretAutoBase -->
 		<defName>Turret_U40mmDCA40_Base</defName>
 		<label>Auto DCA 40 (Auto)</label>
@@ -43,7 +38,6 @@
 			<turretBurstCooldownTime>0.8</turretBurstCooldownTime>
 			<spawnedConceptLearnOpportunity>CE_MortarDirectFire</spawnedConceptLearnOpportunity>
 		</building>
-		<designatorDropdown>Group_AMC_U40mmDCA40</designatorDropdown>
 		<comps>
 			<li Class="CompProperties_Power">
 				<compClass>CompPowerTrader</compClass>
@@ -106,6 +100,15 @@
 			<li>Research_U40mmDCA40</li>
 		</researchPrerequisites>
 		<modExtensions>
+		<li Class="CombatExtended.NonSnapTurretExtension">
+			<speed>1.8</speed>
+			<preferedAngleRange>30</preferedAngleRange>
+			<angleWeightMultiplier>1.5</angleWeightMultiplier>
+			<minAngleWeight>0.1</minAngleWeight>
+		</li>
+		<li Class="AbsolutelyMoreCannons.TurretTrackingExtension">
+			<enableMidBurstTracking>true</enableMidBurstTracking>
+		</li>
 		<li Class="AbsolutelyMoreCannons.TurretBarrelExtension">
 			<barrelHeight>1.45</barrelHeight>
 			<barrelGraphic>

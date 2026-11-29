@@ -122,7 +122,7 @@
 					<Fragment_Large>40</Fragment_Large>
 					<Fragment_Small>3</Fragment_Small>
 				</fragments>
-				<fragAngleRange>0~0.5</fragAngleRange>
+				<fragAngleRange>-90~-10</fragAngleRange>
 			</li>
 		</comps>
 		<modExtensions>
