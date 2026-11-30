@@ -14,6 +14,9 @@ namespace AbsolutelyMoreCannons
         /// <summary>Gunner hitbox top (head height) when the turret has no barrelHeight.</summary>
         public const float DefaultGunnerTop = 1.45f;
 
+        /// <summary>Maximum shield arc (degrees) allowed for a closed-top, open-back turret (hidePawnGraphics = true with a seat).</summary>
+        public const float MaxOpenBackShieldArc = 200f;
+
         private const double Deg2Rad = Math.PI / 180.0;
 
         /// <summary>
@@ -56,6 +59,28 @@ namespace AbsolutelyMoreCannons
             if (shieldArc >= 360f) return true;
             float fromAngle = CompassAngle(-shotDirX, -shotDirZ);
             return DeltaAngle(fromAngle, topAngleDeg) <= shieldArc / 2f + 1e-3f;
+        }
+
+        /// <summary>
+        /// True when a seated turret configuration is valid:
+        /// - Open-top (hidePawnGraphics = false): any shieldArc &gt;= 0.
+        /// - Closed-top, open-back (hidePawnGraphics = true): requires 0 &lt; shieldArc &lt;= MaxOpenBackShieldArc (200°).
+        /// </summary>
+        public static bool IsValidSeatedConfig(bool hidePawnGraphics, float shieldArc)
+        {
+            if (!hidePawnGraphics) return shieldArc >= 0f;
+            return shieldArc > 0f && shieldArc <= MaxOpenBackShieldArc;
+        }
+
+        /// <summary>
+        /// True when a projectile hitting at <paramref name="hitY"/> along (<paramref name="shotDirX"/>, <paramref name="shotDirZ"/>)
+        /// is intercepted by the gun shield (or closed-top gunhouse).
+        /// Closed-top gunhouses (closedTop = true) have an overhead roof, so shots within the shield arc cannot pass over shieldHeight.
+        /// </summary>
+        public static bool IsShieldCovered(float shotDirX, float shotDirZ, float topAngleDeg, float shieldArc, float shieldHeight, float hitY, bool closedTop = false)
+        {
+            if (!InShieldArc(shotDirX, shotDirZ, topAngleDeg, shieldArc)) return false;
+            return closedTop || hitY <= shieldHeight;
         }
 
         /// <summary>

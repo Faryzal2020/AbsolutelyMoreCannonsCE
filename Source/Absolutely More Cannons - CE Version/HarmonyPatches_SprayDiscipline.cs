@@ -72,16 +72,19 @@ namespace AbsolutelyMoreCannons
                                  || (curTarget.HasThing && (curTarget.Thing == null || !curTarget.Thing.Spawned))
                                  || (curTarget.Pawn != null && curTarget.Pawn.Dead);
             bool targetDowned = !targetDeadOrGone && curTarget.Pawn != null && curTarget.Pawn.Downed;
-            bool targetLostLoS = !targetDeadOrGone && !targetDowned && !__instance.CanHitTarget(curTarget);
+            bool targetIgnoredArmored = !targetDeadOrGone && !targetDowned && curTarget.HasThing && sprayComp.IsTargetIgnoredAsIneffective(curTarget.Thing);
+            bool targetLostLoS = !targetDeadOrGone && !targetDowned && !targetIgnoredArmored && !sprayComp.CanHitTargetWithLoS(__instance, curTarget);
 
-            if (targetDeadOrGone || targetDowned || targetLostLoS)
+            if (targetDeadOrGone || targetDowned || targetIgnoredArmored || targetLostLoS)
             {
                 int shotsOnPrevTarget = sprayComp.shotsFiredAtCurrentTarget;
                 string switchWhy = targetDeadOrGone
                     ? "Pre-Shot: Target Dead"
                     : targetDowned
                         ? "Pre-Shot: Target Downed"
-                        : "Pre-Shot: LoS Lost";
+                        : targetIgnoredArmored
+                            ? "Pre-Shot: Armored/Ignored"
+                            : "Pre-Shot: LoS Lost";
 
                 if (sprayComp.TryGetNextConeTarget(__instance, curTarget, out LocalTargetInfo newTarget))
                 {
@@ -106,12 +109,25 @@ namespace AbsolutelyMoreCannons
                 }
                 else
                 {
-                    // Current target is dead/downed/unhittable AND no standing hostiles remain in the cone:
+                    // Current target is dead/downed/unhittable/armored AND no standing hostiles remain in the cone:
                     // release trigger cleanly before wasting a shot or hitting a CE pre-shot abort.
                     SprayConeDiagReport coneReport = sprayComp.EvaluateCone(__instance, curTarget);
                     if (burstShotsLeftField != null)
                     {
                         burstShotsLeftField.SetValue(__instance, 0);
+                    }
+                    sprayComp.ResetShotCount();
+
+                    if (targetIgnoredArmored)
+                    {
+                        if (sprayComp.TryFindBestTargetOutsideCone(__instance, curTarget, out LocalTargetInfo outsideTarget))
+                        {
+                            ApplyTargetSwitch(__instance, caster, outsideTarget);
+                        }
+                        else if (caster is Building_TurretGunCE ceTurret)
+                        {
+                            ceTurret.ResetCurrentTarget();
+                        }
                     }
 
                     if (caster is Building_Turret sprayTurret && sprayTurret.Map != null)
@@ -151,48 +167,136 @@ namespace AbsolutelyMoreCannons
             // 2. Bypass when CE Aim Mode is SuppressFire
             if (__instance.CompFireModes?.CurrentAimMode == AimMode.SuppressFire) return;
 
-            // 3. Track shot count
+            // 3. Track shot count and health progress window
             LocalTargetInfo curTarget = __instance.CurrentTarget;
             sprayComp.Notify_ShotFired(curTarget);
-
-            // 4. Check if we should attempt dynamic target cycling
-            bool targetDownedOrDead = curTarget.Pawn != null && (curTarget.Pawn.Dead || curTarget.Pawn.Downed);
-            bool reachedShotThreshold = sprayComp.shotsFiredAtCurrentTarget >= sprayComp.ShotsPerTarget;
             int shotsOnPrevTarget = sprayComp.shotsFiredAtCurrentTarget;
 
-            if (targetDownedOrDead || reachedShotThreshold)
+            // 3b. Adaptive Armored / Ineffective Target Check:
+            // If we have fired at this target for >= IneffectiveTimeSeconds and >= IneffectiveMinShots
+            // with < MinEffectiveHealthDrop health loss, temporarily ignore it and switch or cease fire.
+            if (sprayComp.CheckAndMarkCurrentTargetIneffective(
+                    curTarget,
+                    out float healthDropPct,
+                    out int shotsInWindow,
+                    out float secondsInWindow,
+                    out float ignoreDurationSec))
             {
-                if (sprayComp.TryGetNextConeTarget(__instance, curTarget, out LocalTargetInfo newTarget))
-                {
-                    string switchWhy = targetDownedOrDead
-                        ? (curTarget.Pawn.Dead ? "Target Dead" : "Target Downed")
-                        : $"Quota {shotsOnPrevTarget}/{sprayComp.ShotsPerTarget}";
+                string armorWhy = $"Armored/Ineffective ({shotsInWindow}sh/{secondsInWindow:F1}s, -HP {healthDropPct:F1}%, ignore {ignoreDurationSec:F0}s)";
+                var settings = TurretBarrelAnimationMod.settings;
 
-                    ApplyTargetSwitch(__instance, caster, newTarget);
+                if (sprayComp.TryGetNextConeTarget(__instance, curTarget, out LocalTargetInfo nextConeTarget))
+                {
+                    // Another valid target is inside the 10° spray cone: chain to it mid-burst
+                    ApplyTargetSwitch(__instance, caster, nextConeTarget);
+                    sprayComp.ResetShotCount();
 
                     if (caster is Building_Turret turret)
                     {
                         turret.Map?.GetComponent<MapComponent_TurretTargetingOverlay>()
-                            ?.NotifySprayDisciplineSwitch(turret, curTarget, newTarget, switchWhy, shotsOnPrevTarget);
+                            ?.NotifySprayDisciplineSwitch(turret, curTarget, nextConeTarget, armorWhy, shotsOnPrevTarget);
                     }
 
-                    sprayComp.ResetShotCount();
-
-                    var settings = TurretBarrelAnimationMod.settings;
                     if (settings != null && settings.logTurretTarget)
                     {
-                        string targetName = newTarget.HasThing ? newTarget.Thing.LabelCap.ToString() : newTarget.Cell.ToString();
-                        float targetAngle = (newTarget.Cell - caster.Position).AngleFlat;
-                        AMCLogger.LogTurretTarget($"[Continuous Firing] {caster.LabelCap} @ {caster.Position} cycled target mid-burst to: {targetName} @ {newTarget.Cell} (Target Heading: {targetAngle:F1}°, 0°=North, 90°=East)");
+                        string targetName = nextConeTarget.HasThing ? nextConeTarget.Thing.LabelCap.ToString() : nextConeTarget.Cell.ToString();
+                        AMCLogger.LogTurretTarget($"[Continuous Firing Armor Adapt] {caster.LabelCap} @ {caster.Position} ({armorWhy}) -> chained mid-burst to cone target: {targetName} @ {nextConeTarget.Cell}");
                     }
                 }
-                else if (caster is Building_Turret failedCycleTurret)
+                else
                 {
-                    string failWhy = targetDownedOrDead
-                        ? (curTarget.Pawn.Dead ? "Target Dead" : "Target Downed")
-                        : $"Quota {shotsOnPrevTarget}/{sprayComp.ShotsPerTarget}";
-                    failedCycleTurret.Map?.GetComponent<MapComponent_TurretTargetingOverlay>()
-                        ?.NotifySprayDisciplineNoNextTarget(failedCycleTurret, curTarget, failWhy);
+                    // No other valid target inside the 10° cone: release trigger immediately
+                    SprayConeDiagReport armorConeReport = sprayComp.EvaluateCone(__instance, curTarget);
+                    if (burstShotsLeftField != null)
+                    {
+                        burstShotsLeftField.SetValue(__instance, 0);
+                    }
+                    sprayComp.ResetShotCount();
+
+                    if (sprayComp.TryFindBestTargetOutsideCone(__instance, curTarget, out LocalTargetInfo outsideTarget))
+                    {
+                        // Other target exists outside the 10° cone: release trigger and begin slewing to it
+                        ApplyTargetSwitch(__instance, caster, outsideTarget);
+
+                        if (caster is Building_Turret turret)
+                        {
+                            turret.Map?.GetComponent<MapComponent_TurretTargetingOverlay>()
+                                ?.NotifySprayDisciplineSwitch(turret, curTarget, outsideTarget, $"{armorWhy} -> Slew Outside Cone", shotsOnPrevTarget);
+                        }
+
+                        if (settings != null && settings.logTurretTarget)
+                        {
+                            string targetName = outsideTarget.HasThing ? outsideTarget.Thing.LabelCap.ToString() : outsideTarget.Cell.ToString();
+                            AMCLogger.LogTurretTarget($"[Continuous Firing Armor Adapt] {caster.LabelCap} @ {caster.Position} ({armorWhy}) -> released trigger to slew to outside-cone target: {targetName} @ {outsideTarget.Cell}");
+                        }
+                    }
+                    else
+                    {
+                        // No other targets anywhere on the map: cease fire and ignore the armored target
+                        if (caster is Building_TurretGunCE ceTurret)
+                        {
+                            ceTurret.ResetCurrentTarget();
+                        }
+                        else
+                        {
+                            ApplyTargetSwitch(__instance, caster, LocalTargetInfo.Invalid);
+                        }
+
+                        if (caster is Building_Turret sprayTurret && sprayTurret.Map != null)
+                        {
+                            sprayTurret.Map.GetComponent<MapComponent_TurretTargetingOverlay>()
+                                ?.NotifySprayDisciplineTriggerRelease(sprayTurret, __instance, curTarget, armorConeReport, $"{armorWhy} -> Cease Fire (No Other Targets)");
+                        }
+
+                        if (settings != null && settings.logTurretTarget)
+                        {
+                            AMCLogger.LogTurretTarget($"[Continuous Firing Armor Adapt] {caster.LabelCap} @ {caster.Position} ({armorWhy}) -> no other targets in range; ceasing fire to save ammo");
+                        }
+                    }
+
+                    return;
+                }
+            }
+            else
+            {
+                // 4. Normal dynamic target cycling (on target downed/dead or quota reached)
+                bool targetDownedOrDead = curTarget.Pawn != null && (curTarget.Pawn.Dead || curTarget.Pawn.Downed);
+                bool reachedShotThreshold = sprayComp.shotsFiredAtCurrentTarget >= sprayComp.ShotsPerTarget;
+
+                if (targetDownedOrDead || reachedShotThreshold)
+                {
+                    if (sprayComp.TryGetNextConeTarget(__instance, curTarget, out LocalTargetInfo newTarget))
+                    {
+                        string switchWhy = targetDownedOrDead
+                            ? (curTarget.Pawn.Dead ? "Target Dead" : "Target Downed")
+                            : $"Quota {shotsOnPrevTarget}/{sprayComp.ShotsPerTarget}";
+
+                        ApplyTargetSwitch(__instance, caster, newTarget);
+
+                        if (caster is Building_Turret turret)
+                        {
+                            turret.Map?.GetComponent<MapComponent_TurretTargetingOverlay>()
+                                ?.NotifySprayDisciplineSwitch(turret, curTarget, newTarget, switchWhy, shotsOnPrevTarget);
+                        }
+
+                        sprayComp.ResetShotCount();
+
+                        var settings = TurretBarrelAnimationMod.settings;
+                        if (settings != null && settings.logTurretTarget)
+                        {
+                            string targetName = newTarget.HasThing ? newTarget.Thing.LabelCap.ToString() : newTarget.Cell.ToString();
+                            float targetAngle = (newTarget.Cell - caster.Position).AngleFlat;
+                            AMCLogger.LogTurretTarget($"[Continuous Firing] {caster.LabelCap} @ {caster.Position} cycled target mid-burst to: {targetName} @ {newTarget.Cell} (Target Heading: {targetAngle:F1}°, 0°=North, 90°=East)");
+                        }
+                    }
+                    else if (caster is Building_Turret failedCycleTurret)
+                    {
+                        string failWhy = targetDownedOrDead
+                            ? (curTarget.Pawn.Dead ? "Target Dead" : "Target Downed")
+                            : $"Quota {shotsOnPrevTarget}/{sprayComp.ShotsPerTarget}";
+                        failedCycleTurret.Map?.GetComponent<MapComponent_TurretTargetingOverlay>()
+                            ?.NotifySprayDisciplineNoNextTarget(failedCycleTurret, curTarget, failWhy);
+                    }
                 }
             }
 
@@ -235,6 +339,26 @@ namespace AbsolutelyMoreCannons
                         burstShotsLeftField.SetValue(__instance, 0);
                     }
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Filters out targets currently on CompTurretSprayDiscipline's temporary armored/ineffective blacklist
+    /// during Combat Extended's native target acquisition (NonSnapAttackTargetFinder / AttackTargetFinder).
+    /// </summary>
+    [HarmonyPatch(typeof(Building_TurretGunCE), "IsValidTarget")]
+    public static class Patch_Building_TurretGunCE_IsValidTarget_SprayDiscipline
+    {
+        [HarmonyPostfix]
+        public static void Postfix(Building_TurretGunCE __instance, Thing t, ref bool __result)
+        {
+            if (!__result || __instance == null || t == null) return;
+
+            var sprayComp = __instance.TryGetComp<CompTurretSprayDiscipline>();
+            if (sprayComp != null && sprayComp.sprayDisciplineEnabled && sprayComp.IsTargetIgnoredAsIneffective(t))
+            {
+                __result = false;
             }
         }
     }

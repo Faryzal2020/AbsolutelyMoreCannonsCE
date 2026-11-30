@@ -44,6 +44,14 @@ internal static class Program
         Check(PenetratesShield(true, 12, 8) && !PenetratesShield(true, 8, 8), "sharp rounds penetrate only above shield armour");
         Check(!PenetratesShield(false, 50, 8), "blunt-only rounds never penetrate the shield");
 
+        // Closed-top, open-back validation & shield coverage
+        Check(IsValidSeatedConfig(false, 0) && IsValidSeatedConfig(false, 360), "open-top allows any shieldArc >= 0");
+        Check(IsValidSeatedConfig(true, 200) && IsValidSeatedConfig(true, 120), "closed-top open-back allows shieldArc in (0, 200]");
+        Check(!IsValidSeatedConfig(true, 0) && !IsValidSeatedConfig(true, 201) && !IsValidSeatedConfig(true, 360), "closed-top rejects shieldArc <= 0 or > 200");
+        Check(!IsShieldCovered(0, -1, 0, 200, 1.5f, 1.8f, closedTop: false), "open-top exposes head above shieldHeight");
+        Check(IsShieldCovered(0, -1, 0, 200, 1.5f, 1.8f, closedTop: true), "closed-top protects above shieldHeight inside arc");
+        Check(!IsShieldCovered(0, 1, 0, 200, 1.5f, 1.0f, closedTop: true), "closed-top open-back still exposes rear outside arc");
+
         Console.WriteLine(failures == 0 ? "ALL PASS" : failures + " FAILED");
         return failures == 0 ? 0 : 1;
     }

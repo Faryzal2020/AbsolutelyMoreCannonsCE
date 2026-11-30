@@ -44,7 +44,7 @@
 				<temperatureProtection>0</temperatureProtection> <!-- open top: no climate protection -->
 				<hidePawnGraphics>false</hidePawnGraphics>
 				<!-- Open-top seat & gun shield (placeholder values, tune in game) -->
-				<seatOffset>(0.7,0,-0.7)</seatOffset>    <!-- turret-top frame: +Z along barrel, +X barrel's right -->
+				<seatOffset>(0,0,-0.2)</seatOffset>    <!-- turret-top frame: +Z along barrel, +X barrel's right -->
 				<shieldArc>360</shieldArc>             <!-- all-round shield -->
 				<shieldHeight>1.75</shieldHeight>      <!-- shield top above ground (barrelHeight 2 - 0.25) -->
 				<shieldArmor>10</shieldArmor>          <!-- mm RHA: stops rifle FMJ (CE 6-7), not AP / .50 -->
@@ -72,10 +72,10 @@
 				<heatEnabled>true</heatEnabled>
 				<heatFleckDef>AMC_HeatSmoke</heatFleckDef>
 				<heatThreshold>200</heatThreshold> <!-- shots required to start emitting heat smoke -->
-				<heatDecayRate>3.0</heatDecayRate> <!-- heat loss per second -->
-				<decayIncrease>0.6</decayIncrease>
+				<heatDecayRate>1.1</heatDecayRate> <!-- heat loss per second -->
+				<decayIncrease>0.3</decayIncrease>
 
-				<heatOffset>(0, 0, 1.5)</heatOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<heatOffset>(0, 0, 1.9)</heatOffset> <!-- offset in cells (x, y, z) from turret center -->
 
 				<heatEmissionRate>2</heatEmissionRate> <!-- particles per second while above threshold -->
 				<emissionIncrease>4</emissionIncrease>

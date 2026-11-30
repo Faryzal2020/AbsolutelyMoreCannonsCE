@@ -36,7 +36,7 @@
 		</costList>
 		<building>
 			<turretGunDef>Turret_127mmMark16_Weapon</turretGunDef>
-			<turretTopDrawSize>22</turretTopDrawSize>
+			<turretTopDrawSize>24</turretTopDrawSize>
 			<turretBurstCooldownTime>3.5</turretBurstCooldownTime>
 			<spawnedConceptLearnOpportunity>CE_MortarDirectFire</spawnedConceptLearnOpportunity>
 		</building>
@@ -81,14 +81,14 @@
 				<!-- Heat Smoke -->
 				<heatEnabled>true</heatEnabled>
 				<heatFleckDef>AMC_HeatSmoke</heatFleckDef>
-				<heatThreshold>20</heatThreshold>
+				<heatThreshold>3</heatThreshold>
 				<heatDecayRate>0.48</heatDecayRate>
 				<decayIncrease>0.08</decayIncrease>
-				<heatOffset>(0, 0, 3)</heatOffset>
+				<heatOffset>(0, 0, 4)</heatOffset>
 				<heatEmissionRate>3.5</heatEmissionRate>
 				<emissionIncrease>0.9</emissionIncrease>
 				<heatParticleSize>0.6</heatParticleSize>
-				<heatEmissionPoints>3</heatEmissionPoints>
+				<heatEmissionPoints>4</heatEmissionPoints>
 				<heatEmissionSpacing>0.5</heatEmissionSpacing>
 				
 				<!-- Shockwave Smoke -->
@@ -141,12 +141,12 @@
 					<drawSize>(3,3)</drawSize>
 				</underBarrelGraphic>
 				<barrelOffset>(0,0,0.0)</barrelOffset>
-				<barrelDrawSize>22.0</barrelDrawSize>
+				<barrelDrawSize>24.0</barrelDrawSize>
 				<drawOnTop>false</drawOnTop>
 				<recoilAnimation>
-					<maxDistance>0.3</maxDistance>
-					<recoilDuration>15</recoilDuration>
-					<returnDuration>30</returnDuration>
+					<maxDistance>0.5</maxDistance>
+					<recoilDuration>10</recoilDuration>
+					<returnDuration>20</returnDuration>
 					<useRecoilCurve>true</useRecoilCurve>
 					<useReturnCurve>false</useReturnCurve>
 					<affectsRotation>false</affectsRotation>
@@ -159,7 +159,7 @@
 					<flashColor>(1,0.7,0.3,1)</flashColor>
 					<flashSize>30</flashSize>
 					<flashBrightness>2.0</flashBrightness>
-					<flashOffset>-7</flashOffset>
+					<flashOffset>-5</flashOffset>
 					<muzzleFlashEffect>AMC_MuzzleFlashLight</muzzleFlashEffect>
 					<flashIntensityCurve>
 						<points>
@@ -195,11 +195,11 @@
 		<soundInteract>AMC_Large_Reload</soundInteract>
 		<verbs>
 			<li Class="CombatExtended.VerbPropertiesCE">
-				<recoilAmount>0.20</recoilAmount>
+				<recoilAmount>0.2</recoilAmount>
 				<verbClass>CombatExtended.Verb_ShootCE</verbClass>
 				<hasStandardCommand>true</hasStandardCommand>
 				<defaultProjectile>Bullet_127mmMark16_HE</defaultProjectile>
-				<warmupTime>0.5</warmupTime>
+				<warmupTime>1</warmupTime>
 				<minRange>8</minRange>
 				<range>210</range>
 				<soundCast>Sound_Single127mm</soundCast>
@@ -219,6 +219,11 @@
 				<magazineSize>50</magazineSize>
 				<reloadTime>1</reloadTime>
 				<ammoSet>AmmoSet_127mmMark16_Shells</ammoSet>
+			</li>
+			<li Class="CombatExtended.CompProperties_FireModes">
+				<aiUseBurstMode>TRUE</aiUseBurstMode>
+				<aiAimMode>AimedShot</aiAimMode>
+				<aimedBurstShotCount>1</aimedBurstShotCount>
 			</li>
 		</comps>
 		<modExtensions>
@@ -266,7 +271,7 @@
 			<ai_combatDangerous>true</ai_combatDangerous>
 			<turretBurstCooldownTime>3.5</turretBurstCooldownTime>
 			<spawnedConceptLearnOpportunity>CE_MortarDirectFire</spawnedConceptLearnOpportunity>
-			<turretTopDrawSize>22</turretTopDrawSize>
+			<turretTopDrawSize>24</turretTopDrawSize>
 		</building>
 		<fillPercent>2.0</fillPercent>
 		<designatorDropdown>Group_AMC_127mmMark16</designatorDropdown>
@@ -309,7 +314,7 @@
 				<!-- Heat Smoke -->
 				<heatEnabled>true</heatEnabled>
 				<heatFleckDef>AMC_HeatSmoke</heatFleckDef>
-				<heatThreshold>20</heatThreshold>
+				<heatThreshold>3</heatThreshold>
 				<heatDecayRate>0.48</heatDecayRate>
 				<decayIncrease>0.08</decayIncrease>
 				<heatOffset>(0, 0, 1)</heatOffset>
@@ -365,12 +370,12 @@
 					<drawSize>(3,3)</drawSize>
 				</underBarrelGraphic>
 				<barrelOffset>(0,0,0.0)</barrelOffset>
-				<barrelDrawSize>22.0</barrelDrawSize>
+				<barrelDrawSize>24.0</barrelDrawSize>
 				<drawOnTop>false</drawOnTop>
 				<recoilAnimation>
-					<maxDistance>0.3</maxDistance>
-					<recoilDuration>15</recoilDuration>
-					<returnDuration>30</returnDuration>
+					<maxDistance>0.19</maxDistance>
+					<recoilDuration>10</recoilDuration>
+					<returnDuration>20</returnDuration>
 					<useRecoilCurve>true</useRecoilCurve>
 					<useReturnCurve>false</useReturnCurve>
 					<affectsRotation>false</affectsRotation>
@@ -383,7 +388,7 @@
 					<flashColor>(1,0.7,0.3,1)</flashColor>
 					<flashSize>25</flashSize>
 					<flashBrightness>2.0</flashBrightness>
-					<flashOffset>-9</flashOffset>
+					<flashOffset>-8.5</flashOffset>
 					<muzzleFlashEffect>AMC_MuzzleFlashLight</muzzleFlashEffect>
 					<flashIntensityCurve>
 						<points>
@@ -410,7 +415,7 @@
 		</graphicData>
 		<description>The 5"/54 (12.7 cm) Mark 16 was a US dual-purpose naval gun designed for destroyers and cruisers. It has an indirect fire variant, requires reloading after each shot, and is capable of settlement bombardment. Power: 500, HP: 1792, Cooldown: 3.5s, Range: 25-23700, Rate of Fire: 17 rounds per minute, Aimed Burst: 1, Reload Time: 1s. Ammunition: HE shell with 3.5m explosion radius.</description>
 		<statBases>
-			<SightsEfficiency>4</SightsEfficiency>
+			<SightsEfficiency>2.5</SightsEfficiency>
 			<ShotSpread>0.01</ShotSpread>
 			<SwayFactor>0.2</SwayFactor>
 			<RangedWeapon_Cooldown>3.5</RangedWeapon_Cooldown>
@@ -428,9 +433,9 @@
 				<recoilAmount>0</recoilAmount>
 				<hasStandardCommand>true</hasStandardCommand>
 				<defaultProjectile>Bullet_127mmMark16_indirect_HE</defaultProjectile>
-				<warmupTime>0.5</warmupTime>
+				<warmupTime>1</warmupTime>
 				<minRange>25</minRange>
-				<range>23700</range>
+				<range>300</range>
 				<soundCast>Sound_Single127mm</soundCast>
 				<soundCastTail>GunTail_Heavy</soundCastTail>
 				<muzzleFlashScale>100</muzzleFlashScale>

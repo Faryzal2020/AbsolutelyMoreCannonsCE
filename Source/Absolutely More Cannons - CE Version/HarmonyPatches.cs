@@ -525,6 +525,12 @@ namespace AbsolutelyMoreCannons
             if (__instance is Building_TurretGun turretGun)
             {
                 var comp = __instance.TryGetComp<CompTurretFCS>();
+                var sprayComp = __instance.TryGetComp<CompTurretSprayDiscipline>();
+
+                if (__result.IsValid && __result.HasThing && sprayComp != null && sprayComp.IsTargetIgnoredAsIneffective(__result.Thing))
+                {
+                    __result = LocalTargetInfo.Invalid;
+                }
 
                 // CIWS ground target fallback if current target is invalid
                 if (!__result.IsValid && __instance.GetType().Name.Contains("CIWS"))
@@ -571,16 +577,18 @@ namespace AbsolutelyMoreCannons
                                 Pawn bestTarget = null;
                                 float minR = groundVerb.verbProps.minRange;
                                 float maxR = groundVerb.verbProps.range;
+                                var sprayComp = __instance.TryGetComp<CompTurretSprayDiscipline>();
 
                                 foreach (var p in mapPawns)
                                 {
                                     if (p == null || !p.Spawned || p.Dead || p.Downed) continue;
+                                    if (sprayComp != null && sprayComp.IsTargetIgnoredAsIneffective(p)) continue;
                                     if (__instance.Faction != null && p.HostileTo(__instance.Faction))
                                     {
                                         float dist = (p.Position - __instance.Position).LengthHorizontal;
                                         if (dist >= minR && dist <= maxR && dist < bestDist)
                                         {
-                                            if (groundVerb.CanHitTarget(p))
+                                            if (CompTurretPrioritizeClosest.CanHitTargetWithLoS(__instance, groundVerb, p))
                                             {
                                                 bestDist = dist;
                                                 bestTarget = p;
@@ -1735,6 +1743,15 @@ namespace AbsolutelyMoreCannons
                     {
                         SafePatchPostfix(harmony, launchShotHeightGetter, new HarmonyMethod(typeof(HarmonyPatches), nameof(Postfix_Verb_ShotHeight)));
                     }
+
+                    var canHitCellMethod = AccessTools.DeclaredMethod(launchVerbType, "CanHitCellFromCellIgnoringRange");
+                    if (canHitCellMethod != null)
+                    {
+                        harmony.Patch(
+                            original: canHitCellMethod,
+                            prefix: new HarmonyMethod(typeof(HarmonyPatches), nameof(Prefix_Verb_CanHitCellFromCellIgnoringRange)),
+                            finalizer: new HarmonyMethod(typeof(HarmonyPatches), nameof(Finalizer_Verb_CanHitCellFromCellIgnoringRange)));
+                    }
                 }
 
                 var shootVerbType = AccessTools.TypeByName("CombatExtended.Verb_ShootCE");
@@ -1770,7 +1787,34 @@ namespace AbsolutelyMoreCannons
 
         /// <summary>
         /// Postfix for Verb_LaunchProjectileCE.ShotHeight and Verb_ShootCE.ShotHeight to apply custom barrelHeight.
+        /// Note: During CanHitCellFromCellIgnoringRange, Combat Extended evaluates:
+        ///   if (LightingTracker.HighestCoverAt(cell) < shotSource.y) return true;
+        /// Since walls and mountains have WallCollisionHeight == 2.0f, returning a shotHeight >= 2.0f during LoS tracing
+        /// causes CE to short-circuit and assume the turret can shoot straight through solid walls and mountains!
+        /// When inside CanHitCellFromCellIgnoringRange, we cap the LoS ray origin height just below WallCollisionHeight (1.99f)
+        /// so full-fillage walls/mountains are always tested by CE's ray-bounds intersection while still allowing tall turrets
+        /// to see over partial cover (< 1.99f). Actual projectile launch and trajectory calculations continue to use the full barrelHeight.
         /// </summary>
+        [ThreadStatic]
+        internal static int _inCanHitCellDepth;
+
+        public static void Prefix_Verb_CanHitCellFromCellIgnoringRange(ref Vector3 shotSource)
+        {
+            _inCanHitCellDepth++;
+            if (shotSource.y >= CombatExtended.CollisionVertical.WallCollisionHeight)
+            {
+                shotSource.y = CombatExtended.CollisionVertical.WallCollisionHeight - 0.01f;
+            }
+        }
+
+        public static void Finalizer_Verb_CanHitCellFromCellIgnoringRange()
+        {
+            if (_inCanHitCellDepth > 0)
+            {
+                _inCanHitCellDepth--;
+            }
+        }
+
         public static void Postfix_Verb_ShotHeight(Verb __instance, ref float __result)
         {
             try
@@ -1779,7 +1823,14 @@ namespace AbsolutelyMoreCannons
                 float customHeight = CompTurretBarrel.GetCustomBarrelHeight(__instance.caster, __instance.EquipmentSource);
                 if (customHeight > 0f)
                 {
-                    __result = customHeight;
+                    if (_inCanHitCellDepth > 0 && customHeight >= CombatExtended.CollisionVertical.WallCollisionHeight)
+                    {
+                        __result = CombatExtended.CollisionVertical.WallCollisionHeight - 0.01f;
+                    }
+                    else
+                    {
+                        __result = customHeight;
+                    }
                 }
             }
             catch (Exception ex)
@@ -2131,6 +2182,14 @@ namespace AbsolutelyMoreCannons
         private static bool _allowMuzzleFlash;
 
         /// <summary>
+        /// Tracks the active turret caster during TryCastNextBurstShot so SpawnMuzzleFlash can anchor
+        /// the muzzle flash position and rotation to the turret's authoritative physical barrel angle
+        /// (preventing the flash from snapping ahead of NonSnap turrets when slewing or switching targets).
+        /// </summary>
+        [ThreadStatic]
+        private static Building_Turret _activeMuzzleFlashTurret;
+
+        /// <summary>
         /// Postfix on Verb_LaunchProjectileCE.TryCastShot — sets the allow flag when a shot actually fires.
         /// </summary>
         public static void Postfix_TryCastShot_MuzzleFlashGate(bool __result, object __instance)
@@ -2143,9 +2202,10 @@ namespace AbsolutelyMoreCannons
             {
                 var verb = __instance as Verb;
                 if (verb?.caster == null) return;
-                if (!(verb.caster is Building_Turret)) return;
+                if (!(verb.caster is Building_Turret turret)) return;
 
                 _allowMuzzleFlash = true;
+                _activeMuzzleFlashTurret = turret;
                 AMCLogger.LogMuzzleFlashMod($"[GATE OPEN] TryCastShot succeeded → flash allowed | Turret: {verb.caster.LabelCap}");
             }
             catch { }
@@ -2153,15 +2213,34 @@ namespace AbsolutelyMoreCannons
 
         /// <summary>
         /// Harmony Prefix on MuzzleFlashUtility.SpawnMuzzleFlash.
-        /// Only allows the flash if a turret projectile was actually spawned on this tick.
-        /// For non-turret sources (pawns etc.), always allows.
+        /// 1. Only allows the flash if a turret projectile was actually spawned on this tick (for non-turret sources, always allows).
+        /// 2. Overrides the direction vector with the turret's authoritative physical barrel rotation (CE NonSnap / inertial traverse)
+        ///    so neither the muzzle flash tip position nor its angle snaps to CurrentTarget while the turret is slewing.
         /// </summary>
-        public static bool Prefix_MuzzleFlashUtility_SpawnMuzzleFlash()
+        public static bool Prefix_MuzzleFlashUtility_SpawnMuzzleFlash(ref Vector3 direction)
         {
             if (_allowMuzzleFlash)
             {
-                AMCLogger.LogMuzzleFlashMod("[SPAWNED] SpawnMuzzleFlash allowed (gate open).");
-                _allowMuzzleFlash = false; // Consume
+                if (_activeMuzzleFlashTurret != null)
+                {
+                    float barrelRot = TurretTrackingUtility.GetAuthoritativeBarrelRotation(_activeMuzzleFlashTurret);
+                    if (float.IsNaN(barrelRot))
+                    {
+                        var barrelComp = _activeMuzzleFlashTurret.TryGetComp<CompTurretBarrel>();
+                        if (barrelComp != null)
+                        {
+                            barrelRot = barrelComp.GetCurrentBarrelRotation();
+                        }
+                    }
+
+                    if (!float.IsNaN(barrelRot))
+                    {
+                        float rad = barrelRot * Mathf.Deg2Rad;
+                        direction = new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad));
+                    }
+                }
+
+                AMCLogger.LogMuzzleFlashMod("[SPAWNED] SpawnMuzzleFlash allowed (gate open, anchored to barrel rotation).");
                 return true;
             }
 
@@ -2192,11 +2271,13 @@ namespace AbsolutelyMoreCannons
         {
             _isTurretBurstActive = false;
             _allowMuzzleFlash = false;
+            _activeMuzzleFlashTurret = null;
 
             if (__instance?.caster == null) return;
-            if (__instance.caster is Building_Turret)
+            if (__instance.caster is Building_Turret turret)
             {
                 _isTurretBurstActive = true;
+                _activeMuzzleFlashTurret = turret;
             }
         }
 
@@ -2208,6 +2289,7 @@ namespace AbsolutelyMoreCannons
         {
             _isTurretBurstActive = false;
             _allowMuzzleFlash = false;
+            _activeMuzzleFlashTurret = null;
         }
 
         private static void TryPatchFabricatorBubblesGUI(Harmony harmony)

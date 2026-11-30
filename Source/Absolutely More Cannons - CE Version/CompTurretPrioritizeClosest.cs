@@ -323,11 +323,38 @@ namespace AbsolutelyMoreCannons
                 if (dist < verb.verbProps.minRange || dist > verb.verbProps.range)
                     return false;
 
-                if (checkLoS && !verb.CanHitTarget(target))
+                if (checkLoS && !CanHitTargetWithLoS(turret, verb, target))
                     return false;
             }
 
             return true;
+        }
+
+        public static bool CanHitTargetWithLoS(Building_Turret turret, Verb verb, LocalTargetInfo target)
+        {
+            if (turret == null || !turret.Spawned || turret.Map == null || verb == null || !target.IsValid)
+                return false;
+
+            IntVec3 targetCell = target.Cell;
+            if (!targetCell.InBounds(turret.Map))
+                return false;
+
+            bool requiresLoS = (verb.verbProps?.requireLineOfSight ?? true) && !verb.ProjectileFliesOverhead();
+            if (requiresLoS)
+            {
+                Map map = turret.Map;
+                CellRect turretRect = turret.OccupiedRect();
+                foreach (IntVec3 cell in GenSight.PointsOnLineOfSight(turret.Position, targetCell))
+                {
+                    if (cell == turret.Position || cell == targetCell || turretRect.Contains(cell))
+                        continue;
+
+                    if (!cell.CanBeSeenOverFast(map))
+                        return false;
+                }
+            }
+
+            return verb.CanHitTarget(target);
         }
 
         private static bool ShouldIgnoreDownedPawns(Building_Turret turret)
@@ -551,7 +578,7 @@ namespace AbsolutelyMoreCannons
                         continue;
 
                     // Verify Line of Sight / CanHitTarget only for candidates that beat the current best score
-                    if (!verb.CanHitTarget(candInfo))
+                    if (!CanHitTargetWithLoS(turret, verb, candInfo))
                         continue;
 
                     bestCandidate = candidateThing;

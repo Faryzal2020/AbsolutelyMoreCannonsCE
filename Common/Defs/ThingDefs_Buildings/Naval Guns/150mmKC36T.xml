@@ -10,7 +10,7 @@
 		<constructionSkillPrerequisite>7</constructionSkillPrerequisite>
 		<graphicData>
 			<texPath>Things/Building/M150mmKC36T</texPath>
-			<drawSize>(17,17)</drawSize>
+			<drawSize>(18,18)</drawSize>
 			<shadowData>
 				<volume>(0.27,0.25,0.4)</volume>
 				<offset>(0,0,-0.1)</offset>
@@ -31,7 +31,7 @@
 		</costList>
 		<building>
 			<turretGunDef>Turret_150mmKC36T_Weapon</turretGunDef>
-			<turretTopDrawSize>14</turretTopDrawSize>
+			<turretTopDrawSize>19</turretTopDrawSize>
 			<turretBurstCooldownTime>8</turretBurstCooldownTime>
 		</building>
 		<fillPercent>2.0</fillPercent>
@@ -64,7 +64,7 @@
 				<muzzleFleckDef>AMC_MuzzleSmoke</muzzleFleckDef>
 				<muzzleParticleCount>4</muzzleParticleCount>
 				<muzzleSpawnDuration>5</muzzleSpawnDuration>
-				<muzzleOffset>(0, 0, 6)</muzzleOffset>
+				<muzzleOffset>(0, 0, 9)</muzzleOffset>
 				<muzzleVelocity>15</muzzleVelocity>
 				<muzzleVelDuration>40</muzzleVelDuration>
 				<directionCone>4</directionCone>
@@ -74,10 +74,10 @@
 				<!-- Heat Smoke -->
 				<heatEnabled>true</heatEnabled>
 				<heatFleckDef>AMC_HeatSmoke</heatFleckDef>
-				<heatThreshold>12</heatThreshold>
+				<heatThreshold>4</heatThreshold>
 				<heatDecayRate>0.48</heatDecayRate>
 				<decayIncrease>0.08</decayIncrease>
-				<heatOffset>(0, 0, 3)</heatOffset>
+				<heatOffset>(0, 0, 6.9)</heatOffset>
 				<heatEmissionRate>3.5</heatEmissionRate>
 				<emissionIncrease>0.9</emissionIncrease>
 				<heatParticleSize>0.6</heatParticleSize>
@@ -89,7 +89,7 @@
 				<shockwaveFleckDef>AMC_ShockwaveSmoke</shockwaveFleckDef>
 				<shockwaveRadius>6</shockwaveRadius> <!-- radius in cells -->
 				<shockwaveDensity>80</shockwaveDensity> <!-- number of particles in the ring -->
-				<shockwaveOffset>(0, 0, 7)</shockwaveOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<shockwaveOffset>(0, 0, 9.2)</shockwaveOffset> <!-- offset in cells (x, y, z) from turret center -->
 				<shockwaveParticleSize>2</shockwaveParticleSize> <!-- size multiplier (1.0 = default) -->
 				<shockwaveFadeOutSpeed>0.4</shockwaveFadeOutSpeed> <!-- fade out speed multiplier (1.0 = default) -->
 				<shockwaveGradientDensity>false</shockwaveGradientDensity> <!-- gradient density (1.0 = 100% at center, 0.1 = 10% at edge) -->
@@ -108,27 +108,28 @@
 		<interactionCellOffset>(2,0,-3)</interactionCellOffset>
 		<modExtensions>
 			<li Class="CombatExtended.NonSnapTurretExtension">
-				<speed>0.30</speed>
+				<speed>0.3</speed>
 				<preferedAngleRange>30</preferedAngleRange>
 				<angleWeightMultiplier>1.5</angleWeightMultiplier>
 				<minAngleWeight>0.1</minAngleWeight>
 			</li>
 			<li Class="AbsolutelyMoreCannons.TurretBarrelExtension">
-				<barrelHeight>2.5</barrelHeight>
+				<barrelHeight>2.4</barrelHeight>
 				<barrelGraphic>
 					<texPath>Things/Building/M150mmKC36T_Barrel</texPath>
 					<graphicClass>Graphic_Single</graphicClass>
 					<drawSize>(3,3)</drawSize>
 				</barrelGraphic>
 				<barrelOffset>(0,0,0.0)</barrelOffset>
-				<barrelDrawSize>14.0</barrelDrawSize>
+				<barrelDrawSize>19.0</barrelDrawSize>
 				<drawOnTop>false</drawOnTop>
 				<barrelAmount>2</barrelAmount>
-				<barrelSpacing>0.4</barrelSpacing>
+				<barrelSpacing>1.42</barrelSpacing>
+				<sequentialFiring>true</sequentialFiring>
 				<recoilAnimation>
-					<maxDistance>0.3</maxDistance>
-					<recoilDuration>15</recoilDuration>
-					<returnDuration>30</returnDuration>
+					<maxDistance>0.5</maxDistance>
+					<recoilDuration>10</recoilDuration>
+					<returnDuration>20</returnDuration>
 					<useRecoilCurve>true</useRecoilCurve>
 					<useReturnCurve>false</useReturnCurve>
 					<affectsRotation>false</affectsRotation>
@@ -139,9 +140,9 @@
 					<durationTicks>10</durationTicks>
 					<drawFlash>true</drawFlash>
 					<flashColor>(1,0.7,0.3,1)</flashColor>
-					<flashSize>30</flashSize>
-					<flashBrightness>2.0</flashBrightness>
-					<flashOffset>-6</flashOffset>
+					<flashSize>40</flashSize>
+					<flashBrightness>1.2</flashBrightness>
+					<flashOffset>0</flashOffset>
 					<muzzleFlashEffect>AMC_MuzzleFlashLight</muzzleFlashEffect>
 					<flashIntensityCurve>
 						<points>

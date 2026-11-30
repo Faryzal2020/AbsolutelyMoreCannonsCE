@@ -193,10 +193,10 @@ Leave `seatOffset` out for a fully enclosed turret: nothing below changes anythi
 
 * **Parameters**:
   * `<seatOffset>`: (`Vector3`, `(x,0,z)`, cells) Seat position in the **turret-top frame**: `+Z` along the barrel, `+X` to
-    the barrel's right; rotated with the turret top (compass, clockwise, 0 = North). Requires `hidePawnGraphics = false`.
-    The gunner is drawn, aimed at, hit, and caught by explosions at the seat (blasts use the seat cell, not the interaction cell).
-  * `<shieldArc>`: (`float`, degrees, default 0) Total shield width centred on the barrel. `0` = no shield, `360` = all round.
-  * `<shieldHeight>`: (`float`, CE height units above ground ≈ metres, same units as `barrelHeight`) Top edge of the shield.
+    the barrel's right; rotated with the turret top (compass, clockwise, 0 = North). Use `hidePawnGraphics = false` for open-top mounts, or `hidePawnGraphics = true` with `0 < shieldArc <= 200` for closed-top, open-back gunhouses (e.g. `12.7cm SK C/34`).
+    The gunner is aimed at, hit, and caught by explosions at the seat (blasts use the seat cell, not the interaction cell).
+  * `<shieldArc>`: (`float`, degrees, default 0) Total shield width centred on the barrel. `0` = no shield, `360` = all round (max `200` when `hidePawnGraphics = true`).
+  * `<shieldHeight>`: (`float`, CE height units above ground ≈ metres, same units as `barrelHeight`) Top edge of the shield (ignored inside `shieldArc` when `hidePawnGraphics = true`, as the closed roof covers the top).
   * `<shieldArmor>`: (`float`, mm RHA) Compared with a round's **sharp** penetration. CE rifle FMJ is ~6-7, rifle AP ~12, .50 FMJ 14.
 * **How a shot is resolved** (projectiles headed for a seated gunner):
   1. The gunner's hitbox spans from his head (the turret's `barrelHeight` = barrel pivot height, else 1.45) down by his body height, clamped at the

@@ -59,16 +59,16 @@
 				<heatEnabled>true</heatEnabled>
 				<heatFleckDef>AMC_HeatSmoke</heatFleckDef>
 				<heatThreshold>200</heatThreshold> <!-- shots required to start emitting heat smoke -->
-				<heatDecayRate>2.0</heatDecayRate> <!-- heat loss per second -->
+				<heatDecayRate>1.0</heatDecayRate> <!-- heat loss per second -->
 				<decayIncrease>0.3</decayIncrease>
 
-				<heatOffset>(0, 0, 1.7)</heatOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<heatOffset>(0, 0, 2)</heatOffset> <!-- offset in cells (x, y, z) from turret center -->
 
 				<heatEmissionRate>2</heatEmissionRate> <!-- particles per second while above threshold -->
-				<emissionIncrease>4</emissionIncrease>
+				<emissionIncrease>5</emissionIncrease>
 
 				<heatParticleSize>0.6</heatParticleSize> <!-- size multiplier (1.0 = default) -->
-				<heatEmissionPoints>4</heatEmissionPoints> <!-- number of emission points along barrel -->
+				<heatEmissionPoints>5</heatEmissionPoints> <!-- number of emission points along barrel -->
 				<heatEmissionSpacing>0.5</heatEmissionSpacing> <!-- distance between points in cells -->
 				
 				<!-- Shockwave Smoke -->

@@ -83,8 +83,14 @@ namespace AbsolutelyMoreCannons
             CompProperties_EnclosedTurret props = comp.Props;
 
             bool covered = props.HasShield
-                           && OpenTopGeometry.InShieldArc(ray.direction.x, ray.direction.z, OpenTopSeatUtility.TopAngle(turret), props.shieldArc)
-                           && point.y <= props.shieldHeight;
+                           && OpenTopGeometry.IsShieldCovered(
+                               ray.direction.x,
+                               ray.direction.z,
+                               OpenTopSeatUtility.TopAngle(turret),
+                               props.shieldArc,
+                               props.shieldHeight,
+                               point.y,
+                               closedTop: props.hidePawnGraphics);
 
             if (!covered)
             {

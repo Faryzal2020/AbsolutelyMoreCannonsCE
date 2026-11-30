@@ -23,7 +23,7 @@
 		</graphicData>
 		<uiIconPath>Things/Icons/M127mmOtobredaC_MenuIcon</uiIconPath>
 		<statBases>
-			<MaxHitPoints>1440</MaxHitPoints>
+			<MaxHitPoints>2040</MaxHitPoints>
 			<WorkToBuild>41500</WorkToBuild>
 			<Mass>1</Mass>
 			<Bulk>1</Bulk>
@@ -97,7 +97,7 @@
 				<shockwaveFleckDef>AMC_ShockwaveSmoke</shockwaveFleckDef>
 				<shockwaveRadius>5</shockwaveRadius> <!-- radius in cells -->
 				<shockwaveDensity>70</shockwaveDensity> <!-- number of particles in the ring -->
-				<shockwaveOffset>(0, 0, 7)</shockwaveOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<shockwaveOffset>(0, 0, 6)</shockwaveOffset> <!-- offset in cells (x, y, z) from turret center -->
 				<shockwaveParticleSize>2</shockwaveParticleSize> <!-- size multiplier (1.0 = default) -->
 				<shockwaveFadeOutSpeed>0.5</shockwaveFadeOutSpeed> <!-- fade out speed multiplier (1.0 = default) -->
 				<shockwaveGradientDensity>false</shockwaveGradientDensity> <!-- gradient density (1.0 = 100% at center, 0.1 = 10% at edge) -->
@@ -259,7 +259,7 @@
 		</graphicData>
 		<uiIconPath>Things/Icons/M127mmOtobredaC_MenuIcon</uiIconPath>
 		<statBases>
-			<MaxHitPoints>1440</MaxHitPoints>
+			<MaxHitPoints>2040</MaxHitPoints>
 			<WorkToBuild>41500</WorkToBuild>
 			<Mass>1</Mass>
 			<Bulk>1</Bulk>
@@ -357,7 +357,7 @@
 		<interactionCellOffset>(2,0,-3)</interactionCellOffset>
 		<modExtensions>
 			<li Class="CombatExtended.NonSnapTurretExtension">
-				<speed>0.4</speed>
+				<speed>0.5</speed>
 				<preferedAngleRange>30</preferedAngleRange>
 				<angleWeightMultiplier>1.5</angleWeightMultiplier>
 				<minAngleWeight>0.1</minAngleWeight>

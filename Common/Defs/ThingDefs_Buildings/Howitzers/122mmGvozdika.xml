@@ -15,7 +15,7 @@
 		<constructionSkillPrerequisite>3</constructionSkillPrerequisite>
 		<graphicData>
 			<texPath>Things/Building/M122mmGvozdika</texPath>
-			<drawSize>(13,13)</drawSize>
+			<drawSize>(7,7)</drawSize>
 			<shadowData>
 				<volume>(0.27,0.25,0.4)</volume>
 				<offset>(0,0,-0.1)</offset>
@@ -35,7 +35,7 @@
 		</costList>
 		<building>
 			<turretGunDef>Turret_122mmGvozdika_Weapon</turretGunDef>
-      <turretTopDrawSize>13</turretTopDrawSize>
+      		<turretTopDrawSize>16</turretTopDrawSize>
 			<turretBurstCooldownTime>12</turretBurstCooldownTime>
 			<spawnedConceptLearnOpportunity>CE_MortarDirectFire</spawnedConceptLearnOpportunity>
 		</building>
@@ -48,7 +48,7 @@
 				<muzzleFleckDef>AMC_MuzzleSmoke</muzzleFleckDef>
 				<muzzleParticleCount>3</muzzleParticleCount>
 				<muzzleSpawnDuration>5</muzzleSpawnDuration> <!-- ticks to spread out particle spawning -->
-				<muzzleOffset>(0, 0, 4.5)</muzzleOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<muzzleOffset>(0, 0, 5.7)</muzzleOffset> <!-- offset in cells (x, y, z) from turret center -->
 				<muzzleVelocity>30</muzzleVelocity> <!-- cells per second initial velocity -->
 				<muzzleVelDuration>15~25</muzzleVelDuration> <!-- ticks for directional motion before transitioning to wind -->
 				<directionCone>4</directionCone>
@@ -74,9 +74,9 @@
 				<!-- Shockwave Smoke -->
 				<shockwaveEnabled>true</shockwaveEnabled>
 				<shockwaveFleckDef>AMC_ShockwaveSmoke</shockwaveFleckDef>
-				<shockwaveRadius>3</shockwaveRadius> <!-- radius in cells -->
-				<shockwaveDensity>40</shockwaveDensity> <!-- number of particles in the ring -->
-				<shockwaveOffset>(0, 0, 5)</shockwaveOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<shockwaveRadius>4.5</shockwaveRadius> <!-- radius in cells -->
+				<shockwaveDensity>50</shockwaveDensity> <!-- number of particles in the ring -->
+				<shockwaveOffset>(0, 0, 6.1)</shockwaveOffset> <!-- offset in cells (x, y, z) from turret center -->
 				<shockwaveParticleSize>2</shockwaveParticleSize> <!-- size multiplier (1.0 = default) -->
 				<shockwaveFadeOutSpeed>0.5</shockwaveFadeOutSpeed> <!-- fade out speed multiplier (1.0 = default) -->
 				<shockwaveGradientDensity>false</shockwaveGradientDensity> <!-- gradient density (1.0 = 100% at center, 0.1 = 10% at edge) -->
@@ -116,7 +116,7 @@
 		</researchPrerequisites>
     <interactionCellOffset>(0,0,-3)</interactionCellOffset>
     <modExtensions>
-		<li Class="AbsolutelyMoreCannons.TurretBarrelExtension"> <!-- PLACEHOLDER: copied unadjusted, needs visual tuning (values from 152mmMsta) -->
+		<li Class="AbsolutelyMoreCannons.TurretBarrelExtension">
 			<barrelHeight>1.5</barrelHeight>
 			<barrelGraphic>
 				<texPath>Things/Building/M122mmGvozdika_Barrel</texPath>
@@ -124,13 +124,13 @@
 				<drawSize>(3,3)</drawSize>
 			</barrelGraphic>
 			<barrelOffset>(0,0,0.0)</barrelOffset>
-			<barrelDrawSize>13.0</barrelDrawSize>
+			<barrelDrawSize>16.0</barrelDrawSize>
 			<drawOnTop>false</drawOnTop>
 			<barrelAmount>1</barrelAmount>
 			<recoilAnimation>
-				<maxDistance>2</maxDistance>
-				<recoilDuration>30</recoilDuration>
-				<returnDuration>100</returnDuration>
+				<maxDistance>0.8</maxDistance>
+				<recoilDuration>15</recoilDuration>
+				<returnDuration>30</returnDuration>
 				<useRecoilCurve>true</useRecoilCurve>
 				<useReturnCurve>false</useReturnCurve>
 				<affectsRotation>false</affectsRotation>
@@ -219,7 +219,7 @@
 		<constructionSkillPrerequisite>3</constructionSkillPrerequisite>
 		<graphicData>
 			<texPath>Things/Building/M122mmGvozdika</texPath>
-			<drawSize>(13,13)</drawSize>
+			<drawSize>(7,7)</drawSize>
 			<shadowData>
 				<volume>(0.27,0.25,0.4)</volume>
 				<offset>(0,0,-0.1)</offset>
@@ -242,7 +242,7 @@
 			<ai_combatDangerous>true</ai_combatDangerous>
 			<turretBurstCooldownTime>12</turretBurstCooldownTime>
 			<spawnedConceptLearnOpportunity>CE_MortarDirectFire</spawnedConceptLearnOpportunity>
-      <turretTopDrawSize>13</turretTopDrawSize>
+      		<turretTopDrawSize>16</turretTopDrawSize>
 		</building>
 		<designatorDropdown>Group_AMC_122mmGvozdika</designatorDropdown>
 		<comps>
@@ -310,14 +310,14 @@
 				<highPenForCookOff>50</highPenForCookOff>
 			</li>
 		</comps>
-    <size>(3,3)</size>
+    	<size>(5,5)</size>
 		<terrainAffordanceNeeded>Heavy</terrainAffordanceNeeded>
 		<researchPrerequisites>
 			<li>Research_122mmGvozdika</li>
 		</researchPrerequisites>
     <interactionCellOffset>(0,0,-3)</interactionCellOffset>
     <modExtensions>
-		<li Class="AbsolutelyMoreCannons.TurretBarrelExtension"> <!-- PLACEHOLDER: copied unadjusted, needs visual tuning (values from 152mmMsta) -->
+		<li Class="AbsolutelyMoreCannons.TurretBarrelExtension">
 			<barrelHeight>1.5</barrelHeight>
 			<barrelGraphic>
 				<texPath>Things/Building/M122mmGvozdika_Barrel_Indirect</texPath>
@@ -330,13 +330,13 @@
 				<drawSize>(3,3)</drawSize>
 			</underBarrelGraphic>
 			<barrelOffset>(0,0,0.0)</barrelOffset>
-			<barrelDrawSize>13.0</barrelDrawSize>
+			<barrelDrawSize>16.0</barrelDrawSize>
 			<drawOnTop>false</drawOnTop>
 			<barrelAmount>1</barrelAmount>
 			<recoilAnimation>
-				<maxDistance>1</maxDistance>
-				<recoilDuration>30</recoilDuration>
-				<returnDuration>100</returnDuration>
+				<maxDistance>0.2</maxDistance>
+				<recoilDuration>15</recoilDuration>
+				<returnDuration>30</returnDuration>
 				<useRecoilCurve>true</useRecoilCurve>
 				<useReturnCurve>false</useReturnCurve>
 				<affectsRotation>false</affectsRotation>
@@ -349,7 +349,7 @@
 				<flashColor>(1,0.7,0.3,1)</flashColor>
 				<flashSize>30</flashSize>
 				<flashBrightness>3.0</flashBrightness>
-				<flashOffset>-4</flashOffset>
+				<flashOffset>-5.1</flashOffset>
 				<muzzleFlashEffect>AMC_MuzzleFlashLight</muzzleFlashEffect>
 				<flashIntensityCurve>
 					<points>

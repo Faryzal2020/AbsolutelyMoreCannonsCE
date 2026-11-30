@@ -136,9 +136,9 @@
 			<drawOnTop>false</drawOnTop>
 			<barrelAmount>1</barrelAmount>
 			<recoilAnimation>
-				<maxDistance>0.9</maxDistance>
-				<recoilDuration>20</recoilDuration>
-				<returnDuration>50</returnDuration>
+				<maxDistance>0.4</maxDistance>
+				<recoilDuration>10</recoilDuration>
+				<returnDuration>11</returnDuration>
 				<useRecoilCurve>true</useRecoilCurve>
 				<useReturnCurve>false</useReturnCurve>
 				<affectsRotation>false</affectsRotation>

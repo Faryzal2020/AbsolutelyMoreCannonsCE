@@ -102,6 +102,11 @@ namespace AbsolutelyMoreCannons
 
         public bool HasShield => HasSeat && shieldArc > 0f;
 
+        /// <summary>
+        /// True when the turret has a closed top (hidden pawn) and an open back (seated hitbox with shieldArc in (0, 200]).
+        /// </summary>
+        public bool IsClosedTopOpenBack => HasSeat && hidePawnGraphics && OpenTopGeometry.IsValidSeatedConfig(hidePawnGraphics, shieldArc);
+
         public CompProperties_EnclosedTurret()
         {
             compClass = typeof(CompEnclosedTurret);
@@ -113,9 +118,9 @@ namespace AbsolutelyMoreCannons
             {
                 yield return e;
             }
-            if (HasSeat && hidePawnGraphics)
+            if (HasSeat && hidePawnGraphics && !OpenTopGeometry.IsValidSeatedConfig(hidePawnGraphics, shieldArc))
             {
-                yield return "[AMC OpenTop] seatOffset is set but hidePawnGraphics is true; the gunner stays hidden.";
+                yield return $"[AMC OpenTop] seatOffset with hidePawnGraphics=true (closed top, open back) requires shieldArc between 1 and {OpenTopGeometry.MaxOpenBackShieldArc} (got {shieldArc}).";
             }
             if (shieldArc > 0f && !HasSeat)
             {

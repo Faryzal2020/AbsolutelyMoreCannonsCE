@@ -43,17 +43,10 @@
 		<fillPercent>2.0</fillPercent>
 		<designatorDropdown>Group_AMC_76mmOtomelaraC</designatorDropdown>
 		<comps>
-			<li Class="AbsolutelyMoreCannons.CompProperties_TracerLine">
-				<lineLength>25.0</lineLength>
-				<lineWidth>0.06</lineWidth>
-				<lineOffset>(0, 0, 1.8)</lineOffset>
-				<durationTicks>2</durationTicks>
-			</li>
 			<li Class="CompProperties_Power">
 				<compClass>CompPowerTrader</compClass>
 				<basePowerConsumption>900</basePowerConsumption>
 			</li>
-
       		<li Class="AbsolutelyMoreCannons.CompProperties_TurretBarrel" />
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretPreserveAmmo" />
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretModeSwap">
@@ -315,13 +308,7 @@
 				<compClass>CompPowerTrader</compClass>
 				<basePowerConsumption>900</basePowerConsumption>
 			</li>
-
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretBarrel" />
-			<li Class="AbsolutelyMoreCannons.CompProperties_AccuracyOverride">
-				<swayReduction>0</swayReduction>
-				<recoilReduction>0</recoilReduction>
-				<spreadReduction>1.1</spreadReduction>
-			</li>
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretPreserveAmmo" />
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretModeSwap">
 				<alternateDef>Turret_76mmOtomelaraC_Base</alternateDef>
@@ -530,7 +517,7 @@
 				<AdvancedCasingVariables>true</AdvancedCasingVariables>
 				
 				<!-- Angle scatter cone around straight forward (-95° to -85°) -->
-				<CasingAngleOffsetRange>-5~5</CasingAngleOffsetRange>
+				<CasingAngleOffsetRange>-95~-85</CasingAngleOffsetRange>
 				
 				<!-- Launch velocity (cells/sec) leaving the ejection chute -->
 				<CasingSpeedOverrideRange>1.2~1.8</CasingSpeedOverrideRange>

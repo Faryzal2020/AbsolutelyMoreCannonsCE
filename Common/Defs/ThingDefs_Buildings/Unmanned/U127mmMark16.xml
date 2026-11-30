@@ -10,12 +10,12 @@
 
 	<ThingDef ParentName="AMCTurretAutoBase"> 
 		<defName>Turret_U127mmMark16_Base</defName>
-		<label>Auto 5&quot;/54 (12.7 cm) Mark 16 (Auto)</label>
-    <description>The Auto 5"/54 (12.7 cm) Mark 16 is a US Navy destroyer gun adapted for automated land-based bombardment. It has an internal magazine (Mag Size: 200), indirect fire capability, and requires 900 power to operate. Power: 900, HP: 2060, Cooldown: 3.3s, Range: 23700, Indirect Range: 10-23700, Rate of Fire: 36 rounds per minute. Ammunition: HE (Explosion Radius 3.5). Capable of settlement bombardment.</description>
+		<label>5"/54 (12.7 cm) Mark 16 (Auto)</label>
+    <description>The 5"/54 (12.7 cm) Mark 16 is a US Navy destroyer gun adapted for automated land-based bombardment. It has an internal magazine (Mag Size: 200), indirect fire capability, and requires 900 power to operate. Power: 900, HP: 2060, Cooldown: 3.3s, Range: 23700, Indirect Range: 10-23700, Rate of Fire: 36 rounds per minute. Ammunition: HE (Explosion Radius 3.5). Capable of settlement bombardment.</description>
 		<constructionSkillPrerequisite>8</constructionSkillPrerequisite>
 		<graphicData>
 			<texPath>Things/Building/U127mmMark16</texPath>
-			<drawSize>(14,14)</drawSize>
+			<drawSize>(15,15)</drawSize>
 			<shadowData>
 				<volume>(0.27,0.25,0.4)</volume>
 				<offset>(0,0,-0.1)</offset>
@@ -27,19 +27,19 @@
 			<WorkToBuild>55000</WorkToBuild>
 			<Mass>1</Mass>
 			<Bulk>1</Bulk>
-      <AimingAccuracy>1.10</AimingAccuracy>
-      <ShootingAccuracyTurret>2.8</ShootingAccuracyTurret>
+      		<AimingAccuracy>1.10</AimingAccuracy>
+      		<ShootingAccuracyTurret>2.8</ShootingAccuracyTurret>
 		</statBases>
 		<costList>
-      <Steel>1100</Steel>
-      <ComponentIndustrial>20</ComponentIndustrial>
-      <Plasteel>35</Plasteel>
-      <ComponentSpacer>6</ComponentSpacer>
-    </costList>
+			<Steel>1100</Steel>
+			<ComponentIndustrial>20</ComponentIndustrial>
+			<Plasteel>35</Plasteel>
+			<ComponentSpacer>6</ComponentSpacer>
+    	</costList>
 		<building>
 			<turretGunDef>Turret_U127mmMark16_Weapon</turretGunDef>
 			<ai_combatDangerous>true</ai_combatDangerous>
-      <turretTopDrawSize>16</turretTopDrawSize>
+      		<turretTopDrawSize>24</turretTopDrawSize>
 			<turretBurstCooldownTime>3.3</turretBurstCooldownTime>
 			<spawnedConceptLearnOpportunity>CE_MortarDirectFire</spawnedConceptLearnOpportunity>
 		</building>
@@ -51,7 +51,6 @@
 				<basePowerConsumption>900</basePowerConsumption>
 			</li>
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretBarrel" />
-			
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretModeSwap">
 				<alternateDef>Turret_U127mmMark16_indirect_Base</alternateDef>
 				<gizmoLabel>Switch to Indirect Fire</gizmoLabel>
@@ -84,31 +83,31 @@
 				<!-- Heat Smoke -->
 				<heatEnabled>true</heatEnabled>
 				<heatFleckDef>AMC_HeatSmoke</heatFleckDef>
-				<heatThreshold>20</heatThreshold>
+				<heatThreshold>3</heatThreshold>
 				<heatDecayRate>0.48</heatDecayRate>
 				<decayIncrease>0.08</decayIncrease>
-				<heatOffset>(0, 0, 3)</heatOffset>
+				<heatOffset>(0, 0, 4)</heatOffset>
 				<heatEmissionRate>3.5</heatEmissionRate>
 				<emissionIncrease>0.9</emissionIncrease>
 				<heatParticleSize>0.6</heatParticleSize>
-				<heatEmissionPoints>3</heatEmissionPoints>
+				<heatEmissionPoints>4</heatEmissionPoints>
 				<heatEmissionSpacing>0.5</heatEmissionSpacing>
 				
 				<!-- Shockwave Smoke -->
 				<shockwaveEnabled>true</shockwaveEnabled>
 				<shockwaveFleckDef>AMC_ShockwaveSmoke</shockwaveFleckDef>
-				<shockwaveRadius>5</shockwaveRadius>
-				<shockwaveDensity>70</shockwaveDensity>
-				<shockwaveOffset>(0, 0, 7)</shockwaveOffset>
-				<shockwaveParticleSize>2</shockwaveParticleSize>
-				<shockwaveFadeOutSpeed>0.5</shockwaveFadeOutSpeed>
-				<shockwaveGradientDensity>false</shockwaveGradientDensity>
-				<shockwaveGradientParticleSize>true</shockwaveGradientParticleSize>
+				<shockwaveRadius>5</shockwaveRadius> <!-- radius in cells -->
+				<shockwaveDensity>70</shockwaveDensity> <!-- number of particles in the ring -->
+				<shockwaveOffset>(0, 0, 7)</shockwaveOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<shockwaveParticleSize>2</shockwaveParticleSize> <!-- size multiplier (1.0 = default) -->
+				<shockwaveFadeOutSpeed>0.5</shockwaveFadeOutSpeed> <!-- fade out speed multiplier (1.0 = default) -->
+				<shockwaveGradientDensity>false</shockwaveGradientDensity> <!-- gradient density (1.0 = 100% at center, 0.1 = 10% at edge) -->
+				<shockwaveGradientParticleSize>true</shockwaveGradientParticleSize> <!-- gradient particle size (1.0 = 100% at center, 0.1 = 10% at edge) -->
 			</li>
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretFCS" />
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretAmmoCookOff">
-				<maxExplosiveRadius>10.0</maxExplosiveRadius>
-				<maxDamage>420</maxDamage>
+				<maxExplosiveRadius>9.0</maxExplosiveRadius>
+				<maxDamage>360</maxDamage>
 				<minPenForCookOff>22</minPenForCookOff>
 				<highPenForCookOff>70</highPenForCookOff>
 				<hasBaseAmmoRack>true</hasBaseAmmoRack>
@@ -119,7 +118,7 @@
 			<li>PlaceWorker_TurretTop</li>
 			<li>PlaceWorker_ShowTurretRadius</li>
 		</placeWorkers>
-    	<size>4,4</size>
+    	<size>(6,6)</size>
 		<terrainAffordanceNeeded>Heavy</terrainAffordanceNeeded>
 		<researchPrerequisites>
 			<li>Research_U127mmMark16</li>
@@ -132,24 +131,19 @@
 				<minAngleWeight>0.1</minAngleWeight>
 			</li>
 			<li Class="AbsolutelyMoreCannons.TurretBarrelExtension">
-				<barrelHeight>2.0</barrelHeight>
+				<barrelHeight>2.4</barrelHeight>
 				<barrelGraphic>
-					<texPath>Things/Building/M127mmMark16_Barrel</texPath>
+					<texPath>Things/Building/U127mmMark16_Barrel</texPath>
 					<graphicClass>Graphic_Single</graphicClass>
 					<drawSize>(3,3)</drawSize>
 				</barrelGraphic>
-				<underBarrelGraphic>
-					<texPath>Things/Building/M127mmMark16_UnderBarrel</texPath>
-					<graphicClass>Graphic_Single</graphicClass>
-					<drawSize>(3,3)</drawSize>
-				</underBarrelGraphic>
 				<barrelOffset>(0,0,0.0)</barrelOffset>
-				<barrelDrawSize>16.0</barrelDrawSize>
+				<barrelDrawSize>24.0</barrelDrawSize>
 				<drawOnTop>false</drawOnTop>
 				<recoilAnimation>
-					<maxDistance>0.3</maxDistance>
-					<recoilDuration>15</recoilDuration>
-					<returnDuration>30</returnDuration>
+					<maxDistance>0.5</maxDistance>
+					<recoilDuration>10</recoilDuration>
+					<returnDuration>20</returnDuration>
 					<useRecoilCurve>true</useRecoilCurve>
 					<useReturnCurve>false</useReturnCurve>
 					<affectsRotation>false</affectsRotation>
@@ -162,7 +156,7 @@
 					<flashColor>(1,0.7,0.3,1)</flashColor>  
 					<flashSize>30</flashSize>
 					<flashBrightness>2.0</flashBrightness>
-					<flashOffset>-7</flashOffset>  
+					<flashOffset>-5</flashOffset>  
 					<muzzleFlashEffect>AMC_MuzzleFlashLight</muzzleFlashEffect>  
 					<flashIntensityCurve>
 						<points>
@@ -190,17 +184,17 @@
 			<ShotSpread>0.05</ShotSpread>
 			<SwayFactor>0.10</SwayFactor>
 			<RangedWeapon_Cooldown>3.3</RangedWeapon_Cooldown>
-      <NightVisionEfficiency_Weapon>1</NightVisionEfficiency_Weapon>
+      		<NightVisionEfficiency_Weapon>1</NightVisionEfficiency_Weapon>
 			<Mass>1</Mass>
 		</statBases>
 		<soundInteract>AMC_Large_Reload</soundInteract>
 		<verbs>
 			<li Class="CombatExtended.VerbPropertiesCE">
-				<recoilAmount>0.18</recoilAmount>
+				<recoilAmount>0.2</recoilAmount>
 				<verbClass>CombatExtended.Verb_ShootCE</verbClass>
 				<hasStandardCommand>true</hasStandardCommand>
 				<defaultProjectile>Bullet_127mmMark16_HE</defaultProjectile>
-				<warmupTime>3.0500000000000003</warmupTime>
+				<warmupTime>1</warmupTime>
 				<minRange>8</minRange>
 				<range>210</range>
 				<soundCast>Sound_Single127mm</soundCast>
@@ -217,14 +211,15 @@
 		</verbs>
 		<comps>
 			<li Class="CombatExtended.CompProperties_AmmoUser">
-				<magazineSize>200</magazineSize>
-				<reloadTime>0.5</reloadTime>
+				<magazineSize>100</magazineSize>
+				<reloadTime>1</reloadTime>
 				<ammoSet>AmmoSet_127mmMark16_Shells</ammoSet>
 			</li>
-      <li Class="CombatExtended.CompProperties_FireModes">
-        <aiUseBurstMode>FALSE</aiUseBurstMode>
-        <aiAimMode>AimedShot</aiAimMode>
-      </li>
+			<li Class="CombatExtended.CompProperties_FireModes">
+				<aiUseBurstMode>TRUE</aiUseBurstMode>
+				<aiAimMode>AimedShot</aiAimMode>
+				<aimedBurstShotCount>1</aimedBurstShotCount>
+			</li>
 		</comps>
 		<modExtensions>
 			<li Class="AbsolutelyMoreCannons.TurretClampingExtension">
@@ -242,12 +237,12 @@
 <!-- INDIRECT -->
 	<ThingDef ParentName="AMCArtilleryAutoBase">
 		<defName>Turret_U127mmMark16_indirect_Base</defName>
-		<label>Auto 5&quot;/54 (12.7 cm) Mark 16 (indirect)</label>
+		<label>5"/54 (12.7 cm) Mark 16 (Auto)(indirect)</label>
     <description>The Auto 5"/54 (12.7 cm) Mark 16 is a US Navy destroyer gun adapted for automated land-based bombardment. It has an internal magazine (Mag Size: 200), indirect fire capability, and requires 900 power to operate. Power: 900, HP: 6200, Cooldown: 3.3s, Range: 23700, Indirect Range: 10-23700, Rate of Fire: 36 rounds per minute. Ammunition: HE (Explosion Radius 3.5). Capable of settlement bombardment.</description>
 		<constructionSkillPrerequisite>8</constructionSkillPrerequisite>
 		<graphicData>
 			<texPath>Things/Building/U127mmMark16</texPath>
-			<drawSize>(14,14)</drawSize>
+			<drawSize>(15,15)</drawSize>
 			<shadowData>
 				<volume>(0.27,0.25,0.4)</volume>
 				<offset>(0,0,-0.1)</offset>
@@ -259,15 +254,15 @@
 			<WorkToBuild>55000</WorkToBuild>
 			<Mass>1</Mass>
 			<Bulk>1</Bulk>
-      <AimingAccuracy>1</AimingAccuracy>
-      <ShootingAccuracyTurret>1.5</ShootingAccuracyTurret>
+			<AimingAccuracy>1</AimingAccuracy>
+			<ShootingAccuracyTurret>1.5</ShootingAccuracyTurret>
 		</statBases>
 		<costList>
-      <Steel>1100</Steel>
-      <ComponentIndustrial>20</ComponentIndustrial>
-      <Plasteel>35</Plasteel>
-      <ComponentSpacer>6</ComponentSpacer>
-    </costList>
+			<Steel>1100</Steel>
+			<ComponentIndustrial>20</ComponentIndustrial>
+			<Plasteel>35</Plasteel>
+			<ComponentSpacer>6</ComponentSpacer>
+    	</costList>
 		<tradeTags>
 			<li>CE_Turret</li>
 		</tradeTags>
@@ -275,7 +270,7 @@
 			<turretGunDef>Turret_U127mmMark16_indirect_Weapon</turretGunDef>
 			<ai_combatDangerous>true</ai_combatDangerous>
 			<turretBurstCooldownTime>3.3</turretBurstCooldownTime>
-			<turretTopDrawSize>16</turretTopDrawSize>
+			<turretTopDrawSize>24</turretTopDrawSize>
 		</building>
 		<fillPercent>2.0</fillPercent>
 		<designatorDropdown>Group_AMC_U127mmMark16</designatorDropdown>
@@ -318,7 +313,7 @@
 				<!-- Heat Smoke -->
 				<heatEnabled>true</heatEnabled>
 				<heatFleckDef>AMC_HeatSmoke</heatFleckDef>
-				<heatThreshold>20</heatThreshold>
+				<heatThreshold>3</heatThreshold>
 				<heatDecayRate>0.48</heatDecayRate>
 				<decayIncrease>0.08</decayIncrease>
 				<heatOffset>(0, 0, 1)</heatOffset>
@@ -349,7 +344,7 @@
 				<hitPointsPercentThreshold>0.55</hitPointsPercentThreshold>
 			</li>
 		</comps>
-    <size>4,4</size>
+    	<size>(6,6)</size>
 		<terrainAffordanceNeeded>Heavy</terrainAffordanceNeeded>
 		<researchPrerequisites>
 			<li>Research_U127mmMark16</li>
@@ -362,7 +357,7 @@
 				<minAngleWeight>0.1</minAngleWeight>
 			</li>
 			<li Class="AbsolutelyMoreCannons.TurretBarrelExtension">
-				<barrelHeight>2.0</barrelHeight>
+				<barrelHeight>2.4</barrelHeight>
 				<barrelGraphic>
 					<texPath>Things/Building/U127mmMark16_Barrel_Indirect</texPath>
 					<graphicClass>Graphic_Single</graphicClass>
@@ -374,12 +369,12 @@
 					<drawSize>(3,3)</drawSize>
 				</underBarrelGraphic>
 				<barrelOffset>(0,0,0.0)</barrelOffset>
-				<barrelDrawSize>16.0</barrelDrawSize>
+				<barrelDrawSize>24.0</barrelDrawSize>
 				<drawOnTop>false</drawOnTop>
 				<recoilAnimation>
-					<maxDistance>0.3</maxDistance>
-					<recoilDuration>15</recoilDuration>
-					<returnDuration>30</returnDuration>
+					<maxDistance>0.19</maxDistance>
+					<recoilDuration>10</recoilDuration>
+					<returnDuration>20</returnDuration>
 					<useRecoilCurve>true</useRecoilCurve>
 					<useReturnCurve>false</useReturnCurve>
 					<affectsRotation>false</affectsRotation>
@@ -392,7 +387,7 @@
 					<flashColor>(1,0.7,0.3,1)</flashColor>  
 					<flashSize>25</flashSize>
 					<flashBrightness>2.0</flashBrightness>
-					<flashOffset>-9</flashOffset>  
+					<flashOffset>-8.5</flashOffset>  
 					<muzzleFlashEffect>AMC_MuzzleFlashLight</muzzleFlashEffect>  
 					<flashIntensityCurve>
 						<points>
@@ -434,15 +429,15 @@
 				<recoilAmount>1.5</recoilAmount>
 				<hasStandardCommand>true</hasStandardCommand>
 				<defaultProjectile>Bullet_127mmMark16_indirect_HE</defaultProjectile>
-				<warmupTime>3.0500000000000003</warmupTime>
-        <minRange>10</minRange>
-				<range>23700</range>
+				<warmupTime>1</warmupTime>
+        		<minRange>25</minRange>
+				<range>300</range>
 				<soundCast>Sound_Single127mm</soundCast>
 				<soundCastTail>GunTail_Heavy</soundCastTail>
 				<muzzleFlashScale>100</muzzleFlashScale>
-        <targetParams>
-          <canTargetLocations>true</canTargetLocations>
-        </targetParams>
+        		<targetParams>
+        			<canTargetLocations>true</canTargetLocations>
+        		</targetParams>
 				<ticksBetweenBurstShots>0</ticksBetweenBurstShots>
 				<burstShotCount>1</burstShotCount>
 				<recoilPattern>Mounted</recoilPattern>
@@ -455,18 +450,16 @@
 		<comps>
 			<li Class="CombatExtended.CompProperties_Charges">
 				<chargeSpeeds>
-					<li>30</li>
-					<li>40</li>
 					<li>50</li>
-					<li>60</li>
-					<li>70</li>
-					<li>80</li>
-					<li>90</li>
+					<li>75</li>
+					<li>100</li>
+					<li>125</li>
+					<li>150</li>
 				</chargeSpeeds>
 			</li>
 			<li Class="CombatExtended.CompProperties_AmmoUser">
-				<magazineSize>200</magazineSize>
-				<reloadTime>0.5</reloadTime>
+				<magazineSize>100</magazineSize>
+				<reloadTime>1</reloadTime>
 				<ammoSet>AmmoSet_127mmMark16_indirect_Shells</ammoSet>
 			</li>
 		</comps>

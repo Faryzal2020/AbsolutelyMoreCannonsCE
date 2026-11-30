@@ -137,8 +137,8 @@
 			<barrelAmount>1</barrelAmount>
 			<recoilAnimation>
 				<maxDistance>0.25</maxDistance>
-				<recoilDuration>9</recoilDuration>
-				<returnDuration>10</returnDuration>
+				<recoilDuration>7</recoilDuration>
+				<returnDuration>7</returnDuration>
 				<useRecoilCurve>true</useRecoilCurve>
 				<useReturnCurve>false</useReturnCurve>
 				<affectsRotation>false</affectsRotation>

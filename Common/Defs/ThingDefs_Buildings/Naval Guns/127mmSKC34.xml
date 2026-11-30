@@ -36,15 +36,22 @@
 		</building>
 		<fillPercent>2.0</fillPercent>
 		<comps>
+			<li Class="AbsolutelyMoreCannons.CompProperties_EnclosedTurret">
+				<explosiveProtection>0.6</explosiveProtection>   <!-- blast damage reduction (fragments go through the shield check instead) -->
+				<flameProtection>0.5</flameProtection>             <!-- open top: no fire protection -->
+				<meleeProtection>0.5</meleeProtection>             <!-- open top: no melee protection -->
+				<generalProtection>0.5</generalProtection>           <!-- open top: no protection from unclassified damage -->
+				<temperatureProtection>0</temperatureProtection> <!-- open top: no climate protection -->
+				<hidePawnGraphics>true</hidePawnGraphics>
+				<!-- Open-top seat & gun shield (placeholder values, tune in game) -->
+				<seatOffset>(0,0,-1)</seatOffset>    <!-- turret-top frame: +Z along barrel, +X barrel's right -->
+				<shieldArc>200</shieldArc>             <!-- front shield only -->
+				<shieldHeight>1.5</shieldHeight>      <!-- shield top above ground (barrelHeight 1.0 - 0.25) -->
+				<shieldArmor>20</shieldArmor>          <!-- mm RHA: stops 5.56 FMJ (CE 6) and 7.62 FMJ (7), not AP -->
+			</li>
 			<li Class="CompProperties_Power">
 				<compClass>CompPowerTrader</compClass>
 				<basePowerConsumption>300</basePowerConsumption>
-			</li>
-			<li Class="AbsolutelyMoreCannons.CompProperties_EnclosedTurret">
-				<bulletProtection>1.0</bulletProtection>
-				<explosiveProtection>0.8</explosiveProtection>
-				<temperatureProtection>0.5</temperatureProtection>
-				<hidePawnGraphics>true</hidePawnGraphics>
 			</li>
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretBarrel" />
 			<li Class="AbsolutelyMoreCannons.CompProperties_AccuracyOverride">
@@ -63,7 +70,7 @@
 				<muzzleFleckDef>AMC_MuzzleSmoke</muzzleFleckDef>
 				<muzzleParticleCount>2</muzzleParticleCount>
 				<muzzleSpawnDuration>5</muzzleSpawnDuration>
-				<muzzleOffset>(0, 0, 6)</muzzleOffset>
+				<muzzleOffset>(0, 0, 5)</muzzleOffset>
 				<muzzleVelocity>15</muzzleVelocity>
 				<muzzleVelDuration>40</muzzleVelDuration>
 				<directionCone>4</directionCone>
@@ -88,7 +95,7 @@
 				<shockwaveFleckDef>AMC_ShockwaveSmoke</shockwaveFleckDef>
 				<shockwaveRadius>5</shockwaveRadius> <!-- radius in cells -->
 				<shockwaveDensity>70</shockwaveDensity> <!-- number of particles in the ring -->
-				<shockwaveOffset>(0, 0, 7)</shockwaveOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<shockwaveOffset>(0, 0, 5.9)</shockwaveOffset> <!-- offset in cells (x, y, z) from turret center -->
 				<shockwaveParticleSize>2</shockwaveParticleSize> <!-- size multiplier (1.0 = default) -->
 				<shockwaveFadeOutSpeed>0.5</shockwaveFadeOutSpeed> <!-- fade out speed multiplier (1.0 = default) -->
 				<shockwaveGradientDensity>false</shockwaveGradientDensity> <!-- gradient density (1.0 = 100% at center, 0.1 = 10% at edge) -->
@@ -138,7 +145,7 @@
 					<flashColor>(1,0.7,0.3,1)</flashColor>
 					<flashSize>30</flashSize>
 					<flashBrightness>2.0</flashBrightness>
-					<flashOffset>-7</flashOffset>
+					<flashOffset>-4.5</flashOffset>
 					<muzzleFlashEffect>AMC_MuzzleFlashLight</muzzleFlashEffect>
 					<flashIntensityCurve>
 						<points>

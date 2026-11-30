@@ -283,7 +283,8 @@ namespace AbsolutelyMoreCannons
             Building_Turret turret,
             Verb_LaunchProjectileCE verb,
             LocalTargetInfo refTarget,
-            SprayConeDiagReport coneReport)
+            SprayConeDiagReport coneReport,
+            string customReason = null)
         {
             if (turret == null) return;
             var rec = GetOrCreateRecord(turret.thingIDNumber);
@@ -292,8 +293,16 @@ namespace AbsolutelyMoreCannons
             rec.PendingConeSnapshot = coneReport;
 
             string refStr = FormatTargetNameAndState(refTarget);
-            rec.PendingBurstEndReason = $"Continuous Firing: Cone Clear after Shot #{shotNum} (Ref: {refStr})";
-            AppendBurstEvent(rec, $"Shot#{shotNum} [Cont.Fire Release] Cone clear from {refStr}");
+            if (!string.IsNullOrEmpty(customReason))
+            {
+                rec.PendingBurstEndReason = $"Continuous Firing ({customReason}) after Shot #{shotNum} (Ref: {refStr})";
+                AppendBurstEvent(rec, $"Shot#{shotNum} [Cont.Fire Release] {customReason} from {refStr}");
+            }
+            else
+            {
+                rec.PendingBurstEndReason = $"Continuous Firing: Cone Clear after Shot #{shotNum} (Ref: {refStr})";
+                AppendBurstEvent(rec, $"Shot#{shotNum} [Cont.Fire Release] Cone clear from {refStr}");
+            }
         }
 
         public void NotifyPreserveAmmoRetarget(
@@ -1176,6 +1185,11 @@ namespace AbsolutelyMoreCannons
                 DrawLine(ref y, inner,
                     $"  Continuous Firing: {statusText} | Shots/Targ: {sprayComp.shotsFiredAtCurrentTarget}/{sprayComp.ShotsPerTarget} | Cone: {sprayComp.CycleConeDegrees:F0} deg",
                     statusColor);
+
+                if (sprayComp.GetActiveIgnoredTargetCount(out string ignoredSummary) > 0)
+                {
+                    DrawLine(ref y, inner, $"  Ignored Armored : {ignoredSummary}", new Color(1f, 0.72f, 0.35f));
+                }
 
                 // While bursting, Continuous Firing evaluates cone from verbTarget; while warming up/idle, evaluate from curTarget
                 LocalTargetInfo liveConeRef = isBursting && verbTarget.IsValid
