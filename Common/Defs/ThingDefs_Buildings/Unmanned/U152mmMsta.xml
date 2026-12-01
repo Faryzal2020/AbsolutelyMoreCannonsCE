@@ -14,8 +14,9 @@
     <description>The Auto 2S19 Msta is a Soviet 152mm self-propelled howitzer refitted as an unmanned artillery turret. It has an internal magazine (Mag Size: 100), indirect fire capability, and requires 800 power to operate. Power: 800, HP: 3020, Cooldown: 9.0s, Range: 24700, Shelling Range: 24. Ammunition: 152mm OF-540 (HE, Damage: 386, Explosion Radius: 4.5). Capable of settlement bombardment.</description>
 		<constructionSkillPrerequisite>8</constructionSkillPrerequisite>
 		<graphicData>
-			<texPath>Things/Building/U152mmMsta</texPath>
-			<drawSize>(20,20)</drawSize>
+			<texPath>Things/Building/5x5Base/M152mmMsta</texPath> <!-- Same base tex as manned -->
+			<graphicClass>Graphic_Multi</graphicClass>
+			<drawSize>(7,7)</drawSize>
 			<shadowData>
 				<volume>(0.27,0.25,0.4)</volume>
 				<offset>(0,0,-0.1)</offset>
@@ -229,8 +230,9 @@
     <description>The Auto 2S19 Msta is a Soviet 152mm self-propelled howitzer refitted as an unmanned artillery turret. It has an internal magazine (Mag Size: 100), indirect fire capability, and requires 800 power to operate. Power: 800, HP: 2600, Cooldown: 9.0s, Range: 24700, Indirect Range: 20-24700, Rate of Fire: 6 rounds per minute. Ammunition: HE (Explosion Radius 4.5). Capable of settlement bombardment.</description>
 		<constructionSkillPrerequisite>8</constructionSkillPrerequisite>
 		<graphicData>
-			<texPath>Things/Building/U152mmMsta</texPath>
-			<drawSize>(20,20)</drawSize>
+			<texPath>Things/Building/5x5Base/M152mmMsta</texPath> <!-- Same base tex as manned -->
+			<graphicClass>Graphic_Multi</graphicClass>
+			<drawSize>(7,7)</drawSize>
 			<shadowData>
 				<volume>(0.27,0.25,0.4)</volume>
 				<offset>(0,0,-0.1)</offset>

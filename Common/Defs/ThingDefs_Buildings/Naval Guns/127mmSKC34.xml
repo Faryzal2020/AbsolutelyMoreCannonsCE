@@ -42,10 +42,10 @@
 				<meleeProtection>0.5</meleeProtection>             <!-- open top: no melee protection -->
 				<generalProtection>0.5</generalProtection>           <!-- open top: no protection from unclassified damage -->
 				<temperatureProtection>0</temperatureProtection> <!-- open top: no climate protection -->
-				<hidePawnGraphics>true</hidePawnGraphics>
+				<hidePawnGraphics>false</hidePawnGraphics>
 				<!-- Open-top seat & gun shield (placeholder values, tune in game) -->
-				<seatOffset>(0,0,-1)</seatOffset>    <!-- turret-top frame: +Z along barrel, +X barrel's right -->
-				<shieldArc>200</shieldArc>             <!-- front shield only -->
+				<seatOffset>(0.5,0,-2)</seatOffset>    <!-- turret-top frame: +Z along barrel, +X barrel's right -->
+				<shieldArc>140</shieldArc>             <!-- front shield only -->
 				<shieldHeight>1.5</shieldHeight>      <!-- shield top above ground (barrelHeight 1.0 - 0.25) -->
 				<shieldArmor>20</shieldArmor>          <!-- mm RHA: stops 5.56 FMJ (CE 6) and 7.62 FMJ (7), not AP -->
 			</li>

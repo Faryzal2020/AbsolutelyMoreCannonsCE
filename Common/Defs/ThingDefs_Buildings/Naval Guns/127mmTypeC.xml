@@ -15,7 +15,7 @@
 		<constructionSkillPrerequisite>6</constructionSkillPrerequisite>
 		<graphicData>
 			<texPath>Things/Building/M127mmTypeC</texPath>
-			<drawSize>(18,18)</drawSize>
+			<drawSize>(16,16)</drawSize>
 			<shadowData>
 				<volume>(0.27,0.25,0.4)</volume>
 				<offset>(0,0,-0.1)</offset>
@@ -124,12 +124,12 @@
 			<li>PlaceWorker_TurretTop</li>
 			<li>PlaceWorker_ShowTurretRadius</li>
 		</placeWorkers>
-		<size>(10,10)</size>
+		<size>(9,9)</size>
 		<terrainAffordanceNeeded>Heavy</terrainAffordanceNeeded>
 		<researchPrerequisites>
 			<li>Research_127mmTypeC</li>
 		</researchPrerequisites>
-    	<interactionCellOffset>(3,0,-2)</interactionCellOffset>
+    	<interactionCellOffset>(0,0,-4)</interactionCellOffset>
 		<modExtensions>
 			<li Class="CombatExtended.NonSnapTurretExtension">
 				<speed>0.35</speed>
@@ -252,7 +252,7 @@
 		<constructionSkillPrerequisite>6</constructionSkillPrerequisite>
 		<graphicData>
 			<texPath>Things/Building/M127mmTypeC</texPath>
-			<drawSize>(18,18)</drawSize>
+			<drawSize>(16,16)</drawSize>
 			<shadowData>
 				<volume>(0.27,0.25,0.4)</volume>
 				<offset>(0,0,-0.1)</offset>
@@ -358,12 +358,12 @@
 				<hitPointsPercentThreshold>0.55</hitPointsPercentThreshold>
 			</li>
 		</comps>
-		<size>(10,10)</size>
+		<size>(9,9)</size>
 		<terrainAffordanceNeeded>Heavy</terrainAffordanceNeeded>
 		<researchPrerequisites>
 			<li>Research_127mmTypeC</li>
 		</researchPrerequisites>
-    	<interactionCellOffset>(3,0,-2)</interactionCellOffset>
+    	<interactionCellOffset>(0,0,-4)</interactionCellOffset>
 		<modExtensions>
 			<li Class="CombatExtended.NonSnapTurretExtension">
 				<speed>0.30</speed>

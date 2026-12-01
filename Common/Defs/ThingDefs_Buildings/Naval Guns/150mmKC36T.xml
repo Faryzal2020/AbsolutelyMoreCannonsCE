@@ -10,7 +10,7 @@
 		<constructionSkillPrerequisite>7</constructionSkillPrerequisite>
 		<graphicData>
 			<texPath>Things/Building/M150mmKC36T</texPath>
-			<drawSize>(18,18)</drawSize>
+			<drawSize>(16,16)</drawSize>
 			<shadowData>
 				<volume>(0.27,0.25,0.4)</volume>
 				<offset>(0,0,-0.1)</offset>
@@ -31,7 +31,7 @@
 		</costList>
 		<building>
 			<turretGunDef>Turret_150mmKC36T_Weapon</turretGunDef>
-			<turretTopDrawSize>19</turretTopDrawSize>
+			<turretTopDrawSize>18</turretTopDrawSize>
 			<turretBurstCooldownTime>8</turretBurstCooldownTime>
 		</building>
 		<fillPercent>2.0</fillPercent>
@@ -100,12 +100,12 @@
 			<li>PlaceWorker_TurretTop</li>
 			<li>PlaceWorker_ShowTurretRadius</li>
 		</placeWorkers>
-		<size>6,6</size>
+		<size>(9,9)</size>
 		<terrainAffordanceNeeded>Heavy</terrainAffordanceNeeded>
 		<researchPrerequisites>
 			<li>Research_150mmKC36T</li>
 		</researchPrerequisites>
-		<interactionCellOffset>(2,0,-3)</interactionCellOffset>
+		<interactionCellOffset>(0,0,-4)</interactionCellOffset>
 		<modExtensions>
 			<li Class="CombatExtended.NonSnapTurretExtension">
 				<speed>0.3</speed>
@@ -121,10 +121,10 @@
 					<drawSize>(3,3)</drawSize>
 				</barrelGraphic>
 				<barrelOffset>(0,0,0.0)</barrelOffset>
-				<barrelDrawSize>19.0</barrelDrawSize>
+				<barrelDrawSize>18</barrelDrawSize>
 				<drawOnTop>false</drawOnTop>
 				<barrelAmount>2</barrelAmount>
-				<barrelSpacing>1.42</barrelSpacing>
+				<barrelSpacing>1.35</barrelSpacing>
 				<sequentialFiring>true</sequentialFiring>
 				<recoilAnimation>
 					<maxDistance>0.5</maxDistance>
