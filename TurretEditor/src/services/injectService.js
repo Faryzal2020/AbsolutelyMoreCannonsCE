@@ -5,7 +5,7 @@ import { FIELD_BY_KEY, TOGGLE_BY_KEY, serialise } from '../xml/fieldMap.js';
 import { AMMO_FIELD_BY_KEY } from '../xml/fieldMapAmmo.js';
 import {
   setValue, setListValue, setCostList, addComponent, removeComponent,
-  SKIP_NO_CHANGE, removeValue,
+  SKIP_NO_CHANGE, removeValue, setDefAttr,
 } from '../xml/editor.js';
 import { getMeta, setMeta } from '../db.js';
 import { checksum } from '../xml/defIndex.js';
@@ -78,14 +78,18 @@ export function applyChange(content, change) {
   if (change.kind === 'field') {
     const field = FIELD_BY_KEY.get(change.key) || AMMO_FIELD_BY_KEY.get(change.key);
     if (!field) return { content, changed: false, reason: 'unknown-field' };
+    if (field.attr) {
+      return setDefAttr(content, change.defName, field.attr, serialise(field.type, change.to));
+    }
     if (field.type === 'list') {
       const items = Array.isArray(change.to)
         ? change.to
         : String(change.to ?? '').split(',').map((s) => s.trim()).filter(Boolean);
       return setListValue(content, change.defName, field.path, items);
     }
-    // Optional tags whose empty value RimWorld cannot parse (e.g. a Vector3) are removed instead of emptied.
-    if (field.removeWhenEmpty && (change.to === null || change.to === undefined || String(change.to).trim() === '')) {
+    // Clearing a numeric or optional leaf removes the tag instead of writing an empty element RimWorld cannot parse.
+    const isEmpty = change.to === null || change.to === undefined || String(change.to).trim() === '';
+    if (isEmpty && (field.removeWhenEmpty || field.type === 'int' || field.type === 'float' || change.to === null)) {
       return removeValue(content, change.defName, field.path);
     }
     const value = serialise(field.type, change.to);

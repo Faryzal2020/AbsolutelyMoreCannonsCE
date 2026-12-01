@@ -34,7 +34,7 @@
 		<building>
 			<turretGunDef>Turret_U20mmSPzMarder_Weapon</turretGunDef>
 			<ai_combatDangerous>true</ai_combatDangerous>
-      		<turretTopDrawSize>13</turretTopDrawSize>
+      		<turretTopDrawSize>14</turretTopDrawSize>
 			<turretBurstCooldownTime>1.5</turretBurstCooldownTime>
 			<spawnedConceptLearnOpportunity>CE_MortarDirectFire</spawnedConceptLearnOpportunity>
 		</building>
@@ -54,7 +54,7 @@
 				<muzzleFleckDef>AMC_MuzzleSmoke</muzzleFleckDef>
 				<muzzleParticleCount>1</muzzleParticleCount>
 				<muzzleSpawnDuration>-20</muzzleSpawnDuration> <!-- ticks to spread out particle spawning -->
-				<muzzleOffset>(0, 0, 2.8)</muzzleOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<muzzleOffset>(0, 0, 2)</muzzleOffset> <!-- offset in cells (x, y, z) from turret center -->
 				<muzzleVelocity>15</muzzleVelocity> <!-- cells per second initial velocity -->
 				<muzzleVelDuration>30</muzzleVelDuration> <!-- ticks for directional motion before transitioning to wind -->
 				<directionCone>4</directionCone>
@@ -99,7 +99,7 @@
 		<modExtensions>
 			<li Class="CombatExtended.NonSnapTurretExtension">
 				<!-- Turn speed in degrees per tick (e.g. 0.5 = 30°/sec, 1.0 = 60°/sec, 2.0 = 120°/sec) -->
-				<speed>2.4</speed> 
+				<speed>2.2</speed> 
 				<!-- Angle range (in degrees) preferred for target selection -->
 				<preferedAngleRange>30</preferedAngleRange>
 				<!-- Multiplier for angle weighting in target scoring -->
@@ -116,8 +116,8 @@
 			<li Class="AbsolutelyMoreCannons.TurretBarrelExtension">
 				<barrelHeight>2</barrelHeight>
 				<controlMode>MachineActuated</controlMode>
-				<actuatorStrength>2.0</actuatorStrength>
-				<turretHeadWeight>2.0</turretHeadWeight>
+				<actuatorStrength>2.5</actuatorStrength>
+				<turretHeadWeight>1.7</turretHeadWeight>
 				<barrelGraphic>
 					<texPath>Things/Building/U20mmSPzMarder_Barrel</texPath>
 					<graphicClass>Graphic_Single</graphicClass>
@@ -153,7 +153,7 @@
 					<flashColor>(1,0.7,0.3,1)</flashColor>  <!-- Orange/yellow -->
 					<flashSize>10</flashSize>
 					<flashBrightness>1</flashBrightness>
-					<flashOffset>-4.2</flashOffset>  <!-- Offset from barrel tip -->
+					<flashOffset>-5</flashOffset>  <!-- Offset from barrel tip -->
 					<muzzleFlashEffect>AMC_MuzzleFlashLight</muzzleFlashEffect>  <!-- Optional EffecterDef for muzzle flash -->
 					<flashIntensityCurve>
 						<points>
@@ -178,7 +178,7 @@
 		<description>The Auto Spz Marder is a West German IFV turret converted into an automated weapon station. It has an internal magazine (Mag Size: 1250) and requires 300 power to operate. Power: 300, HP: 475, Cooldown: 1.0s, Range: 80, Rate of Fire: 40 rounds per minute. Ammunition: HE (Explosion Radius 1.0), AP (Penetration 57). Not capable of settlement bombardment.</description>
 		<statBases>
 			<SightsEfficiency>4</SightsEfficiency>
-			<ShotSpread>0.12</ShotSpread>
+			<ShotSpread>0.01</ShotSpread>
 			<SwayFactor>0.12</SwayFactor>
 			<RangedWeapon_Cooldown>1.5</RangedWeapon_Cooldown>
       		<NightVisionEfficiency_Weapon>1</NightVisionEfficiency_Weapon>
@@ -187,7 +187,7 @@
 		<soundInteract>AMC_Small_Interact</soundInteract>
 		<verbs>
 			<li Class="CombatExtended.VerbPropertiesCE">
-				<recoilAmount>0.10</recoilAmount>
+				<recoilAmount>1</recoilAmount>
 				<verbClass>CombatExtended.Verb_ShootCE</verbClass>
 				<hasStandardCommand>true</hasStandardCommand>
 				<defaultProjectile>Bullet_20x139mm_HE</defaultProjectile>
@@ -198,9 +198,12 @@
 				<soundCastTail>GunTail_Heavy</soundCastTail>
 				<muzzleFlashScale>25</muzzleFlashScale>
 				<ticksBetweenBurstShots>5</ticksBetweenBurstShots>
-				<burstShotCount>16</burstShotCount>
+				<burstShotCount>15</burstShotCount>
 				<recoilPattern>Mounted</recoilPattern>
 		    <ignorePartialLoSBlocker>true</ignorePartialLoSBlocker>
+		    <targetParams>
+		    	<canTargetLocations>true</canTargetLocations>
+		    </targetParams>
 			</li>
 		</verbs>
 		<comps>
@@ -213,12 +216,13 @@
 				<aiUseBurstMode>TRUE</aiUseBurstMode>
 				<aiAimMode>AimedShot</aiAimMode>
 				<aimedBurstShotCount>4</aimedBurstShotCount>
+				<noSingleShot>true</noSingleShot>
 			</li>
 		</comps>
 		<modExtensions>
 			<li Class="CombatExtended.GunDrawExtension">
-				<CasingOffset>0,-1</CasingOffset>
-				<CasingAngleOffset>90</CasingAngleOffset>
+				<CasingOffset>0,-0.5</CasingOffset>
+				<CasingAngleOffset>0</CasingAngleOffset>
 			</li>
 			<li Class="AbsolutelyMoreCannons.TurretLightPenaltyExtension">
 				<pitchDarkGlowThreshold>0.10</pitchDarkGlowThreshold>

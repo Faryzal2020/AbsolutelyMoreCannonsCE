@@ -39,6 +39,16 @@ export const api = {
   backups: () => request('/api/backups'),
   metrics: () => request('/api/metrics'),
   audit: () => request('/api/audit'),
+  variantPairs: () => request('/api/variant-sync'),
+  variantAnalysis: (defName, { includeBalance = false, includeMatching = false } = {}) => {
+    const params = new URLSearchParams();
+    if (includeBalance) params.set('includeBalance', 'true');
+    if (includeMatching) params.set('includeMatching', 'true');
+    const qs = params.toString();
+    return request(`/api/variant-sync/${encodeURIComponent(defName)}${qs ? `?${qs}` : ''}`);
+  },
+  applyVariantSync: (defName, selections) =>
+    request('/api/variant-sync/apply', { method: 'POST', body: JSON.stringify({ defName, selections }) }),
   exportColumns: (dataset) => request(`/api/export/columns?dataset=${encodeURIComponent(dataset)}`),
   /** Download URLs are hit directly by the browser so Content-Disposition applies. */
   exportUrl: ({ format, dataset, scope }) => {

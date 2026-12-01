@@ -146,6 +146,39 @@ export function openApiSpec() {
       '/api/audit': {
         get: { tags: ['reporting'], summary: 'Validation report across every turret', responses: { 200: ok('Audit report') } },
       },
+      '/api/variant-sync': {
+        get: { tags: ['turrets'], summary: 'List all Manned <-> Unmanned turret pairs with mismatch counts', responses: { 200: ok('Variant pair list') } },
+      },
+      '/api/variant-sync/{defName}': {
+        get: {
+          tags: ['turrets'],
+          summary: 'Analyze parameter mismatches between Manned (A) and Unmanned (B) variants for a turret',
+          parameters: [
+            { name: 'defName', in: 'path', required: true, schema: { type: 'string' } },
+            { name: 'includeBalance', in: 'query', schema: { type: 'string', enum: ['true', 'false'] } },
+            { name: 'includeMatching', in: 'query', schema: { type: 'string', enum: ['true', 'false'] } },
+          ],
+          responses: { 200: ok('Pair mismatch analysis'), 404: ok('No manned/unmanned counterpart') },
+        },
+      },
+      '/api/variant-sync/apply': {
+        post: {
+          tags: ['turrets'],
+          summary: 'Apply directional checkbox selections between Manned (A) and Unmanned (B) variants',
+          requestBody: {
+            required: true,
+            ...json({
+              type: 'object',
+              required: ['defName', 'selections'],
+              properties: {
+                defName: { type: 'string' },
+                selections: { type: 'array', items: { type: 'object' } },
+              },
+            }),
+          },
+          responses: { 200: ok('Applied sync summary'), 404: ok('No manned/unmanned counterpart') },
+        },
+      },
       '/api/export': {
         get: {
           tags: ['reporting'],

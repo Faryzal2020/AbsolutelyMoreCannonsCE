@@ -77,11 +77,11 @@
 				<heatThreshold>4</heatThreshold>
 				<heatDecayRate>0.48</heatDecayRate>
 				<decayIncrease>0.08</decayIncrease>
-				<heatOffset>(0, 0, 6.9)</heatOffset>
+				<heatOffset>(0, 0, 8)</heatOffset>
 				<heatEmissionRate>3.5</heatEmissionRate>
 				<emissionIncrease>0.9</emissionIncrease>
 				<heatParticleSize>0.6</heatParticleSize>
-				<heatEmissionPoints>4</heatEmissionPoints>
+				<heatEmissionPoints>1</heatEmissionPoints>
 				<heatEmissionSpacing>0.5</heatEmissionSpacing>
 				
 				<!-- Shockwave Smoke -->
@@ -136,7 +136,7 @@
 				</recoilAnimation>
 				<firingAnimation>
 					<enabled>true</enabled>
-					<projectileSpawnOffset>5.5</projectileSpawnOffset>
+					<projectileSpawnOffset>8</projectileSpawnOffset>
 					<durationTicks>10</durationTicks>
 					<drawFlash>true</drawFlash>
 					<flashColor>(1,0.7,0.3,1)</flashColor>
@@ -194,7 +194,7 @@
 				<targetParams>
 					<canTargetLocations>true</canTargetLocations>
 				</targetParams>
-				<ticksBetweenBurstShots>1</ticksBetweenBurstShots>
+				<ticksBetweenBurstShots>20</ticksBetweenBurstShots>
 				<burstShotCount>2</burstShotCount>
 				<recoilPattern>Mounted</recoilPattern>
 				<ignorePartialLoSBlocker>true</ignorePartialLoSBlocker>
@@ -202,7 +202,7 @@
 		</verbs>
 		<comps>
 			<li Class="CombatExtended.CompProperties_AmmoUser">
-				<magazineSize>2</magazineSize>
+				<magazineSize>50</magazineSize>
 				<reloadTime>1</reloadTime>
 				<ammoSet>AmmoSet_150mmKC36_Shells</ammoSet>
 			</li>

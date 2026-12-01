@@ -83,12 +83,16 @@
 				<minPenForCookOff>10</minPenForCookOff>
 				<highPenForCookOff>35</highPenForCookOff>
 			</li>
+			<li Class="AbsolutelyMoreCannons.CompProperties_TurretViewTransfer">
+				<transferViewOrigin>true</transferViewOrigin>
+				<ignoreSelfOcclusion>true</ignoreSelfOcclusion>
+			</li>
 		</comps>
 		<placeWorkers>
 			<li>PlaceWorker_TurretTop</li>
 			<li>PlaceWorker_ShowTurretRadius</li>
 		</placeWorkers>
-    	<size>2,2</size>
+    	<size>3,3</size>
 		<terrainAffordanceNeeded>Heavy</terrainAffordanceNeeded>
 		<researchPrerequisites>
 			<li>Research_U20mmFlak38</li>
@@ -110,9 +114,9 @@
 			<li Class="AbsolutelyMoreCannons.TurretBarrelExtension">
 				<barrelHeight>1.1</barrelHeight>
 				<selectableBurstCounts>
-					<li>3</li>
-					<li>6</li>
-					<li>9</li>
+						<li>3</li>
+						<li>5</li>
+						<li>10</li>
 				</selectableBurstCounts>
 				<barrelGraphic>
 					<texPath>Things/Building/U20mmFlak38_Barrel</texPath>
@@ -128,8 +132,8 @@
 					<recoilDuration>6</recoilDuration>
 					<returnDuration>8</returnDuration>
 					<useRecoilCurve>true</useRecoilCurve>
-					<useReturnCurve>true</useReturnCurve>
-					<affectsRotation>true</affectsRotation>
+					<useReturnCurve>false</useReturnCurve>
+					<affectsRotation>false</affectsRotation>
 				</recoilAnimation>
 				<firingAnimation>
 					<enabled>true</enabled>
@@ -138,7 +142,7 @@
 					<flashColor>(1,0.7,0.3,1)</flashColor>  
 					<flashSize>8</flashSize>
 					<flashBrightness>0.8</flashBrightness>
-					<flashOffset>-2</flashOffset>  
+					<flashOffset>-1</flashOffset>  
 					<muzzleFlashEffect>AMC_MuzzleFlashLight</muzzleFlashEffect>  
 					<flashIntensityCurve>
 						<points>
@@ -148,6 +152,7 @@
 						<li>(1, 0)</li>      
 						</points>
 					</flashIntensityCurve>
+					<projectileSpawnOffset>3</projectileSpawnOffset>
 				</firingAnimation>
 			</li>
 		</modExtensions>
@@ -163,7 +168,7 @@
 		<description>The Auto Flak 38 is a German WWII 20mm anti-aircraft cannon upgraded with an automatic fire control system for unmanned operation. It has an internal magazine (Mag Size: 8x20 rounds) and requires 200 power to operate. Power: 200, HP: 340, Cooldown: 0.4s, Range: 70, Rate of Fire: 450 rounds per minute. Ammunition: AP (Penetration 36). Not capable of settlement bombardment.</description>
 		<statBases>
 			<SightsEfficiency>3.5</SightsEfficiency>
-			<ShotSpread>0.15</ShotSpread>
+			<ShotSpread>0.04</ShotSpread>
 			<SwayFactor>0.18</SwayFactor>
 			<RangedWeapon_Cooldown>0.4</RangedWeapon_Cooldown>
       		<NightVisionEfficiency_Weapon>1</NightVisionEfficiency_Weapon>
@@ -172,20 +177,23 @@
 		<soundInteract>AMC_Small_Interact</soundInteract>
 		<verbs>
 			<li Class="CombatExtended.VerbPropertiesCE">
-				<recoilAmount>0.15</recoilAmount>
+				<recoilAmount>1</recoilAmount>
 				<verbClass>CombatExtended.Verb_ShootCE</verbClass>
 				<hasStandardCommand>true</hasStandardCommand>
 				<defaultProjectile>Bullet_20x138mm_AP</defaultProjectile>
 				<warmupTime>3</warmupTime>
-        		<minRange>3</minRange>
+        		<minRange>2</minRange>
 				<range>70</range>
 				<soundCast>Sound_Flak38</soundCast>
 				<soundCastTail>GunTail_Heavy</soundCastTail>
 				<muzzleFlashScale>20</muzzleFlashScale>
-				<ticksBetweenBurstShots>10</ticksBetweenBurstShots>
-				<burstShotCount>6</burstShotCount>
+				<ticksBetweenBurstShots>24</ticksBetweenBurstShots>
+				<burstShotCount>8</burstShotCount>
 				<recoilPattern>Mounted</recoilPattern>
 		    	<ignorePartialLoSBlocker>true</ignorePartialLoSBlocker>
+		    	<targetParams>
+		    		<canTargetLocations>true</canTargetLocations>
+		    	</targetParams>
 			</li>
 		</verbs>
 		<comps>
@@ -197,13 +205,13 @@
 			<li Class="CombatExtended.CompProperties_FireModes">
 				<aiUseBurstMode>TRUE</aiUseBurstMode>
 				<aiAimMode>AimedShot</aiAimMode>
-				<aimedBurstShotCount>3</aimedBurstShotCount>
+				<aimedBurstShotCount>2</aimedBurstShotCount>
 			</li>
 		</comps>
 		<modExtensions>
 			<li Class="CombatExtended.GunDrawExtension">
-				<CasingOffset>0,-1</CasingOffset>
-				<CasingAngleOffset>270</CasingAngleOffset>
+				<CasingOffset>0,-0.5</CasingOffset>
+				<CasingAngleOffset>0</CasingAngleOffset>
 			</li>
 			<li Class="AbsolutelyMoreCannons.TurretLightPenaltyExtension">
 				<pitchDarkGlowThreshold>0.20</pitchDarkGlowThreshold>

@@ -256,6 +256,7 @@
 			<Bulk>1</Bulk>
 			<AimingAccuracy>1</AimingAccuracy>
 			<ShootingAccuracyTurret>1.5</ShootingAccuracyTurret>
+			<Beauty>-20</Beauty>
 		</statBases>
 		<costList>
 			<Steel>1100</Steel>
@@ -271,6 +272,10 @@
 			<ai_combatDangerous>true</ai_combatDangerous>
 			<turretBurstCooldownTime>3.3</turretBurstCooldownTime>
 			<turretTopDrawSize>24</turretTopDrawSize>
+			<turretBurstWarmupTime>4</turretBurstWarmupTime>
+			<buildingTags>
+				<li>Artillery</li>
+			</buildingTags>
 		</building>
 		<fillPercent>2.0</fillPercent>
 		<designatorDropdown>Group_AMC_U127mmMark16</designatorDropdown>
@@ -426,7 +431,7 @@
 			<li Class="CombatExtended.VerbPropertiesCE">
 				<verbClass>CombatExtended.Verb_ShootMortarCE</verbClass>
 				<forceNormalTimeSpeed>false</forceNormalTimeSpeed>
-				<recoilAmount>1.5</recoilAmount>
+				<recoilAmount>0</recoilAmount>
 				<hasStandardCommand>true</hasStandardCommand>
 				<defaultProjectile>Bullet_127mmMark16_indirect_HE</defaultProjectile>
 				<warmupTime>1</warmupTime>

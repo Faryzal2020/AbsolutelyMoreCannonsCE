@@ -189,6 +189,28 @@ export function removeValue(src, defName, path) {
   return { content: removeNode(src, node), changed: true };
 }
 
+/** Set an XML attribute (e.g. ParentName) on the opening tag of `defName`. */
+export function setDefAttr(src, defName, attrName, value) {
+  const defNode = findDefBlock(src, defName);
+  if (!defNode) return { content: src, changed: false, reason: SKIP_DEF_MISSING };
+  const openTag = src.slice(defNode.outerStart, defNode.innerStart);
+  const escaped = encodeEntities(value).replace(/"/g, '&quot;');
+  const re = new RegExp(`(\\b${attrName}\\s*=\\s*)("([^"]*)"|'([^']*)')`);
+  let nextOpen;
+  if (re.test(openTag)) {
+    const currentVal = defNode.attrs?.[attrName] ?? '';
+    if (currentVal === value) return { content: src, changed: false, reason: SKIP_NO_CHANGE };
+    nextOpen = openTag.replace(re, `$1"${escaped}"`);
+  } else {
+    if (!value) return { content: src, changed: false, reason: SKIP_NO_CHANGE };
+    nextOpen = openTag.replace(/(\s*\/?>)$/, ` ${attrName}="${escaped}"$1`);
+  }
+  return {
+    content: src.slice(0, defNode.outerStart) + nextOpen + src.slice(defNode.innerStart),
+    changed: true,
+  };
+}
+
 /** Replace a `<li>` list such as selectableBurstCounts or maxRPMs. */
 export function setListValue(src, defName, path, items) {
   const inner = items.map((v) => `  <li>${encodeEntities(v)}</li>`).join('\n');

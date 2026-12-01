@@ -213,6 +213,10 @@
 				<reloadTime>2</reloadTime>
 				<ammoSet>AmmoSet_152mm2A65_Shells</ammoSet>
 			</li>
+			<li Class="CombatExtended.CompProperties_FireModes">
+				<aiUseBurstMode>true</aiUseBurstMode>
+				<aiAimMode>AimedShot</aiAimMode>
+			</li>
 		</comps>
 		<modExtensions>
 			<li Class="AbsolutelyMoreCannons.TurretLightPenaltyExtension" />
@@ -320,6 +324,11 @@
 				<minPenForCookOff>16</minPenForCookOff>
 				<highPenForCookOff>55</highPenForCookOff>
 			</li>
+			<li Class="AbsolutelyMoreCannons.CompProperties_AccuracyOverride">
+				<swayReduction>0.8</swayReduction>
+				<recoilReduction>0.8</recoilReduction>
+				<spreadReduction>0.8</spreadReduction>
+			</li>
 		</comps>
     	<size>(5,5)</size>
 		<terrainAffordanceNeeded>Heavy</terrainAffordanceNeeded>
@@ -372,6 +381,7 @@
 				<minAngleWeight>0.1</minAngleWeight>
 			</li>
 		</modExtensions>
+		<fillPercent>0.7</fillPercent>
 	</ThingDef>
 	
 	<ThingDef ParentName="BaseArtilleryWeapon">

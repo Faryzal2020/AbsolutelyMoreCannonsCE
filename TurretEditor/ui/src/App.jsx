@@ -12,7 +12,9 @@ import SnapshotsModal from './components/SnapshotsModal.jsx';
 import ExportModal from './components/ExportModal.jsx';
 import AuditModal from './components/AuditModal.jsx';
 import InjectModal from './components/InjectModal.jsx';
+import VariantSyncModal from './components/VariantSyncModal.jsx';
 import TextureInspector from './components/TextureInspector.jsx';
+import { counterpartDefFor } from './util.js';
 
 const CATEGORY_FILTERS = [
   { id: 'all', label: 'All' },
@@ -45,6 +47,7 @@ export default function App() {
   const [editing, setEditing] = React.useState(null);
   const [editingAmmo, setEditingAmmo] = React.useState(null);
   const [diffing, setDiffing] = React.useState(null);
+  const [syncingVariant, setSyncingVariant] = React.useState(null);
   const [modal, setModal] = React.useState(null); // snapshots | export | audit | inject
 
   const toast = React.useCallback((message, tone = '') => {
@@ -116,6 +119,40 @@ export default function App() {
     }
   }, [toast]);
 
+  /** Apply directional Manned <-> Unmanned variant sync */
+  const applyVariantSync = React.useCallback(async (defName, selections) => {
+    try {
+      const res = await api.applyVariantSync(defName, selections);
+      const beforeA = turrets.find((x) => x.defName === res.manned.defName);
+      const beforeB = turrets.find((x) => x.defName === res.unmanned.defName);
+      setTurrets((prev) => prev.map((x) => {
+        if (x.defName === res.manned.defName) return res.manned;
+        if (x.defName === res.unmanned.defName) return res.unmanned;
+        return x;
+      }));
+      const entries = [];
+      if (res.appliedToA.length && beforeA) {
+        entries.push({ defName: res.manned.defName, before: beforeA, after: res.manned });
+      }
+      if (res.appliedToB.length && beforeB) {
+        entries.push({ defName: res.unmanned.defName, before: beforeB, after: res.unmanned });
+      }
+      if (entries.length) {
+        setUndoStack((prev) => [...prev.slice(-49), { entries }]);
+        setRedoStack([]);
+      }
+      api.metrics().then(setMetrics).catch(() => {});
+      const parts = [];
+      if (res.appliedToB.length) parts.push(`${res.appliedToB.length} A → B (to Unmanned)`);
+      if (res.appliedToA.length) parts.push(`${res.appliedToA.length} B → A (to Manned)`);
+      toast(parts.length ? `Synced ${parts.join(', ')}.` : 'No changes applied.', 'good');
+      return true;
+    } catch (err) {
+      toast(err.message, 'bad');
+      return false;
+    }
+  }, [turrets, toast]);
+
   const replaceWhole = async (defName, snapshot) => {
     const { turret } = await api.updateTurret(defName, snapshot);
     setTurrets((prev) => prev.map((x) => (x.defName === defName ? turret : x)));
@@ -126,8 +163,9 @@ export default function App() {
   const undo = async () => {
     const op = undoStack[undoStack.length - 1];
     if (!op) return;
+    const entries = op.entries || [op];
     await withBusy('Undoing...', async () => {
-      await replaceWhole(op.defName, op.before);
+      for (const e of entries) await replaceWhole(e.defName, e.before);
       setUndoStack((prev) => prev.slice(0, -1));
       setRedoStack((prev) => [...prev, op]);
     });
@@ -136,8 +174,9 @@ export default function App() {
   const redo = async () => {
     const op = redoStack[redoStack.length - 1];
     if (!op) return;
+    const entries = op.entries || [op];
     await withBusy('Redoing...', async () => {
-      await replaceWhole(op.defName, op.after);
+      for (const e of entries) await replaceWhole(e.defName, e.after);
       setRedoStack((prev) => prev.slice(0, -1));
       setUndoStack((prev) => [...prev, op]);
     });
@@ -220,6 +259,11 @@ export default function App() {
 
   const editingTurret = editing ? turrets.find((t) => t.defName === editing) : null;
   const editingAmmoItem = editingAmmo ? ammoList.find((a) => a.defName === editingAmmo) : null;
+  const firstPairedDef = React.useMemo(() => {
+    const set = new Set(turrets.map((t) => t.defName));
+    const found = turrets.find((t) => !/^Turret_U[0-9A-Za-z]/.test(t.defName) && counterpartDefFor(t.defName, set));
+    return found ? found.defName : null;
+  }, [turrets]);
 
   return (
     <div className="app">
@@ -301,6 +345,15 @@ export default function App() {
                     <Button icon="redo" small disabled={!redoStack.length} onClick={redo}>Redo</Button>
                     <span className="divider" />
                     <Button icon="camera" small onClick={() => setModal('snapshots')}>Snapshots</Button>
+                    <Button
+                      icon="balance"
+                      small
+                      disabled={!firstPairedDef}
+                      title="Analyze mismatches and sync parameters between Manned and Unmanned turret variants"
+                      onClick={() => setSyncingVariant(firstPairedDef)}
+                    >
+                      Unmanned Sync
+                    </Button>
                     <Button icon="warn" small onClick={() => setModal('audit')}>
                       Audit{metrics?.errors ? ` (${metrics.errors})` : ''}
                     </Button>
@@ -321,9 +374,11 @@ export default function App() {
               {viewTab === 'turrets' ? (
                 <Matrix
                   turrets={visibleTurrets}
+                  allTurrets={turrets}
                   ready={ready}
                   onEdit={setEditing}
                   onDiff={setDiffing}
+                  onVariantSync={setSyncingVariant}
                   onRevert={revertOne}
                 />
               ) : (
@@ -346,6 +401,18 @@ export default function App() {
           onApply={applyEdit}
           onClose={() => setEditing(null)}
           onDiff={(defName) => { setEditing(null); setDiffing(defName); }}
+          onVariantSync={(defName) => { setEditing(null); setSyncingVariant(defName); }}
+        />
+      )}
+
+      {syncingVariant && (
+        <VariantSyncModal
+          defName={syncingVariant}
+          onSelectDef={setSyncingVariant}
+          onApplySync={applyVariantSync}
+          onEdit={(defName) => { setSyncingVariant(null); setEditing(defName); }}
+          onDiff={(defName) => { setSyncingVariant(null); setDiffing(defName); }}
+          onClose={() => setSyncingVariant(null)}
         />
       )}
 

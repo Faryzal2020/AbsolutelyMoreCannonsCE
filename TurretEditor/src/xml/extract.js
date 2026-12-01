@@ -206,7 +206,7 @@ function blankTurret() {
     },
     charges: { enabled: false, speeds: '' },
     chargeBoost: { enabled: false, chargeOffset: null },
-    gun: { soundInteract: '', weaponTags: '', nightVisionEfficiency: null },
+    gun: { parentName: '', soundInteract: '', weaponTags: '', nightVisionEfficiency: null },
     viewTransfer: { enabled: false, transferViewOrigin: false, ignoreSelfOcclusion: false },
     tracer: { enabled: false, lineLength: null, lineWidth: null, lineOffset: '', durationTicks: null },
     tracking: { enabled: false, enableMidBurstTracking: false },
@@ -260,6 +260,11 @@ function readFields(target, mergedBuilding, mergedWeapon) {
   for (const field of FIELDS) {
     const root = field.doc === 'weapon' ? mergedWeapon : mergedBuilding;
     if (!root) continue;
+    if (field.attr) {
+      const raw = root.attrs?.[field.attr] ?? '';
+      setPath(target, field.key, coerce(field.type, raw, getPath(target, field.key)));
+      continue;
+    }
     const node = resolveOne(root, field.path);
     if (!node) continue;
     const raw = field.type === 'list' ? liTexts(node).join(', ') : node.text;

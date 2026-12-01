@@ -86,6 +86,7 @@
 				<minPenForCookOff>12</minPenForCookOff>
 				<highPenForCookOff>40</highPenForCookOff>
 			</li>
+			<li Class="AbsolutelyMoreCannons.CompProperties_TurretPreserveAmmo" />
 		</comps>
 		<placeWorkers>
 			<li>PlaceWorker_TurretTop</li>

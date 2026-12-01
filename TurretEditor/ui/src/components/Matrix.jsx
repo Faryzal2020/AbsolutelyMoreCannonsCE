@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button, Pill } from './ui.jsx';
-import { fmt, fmtNum } from '../util.js';
+import { fmt, fmtNum, counterpartDefFor } from '../util.js';
 
 function Badges({ t }) {
   const pills = [];
@@ -35,7 +35,12 @@ function Validation({ warnings }) {
   );
 }
 
-export default function Matrix({ turrets, ready, onEdit, onDiff, onRevert }) {
+export default function Matrix({ turrets, allTurrets, ready, onEdit, onDiff, onVariantSync, onRevert }) {
+  const turretSet = React.useMemo(
+    () => new Set((allTurrets || turrets).map((t) => t.defName)),
+    [allTurrets, turrets],
+  );
+
   if (!ready) return <div className="empty">Loading turret matrix…</div>;
   if (!turrets.length) {
     return <div className="empty">No turrets match the current search and filters.</div>;
@@ -55,7 +60,10 @@ export default function Matrix({ turrets, ready, onEdit, onDiff, onRevert }) {
           </tr>
         </thead>
         <tbody>
-          {turrets.map((t) => (
+          {turrets.map((t) => {
+            const counterpart = counterpartDefFor(t.defName, turretSet);
+            const isAuto = /^Turret_U[0-9A-Za-z]/.test(t.defName);
+            return (
             <tr key={t.defName} className={t.modified ? 'is-modified' : ''}>
               <td style={{ minWidth: 230 }}>
                 <div className="cell-title">{t.label}</div>
@@ -63,6 +71,11 @@ export default function Matrix({ turrets, ready, onEdit, onDiff, onRevert }) {
                 <div style={{ marginTop: 5 }}>
                   <Pill tone="blue">{t.category}</Pill>
                   <Pill>{t.mode === 'indirect' ? 'Indirect' : 'Direct'}</Pill>
+                  {counterpart && (
+                    <Pill tone="lilac" title={`Paired with ${counterpart}`}>
+                      {isAuto ? 'Has Manned' : 'Has Unmanned'}
+                    </Pill>
+                  )}
                 </div>
                 <dl className="kv" style={{ marginTop: 6 }}>
                   <dt>Parent</dt><dd className="mono">{fmt(t.parentName)}</dd>
@@ -104,9 +117,19 @@ export default function Matrix({ turrets, ready, onEdit, onDiff, onRevert }) {
                 </dl>
               </td>
 
-              <td style={{ minWidth: 175 }}>
+              <td style={{ minWidth: 195 }}>
                 <div className="row-actions">
                   <Button icon="edit" small variant="primary" onClick={() => onEdit(t.defName)}>Edit</Button>
+                  {counterpart && onVariantSync && (
+                    <Button
+                      icon="balance"
+                      small
+                      title={`Analyze mismatches & sync values between ${t.defName} and ${counterpart}`}
+                      onClick={() => onVariantSync(t.defName)}
+                    >
+                      Sync U/M
+                    </Button>
+                  )}
                   <Button icon="diff" small onClick={() => onDiff(t.defName)}>XML</Button>
                   <Button icon="revert" small variant="danger" disabled={!t.modified} onClick={() => onRevert(t.defName)}>
                     Revert
@@ -116,7 +139,8 @@ export default function Matrix({ turrets, ready, onEdit, onDiff, onRevert }) {
                 <div className="muted mono" style={{ marginTop: 4, fontSize: 10.5 }}>{t.filePath.split('/').slice(-2).join('/')}</div>
               </td>
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </div>

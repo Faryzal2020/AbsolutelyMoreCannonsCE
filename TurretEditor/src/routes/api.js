@@ -12,6 +12,9 @@ import {
   listAmmo, getAmmo, updateAmmo, revertAmmo, revertAllAmmo,
 } from '../services/ammoService.js';
 import { metrics, auditReport } from '../services/auditService.js';
+import {
+  listVariantPairs, analyzeVariantForDef, applyVariantSync,
+} from '../services/variantSyncService.js';
 import { buildSheet, toCsv, toWorkbook, describeColumns, exportMeta, DATASETS } from '../services/exportService.js';
 import { FIELDS, COMPONENT_TOGGLES } from '../xml/fieldMap.js';
 import { openApiSpec } from './openapi.js';
@@ -157,6 +160,34 @@ export default async function apiRoutes(fastify, { db }) {
   fastify.get('/api/metrics', async () => ({ ok: true, ...metrics(db) }));
   fastify.get('/api/audit', async () => auditReport(db));
 
+  // --- manned <-> unmanned variant mismatch & sync ----------------------
+  fastify.get('/api/variant-sync', async () => {
+    const pairs = listVariantPairs(db);
+    return { ok: true, count: pairs.length, pairs };
+  });
+
+  fastify.get('/api/variant-sync/:defName', async (request, reply) => {
+    const includeBalance = request.query.includeBalance === 'true';
+    const includeMatching = request.query.includeMatching === 'true';
+    const report = analyzeVariantForDef(db, request.params.defName, { includeBalance, includeMatching });
+    return report
+      ? { ok: true, ...report }
+      : notFound(reply, `No manned/unmanned counterpart found for def: ${request.params.defName}`);
+  });
+
+  fastify.post('/api/variant-sync/apply', async (request, reply) => {
+    const defName = request.body?.defName;
+    const selections = request.body?.selections;
+    if (!defName || typeof defName !== 'string') {
+      return reply.code(400).send({ ok: false, error: 'Request body must specify defName.' });
+    }
+    if (!Array.isArray(selections)) {
+      return reply.code(400).send({ ok: false, error: 'Request body must provide selections array.' });
+    }
+    const result = applyVariantSync(db, { defName, selections });
+    return result || notFound(reply, `No manned/unmanned counterpart found for def: ${defName}`);
+  });
+
   /**
    * Spreadsheet export. `format=csv` (default) returns one dataset; `format=xlsx`
    * returns every dataset as sheets in a single workbook.
@@ -207,7 +238,7 @@ export default async function apiRoutes(fastify, { db }) {
     ok: true,
     fields: FIELDS.map((f) => ({
       key: f.key, label: f.label, doc: f.doc, type: f.type, gate: f.gate || null,
-      xmlPath: f.path.map((s) => (s.cls ? `li[Class*=${s.cls}]` : s.tag)).join(' > '),
+      xmlPath: f.attr ? `@${f.attr}` : f.path.map((s) => (s.cls ? `li[Class*=${s.cls}]` : s.tag)).join(' > '),
     })),
     componentToggles: COMPONENT_TOGGLES.map((t) => ({
       key: t.key, label: t.label, container: t.container, cls: t.cls,

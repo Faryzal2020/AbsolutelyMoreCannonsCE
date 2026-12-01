@@ -84,7 +84,7 @@ export function diffTurret(current, disk, original = null) {
       filePath: field.doc === 'weapon' ? (current.weaponFilePath || current.filePath) : current.filePath,
       key: field.key, label: field.label, type: field.type,
       from, to,
-      xmlPath: field.path.map((s) => (s.cls ? `li[${s.cls}]` : s.tag)).join(' > '),
+      xmlPath: field.attr ? `@${field.attr}` : field.path.map((s) => (s.cls ? `li[${s.cls}]` : s.tag)).join(' > '),
       serialised: serialise(field.type, to),
     });
   }

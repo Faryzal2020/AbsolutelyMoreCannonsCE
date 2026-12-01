@@ -122,21 +122,21 @@
 			<drawOnTop>false</drawOnTop>
 			<barrelAmount>1</barrelAmount>
 			<recoilAnimation>
-				<maxDistance>0.5</maxDistance>
-				<recoilDuration>10</recoilDuration>
-				<returnDuration>30</returnDuration>
+				<maxDistance>0.4</maxDistance>
+				<recoilDuration>9</recoilDuration>
+				<returnDuration>11</returnDuration>
 				<useRecoilCurve>true</useRecoilCurve>
 				<useReturnCurve>false</useReturnCurve>
 				<affectsRotation>false</affectsRotation>
 			</recoilAnimation>
 			<firingAnimation>
 				<enabled>true</enabled>
-				<durationTicks>9</durationTicks>  <!-- 2 seconds (120 ticks) for debugging -->
+				<durationTicks>10</durationTicks>  <!-- 2 seconds (120 ticks) for debugging -->
 				<drawFlash>true</drawFlash>
 				<flashColor>(1,0.7,0.3,1)</flashColor>  <!-- Orange/yellow -->
 				<flashSize>15</flashSize>
 				<flashBrightness>2</flashBrightness>
-				<flashOffset>0</flashOffset>  <!-- Offset from barrel tip -->
+				<flashOffset>-2.8</flashOffset>  <!-- Offset from barrel tip -->
 				<muzzleFlashEffect>AMC_MuzzleFlashLight</muzzleFlashEffect>  <!-- Optional EffecterDef for muzzle flash -->
 				<flashIntensityCurve>
 					<points>
@@ -146,7 +146,12 @@
 					<li>(1, 0)</li>      <!-- Faded out -->
 					</points>
 				</flashIntensityCurve>
+				<projectileSpawnOffset>3.1</projectileSpawnOffset>
 			</firingAnimation>
+			<turretHeadWeight>2.2</turretHeadWeight>
+		</li>
+		<li Class="AbsolutelyMoreCannons.TurretTrackingExtension">
+			<enableMidBurstTracking>true</enableMidBurstTracking>
 		</li>
 		</modExtensions>
 	</ThingDef>
@@ -184,6 +189,9 @@
 				<burstShotCount>1</burstShotCount>
 				<recoilPattern>Mounted</recoilPattern>
 		    <ignorePartialLoSBlocker>true</ignorePartialLoSBlocker>
+		    <targetParams>
+		    	<canTargetLocations>true</canTargetLocations>
+		    </targetParams>
 			</li>
 		</verbs>
 		<comps>
@@ -192,20 +200,21 @@
 				<reloadTime>0.5</reloadTime>
 				<ammoSet>AmmoSet_57mmOQF_Shells</ammoSet>
 			</li>
-			<li Class="CombatExtended.CompProperties_FireModes">
-				<aiUseBurstMode>FALSE</aiUseBurstMode>
-				<aiAimMode>AimedShot</aiAimMode>
-			</li>
+
 		</comps>
 		<modExtensions>
 			<li Class="CombatExtended.GunDrawExtension">
-				<CasingOffset>0,-1</CasingOffset>
-				<CasingAngleOffset>90</CasingAngleOffset>
+				<CasingOffset>0,-0.5</CasingOffset>
+				<CasingAngleOffset>0</CasingAngleOffset>
 			</li>
 			<li Class="AbsolutelyMoreCannons.TurretLightPenaltyExtension">
 				<pitchDarkGlowThreshold>0.20</pitchDarkGlowThreshold>
 				<litPenaltyMultiplier>0.15</litPenaltyMultiplier>
 				<darkPenaltyMultiplier>1</darkPenaltyMultiplier>
+			</li>
+			<li Class="AbsolutelyMoreCannons.TurretClampingExtension">
+				<maxVerticalDeviation>2</maxVerticalDeviation>
+				<maxRotationDeviation>2</maxRotationDeviation>
 			</li>
 		</modExtensions>
 	</ThingDef>

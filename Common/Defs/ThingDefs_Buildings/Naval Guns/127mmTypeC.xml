@@ -211,14 +211,14 @@
 				<defaultProjectile>Bullet_127mmTypeC_HE</defaultProjectile>
 				<warmupTime>0.5</warmupTime>
 				<minRange>7</minRange>
-				<range>180</range>
+				<range>200</range>
 				<soundCast>Sound_Double127mm</soundCast>
 				<soundCastTail>GunTail_Heavy</soundCastTail>
 				<muzzleFlashScale>100</muzzleFlashScale>
 				<targetParams>
 					<canTargetLocations>true</canTargetLocations>
 				</targetParams>
-				<ticksBetweenBurstShots>1</ticksBetweenBurstShots>
+				<ticksBetweenBurstShots>20</ticksBetweenBurstShots>
 				<burstShotCount>2</burstShotCount>
 				<recoilPattern>Mounted</recoilPattern>
 				<ignorePartialLoSBlocker>true</ignorePartialLoSBlocker>
@@ -454,14 +454,14 @@
 				<defaultProjectile>Bullet_127mmTypeC_indirect_HE</defaultProjectile>
 				<warmupTime>0.5</warmupTime>
 				<minRange>25</minRange>
-				<range>14800</range>
+				<range>250</range>
 				<soundCast>Sound_Double127mm</soundCast>
 				<soundCastTail>GunTail_Heavy</soundCastTail>
 				<muzzleFlashScale>100</muzzleFlashScale>
 				<targetParams>
 					<canTargetLocations>true</canTargetLocations>
 				</targetParams>
-				<ticksBetweenBurstShots>1</ticksBetweenBurstShots>
+				<ticksBetweenBurstShots>20</ticksBetweenBurstShots>
 				<burstShotCount>2</burstShotCount>
 				<recoilPattern>Mounted</recoilPattern>
 				<requireLineOfSight>false</requireLineOfSight>

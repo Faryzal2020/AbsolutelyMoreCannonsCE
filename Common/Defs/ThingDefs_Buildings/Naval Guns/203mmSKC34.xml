@@ -202,7 +202,7 @@
 				<targetParams>
 					<canTargetLocations>true</canTargetLocations>
 				</targetParams>
-				<ticksBetweenBurstShots>1</ticksBetweenBurstShots>
+				<ticksBetweenBurstShots>20</ticksBetweenBurstShots>
 				<burstShotCount>2</burstShotCount>
 				<recoilPattern>Mounted</recoilPattern>
 				<ignorePartialLoSBlocker>true</ignorePartialLoSBlocker>

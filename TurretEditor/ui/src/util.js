@@ -84,6 +84,19 @@ export function collapseContext(rows, context = 3) {
 }
 
 /**
+ * Return the Manned <-> Unmanned counterpart defName if present in `turretSet`,
+ * using the `Turret_<stem>` <-> `Turret_U<stem>` convention.
+ */
+export function counterpartDefFor(defName, turretSet) {
+  if (!defName || !defName.startsWith('Turret_')) return null;
+  const rest = defName.slice('Turret_'.length);
+  const candidate = /^U[0-9A-Za-z]/.test(rest)
+    ? `Turret_${rest.slice(1)}`
+    : `Turret_U${rest}`;
+  return turretSet.has(candidate) ? candidate : null;
+}
+
+/**
  * Trigger a browser download from a server URL. The endpoint sets
  * Content-Disposition, so the browser saves the file rather than navigating.
  */

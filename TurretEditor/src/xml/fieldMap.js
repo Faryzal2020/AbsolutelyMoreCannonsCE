@@ -162,6 +162,7 @@ export const FIELDS = [
   f('ballistics.canTargetLocations', 'weapon', [...SHOOT_VERB, { tag: 'targetParams' }, { tag: 'canTargetLocations' }], 'bool', 'Can Target Locations'),
 
   // ---- Weapon identity -------------------------------------------------
+  f('gun.parentName', 'weapon', [], 'string', 'Weapon ParentName', { attr: 'ParentName' }),
   f('gun.soundInteract', 'weapon', [{ tag: 'soundInteract' }], 'string', 'Interact SoundDef'),
   f('ballistics.weaponMass', 'weapon', [{ tag: 'statBases' }, { tag: 'Mass' }], 'float', 'Gun Mass (kg)'),
 

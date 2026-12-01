@@ -2,7 +2,7 @@ import React from 'react';
 import { Modal, Button, Icon, Pill } from './ui.jsx';
 import { TABS } from './TabPanels.jsx';
 import ParallelView, { DEFAULT_LINKED } from './ParallelView.jsx';
-import { mergeDeep, patchFor, getPath } from '../util.js';
+import { mergeDeep, patchFor, getPath, counterpartDefFor } from '../util.js';
 
 /** Every dotted key that differs between two turret drafts. */
 function dirtyKeys(draft, original, prefix = '', out = new Set()) {
@@ -15,7 +15,9 @@ function dirtyKeys(draft, original, prefix = '', out = new Set()) {
   return out;
 }
 
-export default function EditorModal({ turret, allTurrets, onApply, onClose, onDiff }) {
+export default function EditorModal({ turret, allTurrets, onApply, onClose, onDiff, onVariantSync }) {
+  const turretSet = React.useMemo(() => new Set(allTurrets.map((t) => t.defName)), [allTurrets]);
+  const counterpart = counterpartDefFor(turret.defName, turretSet);
   const partner = turret.linkedModeDef
     ? allTurrets.find((t) => t.defName === turret.linkedModeDef)
     : null;
@@ -83,6 +85,20 @@ export default function EditorModal({ turret, allTurrets, onApply, onClose, onDi
       headExtra={
         <>
           {isDirty && <Pill tone="butter">Unsaved changes</Pill>}
+          {counterpart && onVariantSync && (
+            <Button
+              icon="balance"
+              small
+              title={`Compare & sync mismatches with ${counterpart}`}
+              onClick={() => {
+                if (!isDirty || window.confirm('Discard unsaved edits in this dialog and open Manned ↔ Unmanned Sync?')) {
+                  onVariantSync(active?.defName || turret.defName);
+                }
+              }}
+            >
+              Sync Unmanned / Manned
+            </Button>
+          )}
           <Button icon="diff" small onClick={() => onDiff(turret.defName)}>XML Diff</Button>
         </>
       }

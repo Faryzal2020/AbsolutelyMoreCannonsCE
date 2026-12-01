@@ -83,7 +83,7 @@
 				<heatDecayRate>0.24</heatDecayRate> <!-- heat loss per second -->
 				<decayIncrease>0.08</decayIncrease>
 
-				<heatOffset>(0, 0, 7)</heatOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<heatOffset>(0, 0, 3.5)</heatOffset> <!-- offset in cells (x, y, z) from turret center -->
 
 				<heatEmissionRate>3.5</heatEmissionRate> <!-- particles per second while above threshold -->
 				<emissionIncrease>0.9</emissionIncrease>
@@ -97,7 +97,7 @@
 				<shockwaveFleckDef>AMC_ShockwaveSmoke</shockwaveFleckDef>
 				<shockwaveRadius>5</shockwaveRadius> <!-- radius in cells -->
 				<shockwaveDensity>50</shockwaveDensity> <!-- number of particles in the ring -->
-				<shockwaveOffset>(0, 0, 6.5)</shockwaveOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<shockwaveOffset>(0, 0, 7.5)</shockwaveOffset> <!-- offset in cells (x, y, z) from turret center -->
 				<shockwaveParticleSize>2.5</shockwaveParticleSize> <!-- size multiplier (1.0 = default) -->
 				<shockwaveFadeOutSpeed>0.4</shockwaveFadeOutSpeed> <!-- fade out speed multiplier (1.0 = default) -->
 				<shockwaveGradientDensity>false</shockwaveGradientDensity> <!-- gradient density (1.0 = 100% at center, 0.1 = 10% at edge) -->
@@ -155,6 +155,7 @@
 			<li>(1, 0)</li>      
 			</points>
 		  </flashIntensityCurve>
+		  <projectileSpawnOffset>8.5</projectileSpawnOffset>
         </firingAnimation>
       </li>
       <li Class="CombatExtended.NonSnapTurretExtension">
@@ -175,13 +176,13 @@
 		<description>The Auto 2S19 Msta is a Soviet 152mm self-propelled howitzer refitted as an unmanned artillery turret. It has an internal magazine (Mag Size: 100), indirect fire capability, and requires 800 power to operate. Power: 800, HP: 2600, Cooldown: 9.0s, Range: 24700, Indirect Range: 20-24700, Rate of Fire: 6 rounds per minute. Ammunition: HE (Explosion Radius 4.5). Capable of settlement bombardment.</description>
 		<statBases>
 			<SightsEfficiency>5</SightsEfficiency>
-			<ShotSpread>0.20</ShotSpread>
+			<ShotSpread>0.25</ShotSpread>
 			<SwayFactor>0.15</SwayFactor>
 			<RangedWeapon_Cooldown>9</RangedWeapon_Cooldown>
       		<NightVisionEfficiency_Weapon>1</NightVisionEfficiency_Weapon>
 			<Mass>1</Mass>
 		</statBases>
-		<soundInteract>AMC_Large_Reload</soundInteract>
+		<soundInteract>AMC_Large_Interact</soundInteract>
 		<verbs>
 			<li Class="CombatExtended.VerbPropertiesCE">
 				<recoilAmount>0.25</recoilAmount>
@@ -246,6 +247,7 @@
 			<Bulk>1</Bulk>
       		<AimingAccuracy>1</AimingAccuracy>
       		<ShootingAccuracyTurret>1.5</ShootingAccuracyTurret>
+      		<Beauty>-20</Beauty>
 		</statBases>
 		<costList>
       <Steel>1000</Steel>
@@ -261,6 +263,11 @@
 			<ai_combatDangerous>true</ai_combatDangerous>
 			<turretBurstCooldownTime>9</turretBurstCooldownTime>
       		<turretTopDrawSize>20</turretTopDrawSize>
+      		<turretBurstWarmupTime>4</turretBurstWarmupTime>
+      		<spawnedConceptLearnOpportunity>CE_MortarDirectFire</spawnedConceptLearnOpportunity>
+      		<buildingTags>
+      			<li>Artillery</li>
+      		</buildingTags>
 		</building>
 		<designatorDropdown>Group_AMC_U152mmMsta</designatorDropdown>
 		<comps>
@@ -275,9 +282,9 @@
 				<muzzleFleckDef>AMC_MuzzleSmoke</muzzleFleckDef>
 				<muzzleParticleCount>4</muzzleParticleCount>
 				<muzzleSpawnDuration>5</muzzleSpawnDuration> <!-- ticks to spread out particle spawning -->
-				<muzzleOffset>(0, 0, 4)</muzzleOffset> <!-- offset in cells (x, y, z) from turret center -->
-				<muzzleVelocity>15</muzzleVelocity> <!-- cells per second initial velocity -->
-				<muzzleVelDuration>10~15</muzzleVelDuration> <!-- ticks for directional motion before transitioning to wind -->
+				<muzzleOffset>(0, 0, 4.2)</muzzleOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<muzzleVelocity>20</muzzleVelocity> <!-- cells per second initial velocity -->
+				<muzzleVelDuration>20~30</muzzleVelDuration> <!-- ticks for directional motion before transitioning to wind -->
 				<directionCone>4</directionCone>
 				<muzzleParticleSize>3~4</muzzleParticleSize> <!-- size multiplier (1.0 = default) -->
 				<muzzleSpawnDelay>1</muzzleSpawnDelay> <!-- ticks to delay spawn after firing -->
@@ -289,7 +296,7 @@
 				<heatDecayRate>0.24</heatDecayRate> <!-- heat loss per second -->
 				<decayIncrease>0.08</decayIncrease>
 
-				<heatOffset>(0, 0, 4)</heatOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<heatOffset>(0, 0, 2.1)</heatOffset> <!-- offset in cells (x, y, z) from turret center -->
 
 				<heatEmissionRate>3.5</heatEmissionRate> <!-- particles per second while above threshold -->
 				<emissionIncrease>0.9</emissionIncrease>
@@ -303,7 +310,7 @@
 				<shockwaveFleckDef>AMC_ShockwaveSmoke</shockwaveFleckDef>
 				<shockwaveRadius>5</shockwaveRadius> <!-- radius in cells -->
 				<shockwaveDensity>50</shockwaveDensity> <!-- number of particles in the ring -->
-				<shockwaveOffset>(0, 0, 3.5)</shockwaveOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<shockwaveOffset>(0, 0, 4)</shockwaveOffset> <!-- offset in cells (x, y, z) from turret center -->
 				<shockwaveParticleSize>2.5</shockwaveParticleSize> <!-- size multiplier (1.0 = default) -->
 				<shockwaveFadeOutSpeed>0.4</shockwaveFadeOutSpeed> <!-- fade out speed multiplier (1.0 = default) -->
 				<shockwaveGradientDensity>false</shockwaveGradientDensity> <!-- gradient density (1.0 = 100% at center, 0.1 = 10% at edge) -->
@@ -328,7 +335,7 @@
 				<highPenForCookOff>55</highPenForCookOff>
 			</li>
 		</comps>
-    	<size>5,5</size>
+    	<size>(5,5)</size>
 		<terrainAffordanceNeeded>Heavy</terrainAffordanceNeeded>
 		<researchPrerequisites>
 			<li>Research_U152mmMsta</li>
@@ -359,7 +366,7 @@
 					<flashColor>(1,0.7,0.3,1)</flashColor>  
 					<flashSize>35</flashSize>
 					<flashBrightness>3.0</flashBrightness>
-					<flashOffset>-4</flashOffset>  
+					<flashOffset>-5</flashOffset>  
 					<muzzleFlashEffect>AMC_MuzzleFlashLight</muzzleFlashEffect>  
 					<flashIntensityCurve>
 						<points>
@@ -369,6 +376,7 @@
 						<li>(1, 0)</li>      
 						</points>
 					</flashIntensityCurve>
+					<projectileSpawnOffset>4.1</projectileSpawnOffset>
 				</firingAnimation>
 			</li>
 			<li Class="CombatExtended.NonSnapTurretExtension">
@@ -398,20 +406,20 @@
 			<li>TurretGun</li>
 			<li>Artillery_BaseDestroyer</li>
 		</weaponTags>
-		<soundInteract>AMC_Large_Reload</soundInteract>
+		<soundInteract>AMC_Large_Interact</soundInteract>
 		<verbs>
 			<li Class="CombatExtended.VerbPropertiesCE">
 				<verbClass>CombatExtended.Verb_ShootMortarCE</verbClass>
 				<forceNormalTimeSpeed>false</forceNormalTimeSpeed>
-				<recoilAmount>1.5</recoilAmount>
+				<recoilAmount>0.5</recoilAmount>
 				<hasStandardCommand>true</hasStandardCommand>
 				<defaultProjectile>Bullet_152mm2A65_indirect_HE</defaultProjectile>
 				<warmupTime>3.0500000000000003</warmupTime>
-        <minRange>20</minRange>
+        <minRange>25</minRange>
 				<range>24700</range>
 				<soundCast>Sound_152mm</soundCast>
 				<soundCastTail>GunTail_Heavy</soundCastTail>
-				<muzzleFlashScale>120</muzzleFlashScale>
+				<muzzleFlashScale>22</muzzleFlashScale>
         <targetParams>
           <canTargetLocations>true</canTargetLocations>
         </targetParams>
@@ -419,8 +427,8 @@
 				<burstShotCount>1</burstShotCount>
 				<recoilPattern>Mounted</recoilPattern>
 				<requireLineOfSight>false</requireLineOfSight>
-				<circularError>1</circularError>
-				<indirectFirePenalty>0.125</indirectFirePenalty>
+				<circularError>0.5</circularError>
+				<indirectFirePenalty>0.075</indirectFirePenalty>
 				<stopBurstWithoutLos>false</stopBurstWithoutLos>
 			</li>
 		</verbs>
