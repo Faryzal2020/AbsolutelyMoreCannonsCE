@@ -1,356 +1,416 @@
 /* ==========================================================================
-   AMC-CE Web Wiki - Turret Grid & Card Component Styles
+   AMC-CE Ordnance Index - Grouped Sections & Compact Right-Thumb Turret Cards
+   Monochrome Technical Sheet · Zero Rounded Corners · 50% Zoomed North Thumb
    ========================================================================== */
 
-/* Responsive Grid Layout */
-.turret-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+.turret-catalog {
+    display: flex;
+    flex-direction: column;
     gap: 1.5rem;
 }
 
-/* Turret Card Shell */
-.turret-card {
-    background: var(--bg-card);
-    border: 1px solid var(--border-medium);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
+/* Category Section Grouping (Active on "All Turrets" tab) */
+.category-section {
     display: flex;
     flex-direction: column;
-    box-shadow: var(--shadow-card);
-    transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+    gap: 0.65rem;
+}
+
+.category-section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 0.35rem 0 0.3rem;
+    border-bottom: 2px solid var(--border-ink);
+}
+
+.cat-sec-left {
+    display: flex;
+    align-items: baseline;
+    gap: 0.55rem;
+}
+
+.cat-sec-index {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--signal);
+}
+
+.cat-sec-title {
+    font-family: var(--font-display);
+    font-size: 0.98rem;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+}
+
+.cat-sec-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--ink-muted);
+}
+
+.cat-sec-span {
+    color: var(--ink-secondary);
+    font-weight: 600;
+}
+
+/* Dense Responsive Card Grid */
+.turret-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(430px, 1fr));
+    gap: 0.75rem;
+}
+
+/* Compact Horizontal-Split Monochrome Card */
+.turret-card {
+    background: var(--bg-sheet);
+    border: 1px solid var(--border-rule);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 144px;
+    cursor: pointer;
     position: relative;
+    transition: border-color var(--transition), box-shadow var(--transition);
 }
 
 .turret-card:hover {
-    transform: translateY(-3px);
-    border-color: var(--border-strong);
-    box-shadow: var(--shadow-elevated);
+    border-color: var(--border-ink);
+    box-shadow: 3px 3px 0 var(--border-ink);
 }
 
-/* The footer button is the card's keyboard entry point, so surface its focus
-   on the whole card. */
 .turret-card:focus-within {
-    border-color: var(--accent-blue);
-    box-shadow: var(--shadow-elevated);
+    border-color: var(--signal);
+    box-shadow: 3px 3px 0 var(--signal);
 }
 
-/* Top Full-Width Hero Thumbnail Frame - Flat Solid Light Background */
-.card-hero-thumb {
-    width: 100%;
-    height: 160px;
-    background: var(--bg-inset);
-    border-bottom: 1px solid var(--border-subtle);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    overflow: hidden;
-    padding: 1rem;
-}
-
-.card-hero-thumb .card-thumb-img {
-    max-width: 88%;
-    max-height: 88%;
-    object-fit: contain;
-    filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.15));
-    transition: transform var(--transition-fast);
-}
-
-.turret-card:hover .card-hero-thumb .card-thumb-img {
-    transform: scale(1.06);
-}
-
-.card-hero-thumb .placeholder-thumb {
-    width: 100%;
-    height: 100%;
-}
-
-/* Card Header Bar (Title & Subtitle) - Flat Solid */
-.card-header-bar {
-    padding: 1rem 1.25rem 0.5rem;
-    background: var(--bg-surface);
-}
-
-.card-title-group {
+/* Left Content Column */
+.card-main {
     display: flex;
     flex-direction: column;
+    min-width: 0;
 }
 
-.card-title {
-    font-size: 1.15rem;
-    line-height: 1.25;
+.card-head {
+    padding: 0.45rem 0.65rem 0.35rem;
+    border-bottom: 1px solid var(--border-hair);
+}
+
+.card-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.card-title-btn {
+    background: transparent;
+    border: none;
+    padding: 0;
+    font-family: var(--font-display);
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: var(--ink-primary);
+    text-align: left;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    margin-bottom: 0.2rem;
-    color: var(--text-primary);
+    cursor: pointer;
+    min-width: 0;
+    flex: 1;
 }
 
-.card-subtitle-bar {
-    display: flex;
+.card-title-btn:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+}
+
+.card-head-stamps {
+    display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    font-size: 0.8rem;
-    color: var(--text-secondary);
+    gap: 0.25rem;
+    flex-shrink: 0;
 }
 
-.category-tag {
-    color: var(--accent-blue);
-    font-weight: 600;
+.cal-stamp {
+    background: var(--bg-ink);
+    color: var(--ink-on-dark);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.1rem 0.34rem;
+    letter-spacing: 0.02em;
 }
 
-.sub-divider {
-    color: var(--border-strong);
+.micro-stamp {
+    border: 1px solid var(--border-rule);
+    background: var(--bg-subtle);
+    color: var(--ink-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
+    padding: 0.08rem 0.28rem;
+    letter-spacing: 0.04em;
+    cursor: help;
 }
 
-/* Card Badges Section */
-.card-badges {
+.micro-stamp.inverted {
+    border-color: var(--signal);
+    color: var(--signal);
+    background: var(--bg-sheet);
+}
+
+/* Range & Cadence Strip */
+.card-range-strip {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem;
-    padding: 0.4rem 1.25rem 0.65rem;
-    background: var(--bg-surface);
-}
-
-/* Direct vs Indirect Range Comparison Panel - Inset Depth Level 2 */
-.card-range-panel {
-    background: var(--bg-inset-deep);
-    border-top: 1px solid var(--border-subtle);
-    border-bottom: 1px solid var(--border-subtle);
-    padding: 0.6rem 1.25rem;
-    display: flex;
     align-items: center;
+    gap: 0.15rem 0.65rem;
+    padding: 0.28rem 0.65rem;
+    background: var(--bg-subtle);
+    border-bottom: 1px solid var(--border-hair);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--ink-primary);
 }
 
-.card-range-panel.dual-mode {
-    justify-content: space-between;
+.rng-seg {
+    white-space: nowrap;
+    cursor: help;
 }
 
-.card-range-panel.single-mode {
-    justify-content: space-between;
+.rng-seg b {
+    color: var(--ink-muted);
+    font-weight: 600;
+    font-size: 0.64rem;
+    margin-right: 0.18rem;
 }
 
-.range-mode-col {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-}
-
-.range-mode-col.indirect {
-    text-align: right;
-}
-
-.range-mode-divider {
-    width: 1px;
-    height: 24px;
-    background: var(--border-medium);
-    margin: 0 0.75rem;
-}
-
-.range-mode-tag {
-    font-size: 0.675rem;
-    font-weight: 700;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-
-.range-val {
-    font-size: 0.875rem;
-    font-weight: 700;
-    color: var(--text-primary);
-}
-
-/* Core Stats Grid - Inset Depth Level 1 */
-.card-stats-grid {
+/* Compact 4x2 Key-Value Spec Grid */
+.card-kv-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.6rem 0.5rem;
-    padding: 0.75rem 1.25rem;
-    background: var(--bg-inset);
-    border-bottom: 1px solid var(--border-subtle);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-bottom: 1px solid var(--border-hair);
 }
 
-.stat-item {
+.kv-cell {
     display: flex;
     flex-direction: column;
+    padding: 0.24rem 0.45rem;
+    border-right: 1px solid var(--border-hair);
+    border-bottom: 1px solid var(--border-hair);
+    min-width: 0;
+    cursor: help;
 }
 
-.stat-label {
-    font-size: 0.675rem;
+.kv-cell:nth-child(4n) {
+    border-right: none;
+}
+
+.kv-cell:nth-last-child(-n+4) {
+    border-bottom: none;
+}
+
+.kv-k {
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
     font-weight: 600;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+    color: var(--ink-muted);
+    letter-spacing: 0.05em;
+    line-height: 1.1;
 }
 
-.stat-value {
-    font-size: 0.85rem;
+.kv-v {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
     font-weight: 600;
-    color: var(--text-primary);
-    margin-top: 0.05rem;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.stat-value.highlight {
-    color: var(--accent-blue);
-    font-weight: 700;
-}
-
-/* Ammo & Damage Summary Box - Inset Depth Level 2 */
-.card-ammo-box {
-    padding: 0.75rem 1.25rem;
-    background: var(--bg-inset-deep);
-    border-bottom: 1px solid var(--border-subtle);
-    font-size: 0.8rem;
-}
-
-.ammo-box-header {
-    font-size: 0.725rem;
-    font-weight: 700;
-    color: var(--accent-blue);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    margin-bottom: 0.4rem;
-}
-
-.ammo-box-list {
+/* Compact Shell Rows */
+.card-ammo-mini {
+    padding: 0.28rem 0.65rem;
+    border-bottom: 1px solid var(--border-hair);
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: 0.14rem;
 }
 
-.card-ammo-row {
+.ammo-mini-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 0.775rem;
-    background: var(--bg-surface);
-    padding: 0.3rem 0.6rem;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border-subtle);
+    gap: 0.4rem;
+    font-size: 0.7rem;
+    line-height: 1.25;
 }
 
-.ammo-row-label {
-    color: var(--text-primary);
+.ammo-mini-name {
+    color: var(--ink-primary);
     font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 50%;
+    max-width: 44%;
+    cursor: help;
 }
 
-.ammo-row-val {
-    color: var(--text-secondary);
-    font-size: 0.75rem;
+.ammo-mini-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.24rem;
+    min-width: 0;
+    flex-shrink: 0;
+}
+
+.ammo-flag {
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-weight: 700;
+    padding: 0 0.22rem;
+    border: 1px solid var(--border-ink);
+    background: var(--bg-ink);
+    color: var(--ink-on-dark);
+    cursor: help;
+}
+
+.ammo-mini-val {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+}
+
+.ammo-mini-more {
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    color: var(--ink-muted);
     text-align: right;
 }
 
-.ammo-row-val strong {
-    color: var(--accent-amber);
-    font-weight: 700;
-}
-
-.ammo-row-val small {
-    color: var(--text-muted);
-    margin-left: 0.2rem;
-}
-
-.ammo-more-count {
-    font-size: 0.7rem;
-    color: var(--text-muted);
-    text-align: right;
-    margin-top: 0.15rem;
-    font-style: italic;
-}
-
-/* Specialized Features Highlight Box - Inset Depth Level 1 */
-.card-specialized-box {
-    padding: 0.75rem 1.25rem;
-    background: var(--bg-inset);
-    border-bottom: 1px solid var(--border-subtle);
-    font-size: 0.8rem;
-    flex: 1;
-}
-
-.specialized-header {
-    font-size: 0.725rem;
-    font-weight: 700;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin-bottom: 0.35rem;
-}
-
-.specialized-list {
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-}
-
-.specialized-item {
-    color: var(--text-secondary);
-    font-size: 0.775rem;
-    line-height: 1.35;
-}
-
-.specialized-item strong {
-    color: var(--text-primary);
-}
-
-.spec-emphasis {
-    color: var(--accent-rose);
-    font-weight: 700;
-}
-
-/* Card Action Footer with Tactile Button */
-.card-footer {
-    padding: 0.75rem 1.25rem;
-    background: var(--bg-surface);
+/* Bottom System Tags + Specs Cue */
+.card-sys-row {
     margin-top: auto;
+    padding: 0.32rem 0.65rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 0.4rem;
+    background: var(--bg-subtle);
 }
 
-.view-btn {
-    width: 100%;
-    background: var(--bg-control);
-    color: var(--text-primary);
-    border: 1px solid var(--border-medium);
-    border-bottom: 2.5px solid var(--border-medium);
-    padding: 0.55rem;
-    border-radius: var(--radius-sm);
-    font-family: var(--font-body);
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all var(--transition-fast);
+.sys-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.22rem;
+    min-width: 0;
+}
+
+.specs-cue {
+    font-family: var(--font-display);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: color var(--transition);
+}
+
+.turret-card:hover .specs-cue {
+    color: var(--signal);
+}
+
+/* Right-Side Thumbnail Column: North-Facing, 50% Zoomed In */
+.card-thumb-col {
+    position: relative;
+    border-left: 1px solid var(--border-rule);
+    background-color: var(--bg-stage);
+    background-image:
+        linear-gradient(to right, rgba(22, 22, 20, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(22, 22, 20, 0.055) 1px, transparent 1px);
+    background-size: 16px 16px;
+    background-position: center center;
+    overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    box-shadow: var(--shadow-control);
 }
 
-.view-btn:hover {
-    background: var(--accent-blue);
-    color: #ffffff;
-    border-color: #1d4ed8;
-    border-bottom-color: #1e40af;
+.compass-mark {
+    position: absolute;
+    top: 4px;
+    right: 5px;
+    z-index: 2;
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-weight: 700;
+    color: var(--ink-muted);
+    letter-spacing: 0.04em;
+    pointer-events: none;
+    background: rgba(239, 238, 232, 0.8);
+    padding: 0 2px;
 }
 
-.view-btn:active {
-    transform: translateY(1px);
-    border-bottom-width: 1px;
+.thumb-viewport {
+    width: 100%;
+    height: 100%;
+    min-height: 165px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
 }
 
-/* Mobile Responsiveness for Cards */
-@media (max-width: 480px) {
+.thumb-north-zoom {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    /* 50% zoomed in, centered on the North-heading AMC-layered turret */
+    transform: scale(1.5);
+    transform-origin: center center;
+    filter: drop-shadow(0 2px 4px rgba(22, 22, 20, 0.16));
+    transition: transform var(--transition);
+    image-rendering: auto;
+}
+
+.turret-card:hover .thumb-north-zoom {
+    transform: scale(1.58);
+}
+
+/* Mobile Adjustments */
+@media (max-width: 520px) {
     .turret-grid {
         grid-template-columns: 1fr;
     }
-    
-    .card-stats-grid {
-        grid-template-columns: repeat(2, 1fr);
+
+    .turret-card {
+        grid-template-columns: minmax(0, 1fr) 114px;
+    }
+
+    .card-kv-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .kv-cell:nth-child(4n) {
+        border-right: 1px solid var(--border-hair);
+    }
+
+    .kv-cell:nth-child(2n) {
+        border-right: none;
+    }
+
+    .kv-cell:nth-last-child(-n+4) {
+        border-bottom: 1px solid var(--border-hair);
+    }
+
+    .kv-cell:nth-last-child(-n+2) {
+        border-bottom: none;
     }
 }
-

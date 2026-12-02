@@ -2,8 +2,9 @@
    AMC-CE Web Wiki - Detail Modal View Renderer Component
    ========================================================================== */
 
-import { getThumbnailHtml } from './dataLoader.js';
+import { getThumbnailHtml, escapeHtml } from './dataLoader.js';
 import { renderAmmoTab } from './ammoView.js';
+import { FEATURE_TIPS, STAT_TIPS } from './tooltip.js';
 
 const FOCUSABLE_SELECTOR = 'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
@@ -11,75 +12,63 @@ let currentTurret = null;
 let currentMode = 'direct';
 let lastFocusedElement = null;
 
-/**
- * Open detail modal for selected turret
- */
 export function openDetailModal(turret) {
-    const alreadyOpen = isModalOpen();
-    if (!alreadyOpen) {
+    if (!isModalOpen()) {
         lastFocusedElement = document.activeElement;
     }
     currentTurret = turret;
-    
-    // Default mode setup (Prefer Direct if available, else Indirect)
-    if (turret.modes.direct) {
-        currentMode = 'direct';
-    } else if (turret.modes.indirect) {
-        currentMode = 'indirect';
-    }
+    currentMode = turret.modes.direct ? 'direct' : 'indirect';
 
     const modal = document.getElementById('detail-modal');
     modal.classList.add('open');
     modal.setAttribute('aria-hidden', 'false');
     lockBackgroundScroll();
 
-    // Render Modal Header & Title
     document.getElementById('modal-title').textContent = turret.label;
-    document.getElementById('modal-caliber').textContent = `Caliber: ${turret.caliber}`;
-    document.getElementById('modal-category-badge').textContent = turret.category;
+    document.getElementById('modal-category-badge').textContent = turret.category.toUpperCase();
+    document.getElementById('modal-caliber').textContent = turret.caliber;
 
-    // Render Thumbnail
-    const thumbContainer = document.getElementById('modal-thumb-container');
-    thumbContainer.innerHTML = getThumbnailHtml(turret.imageUrl, turret.caliber, turret.label);
+    const opEl = document.getElementById('modal-op-badge');
+    const isAuto = turret.specialized?.operation?.isAuto;
+    opEl.textContent = isAuto ? 'UNMANNED' : 'MANNED';
 
-    // Setup Dual-Mode Switcher
+    // Compact badge strip in modal header with tooltips
+    const badgesEl = document.getElementById('modal-badges-row');
+    badgesEl.innerHTML = (turret.badges || []).map(b => {
+        const tip = FEATURE_TIPS[b] || b;
+        return `<span class="sys-tag" data-tip="${escapeHtml(tip)}">${escapeHtml(b)}</span>`;
+    }).join('');
+
+    renderModalThumbnail();
     setupModeSwitcher(turret);
-
-    // Update Ammo Badge Count
     document.getElementById('ammo-count-badge').textContent = turret.ammunition ? turret.ammunition.length : 0;
 
-    // Render Active Tab Content
     renderAllTabs();
-
-    // Default to Overview Tab
     setActiveTab('tab-overview');
 
-    // Move focus into the dialog and keep Tab cycling inside it. Deferred by a
-    // task so it lands after the browser's own post-click focus fixup.
     document.addEventListener('keydown', trapFocus, true);
     modal.querySelector('.modal-body').scrollTop = 0;
     setTimeout(() => {
-        if (isModalOpen()) {
-            modal.querySelector('.modal-dialog').focus();
-        }
+        if (isModalOpen()) modal.querySelector('.modal-dialog').focus();
     }, 0);
 }
 
-/**
- * True while the detail dialog is on screen.
- */
+function renderModalThumbnail() {
+    if (!currentTurret) return;
+    const imgUrl = (currentMode === 'indirect' && currentTurret.indirectImageUrl)
+        ? currentTurret.indirectImageUrl
+        : currentTurret.imageUrl;
+    const thumbContainer = document.getElementById('modal-thumb-container');
+    thumbContainer.innerHTML = getThumbnailHtml(imgUrl, currentTurret.caliber, currentTurret.label, 'modal-full-thumb');
+}
+
 export function isModalOpen() {
     return document.getElementById('detail-modal').classList.contains('open');
 }
 
-/**
- * Close detail modal
- */
 export function closeDetailModal() {
     const modal = document.getElementById('detail-modal');
-    if (!modal.classList.contains('open')) {
-        return;
-    }
+    if (!modal.classList.contains('open')) return;
 
     modal.classList.remove('open');
     modal.setAttribute('aria-hidden', 'true');
@@ -94,10 +83,6 @@ export function closeDetailModal() {
     lastFocusedElement = null;
 }
 
-/**
- * Prevent the page behind the dialog from scrolling, compensating for the
- * scrollbar width so the layout does not jump.
- */
 function lockBackgroundScroll() {
     const gap = window.innerWidth - document.documentElement.clientWidth;
     document.body.style.setProperty('--scrollbar-gap', `${gap}px`);
@@ -109,25 +94,15 @@ function unlockBackgroundScroll() {
     document.body.style.removeProperty('--scrollbar-gap');
 }
 
-/**
- * Keep Tab / Shift+Tab cycling within the open dialog.
- */
 function trapFocus(e) {
-    if (e.key !== 'Tab') {
-        return;
-    }
-
+    if (e.key !== 'Tab') return;
     const dialog = document.querySelector('#detail-modal .modal-dialog');
     const items = [...dialog.querySelectorAll(FOCUSABLE_SELECTOR)]
         .filter(el => el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-
-    if (items.length === 0) {
-        return;
-    }
+    if (items.length === 0) return;
 
     const first = items[0];
     const last = items[items.length - 1];
-
     if (e.shiftKey && document.activeElement === first) {
         e.preventDefault();
         last.focus();
@@ -137,9 +112,6 @@ function trapFocus(e) {
     }
 }
 
-/**
- * Configure Direct/Indirect fire mode toggle buttons
- */
 function setupModeSwitcher(turret) {
     const container = document.getElementById('mode-switch-container');
     const directBtn = document.getElementById('mode-btn-direct');
@@ -147,13 +119,8 @@ function setupModeSwitcher(turret) {
 
     if (turret.modes.direct && turret.modes.indirect) {
         container.style.display = 'flex';
-        
-        directBtn.style.display = 'inline-block';
-        indirectBtn.style.display = 'inline-block';
-
         directBtn.classList.toggle('active', currentMode === 'direct');
         indirectBtn.classList.toggle('active', currentMode === 'indirect');
-
         directBtn.onclick = () => switchMode('direct');
         indirectBtn.onclick = () => switchMode('indirect');
     } else {
@@ -161,22 +128,14 @@ function setupModeSwitcher(turret) {
     }
 }
 
-/**
- * Switch active fire mode (Direct <-> Indirect)
- */
 function switchMode(mode) {
     currentMode = mode;
     document.getElementById('mode-btn-direct').classList.toggle('active', currentMode === 'direct');
     document.getElementById('mode-btn-indirect').classList.toggle('active', currentMode === 'indirect');
-    
-    // Re-render ballistics & ammo tabs for selected mode
+    renderModalThumbnail();
     renderBallisticsTab();
-    renderAmmoTab(currentTurret);
 }
 
-/**
- * Tab Navigation Handler
- */
 export function setActiveTab(tabId) {
     document.querySelectorAll('.tab-btn').forEach(btn => {
         const selected = btn.dataset.tab === tabId;
@@ -184,15 +143,11 @@ export function setActiveTab(tabId) {
         btn.setAttribute('aria-selected', String(selected));
         btn.tabIndex = selected ? 0 : -1;
     });
-
     document.querySelectorAll('.tab-panel').forEach(panel => {
         panel.classList.toggle('active', panel.id === tabId);
     });
 }
 
-/**
- * Render all 4 tab panels for the current turret
- */
 function renderAllTabs() {
     renderOverviewTab();
     renderBallisticsTab();
@@ -200,54 +155,62 @@ function renderAllTabs() {
     renderAmmoTab(currentTurret);
 }
 
+function row(label, val, tip = '') {
+    const tipAttr = tip ? ` data-tip="${escapeHtml(tip)}"` : '';
+    const lblClass = tip ? 'data-label has-tip' : 'data-label';
+    return `<div class="data-row"><span class="${lblClass}"${tipAttr}>${escapeHtml(label)}</span><span class="data-val">${val}</span></div>`;
+}
+
 /* --------------------------------------------------------------------------
-   Tab 1: Overview & Building Specs
+   Tab 1: Overview & Construction Costs
    -------------------------------------------------------------------------- */
 function renderOverviewTab() {
     const container = document.getElementById('tab-overview');
     const t = currentTurret;
-    const c = t.common;
+    const c = t.common || {};
+    const op = t.specialized?.operation || {};
 
     const costsHtml = Object.entries(c.costList || {}).map(([item, count]) => `
-        <div class="chip">
-            <span class="chip-item">${item}</span>
-            <span class="chip-count">x${count}</span>
+        <div class="cost-chip">
+            <span class="cost-chip-item">${escapeHtml(item)}</span>
+            <span class="cost-chip-count">&times;${count}</span>
         </div>
     `).join('');
 
-    const researchHtml = (c.researchPrerequisites || []).map(r => `
-        <span class="badge badge-purple">${r}</span>
-    `).join(' ') || '<span class="data-val">None</span>';
+    const researchHtml = (c.researchPrerequisites || []).map(r =>
+        `<span class="sys-tag">${escapeHtml(r)}</span>`
+    ).join('') || '<span class="data-val">None</span>';
 
     container.innerHTML = `
-        <div class="detail-card" style="margin-bottom: 1.25rem;">
-            <div class="detail-card-title">Description & Overview</div>
-            <p style="color: var(--text-secondary); line-height: 1.6; font-size: 0.925rem;">${t.description || 'No detailed description available.'}</p>
-        </div>
+        ${t.description ? `<div class="desc-strip">${escapeHtml(t.description)}</div>` : ''}
 
         <div class="detail-grid">
-            <div class="detail-card">
-                <div class="detail-card-title">Physical & Building Specs</div>
-                <div class="data-row"><span class="data-label">Max HP:</span><span class="data-val" style="color: var(--accent-blue);">${c.maxHitPoints} HP</span></div>
-                <div class="data-row"><span class="data-label">Work to Build:</span><span class="data-val">${c.workToBuild.toLocaleString()} ticks</span></div>
-                <div class="data-row"><span class="data-label">Mass:</span><span class="data-val">${c.mass} kg</span></div>
-                <div class="data-row"><span class="data-label">Footprint Size:</span><span class="data-val">${c.size[0]} x ${c.size[1]} cells</span></div>
-                <div class="data-row"><span class="data-label">Base Power Consumption:</span><span class="data-val">${c.basePowerConsumption > 0 ? c.basePowerConsumption + ' W' : 'Unpowered / None'}</span></div>
-                <div class="data-row"><span class="data-label">Construction Skill Req:</span><span class="data-val">${c.constructionSkillPrerequisite > 0 ? 'Level ' + c.constructionSkillPrerequisite : 'None'}</span></div>
-                <div class="data-row"><span class="data-label">Terrain Required:</span><span class="data-val">${c.terrainAffordanceNeeded}</span></div>
+            <div class="detail-panel">
+                <div class="detail-panel-title">STRUCTURE &amp; FOOTPRINT</div>
+                ${row('Max HP', `${c.maxHitPoints} HP`, STAT_TIPS.HP)}
+                ${row('Work to Build', `${(c.workToBuild || 0).toLocaleString()} ticks`, STAT_TIPS.WORK)}
+                ${row('Mass / Bulk', `${c.mass} kg / ${c.bulk}`)}
+                ${row('Footprint', `${c.size[0]} &times; ${c.size[1]} cells`, STAT_TIPS.SIZE)}
+                ${row('Power Draw', c.basePowerConsumption > 0 ? `${c.basePowerConsumption} W` : 'Unpowered', STAT_TIPS.PWR)}
+                ${row('Flammability', `${Math.round((c.flammability ?? 0.7) * 100)}%`)}
+                ${row('Construction Skill', c.constructionSkillPrerequisite > 0 ? `Lv ${c.constructionSkillPrerequisite}` : 'None')}
+                ${row('Terrain', escapeHtml(c.terrainAffordanceNeeded || 'Heavy'))}
+                ${op.isAuto ? row('EMP / Breakdown', `${op.empVulnerable ? 'EMP Stunnable' : 'EMP Immune'} / ${op.breakdownable ? 'Yes' : 'No'}`, STAT_TIPS.EMP) : ''}
             </div>
 
-            <div class="detail-card">
-                <div class="detail-card-title">Research & Material Costs</div>
-                <div style="margin-bottom: 1rem;">
-                    <span class="data-label" style="display: block; margin-bottom: 0.4rem; font-size: 0.8rem;">Research Prerequisites:</span>
-                    <div>${researchHtml}</div>
+            <div class="detail-panel">
+                <div class="detail-panel-title">RESEARCH &amp; MATERIALS</div>
+                <div class="sub-block">
+                    <div class="sub-label">RESEARCH PREREQUISITES</div>
+                    <div class="chip-wrap">${researchHtml}</div>
                 </div>
-                <div>
-                    <span class="data-label" style="display: block; margin-bottom: 0.4rem; font-size: 0.8rem;">Construction Material Costs:</span>
-                    <div class="cost-chips">
-                        ${costsHtml || '<span class="data-val">No material costs specified</span>'}
-                    </div>
+                <div class="sub-block">
+                    <div class="sub-label">COST LIST</div>
+                    <div class="cost-chips">${costsHtml || '<span class="data-val">None</span>'}</div>
+                </div>
+                <div class="sub-block">
+                    <div class="sub-label">DEF IDENTIFIER</div>
+                    <div class="mono-code">${escapeHtml(t.defName)}</div>
                 </div>
             </div>
         </div>
@@ -255,141 +218,189 @@ function renderOverviewTab() {
 }
 
 /* --------------------------------------------------------------------------
-   Tab 2: Fire Control & Ballistics
+   Tab 2: Ballistics & Optics
    -------------------------------------------------------------------------- */
 function renderBallisticsTab() {
     const container = document.getElementById('tab-ballistics');
     const t = currentTurret;
     const modeData = t.modes[currentMode];
+    const spec = t.specialized || {};
 
     if (!modeData) {
-        container.innerHTML = `<div class="empty-state"><p>No ballistics data available for ${currentMode} mode.</p></div>`;
+        container.innerHTML = `<div class="empty-state"><h3>NO DATA</h3><p>Unavailable for ${escapeHtml(currentMode)} mode.</p></div>`;
         return;
     }
 
     const verb = modeData.verb || {};
-    const rangeStr = verb.minRange ? `${verb.minRange} - ${verb.range} cells` : `${verb.range || 0} cells`;
-    const rpmStr = verb.calculatedRPM ? `${verb.calculatedRPM} RPM` : 'N/A';
-    const chargesStr = (modeData.chargeSpeeds || []).join(', ') || 'Standard / Fixed Charge';
+    const rangeStr = verb.minRange ? `${verb.minRange} &ndash; ${verb.range} cells` : `${verb.range || 0} cells`;
+    const rpmStr = verb.calculatedRPM ? `${verb.calculatedRPM} RPM` : '&mdash;';
+    const chargesStr = (modeData.chargeSpeeds || []).length ? modeData.chargeSpeeds.join(', ') : 'Fixed';
 
     container.innerHTML = `
         <div class="detail-grid">
-            <div class="detail-card">
-                <div class="detail-card-title">Fire Control & Timing (${currentMode.toUpperCase()} MODE)</div>
-                <div class="data-row"><span class="data-label">Warmup / Aiming Time:</span><span class="data-val">${verb.warmupTime || 0} seconds</span></div>
-                <div class="data-row"><span class="data-label">Turret Cooldown:</span><span class="data-val">${modeData.turretCooldown || 0} seconds</span></div>
-                <div class="data-row"><span class="data-label">Effective Range:</span><span class="data-val" style="color: var(--accent-blue);">${rangeStr}</span></div>
-                <div class="data-row"><span class="data-label">Magazine Size:</span><span class="data-val">${modeData.magazineSize || 'N/A'} rounds</span></div>
-                <div class="data-row"><span class="data-label">Reload Duration:</span><span class="data-val">${modeData.reloadTime || 0} seconds</span></div>
-                <div class="data-row"><span class="data-label">Burst Shot Count:</span><span class="data-val">${verb.burstShotCount || 1} shots</span></div>
-                <div class="data-row"><span class="data-label">Shot Delay:</span><span class="data-val">${verb.ticksBetweenBurstShots || 0} ticks (${((verb.ticksBetweenBurstShots || 0) / 60).toFixed(2)}s)</span></div>
-                <div class="data-row"><span class="data-label">Rate of Fire:</span><span class="data-val" style="color: var(--accent-amber);">${rpmStr}</span></div>
+            <div class="detail-panel">
+                <div class="detail-panel-title">FIRE CONTROL (${currentMode.toUpperCase()})</div>
+                ${row('Range', rangeStr)}
+                ${row('Warmup', `${verb.warmupTime || 0} s`)}
+                ${row('Turret Cooldown', `${modeData.turretCooldown || 0} s`, STAT_TIPS.CD)}
+                ${row('Magazine / Reload', `${modeData.magazineSize || 0} rds / ${modeData.reloadTime || 0} s`, `${STAT_TIPS.MAG} ${STAT_TIPS.RLD}`)}
+                ${row('Burst Count', `${verb.burstShotCount || 1} shots`)}
+                ${row('Shot Interval', `${verb.ticksBetweenBurstShots || 0} ticks (${((verb.ticksBetweenBurstShots || 0) / 60).toFixed(2)} s)`)}
+                ${row('Cyclic RoF', rpmStr)}
+                ${row('Propellant Charges', escapeHtml(chargesStr))}
             </div>
 
-            <div class="detail-card">
-                <div class="detail-card-title">Accuracy, Dispersion & Optics</div>
-                <div class="data-row"><span class="data-label">Sights Efficiency:</span><span class="data-val">${(modeData.sightsEfficiency * 100).toFixed(0)}%</span></div>
-                <div class="data-row"><span class="data-label">Shot Spread:</span><span class="data-val">${modeData.shotSpread}</span></div>
-                <div class="data-row"><span class="data-label">Sway Factor:</span><span class="data-val">${modeData.swayFactor}</span></div>
-                <div class="data-row"><span class="data-label">Recoil Amount:</span><span class="data-val">${verb.recoilAmount || 0}</span></div>
-                <div class="data-row"><span class="data-label">Circular Error (CE):</span><span class="data-val">${verb.circularError || 0}</span></div>
-                <div class="data-row"><span class="data-label">Indirect Fire Penalty:</span><span class="data-val">${verb.indirectFirePenalty || 0}</span></div>
-                <div class="data-row"><span class="data-label">Requires Line of Sight:</span><span class="data-val">${verb.requireLineOfSight ? 'Yes' : 'No (Indirect / High-Arc)'}</span></div>
-                <div class="data-row"><span class="data-label">Propellant Charges:</span><span class="data-val">${chargesStr}</span></div>
+            <div class="detail-panel">
+                <div class="detail-panel-title">ACCURACY &amp; OPTICS</div>
+                ${row('Sights Efficiency', `${Math.round((modeData.sightsEfficiency || 1) * 100)}%`, STAT_TIPS.SIGHTS)}
+                ${row('Shot Spread', `${modeData.shotSpread}`, STAT_TIPS.SPREAD)}
+                ${row('Sway Factor', `${modeData.swayFactor}`, STAT_TIPS.SWAY)}
+                ${row('Recoil Amount', `${verb.recoilAmount || 0}`)}
+                ${row('Circular Error', `${verb.circularError || 0}`, STAT_TIPS.CE)}
+                ${row('Indirect Penalty', `${verb.indirectFirePenalty || 0}`)}
+                ${row('Line of Sight', verb.requireLineOfSight ? 'Required' : 'No (Indirect)')}
+                ${spec.nightVision ? row('Night Vision', `${spec.nightVision}%`, FEATURE_TIPS['Night Vision']) : ''}
+                ${spec.lightPenalty ? row('Low-Light Optics', `${spec.lightPenalty.litPenaltyMultiplier}x lit / ${spec.lightPenalty.darkPenaltyMultiplier}x dark (&lt;${spec.lightPenalty.pitchDarkGlowThreshold}%)`, FEATURE_TIPS['Low-Light Optics']) : ''}
+                ${spec.accuracyOverride ? row('Accuracy Override', `-${spec.accuracyOverride.swayReduction}% sway / -${spec.accuracyOverride.recoilReduction}% rec / -${spec.accuracyOverride.spreadReduction}% spr`, FEATURE_TIPS['Stabilized Optics']) : ''}
             </div>
         </div>
     `;
 }
 
 /* --------------------------------------------------------------------------
-   Tab 3: Specialized Mechanics Breakdown
+   Tab 3: All XML Comps & ModExtensions (Compact Tables + Tooltips)
    -------------------------------------------------------------------------- */
 function renderSpecializedTab() {
     const container = document.getElementById('tab-specialized');
     const spec = currentTurret.specialized || {};
     const panels = [];
 
-    // 1. Enclosed Turret Protection
-    if (spec.enclosed) {
-        panels.push(`
-            <div class="specialized-panel" style="border-left-color: var(--accent-emerald);">
-                <div class="specialized-panel-header">Armored Enclosure & Pawn Protection</div>
-                <div class="detail-grid" style="margin-bottom: 0;">
-                    <div class="data-row"><span class="data-label">Bullet Protection:</span><span class="data-val" style="color: var(--accent-emerald);">${spec.enclosed.bulletProtection}%</span></div>
-                    <div class="data-row"><span class="data-label">Explosive Protection:</span><span class="data-val" style="color: var(--accent-emerald);">${spec.enclosed.explosiveProtection}%</span></div>
-                    <div class="data-row"><span class="data-label">Temperature Protection:</span><span class="data-val">${spec.enclosed.temperatureProtection}%</span></div>
-                    <div class="data-row"><span class="data-label">Operator Status:</span><span class="data-val">${spec.enclosed.hidePawnGraphics ? 'Concealed Inside Turret' : 'Exposed Graphics'}</span></div>
-                </div>
-            </div>
-        `);
+    // 1. Crew Protection & Suppression
+    if (spec.enclosed || spec.suppressionImmunity) {
+        const enc = spec.enclosed;
+        const rows = [];
+        if (enc) {
+            if (enc.isOpenTop) {
+                rows.push(row('Mount Type', 'Open-Top Gun Shield', FEATURE_TIPS['Open-Top Shield']));
+                rows.push(row('Shield Armor', `${enc.shieldArmor ?? 0} mm RHA`));
+                rows.push(row('Shield Arc / Height', `${enc.shieldArc ?? 0}&deg; / ${enc.shieldHeight ?? 0} m`));
+            } else {
+                rows.push(row('Mount Type', 'Enclosed Armored Gunhouse', FEATURE_TIPS['Enclosed']));
+            }
+            if (enc.bulletProtection > 0) rows.push(row('Bullet / Explosive', `${enc.bulletProtection}% / ${enc.explosiveProtection}%`));
+            if (enc.flameProtection > 0 || enc.meleeProtection > 0) rows.push(row('Flame / Melee', `${enc.flameProtection}% / ${enc.meleeProtection}%`));
+            if (enc.temperatureProtection > 0) rows.push(row('Temperature', `${enc.temperatureProtection}%`));
+        }
+        if (spec.suppressionImmunity) {
+            rows.push(row('Suppression Immunity', 'Active', FEATURE_TIPS['Suppression Immune']));
+        }
+        panels.push(makePanel('CREW PROTECTION', rows.join('')));
     }
 
-    // 2. CIWS Air Defense
-    if (spec.ciws) {
-        panels.push(`
-            <div class="specialized-panel" style="border-left-color: var(--accent-rose);">
-                <div class="specialized-panel-header">CIWS Air Defense & Interception System</div>
-                <div class="detail-grid" style="margin-bottom: 0;">
-                    <div class="data-row"><span class="data-label">Air Defense Capability:</span><span class="data-val" style="color: var(--accent-rose);">Active Anti-Projectile & Drop Pod Interceptor</span></div>
-                    <div class="data-row"><span class="data-label">Interception Range:</span><span class="data-val" style="color: var(--accent-blue);">${spec.ciws.interceptionRange} cells</span></div>
-                    <div class="data-row"><span class="data-label">Interception Burst Count:</span><span class="data-val">${spec.ciws.burstCount} rounds</span></div>
-                    <div class="data-row"><span class="data-label">Interception Firing Speed:</span><span class="data-val">${spec.ciws.ticksBetweenShots} tick/shot</span></div>
-                </div>
-            </div>
-        `);
+    // 2. Ammo Cook-Off
+    if (spec.cookOff) {
+        const co = spec.cookOff;
+        const rows = [
+            row('Max Blast', `${co.maxDamage} dmg / ${co.maxExplosiveRadius}c radius`, FEATURE_TIPS['Ammo Cook-Off']),
+            row('Penetration Window', `${co.minPenForCookOff}–${co.highPenForCookOff} mm RHA`),
+            row('HP Trigger / Fire', `&le;${co.hitPointsPercentThreshold}% HP / ${co.chanceToStartFire}% ignite`),
+            row('Base Ammo Rack', co.hasBaseAmmoRack ? 'Yes (-65% risk, +50% pen req)' : 'No (Turret Ready Rack)', STAT_TIPS.BASE_RACK),
+            row('Destroys Turret', co.destroyTurretOnCookOff ? 'Yes' : 'No'),
+        ];
+        panels.push(makePanel('AMMO COOK-OFF RISK', rows.join('')));
     }
 
-    // 3. Variable RPM & Rotary Fire Control
-    if (spec.variableRpm) {
-        const burstsStr = (spec.variableRpm.selectableBurstCounts || []).join(' / ') || 'Standard';
-        const rpmsStr = (spec.variableRpm.maxRPMs || []).join(' / ') || 'Dynamic XML Governed';
-        panels.push(`
-            <div class="specialized-panel" style="border-left-color: var(--accent-amber);">
-                <div class="specialized-panel-header">Rotary Drive & Variable Fire Control</div>
-                <div class="detail-grid" style="margin-bottom: 0;">
-                    <div class="data-row"><span class="data-label">Selectable Burst Sizes:</span><span class="data-val" style="color: var(--accent-amber);">${burstsStr} rounds</span></div>
-                    <div class="data-row"><span class="data-label">Selectable RPM Tiers:</span><span class="data-val">${rpmsStr} RPM</span></div>
-                    <div class="data-row"><span class="data-label">Spin-Down Animation Duration:</span><span class="data-val">${spec.variableRpm.spinDownTime || 0} seconds</span></div>
-                </div>
-            </div>
-        `);
+    // 3. Traverse, Mount Physics & Clamping
+    if (spec.nonSnapRotation || spec.barrelPhysics || spec.recoilPhysics || spec.clamping || spec.fireArc) {
+        const rows = [];
+        if (spec.nonSnapRotation) {
+            rows.push(row('Traverse Speed', `${spec.nonSnapRotation.turnSpeedDegreesPerSec}&deg;/s`, STAT_TIPS.TRAVERSE));
+        }
+        if (spec.barrelPhysics) {
+            const bp = spec.barrelPhysics;
+            if (bp.barrelHeight) rows.push(row('Barrel Pivot Height', `${bp.barrelHeight} m`, STAT_TIPS.BARREL_H));
+            rows.push(row('Control Mode', escapeHtml(bp.controlMode), STAT_TIPS.CTRL_MODE));
+            if (bp.actuatorStrength) rows.push(row('Actuator Strength', `${bp.actuatorStrength}`, STAT_TIPS.ACTUATOR));
+            if (bp.turretHeadWeight) rows.push(row('Turret Head Weight', `${bp.turretHeadWeight}`, STAT_TIPS.HEAD_WT));
+        }
+        if (spec.recoilPhysics) {
+            const rp = spec.recoilPhysics;
+            rows.push(row('Recoil Settle / Vib', `${rp.baseSettleShots} shots / ${rp.steadyStateVibration}x steady`, 'Mounted recoil impulse physics (TurretRecoilExtension).'));
+        }
+        if (spec.clamping) {
+            const cl = spec.clamping;
+            rows.push(row('Clamping Tolerance', `&plusmn;${cl.maxRotationDeviation}&deg; rot / &plusmn;${cl.maxVerticalDeviation}&deg; elev`, FEATURE_TIPS['Turret Clamping']));
+        }
+        if (spec.fireArc) {
+            rows.push(row('Fire Arc', `${spec.fireArc.spanMin}&deg; – ${spec.fireArc.spanMax}&deg; (&plusmn;${spec.fireArc.maxSpanDeviation}&deg;)`, FEATURE_TIPS['Fire Arc']));
+        }
+        panels.push(makePanel('MOUNT, TRAVERSE & CLAMPING', rows.join('')));
     }
 
-    // 4. Turret Clamping & Non-Snap Rotation
-    if (spec.clamping || spec.nonSnapRotation) {
-        const clamp = spec.clamping || {};
-        const rot = spec.nonSnapRotation || {};
-        panels.push(`
-            <div class="specialized-panel" style="border-left-color: var(--accent-purple);">
-                <div class="specialized-panel-header">Turret Clamping & Rotation Constraints</div>
-                <div class="detail-grid" style="margin-bottom: 0;">
-                    <div class="data-row"><span class="data-label">Min Elevation Angle:</span><span class="data-val">${clamp.minElevationAngle || 0}°</span></div>
-                    <div class="data-row"><span class="data-label">Max Vertical Deviation:</span><span class="data-val">${clamp.maxVerticalDeviation || 0}°</span></div>
-                    <div class="data-row"><span class="data-label">Max Rotation Deviation:</span><span class="data-val">${clamp.maxRotationDeviation || 0}°</span></div>
-                    <div class="data-row"><span class="data-label">Smooth Turning Speed:</span><span class="data-val">${rot.turnSpeedDegreesPerSec ? rot.turnSpeedDegreesPerSec.toFixed(1) + '°/sec' : 'Instant / Standard'}</span></div>
-                </div>
-            </div>
-        `);
+    // 4. Targeting, FCS & Optics Systems
+    if (spec.operation?.hasFcs || spec.ammoPreservation || spec.viewTransfer || spec.fireModes || spec.prioritizeClosest || spec.chargeBoost) {
+        const rows = [];
+        if (spec.operation?.hasFcs) rows.push(row('FCS Bay', 'Compatible', FEATURE_TIPS['FCS Compatible']));
+        if (spec.ammoPreservation?.enableMidBurstTracking) rows.push(row('Mid-Burst Tracking', 'Enabled', FEATURE_TIPS['Mid-Burst Tracking']));
+        if (spec.ammoPreservation?.preserveAmmo) rows.push(row('Preserve Ammo', 'Active', FEATURE_TIPS['Preserve Ammo']));
+        if (spec.ammoPreservation?.sprayDiscipline) {
+            rows.push(row('Spray Discipline', `${spec.ammoPreservation.shotsPerTarget || 10} shots / ${spec.ammoPreservation.cycleConeDegrees || 10}&deg; cone`, FEATURE_TIPS['Spray Discipline']));
+        }
+        if (spec.viewTransfer) {
+            rows.push(row('Elevated LoS', `Origin: ${spec.viewTransfer.transferViewOrigin ? 'Turret' : 'Pawn'} / No Self-Occlude: ${spec.viewTransfer.ignoreSelfOcclusion ? 'Yes' : 'No'}`, FEATURE_TIPS['Elevated LoS']));
+        }
+        if (spec.prioritizeClosest) {
+            rows.push(row('Target Priority', `Closest (${spec.prioritizeClosest.visionConeDegrees}&deg; cone, ${spec.prioritizeClosest.commitmentSeconds}s lock)`, 'CompProperties_TurretPrioritizeClosest reduces erratic target switching.'));
+        }
+        if (spec.fireModes) {
+            rows.push(row('AI Fire Mode', `${escapeHtml(spec.fireModes.aiAimMode || 'Standard')}${spec.fireModes.aiUseBurstMode ? ' (Burst)' : ''}`));
+        }
+        if (spec.chargeBoost) {
+            rows.push(row('Charge Boost', `+${spec.chargeBoost.chargeOffset} charge tier`, 'Forces higher artillery propellant charge for steeper arcs.'));
+        }
+        panels.push(makePanel('TARGETING & FIRE CONTROL', rows.join('')));
     }
 
-    // 5. Smart Autoloader & Spray Discipline
-    if (spec.ammoPreservation) {
-        const ap = spec.ammoPreservation;
-        panels.push(`
-            <div class="specialized-panel" style="border-left-color: var(--accent-blue);">
-                <div class="specialized-panel-header">Smart Autoloader & Targeting Discipline</div>
-                <div class="detail-grid" style="margin-bottom: 0;">
-                    <div class="data-row"><span class="data-label">Ammo Retention:</span><span class="data-val" style="color: var(--accent-emerald);">${ap.preserveAmmo ? 'Active (Retains unfired rounds when target dies)' : 'Disabled'}</span></div>
-                    <div class="data-row"><span class="data-label">Shots per Target Cycle:</span><span class="data-val">${ap.shotsPerTarget || 'Standard'}</span></div>
-                    <div class="data-row"><span class="data-label">Mid-Burst Tracking:</span><span class="data-val">${ap.enableMidBurstTracking ? 'Enabled' : 'Disabled'}</span></div>
-                </div>
-            </div>
-        `);
+    // 5. Special Ordnance: CIWS, Rotary, Multi-Barrel, Cross-Map Shelling, Smoke
+    if (spec.ciws || spec.variableRpm || spec.multiBarrel || spec.shellingProps || spec.smoker) {
+        const rows = [];
+        if (spec.ciws) {
+            rows.push(row('CIWS Interception', `${spec.ciws.interceptionRange}c (${(spec.ciws.targets || []).join(', ')})`, FEATURE_TIPS['CIWS']));
+            rows.push(row('CIWS Burst', `${spec.ciws.burstCount} rds @ ${spec.ciws.ticksBetweenShots}t/shot`));
+        }
+        if (spec.variableRpm) {
+            const vr = spec.variableRpm;
+            if (vr.maxRPMs?.length) rows.push(row('Selectable RPM', `${vr.maxRPMs.join(' / ')} RPM`, FEATURE_TIPS['Variable RPM']));
+            if (vr.selectableBurstCounts?.length) rows.push(row('Selectable Bursts', `${vr.selectableBurstCounts.join(' / ')} rds`, FEATURE_TIPS['Selectable Burst']));
+            if (vr.spinningEnabled) rows.push(row('Rotary Cluster', `${vr.rotaryBarrels} barrels (spindown ${vr.spinDownTime}s)`));
+        }
+        if (spec.multiBarrel) {
+            rows.push(row('Multi-Barrel', `${spec.multiBarrel.barrelAmount}&times; (${spec.multiBarrel.sequentialFiring ? 'Sequential' : 'Simultaneous'})`, FEATURE_TIPS['Multi-Barrel']));
+        }
+        if (spec.shellingProps) {
+            rows.push(row('Cross-Map Shelling', `${spec.shellingProps.range} world tiles (${spec.shellingProps.tilesPerTick} t/tick)`, FEATURE_TIPS['Cross-Map Shelling']));
+        }
+        if (spec.smoker) {
+            const fx = [
+                spec.smoker.muzzle ? 'Muzzle' : null,
+                spec.smoker.heat ? 'Heat' : null,
+                spec.smoker.shockwave ? `Shockwave (${spec.smoker.shockwaveRadius}c)` : null,
+            ].filter(Boolean).join(', ');
+            rows.push(row('Smoke / Blast FX', fx));
+        }
+        panels.push(makePanel('WEAPON DRIVE & SPECIAL', rows.join('')));
     }
 
-    if (panels.length === 0) {
-        container.innerHTML = `<div class="empty-state"><p>This turret uses standard firing mechanics without specialized sub-systems.</p></div>`;
-    } else {
-        container.innerHTML = panels.join('');
-    }
+    container.innerHTML = panels.length
+        ? `<div class="detail-grid">${panels.join('')}</div>`
+        : `<div class="empty-state"><h3>STANDARD MOUNT</h3><p>No specialized components attached.</p></div>`;
+}
+
+function makePanel(title, bodyHtml) {
+    return `
+        <div class="detail-panel">
+            <div class="detail-panel-title">${title}</div>
+            ${bodyHtml}
+        </div>
+    `;
 }

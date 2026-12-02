@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AMC-CE Turret &amp; Ammunition Database</title>
-    <meta name="description" content="End-user wiki and interactive stats database for Absolutely More Cannons (Combat Extended Version).">
+    <title>AMC-CE Ordnance &amp; Turret Technical Index</title>
+    <meta name="description" content="Compact interactive ordnance encyclopedia for Absolutely More Cannons (Combat Extended 1.6).">
 
-    <!-- Google Fonts -->
+    <!-- Uncommon Technical Fonts: Oxanium (Display), Overpass (UI), Chivo Mono (Tabular Data) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500;600;700&family=Overpass:wght@400;500;600;700&family=Oxanium:wght@500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Modular CSS Stylesheets -->
     <link rel="stylesheet" href="css/main.css">
@@ -19,120 +19,187 @@
     <link rel="stylesheet" href="css/ammo-view.css">
 </head>
 <body>
-    <!-- Top Bar Navigation Header -->
+    <!-- Sticky Header & Category Tabs -->
     <header class="app-header">
-        <div class="header-container">
-            <div class="brand-title-group">
-                <div class="logo-badge">AMC-CE</div>
-                <div class="title-meta">
-                    <h1 class="app-title">Turret &amp; Ammunition Stats Index</h1>
-                    <span class="sub-title">Combat Extended 1.6 &bull; Interactive Encyclopedia</span>
+        <div class="header-top">
+            <div class="brand-group">
+                <div class="logo-stamp">AMC-CE</div>
+                <div class="brand-meta">
+                    <h1 class="app-title">ORDNANCE INDEX</h1>
+                    <span class="sub-title">CE 1.6 &middot; TURRET &amp; SHELL CATALOG</span>
                 </div>
             </div>
 
-            <div class="header-controls">
-                <!-- Search Box -->
+            <div class="header-actions">
                 <div class="search-box">
-                    <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <circle cx="11" cy="11" r="8"></circle>
                         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                     </svg>
-                    <input type="search" id="search-input" placeholder="Search by name, caliber, or shell type..." aria-label="Search turrets and ammo">
+                    <input type="search" id="search-input" placeholder="Search turret, caliber, shell, system..." aria-label="Search turrets and ammunition">
                     <button id="clear-search" class="clear-btn" type="button" aria-label="Clear search" hidden>&times;</button>
                 </div>
 
-                <!-- Collapses the filter bar on small screens -->
-                <button id="filter-toggle" class="filter-toggle" type="button" aria-expanded="true" aria-controls="filter-bar">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <line x1="4" y1="7" x2="20" y2="7"></line>
-                        <line x1="7" y1="12" x2="17" y2="12"></line>
-                        <line x1="10" y1="17" x2="14" y2="17"></line>
+                <!-- Unified Non-Category Filter Toggle Button -->
+                <button id="filter-panel-btn" class="filter-btn" type="button" aria-expanded="false" aria-controls="unified-filter-panel">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
                     </svg>
-                    <span>Filters</span><span class="filter-toggle-count"></span>
+                    <span>FILTER</span>
+                    <span id="filter-btn-count" class="filter-btn-count" hidden>0</span>
                 </button>
+
+                <div class="sort-box">
+                    <label for="sort-select" class="sr-only">Sort turrets</label>
+                    <select id="sort-select" aria-label="Sort turrets">
+                        <option value="caliber-asc" selected>Sort: Caliber &uarr;</option>
+                        <option value="caliber-desc">Sort: Caliber &darr;</option>
+                        <option value="name">Sort: Name A&ndash;Z</option>
+                        <option value="hp-desc">Sort: HP &darr;</option>
+                        <option value="hp-asc">Sort: HP &uarr;</option>
+                        <option value="range-desc">Sort: Range &darr;</option>
+                        <option value="range-asc">Sort: Range &uarr;</option>
+                        <option value="cost-desc">Sort: Work &darr;</option>
+                        <option value="cost-asc">Sort: Work &uarr;</option>
+                        <option value="steel-desc">Sort: Steel &darr;</option>
+                        <option value="steel-asc">Sort: Steel &uarr;</option>
+                    </select>
+                </div>
             </div>
         </div>
 
-        <!-- Filter Bar -->
-        <nav class="filter-bar" id="filter-bar" aria-label="Turret filters">
-            <div class="filter-group">
-                <span class="filter-label" id="category-label">Categories:</span>
-                <div class="filter-pills" id="category-pills" role="group" aria-labelledby="category-label">
-                    <button class="pill active" type="button" aria-pressed="true" data-category="all">All Turrets</button>
-                    <button class="pill" type="button" aria-pressed="false" data-category="Autocannons">Autocannons</button>
-                    <button class="pill" type="button" aria-pressed="false" data-category="Cannons">Cannons</button>
-                    <button class="pill" type="button" aria-pressed="false" data-category="Howitzers">Howitzers</button>
-                    <button class="pill" type="button" aria-pressed="false" data-category="Naval Guns">Naval Guns</button>
-                    <button class="pill" type="button" aria-pressed="false" data-category="Rotary Cannons">Rotary Cannons</button>
-                    <button class="pill" type="button" aria-pressed="false" data-category="Unmanned">Unmanned</button>
-                </div>
-            </div>
-
-            <div class="filter-group secondary-filters">
-                <span class="filter-label" id="feature-label">Features:</span>
-                <div class="filter-pills" id="feature-pills" role="group" aria-labelledby="feature-label">
-                    <button class="pill feature-pill" type="button" aria-pressed="false" data-feature="Dual Mode">Dual Mode</button>
-                    <button class="pill feature-pill" type="button" aria-pressed="false" data-feature="Enclosed Protection">Enclosed</button>
-                    <button class="pill feature-pill" type="button" aria-pressed="false" data-feature="CIWS Air Defense">CIWS</button>
-                    <button class="pill feature-pill" type="button" aria-pressed="false" data-feature="Cross-Map Shelling">Shelling</button>
-                    <button class="pill feature-pill" type="button" aria-pressed="false" data-feature="Variable RPM">Variable RPM</button>
-                    <button class="pill feature-pill" type="button" aria-pressed="false" data-feature="Smart Autoloader">Autoloader</button>
-                    <button class="pill feature-pill" type="button" aria-pressed="false" data-feature="Airburst / Flak">Airburst</button>
-                </div>
+        <!-- Category Tabs (replaces category & feature pill bars) -->
+        <nav class="category-tabs-wrap" aria-label="Turret categories">
+            <div class="category-tabs" id="category-tabs" role="tablist">
+                <button class="cat-tab active" type="button" role="tab" aria-selected="true" data-category="all">
+                    <span>All Turrets</span><span class="tab-count" data-count-for="all">0</span>
+                </button>
+                <button class="cat-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-category="Autocannons">
+                    <span>Autocannons</span><span class="tab-count" data-count-for="Autocannons">0</span>
+                </button>
+                <button class="cat-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-category="Cannons">
+                    <span>Cannons</span><span class="tab-count" data-count-for="Cannons">0</span>
+                </button>
+                <button class="cat-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-category="Howitzers">
+                    <span>Howitzers</span><span class="tab-count" data-count-for="Howitzers">0</span>
+                </button>
+                <button class="cat-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-category="Naval Guns">
+                    <span>Naval Guns</span><span class="tab-count" data-count-for="Naval Guns">0</span>
+                </button>
+                <button class="cat-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-category="Rotary Cannons">
+                    <span>Rotary Cannons</span><span class="tab-count" data-count-for="Rotary Cannons">0</span>
+                </button>
+                <button class="cat-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-category="Unmanned">
+                    <span>Unmanned</span><span class="tab-count" data-count-for="Unmanned">0</span>
+                </button>
             </div>
         </nav>
+
+        <!-- Unified Multi-Select Filter Drawer -->
+        <section id="unified-filter-panel" class="filter-panel" aria-label="Multi-select filters" hidden>
+            <div class="filter-panel-inner">
+                <div class="filter-panel-grid">
+                    <!-- Column 1: Fire Mode, Operation, Power -->
+                    <div class="filter-section">
+                        <div class="filter-sec-title">FIRE MODE</div>
+                        <div class="filter-checks" id="filter-firemodes">
+                            <label class="f-check"><input type="checkbox" value="direct"><span>Direct Only</span></label>
+                            <label class="f-check"><input type="checkbox" value="indirect"><span>Indirect Only</span></label>
+                            <label class="f-check"><input type="checkbox" value="dual"><span>Dual (Both)</span></label>
+                        </div>
+
+                        <div class="filter-sec-title" style="margin-top:0.65rem;">CREW &amp; POWER</div>
+                        <div class="filter-checks" id="filter-operation">
+                            <label class="f-check"><input type="checkbox" value="manned"><span>Manned</span></label>
+                            <label class="f-check"><input type="checkbox" value="auto"><span>Unmanned</span></label>
+                        </div>
+                        <div class="filter-checks" id="filter-power-state" style="margin-top:0.25rem;">
+                            <label class="f-check"><input type="checkbox" value="unpowered"><span>Unpowered</span></label>
+                            <label class="f-check"><input type="checkbox" value="powered"><span>Powered</span></label>
+                        </div>
+                    </div>
+
+                    <!-- Column 2: Numeric Ranges (Caliber, Cost, Power, Range) -->
+                    <div class="filter-section">
+                        <div class="filter-sec-title">CALIBER &amp; LIMITS</div>
+                        <div class="range-row">
+                            <span class="range-lbl">Caliber (mm)</span>
+                            <div class="range-inputs">
+                                <input type="number" id="f-cal-min" placeholder="Min" min="0" step="1" aria-label="Min caliber mm">
+                                <span class="range-sep">&ndash;</span>
+                                <input type="number" id="f-cal-max" placeholder="Max" min="0" step="1" aria-label="Max caliber mm">
+                            </div>
+                        </div>
+                        <div class="range-row">
+                            <span class="range-lbl">Power (W)</span>
+                            <div class="range-inputs">
+                                <input type="number" id="f-pwr-min" placeholder="Min" min="0" step="50" aria-label="Min power watts">
+                                <span class="range-sep">&ndash;</span>
+                                <input type="number" id="f-pwr-max" placeholder="Max" min="0" step="50" aria-label="Max power watts">
+                            </div>
+                        </div>
+                        <div class="range-row">
+                            <span class="range-lbl">Steel Cost</span>
+                            <div class="range-inputs">
+                                <input type="number" id="f-steel-min" placeholder="Min" min="0" step="50" aria-label="Min steel cost">
+                                <span class="range-sep">&ndash;</span>
+                                <input type="number" id="f-steel-max" placeholder="Max" min="0" step="50" aria-label="Max steel cost">
+                            </div>
+                        </div>
+                        <div class="range-row">
+                            <span class="range-lbl">Work / Range</span>
+                            <div class="range-inputs">
+                                <input type="number" id="f-work-max" placeholder="Max Work" min="0" step="1000" aria-label="Max work to build">
+                                <span class="range-sep">/</span>
+                                <input type="number" id="f-range-min" placeholder="Min Rng" min="0" step="10" aria-label="Min max range">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Column 3: Features & Systems (Multi-select) -->
+                    <div class="filter-section filter-section-wide">
+                        <div class="filter-sec-title">SYSTEMS &amp; FEATURES <span class="filter-hint">(MATCH ALL)</span></div>
+                        <div class="filter-feature-grid" id="filter-features">
+                            <!-- Populated dynamically from canonical feature list with tooltips -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="filter-panel-footer">
+                    <div id="filter-panel-summary" class="filter-panel-summary">No filters applied</div>
+                    <div class="filter-panel-btns">
+                        <button id="panel-reset-btn" class="btn-flat" type="button">CLEAR ALL</button>
+                        <button id="panel-close-btn" class="btn-solid" type="button">DONE</button>
+                    </div>
+                </div>
+            </div>
+        </section>
     </header>
 
     <!-- Main Content Area -->
     <main class="app-main">
-        <div class="stats-counter-bar">
-            <div class="counter-group">
-                <div id="turret-counter" class="counter-text" aria-live="polite" aria-atomic="true">Showing <strong>0</strong> of <strong>0</strong> turrets</div>
-                <button id="reset-filters" class="reset-btn" type="button" hidden>
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                    <span>Clear filters</span>
-                </button>
+        <div class="status-strip">
+            <div class="status-left">
+                <span id="turret-counter" class="counter-text" aria-live="polite" aria-atomic="true">0 / 0 TURRETS</span>
+                <div id="active-filter-chips" class="active-filter-chips" hidden></div>
             </div>
-            <div class="sort-controls">
-                <label for="sort-select">Sort by:</label>
-                <select id="sort-select" aria-label="Sort turrets">
-                    <option value="caliber-asc" selected>Caliber (Small &rarr; Large)</option>
-                    <option value="caliber-desc">Caliber (Large &rarr; Small)</option>
-                    <option value="name">Name (A &rarr; Z)</option>
-                    <option value="category">Category</option>
-                    <option value="hp-desc">Max HP (High &rarr; Low)</option>
-                    <option value="hp-asc">Max HP (Low &rarr; High)</option>
-                    <option value="range-desc">Max Range (High &rarr; Low)</option>
-                    <option value="range-asc">Max Range (Low &rarr; High)</option>
-                    <option value="cost-desc">Work to Build (High &rarr; Low)</option>
-                    <option value="cost-asc">Work to Build (Low &rarr; High)</option>
-                </select>
-            </div>
+            <button id="reset-filters" class="reset-btn" type="button" hidden>CLEAR FILTERS</button>
         </div>
 
-        <!-- Turret Grid Container -->
-        <section id="turret-grid" class="turret-grid" aria-label="Turret results">
-            <!-- Rendered dynamically by turretCard.js -->
-        </section>
+        <!-- Turret Catalog Container (grouped sections on "All Turrets", flat grid on single category) -->
+        <div id="turret-catalog" class="turret-catalog" aria-label="Turret catalog">
+            <!-- Rendered dynamically -->
+        </div>
 
         <div id="no-results" class="empty-state" hidden>
-            <div class="empty-icon">
-                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-                    <circle cx="11" cy="11" r="8"></circle>
-                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                </svg>
-            </div>
-            <h3>No turrets found</h3>
-            <p>No turret matches every active filter. Clear them to start over.</p>
+            <h3>NO MATCHING TURRETS</h3>
+            <p>Adjust or clear active filters to view ordnance.</p>
         </div>
 
         <noscript>
             <div class="empty-state">
-                <h3>JavaScript required</h3>
-                <p>This database renders its turret and ammunition tables in the browser. Please enable JavaScript to browse it.</p>
+                <h3>JAVASCRIPT REQUIRED</h3>
+                <p>Enable JavaScript to browse the AMC-CE turret and shell database.</p>
             </div>
         </noscript>
     </main>
@@ -144,30 +211,34 @@
 
             <header class="modal-header">
                 <div class="modal-header-left">
-                    <div id="modal-thumb-container" class="modal-thumb"></div>
+                    <div id="modal-thumb-container" class="modal-thumb" data-tip="Full AMC-layered turret assembly facing North (Base, Under-Barrel, Barrel, Top)."></div>
                     <div class="modal-title-group">
-                        <span id="modal-category-badge" class="cat-tag">Category</span>
+                        <div class="modal-meta-line">
+                            <span id="modal-category-badge" class="mono-tag">CATEGORY</span>
+                            <span id="modal-caliber" class="mono-tag inverted">CALIBER</span>
+                            <span id="modal-op-badge" class="mono-tag">MANNED</span>
+                        </div>
                         <h2 id="modal-title" class="modal-title-text">Turret Title</h2>
-                        <span id="modal-caliber" class="caliber-text">Caliber</span>
+                        <div id="modal-badges-row" class="modal-badges-row"></div>
                     </div>
                 </div>
 
-                <!-- Dual Mode Toggle (Active for Dual Mode Turrets) -->
+                <!-- Dual Mode Toggle -->
                 <div id="mode-switch-container" class="mode-switch-wrapper" style="display: none;">
-                    <span class="mode-switch-label" id="mode-switch-label">Fire Mode:</span>
+                    <span class="mode-switch-label" id="mode-switch-label">MODE</span>
                     <div class="mode-toggle-group" role="group" aria-labelledby="mode-switch-label">
-                        <button id="mode-btn-direct" class="mode-toggle-btn active" type="button" data-mode="direct">Direct Fire</button>
-                        <button id="mode-btn-indirect" class="mode-toggle-btn" type="button" data-mode="indirect">Indirect Fire</button>
+                        <button id="mode-btn-direct" class="mode-toggle-btn active" type="button" data-mode="direct">DIRECT</button>
+                        <button id="mode-btn-indirect" class="mode-toggle-btn" type="button" data-mode="indirect">INDIRECT</button>
                     </div>
                 </div>
             </header>
 
             <!-- Modal Nav Tabs -->
             <nav class="modal-tabs" role="tablist" aria-label="Turret detail sections">
-                <button class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="tab-overview" data-tab="tab-overview">Overview &amp; Building</button>
-                <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-ballistics" tabindex="-1" data-tab="tab-ballistics">Fire Control &amp; Ballistics</button>
-                <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-specialized" tabindex="-1" data-tab="tab-specialized">Specialized Features</button>
-                <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-ammo" tabindex="-1" data-tab="tab-ammo">Ammunition &amp; Shells (<span id="ammo-count-badge">0</span>)</button>
+                <button class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="tab-overview" data-tab="tab-overview">OVERVIEW &amp; COST</button>
+                <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-ballistics" tabindex="-1" data-tab="tab-ballistics">BALLISTICS &amp; OPTICS</button>
+                <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-specialized" tabindex="-1" data-tab="tab-specialized">SYSTEMS &amp; COMPS</button>
+                <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-ammo" tabindex="-1" data-tab="tab-ammo">SHELLS (<span id="ammo-count-badge">0</span>)</button>
             </nav>
 
             <!-- Modal Content Panels -->
@@ -180,7 +251,9 @@
         </div>
     </div>
 
-    <!-- Modular JS App Loading -->
+    <!-- Global Floating Tooltip -->
+    <div id="amc-tooltip" class="amc-tooltip" role="tooltip" hidden></div>
+
     <script type="module" src="js/app.js"></script>
 </body>
 </html>

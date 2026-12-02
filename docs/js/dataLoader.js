@@ -1,13 +1,10 @@
 /* ==========================================================================
-   AMC-CE Web Wiki - Data Loader Module
+   AMC-CE Web Wiki - Data Loader & Formatting Helpers
    ========================================================================== */
 
 let turretsData = [];
 let metadata = {};
 
-/**
- * Fetch and load turrets database from data/turrets_data.json
- */
 export async function loadTurretsData() {
     try {
         const response = await fetch('data/turrets_data.json');
@@ -18,7 +15,8 @@ export async function loadTurretsData() {
         turretsData = json.turrets || [];
         metadata = {
             generatedAt: json.generatedAt,
-            totalTurrets: json.totalTurrets
+            totalTurrets: json.totalTurrets,
+            categoryOrder: json.categoryOrder,
         };
         return { turrets: turretsData, metadata };
     } catch (error) {
@@ -27,23 +25,14 @@ export async function loadTurretsData() {
     }
 }
 
-/**
- * Returns current dataset
- */
 export function getTurrets() {
     return turretsData;
 }
 
-/**
- * Finds turret entry by ID or defName
- */
 export function getTurretById(id) {
     return turretsData.find(t => t.id === id || t.defName === id);
 }
 
-/**
- * Escape a value before interpolating it into markup or an attribute.
- */
 export function escapeHtml(value) {
     return String(value ?? '')
         .replace(/&/g, '&amp;')
@@ -53,30 +42,24 @@ export function escapeHtml(value) {
         .replace(/'/g, '&#39;');
 }
 
-/**
- * Thumbnail markup: the image plus a hidden monotone placeholder that the
- * image's own error handler reveals. The handler touches DOM properties only,
- * so no nested quoting is needed inside the attribute.
- */
-export function getThumbnailHtml(imageUrl, caliber, title) {
+export function formatCompactNum(n) {
+    if (!Number.isFinite(n)) return '0';
+    if (n >= 10000) return `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}k`;
+    return n.toLocaleString();
+}
+
+export function getThumbnailHtml(imageUrl, caliber, title, extraClass = '') {
     const placeholder = `
         <div class="placeholder-thumb"${imageUrl ? ' hidden' : ''}>
-            <span class="placeholder-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-                    <circle cx="12" cy="12" r="9"></circle>
-                    <path d="M12 3v3M12 18v3M3 12h3M18 12h3"></path>
-                </svg>
-            </span>
             <span class="placeholder-caliber">${escapeHtml(caliber)}</span>
         </div>
     `;
 
-    if (!imageUrl) {
-        return placeholder;
-    }
+    if (!imageUrl) return placeholder;
 
     return `
-        <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(title)}" class="card-thumb-img"
+        <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(title)} (North-facing AMC composite)"
+             class="card-thumb-img ${extraClass}" loading="lazy"
              onerror="this.hidden=true;this.nextElementSibling.hidden=false">
         ${placeholder}
     `;
