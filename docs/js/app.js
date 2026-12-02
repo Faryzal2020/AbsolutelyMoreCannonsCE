@@ -2,201 +2,302 @@
    AMC-CE Web Wiki - Main Application Module
    ========================================================================== */
 
-import { loadTurretsData } from './dataLoader.js';
+import { loadTurretsData, escapeHtml } from './dataLoader.js';
 import {
+    ALL_FEATURES,
+    CATEGORY_ORDER,
+    getFilterState,
     setCategory, getCategory,
-    toggleFeature, setFeatures, getFeatures,
     setSearchQuery, getSearchQuery,
-    setSort, getSort, DEFAULT_SORT,
-    resetFilters, activeFilterCount, filterTurrets
+    setSort, getSort,
+    toggleSetFilter, setNumericFilter,
+    resetNonCategoryFilters, resetAllFilters,
+    drawerFilterCount, totalActiveFilterCount, getActiveFilterChips,
+    filterAndGroupTurrets, getCaliberMm,
+    serializeToSearchParams, hydrateFromSearchParams, getFilterIdentityKey,
 } from './filters.js';
 import { createTurretCard } from './turretCard.js';
 import { openDetailModal, closeDetailModal, isModalOpen, setActiveTab } from './detailView.js';
+import { initTooltips, hideTooltip, FEATURE_TIPS } from './tooltip.js';
 
-const SEARCH_DEBOUNCE_MS = 150;
-const MOBILE_QUERY = '(max-width: 900px)';
+const SEARCH_DEBOUNCE_MS = 140;
 
 let allTurrets = [];
 let searchTimer = null;
-let renderedQuery = null;
+let renderedKey = null;
 
 document.addEventListener('DOMContentLoaded', initApp);
 
 async function initApp() {
+    initTooltips();
+    buildFeatureFilterCheckboxes();
+
     const { turrets } = await loadTurretsData();
     allTurrets = turrets;
 
     setupSearchListeners();
-    setupCategoryFilterListeners();
-    setupFeatureFilterListeners();
+    setupCategoryTabListeners();
+    setupFilterPanelListeners();
     setupSortListeners();
-    setupResetListener();
-    setupFilterToggle();
+    setupResetListeners();
     setupModalListeners();
 
     window.addEventListener('popstate', syncFromUrl);
 
-    // Restore filters, sort and any deep-linked turret from the URL.
-    readStateFromUrl();
+    hydrateFromSearchParams(location.search);
     syncControlsToState();
-    renderGrid();
+    renderCatalog();
     openTurretFromHash();
 }
 
 /* --------------------------------------------------------------------------
-   Rendering
+   Build Dynamic Multi-Select Feature Checkboxes inside Unified Filter Panel
    -------------------------------------------------------------------------- */
 
-function renderGrid() {
-    const grid = document.getElementById('turret-grid');
+function buildFeatureFilterCheckboxes() {
+    const container = document.getElementById('filter-features');
+    if (!container) return;
+
+    container.innerHTML = ALL_FEATURES.map(feat => {
+        const tip = FEATURE_TIPS[feat] || feat;
+        return `
+            <label class="f-check" data-tip="${escapeHtml(tip)}">
+                <input type="checkbox" value="${escapeHtml(feat)}">
+                <span>${escapeHtml(feat)}</span>
+            </label>
+        `;
+    }).join('');
+}
+
+/* --------------------------------------------------------------------------
+   Catalog Rendering (Grouped by Category on "All Turrets", Flat on Single Tab)
+   -------------------------------------------------------------------------- */
+
+function renderCatalog() {
+    const catalog = document.getElementById('turret-catalog');
     const emptyState = document.getElementById('no-results');
     const counter = document.getElementById('turret-counter');
 
-    const filtered = filterTurrets(allTurrets);
+    const { grouped, groups, totalMatched, baseFiltered } = filterAndGroupTurrets(allTurrets);
 
-    counter.innerHTML = `Showing <strong>${filtered.length}</strong> of <strong>${allTurrets.length}</strong> turrets`;
+    // Live category tab counts reflect active non-category filters
+    updateCategoryTabCounts(baseFiltered);
+
+    counter.innerHTML = `<strong>${totalMatched}</strong> / ${allTurrets.length} TURRETS`;
 
     const fragment = document.createDocumentFragment();
-    filtered.forEach(turret => {
-        fragment.appendChild(createTurretCard(turret, selectTurret));
-    });
 
-    grid.replaceChildren(fragment);
-    emptyState.hidden = filtered.length > 0;
-    renderedQuery = filterKey();
+    if (grouped) {
+        groups.forEach((group, idx) => {
+            const section = document.createElement('section');
+            section.className = 'category-section';
+            section.setAttribute('aria-label', group.category);
+
+            const cals = group.turrets.map(getCaliberMm).filter(c => c > 0);
+            const minCal = cals.length ? Math.min(...cals) : 0;
+            const maxCal = cals.length ? Math.max(...cals) : 0;
+            const calSpan = minCal > 0
+                ? (minCal === maxCal ? `${minCal}mm` : `${minCal}–${maxCal}mm`)
+                : '';
+
+            const numLabel = String(idx + 1).padStart(2, '0');
+            const header = document.createElement('header');
+            header.className = 'category-section-header';
+            header.innerHTML = `
+                <div class="cat-sec-left">
+                    <span class="cat-sec-index">${numLabel}</span>
+                    <h2 class="cat-sec-title">${escapeHtml(group.category)}</h2>
+                </div>
+                <div class="cat-sec-meta">
+                    ${calSpan ? `<span class="cat-sec-span">${escapeHtml(calSpan)}</span>` : ''}
+                    <span class="cat-sec-count">${group.turrets.length} ${group.turrets.length === 1 ? 'UNIT' : 'UNITS'}</span>
+                </div>
+            `;
+            section.appendChild(header);
+
+            const grid = document.createElement('div');
+            grid.className = 'turret-grid';
+            group.turrets.forEach(turret => {
+                grid.appendChild(createTurretCard(turret, selectTurret, false));
+            });
+            section.appendChild(grid);
+            fragment.appendChild(section);
+        });
+    } else if (groups.length > 0) {
+        const grid = document.createElement('div');
+        grid.className = 'turret-grid';
+        groups[0].turrets.forEach(turret => {
+            grid.appendChild(createTurretCard(turret, selectTurret, false));
+        });
+        fragment.appendChild(grid);
+    }
+
+    catalog.replaceChildren(fragment);
+    emptyState.hidden = totalMatched > 0;
+    renderedKey = getFilterIdentityKey();
 
     updateFilterAffordances();
 }
 
-/**
- * Identity of the current filter set, used to skip rebuilding the grid when
- * navigation did not actually change it (closing the dialog via Back, say —
- * a needless rebuild would detach the card the dialog must return focus to).
- */
-function filterKey() {
-    return JSON.stringify([getCategory(), getFeatures(), getSearchQuery(), getSort()]);
+function updateCategoryTabCounts(baseFiltered) {
+    const counts = { all: baseFiltered.length };
+    for (const cat of CATEGORY_ORDER) counts[cat] = 0;
+    for (const t of baseFiltered) {
+        counts[t.category] = (counts[t.category] || 0) + 1;
+    }
+
+    document.querySelectorAll('#category-tabs .tab-count').forEach(el => {
+        const key = el.dataset.countFor;
+        el.textContent = String(counts[key] ?? 0);
+    });
 }
 
-/**
- * Keep the reset button and the mobile filter toggle in step with filter state.
- */
 function updateFilterAffordances() {
-    const count = activeFilterCount();
+    const drawerCount = drawerFilterCount();
+    const totalCount = totalActiveFilterCount();
+
+    const filterBtn = document.getElementById('filter-panel-btn');
+    const countBadge = document.getElementById('filter-btn-count');
+    filterBtn.classList.toggle('has-active', drawerCount > 0);
+    countBadge.hidden = drawerCount === 0;
+    countBadge.textContent = String(drawerCount);
+
+    const summary = document.getElementById('filter-panel-summary');
+    summary.textContent = drawerCount === 0
+        ? 'No filters active'
+        : `${drawerCount} active filter${drawerCount === 1 ? '' : 's'}`;
 
     const resetBtn = document.getElementById('reset-filters');
-    resetBtn.hidden = count === 0;
+    resetBtn.hidden = totalCount === 0;
 
-    const toggle = document.getElementById('filter-toggle');
-    const label = toggle.querySelector('.filter-toggle-count');
-    label.textContent = count > 0 ? ` (${count})` : '';
+    // Render removable active filter chips in the status bar
+    const chipsWrap = document.getElementById('active-filter-chips');
+    const chips = getActiveFilterChips();
+    if (chips.length === 0) {
+        chipsWrap.hidden = true;
+        chipsWrap.replaceChildren();
+    } else {
+        chipsWrap.hidden = false;
+        const frag = document.createDocumentFragment();
+        chips.forEach(chip => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'active-chip';
+            btn.innerHTML = `<span>${escapeHtml(chip.label)}</span><span class="active-chip-x" aria-hidden="true">&times;</span>`;
+            btn.setAttribute('aria-label', `Remove filter ${chip.label}`);
+            btn.addEventListener('click', () => {
+                chip.remove();
+                syncControlsToState();
+                commitFilterState();
+            });
+            frag.appendChild(btn);
+        });
+        chipsWrap.replaceChildren(frag);
+    }
 }
 
 /* --------------------------------------------------------------------------
-   URL state — filters and sort live in the query string, the open turret in
-   the hash, so every view is linkable and Back closes the dialog.
+   URL State Sync
    -------------------------------------------------------------------------- */
 
 function buildUrl(hash = '') {
-    const params = new URLSearchParams();
-
-    if (getCategory() !== 'all') params.set('cat', getCategory());
-    if (getFeatures().length) params.set('feat', getFeatures().join('|'));
-    if (getSearchQuery()) params.set('q', getSearchQuery());
-    if (getSort() !== DEFAULT_SORT) params.set('sort', getSort());
-
-    const query = params.toString();
+    const query = serializeToSearchParams().toString();
     return `${location.pathname}${query ? `?${query}` : ''}${hash}`;
 }
 
-function readStateFromUrl() {
-    const params = new URLSearchParams(location.search);
-    setCategory(params.get('cat') || 'all');
-    setFeatures((params.get('feat') || '').split('|').filter(Boolean));
-    setSearchQuery(params.get('q') || '');
-    setSort(params.get('sort'));
-}
-
-function turretIdFromHash() {
-    return location.hash.startsWith('#turret-') ? location.hash.slice('#turret-'.length) : '';
-}
-
-/**
- * Push filter state into the URL without adding a history entry — only opening
- * a turret should create one.
- */
 function commitFilterState() {
     history.replaceState(null, '', buildUrl());
-    renderGrid();
+    renderCatalog();
 }
 
 function syncControlsToState() {
-    document.querySelectorAll('#category-pills .pill').forEach(pill => {
-        const active = pill.dataset.category === getCategory();
-        pill.classList.toggle('active', active);
-        pill.setAttribute('aria-pressed', String(active));
+    const st = getFilterState();
+
+    // Category tabs
+    document.querySelectorAll('#category-tabs .cat-tab').forEach(tab => {
+        const active = tab.dataset.category === st.category;
+        tab.classList.toggle('active', active);
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
     });
 
-    const features = getFeatures();
-    document.querySelectorAll('#feature-pills .pill').forEach(pill => {
-        const active = features.includes(pill.dataset.feature);
-        pill.classList.toggle('active', active);
-        pill.setAttribute('aria-pressed', String(active));
-    });
-
+    // Search & sort
     const searchInput = document.getElementById('search-input');
-    searchInput.value = getSearchQuery();
-    document.getElementById('clear-search').hidden = !getSearchQuery();
+    searchInput.value = st.searchQuery;
+    document.getElementById('clear-search').hidden = !st.searchQuery;
+    document.getElementById('sort-select').value = st.sort;
 
-    document.getElementById('sort-select').value = getSort();
+    // Drawer checkboxes
+    document.querySelectorAll('#filter-firemodes input[type="checkbox"]').forEach(cb => {
+        cb.checked = st.fireModes.has(cb.value);
+    });
+    document.querySelectorAll('#filter-operation input[type="checkbox"]').forEach(cb => {
+        cb.checked = st.operations.has(cb.value);
+    });
+    document.querySelectorAll('#filter-power-state input[type="checkbox"]').forEach(cb => {
+        cb.checked = st.powerStates.has(cb.value);
+    });
+    document.querySelectorAll('#filter-features input[type="checkbox"]').forEach(cb => {
+        cb.checked = st.features.has(cb.value);
+    });
+
+    // Drawer numeric inputs
+    const numMap = {
+        'f-cal-min': st.calMin,
+        'f-cal-max': st.calMax,
+        'f-pwr-min': st.pwrMin,
+        'f-pwr-max': st.pwrMax,
+        'f-steel-min': st.steelMin,
+        'f-steel-max': st.steelMax,
+        'f-work-max': st.workMax,
+        'f-range-min': st.rangeMin,
+    };
+    for (const [id, val] of Object.entries(numMap)) {
+        const el = document.getElementById(id);
+        if (el) el.value = val !== null ? String(val) : '';
+    }
 }
 
-/**
- * Re-apply whatever the current URL describes (fired on Back / Forward).
- */
 function syncFromUrl() {
-    readStateFromUrl();
+    hydrateFromSearchParams(location.search);
     syncControlsToState();
 
-    if (filterKey() !== renderedQuery) {
-        renderGrid();
+    if (getFilterIdentityKey() !== renderedKey) {
+        renderCatalog();
     } else {
         updateFilterAffordances();
     }
 
     const id = turretIdFromHash();
     const turret = id ? allTurrets.find(t => t.id === id) : null;
+    if (turret) openDetailModal(turret);
+    else closeDetailModal();
+}
 
-    if (turret) {
-        openDetailModal(turret);
-    } else {
-        closeDetailModal();
-    }
+function turretIdFromHash() {
+    return location.hash.startsWith('#turret-') ? location.hash.slice('#turret-'.length) : '';
 }
 
 function openTurretFromHash() {
     const id = turretIdFromHash();
     const turret = id ? allTurrets.find(t => t.id === id) : null;
-    if (turret) {
-        openDetailModal(turret);
-    }
+    if (turret) openDetailModal(turret);
 }
 
 /* --------------------------------------------------------------------------
-   Detail dialog
+   Detail Modal Coordination
    -------------------------------------------------------------------------- */
 
 function selectTurret(turret) {
+    hideTooltip();
     history.pushState({ turretId: turret.id }, '', buildUrl(`#turret-${turret.id}`));
     openDetailModal(turret);
 }
 
 function dismissTurret() {
-    if (!isModalOpen()) {
-        return;
-    }
-
+    if (!isModalOpen()) return;
+    hideTooltip();
     closeDetailModal();
-
     if (history.state && history.state.turretId) {
         history.back();
     } else {
@@ -205,7 +306,7 @@ function dismissTurret() {
 }
 
 /* --------------------------------------------------------------------------
-   Listeners
+   Event Listeners
    -------------------------------------------------------------------------- */
 
 function setupSearchListeners() {
@@ -215,7 +316,6 @@ function setupSearchListeners() {
     searchInput.addEventListener('input', (e) => {
         const value = e.target.value;
         clearBtn.hidden = !value;
-
         clearTimeout(searchTimer);
         searchTimer = setTimeout(() => {
             setSearchQuery(value);
@@ -223,8 +323,6 @@ function setupSearchListeners() {
         }, SEARCH_DEBOUNCE_MS);
     });
 
-    // Escape clears the query while the field has focus, rather than falling
-    // through to the dialog handler.
     searchInput.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && searchInput.value) {
             e.stopPropagation();
@@ -245,25 +343,98 @@ function clearSearch() {
     searchInput.focus();
 }
 
-function setupCategoryFilterListeners() {
-    document.querySelectorAll('#category-pills .pill').forEach(pill => {
-        pill.addEventListener('click', () => {
-            setCategory(pill.dataset.category);
+function setupCategoryTabListeners() {
+    const tabs = [...document.querySelectorAll('#category-tabs .cat-tab')];
+    tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => {
+            setCategory(tab.dataset.category);
             syncControlsToState();
             commitFilterState();
+        });
+
+        tab.addEventListener('keydown', (e) => {
+            const offset = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+            if (!offset) return;
+            e.preventDefault();
+            const next = tabs[(index + offset + tabs.length) % tabs.length];
+            setCategory(next.dataset.category);
+            syncControlsToState();
+            commitFilterState();
+            next.focus();
         });
     });
 }
 
-function setupFeatureFilterListeners() {
-    document.querySelectorAll('#feature-pills .pill').forEach(pill => {
-        pill.addEventListener('click', () => {
-            const isActive = toggleFeature(pill.dataset.feature);
-            pill.classList.toggle('active', isActive);
-            pill.setAttribute('aria-pressed', String(isActive));
-            commitFilterState();
-        });
+function setupFilterPanelListeners() {
+    const toggleBtn = document.getElementById('filter-panel-btn');
+    const panel = document.getElementById('unified-filter-panel');
+    const closeBtn = document.getElementById('panel-close-btn');
+    const clearPanelBtn = document.getElementById('panel-reset-btn');
+
+    const setOpen = (open) => {
+        panel.hidden = !open;
+        toggleBtn.setAttribute('aria-expanded', String(open));
+        toggleBtn.classList.toggle('open', open);
+        if (!open) hideTooltip();
+    };
+
+    toggleBtn.addEventListener('click', () => setOpen(panel.hidden));
+    closeBtn.addEventListener('click', () => setOpen(false));
+
+    clearPanelBtn.addEventListener('click', () => {
+        resetNonCategoryFilters();
+        syncControlsToState();
+        commitFilterState();
     });
+
+    // Escape closes filter drawer when modal is closed
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !panel.hidden && !isModalOpen()) {
+            setOpen(false);
+            toggleBtn.focus();
+        }
+    });
+
+    // Checkbox bindings
+    const bindChecks = (containerId, filterKey) => {
+        const wrap = document.getElementById(containerId);
+        if (!wrap) return;
+        wrap.addEventListener('change', (e) => {
+            if (e.target.matches('input[type="checkbox"]')) {
+                toggleSetFilter(filterKey, e.target.value);
+                commitFilterState();
+            }
+        });
+    };
+
+    bindChecks('filter-firemodes', 'fireModes');
+    bindChecks('filter-operation', 'operations');
+    bindChecks('filter-power-state', 'powerStates');
+    bindChecks('filter-features', 'features');
+
+    // Numeric range bindings (debounced slightly for smooth typing)
+    const numBindings = [
+        ['f-cal-min', 'calMin'],
+        ['f-cal-max', 'calMax'],
+        ['f-pwr-min', 'pwrMin'],
+        ['f-pwr-max', 'pwrMax'],
+        ['f-steel-min', 'steelMin'],
+        ['f-steel-max', 'steelMax'],
+        ['f-work-max', 'workMax'],
+        ['f-range-min', 'rangeMin'],
+    ];
+    let numTimer = null;
+    for (const [id, key] of numBindings) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        el.addEventListener('input', () => {
+            clearTimeout(numTimer);
+            numTimer = setTimeout(() => {
+                setNumericFilter(key, el.value);
+                commitFilterState();
+            }, 150);
+        });
+    }
 }
 
 function setupSortListeners() {
@@ -273,63 +444,33 @@ function setupSortListeners() {
     });
 }
 
-function setupResetListener() {
+function setupResetListeners() {
     document.getElementById('reset-filters').addEventListener('click', () => {
-        resetFilters();
+        resetAllFilters();
         syncControlsToState();
         commitFilterState();
         document.getElementById('search-input').focus();
     });
 }
 
-/**
- * The filter bar is tall enough to swallow most of a phone screen, so it
- * collapses behind a toggle below the tablet breakpoint.
- */
-function setupFilterToggle() {
-    const toggle = document.getElementById('filter-toggle');
-    const bar = document.getElementById('filter-bar');
-    const mobile = window.matchMedia(MOBILE_QUERY);
-
-    const setExpanded = (expanded) => {
-        toggle.setAttribute('aria-expanded', String(expanded));
-        bar.classList.toggle('collapsed', !expanded);
-    };
-
-    setExpanded(!mobile.matches);
-    mobile.addEventListener('change', (e) => setExpanded(!e.matches));
-
-    toggle.addEventListener('click', () => {
-        setExpanded(toggle.getAttribute('aria-expanded') !== 'true');
-    });
-}
-
 function setupModalListeners() {
     const backdrop = document.getElementById('detail-modal');
-
     document.getElementById('modal-close').addEventListener('click', dismissTurret);
 
     backdrop.addEventListener('click', (e) => {
-        if (e.target === backdrop) {
-            dismissTurret();
-        }
+        if (e.target === backdrop) dismissTurret();
     });
 
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && isModalOpen()) {
-            dismissTurret();
-        }
+        if (e.key === 'Escape' && isModalOpen()) dismissTurret();
     });
 
-    // Tab strip: click plus arrow-key roving focus.
     const tabs = [...document.querySelectorAll('.tab-btn')];
     tabs.forEach((btn, index) => {
         btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
-
         btn.addEventListener('keydown', (e) => {
             const offset = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
             if (!offset) return;
-
             e.preventDefault();
             const next = tabs[(index + offset + tabs.length) % tabs.length];
             setActiveTab(next.dataset.tab);

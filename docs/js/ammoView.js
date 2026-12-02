@@ -2,192 +2,154 @@
    AMC-CE Web Wiki - Ammunition & Shell Breakdown Component
    ========================================================================== */
 
-/**
- * Render Tab 4: Ammunition Cards & Comparative Matrix Table.
- * Ammunition is defined per turret, not per fire mode, so this render is
- * intentionally mode-independent.
- */
+import { escapeHtml } from './dataLoader.js';
+import { FEATURE_TIPS } from './tooltip.js';
+
 export function renderAmmoTab(turret) {
     const container = document.getElementById('tab-ammo');
     const ammunitions = turret.ammunition || [];
 
     if (ammunitions.length === 0) {
-        container.innerHTML = `<div class="empty-state"><p>No ammunition definitions linked to this turret.</p></div>`;
+        container.innerHTML = `<div class="empty-state"><h3>NO AMMUNITION</h3><p>No linked AmmoSet found.</p></div>`;
         return;
     }
 
-    // 1. Render Ammunition Cards Grid
-    const cardsHtml = ammunitions.map(ammo => createAmmoCardHtml(ammo)).join('');
-
-    // 2. Render Comparative Shell Matrix Table
+    const cardsHtml = ammunitions.map(createAmmoCardHtml).join('');
     const tableHtml = createAmmoMatrixTableHtml(ammunitions);
 
     container.innerHTML = `
-        <div class="ammo-grid">
-            ${cardsHtml}
-        </div>
-
-        <div style="margin-top: 2rem;">
-            <h3 class="ammo-matrix-title">Comparative Shell Matrix Table</h3>
+        <div class="ammo-grid">${cardsHtml}</div>
+        <div class="ammo-matrix-section">
+            <div class="detail-panel-title">COMPARATIVE SHELL MATRIX</div>
             ${tableHtml}
         </div>
     `;
 }
 
-/**
- * Generate HTML string for an individual ammo card
- */
 function createAmmoCardHtml(ammo) {
     const p = ammo.projectile || {};
     const recipe = ammo.recipe || {};
 
-    // AP Badges
-    const sharpApStr = p.armorPenetrationSharp ? `${p.armorPenetrationSharp} mm RHA` : null;
-    const bluntApStr = p.armorPenetrationBlunt ? `${p.armorPenetrationBlunt.toFixed(0)} MPa` : null;
+    const sharpAp = p.armorPenetrationSharp ? `${p.armorPenetrationSharp}mm` : null;
+    const bluntAp = p.armorPenetrationBlunt ? `${Math.round(p.armorPenetrationBlunt)} MPa` : null;
 
-    // Secondary Explosive Details
-    let secExplosiveHtml = '';
+    const extras = [];
     if (p.secondaryExplosive) {
-        secExplosiveHtml = `
-            <div class="data-row"><span class="data-label">Secondary Explosive:</span><span class="data-val" style="color: var(--accent-rose);">${p.secondaryExplosive.damage} ${p.secondaryExplosive.damageDef} (R: ${p.secondaryExplosive.radius}m)</span></div>
-        `;
+        extras.push(`<div class="data-row"><span class="data-label">Sec. Blast</span><span class="data-val">${p.secondaryExplosive.damage} ${escapeHtml(p.secondaryExplosive.damageDef)} (R${p.secondaryExplosive.radius}m)</span></div>`);
     }
-
-    // Fragment Details
-    let fragHtml = '';
-    if (p.fragments && p.fragments.fragmentList) {
-        const fragsStr = p.fragments.fragmentList.map(f => `${f.count}x ${f.type.replace('Fragment_', '')}`).join(', ');
-        fragHtml = `
-            <div class="data-row"><span class="data-label">Shrapnel Fragments:</span><span class="data-val">${fragsStr}</span></div>
-        `;
+    if (p.damageRadius > 0) {
+        extras.push(`<div class="data-row"><span class="data-label has-tip" data-tip="Silent area-of-effect impact suppression &amp; damage radius.">Damage Radius</span><span class="data-val">${p.damageRadius} cells</span></div>`);
     }
-
-    // Airburst Details
-    let airburstHtml = '';
+    if (p.fragments?.fragmentList?.length) {
+        const fragsStr = p.fragments.fragmentList.map(f => `${f.count}&times; ${escapeHtml(f.type.replace('Fragment_', ''))}`).join(', ');
+        extras.push(`<div class="data-row"><span class="data-label">Fragments</span><span class="data-val">${fragsStr}</span></div>`);
+    }
     if (p.airburst) {
-        airburstHtml = `
-            <div class="data-row"><span class="data-label">Airburst System:</span><span class="data-val" style="color: var(--accent-amber);">${p.airburst.type || 'Proximity'} (Radius: ${p.airburst.proximityRadius || 0}m, Arm: ${p.airburst.armingTicks || 0}t)</span></div>
-        `;
+        const abDetail = p.airburst.type === 'Altitude'
+            ? `Alt ${p.airburst.burstAltitude}m`
+            : `Prox ${p.airburst.proximityRadius || 0}c`;
+        extras.push(`<div class="data-row"><span class="data-label has-tip" data-tip="${escapeHtml(FEATURE_TIPS['Airburst / Flak'])}">Airburst</span><span class="data-val">${escapeHtml(p.airburst.type || 'Flak')} (${abDetail}, arm ${p.airburst.armingTicks || 0}t)</span></div>`);
     }
-
-    // Guided Details
-    let guidedHtml = '';
     if (p.guided) {
-        guidedHtml = `
-            <div class="data-row"><span class="data-label">Smart Trajectory:</span><span class="data-val" style="color: var(--accent-blue);">Guided (Accel: ${p.guided.homingAcceleration}, Retarget: ${p.guided.retargetRadius}m)</span></div>
-        `;
+        const vls = p.guided.vlsLaunchAngle ? `VLS ${p.guided.vlsLaunchAngle}° · ` : '';
+        extras.push(`<div class="data-row"><span class="data-label has-tip" data-tip="${escapeHtml(FEATURE_TIPS['Guided / VLS'])}">Guidance</span><span class="data-val">${vls}Acc ${p.guided.homingAcceleration} / Retgt ${p.guided.retargetRadius}c</span></div>`);
     }
-
-    // Shelling Details
-    let shellingHtml = '';
+    if (p.nuclear) {
+        const n = p.nuclear;
+        extras.push(`<div class="data-row"><span class="data-label has-tip" data-tip="${escapeHtml(FEATURE_TIPS['Nuclear'])}">Nuclear 4-Zone</span><span class="data-val">Core ${n.zone1CoreRadius}c / Blast ${n.zone2OuterRadius}c / EMP ${n.zone3EmpRadius}c / Rad ${n.zone4FalloutRadius}c (${n.zone4DurationHours}h)</span></div>`);
+    }
     if (p.shellingProps) {
-        shellingHtml = `
-            <div class="data-row"><span class="data-label">Cross-Map Shelling:</span><span class="data-val" style="color: var(--accent-rose);">Max ${p.shellingProps.range} tiles (${p.shellingProps.tilesPerTick} t/tick)</span></div>
-        `;
+        extras.push(`<div class="data-row"><span class="data-label has-tip" data-tip="${escapeHtml(FEATURE_TIPS['Cross-Map Shelling'])}">Shelling</span><span class="data-val">${p.shellingProps.range} tiles (${p.shellingProps.tilesPerTick} t/t)</span></div>`);
+    }
+    if (p.chargeBoost) {
+        extras.push(`<div class="data-row"><span class="data-label has-tip" data-tip="Forces higher artillery charge level for steeper trajectories.">Charge Boost</span><span class="data-val">+${p.chargeBoost}</span></div>`);
     }
 
-    // Recipe Ingredients
-    let ingredientsHtml = 'None';
-    if (recipe.ingredients && recipe.ingredients.length > 0) {
-        ingredientsHtml = recipe.ingredients.map(ing => `${ing.count}x ${ing.item}`).join(', ');
-    }
     const yieldCount = recipe.products ? Object.values(recipe.products)[0] || 1 : 1;
+    const ingStr = recipe.ingredients?.length
+        ? recipe.ingredients.map(i => `${i.count}&times; ${escapeHtml(i.item)}`).join(', ')
+        : 'None';
 
     return `
         <article class="ammo-card">
             <header class="ammo-card-header">
-                <div class="ammo-title-group">
-                    <h4 class="ammo-name">${ammo.label}</h4>
-                    <span class="ammo-class-tag">${ammo.ammoClass}</span>
+                <div>
+                    <h4 class="ammo-name">${escapeHtml(ammo.label)}</h4>
+                    <span class="ammo-class-tag">${escapeHtml(ammo.ammoClass)}</span>
                 </div>
                 <div class="ap-badges">
-                    ${sharpApStr ? `<span class="ap-tag ap-sharp">Sharp: ${sharpApStr}</span>` : ''}
-                    ${bluntApStr ? `<span class="ap-tag ap-blunt">Blunt: ${bluntApStr}</span>` : ''}
+                    ${sharpAp ? `<span class="mono-tag inverted" data-tip="Sharp Armor Penetration (mm RHA)">${sharpAp}</span>` : ''}
+                    ${bluntAp ? `<span class="mono-tag" data-tip="Blunt Armor Penetration (MPa)">${bluntAp}</span>` : ''}
                 </div>
             </header>
 
-            <div class="ammo-stats-box">
-                <div class="stat-item">
-                    <span class="stat-label">Velocity</span>
-                    <span class="stat-value" style="color: var(--accent-blue);">${p.speed || 0} m/s</span>
-                </div>
-                <div class="stat-item">
-                    <span class="stat-label">Direct Damage</span>
-                    <span class="stat-value">${p.damageAmountBase || 0} ${p.damageDef || ''}</span>
-                </div>
-                <div class="stat-item">
-                    <span class="stat-label">Blast Radius</span>
-                    <span class="stat-value">${p.explosionRadius ? p.explosionRadius + ' m' : 'Direct'}</span>
-                </div>
+            <div class="ammo-kv-row">
+                <div class="kv-cell"><span class="kv-k">VEL</span><span class="kv-v">${p.speed || 0} m/s</span></div>
+                <div class="kv-cell"><span class="kv-k">DMG</span><span class="kv-v">${p.damageAmountBase || 0} ${escapeHtml(p.damageDef || '')}</span></div>
+                <div class="kv-cell"><span class="kv-k">BLAST</span><span class="kv-v">${p.explosionRadius ? p.explosionRadius + 'm' : 'Direct'}</span></div>
+                <div class="kv-cell"><span class="kv-k">VALUE</span><span class="kv-v">$${ammo.marketValue || 0}</span></div>
             </div>
 
-            <div style="font-size: 0.85rem;">
-                ${secExplosiveHtml}
-                ${fragHtml}
-                ${airburstHtml}
-                ${guidedHtml}
-                ${shellingHtml}
-                <div class="data-row"><span class="data-label">Market Value:</span><span class="data-val">$${ammo.marketValue || 0} / round</span></div>
-                <div class="data-row"><span class="data-label">Mass & Bulk:</span><span class="data-val">${ammo.mass} kg | ${ammo.bulk} bulk</span></div>
+            <div class="ammo-extra-list">
+                ${extras.join('')}
+                <div class="data-row"><span class="data-label">Mass / Bulk</span><span class="data-val">${ammo.mass} kg / ${ammo.bulk}</span></div>
             </div>
 
-            <div class="ammo-recipe-box">
-                <div class="recipe-title">Crafting Economics (Batch Yield: x${yieldCount})</div>
-                <div style="color: var(--text-secondary); margin-bottom: 0.25rem;">
-                    <strong>Work Amount:</strong> ${recipe.workAmount ? recipe.workAmount.toLocaleString() : 'N/A'} ticks
-                </div>
-                <div style="color: var(--text-secondary);">
-                    <strong>Ingredients:</strong> ${ingredientsHtml}
-                </div>
+            <div class="ammo-recipe-bar">
+                <span class="recipe-yield">CRAFT &times;${yieldCount} (${recipe.workAmount ? recipe.workAmount.toLocaleString() + 't' : 'N/A'})</span>
+                <span class="recipe-ing">${ingStr}</span>
             </div>
         </article>
     `;
 }
 
-/**
- * Generate Comparative Shell Matrix Table HTML
- */
 function createAmmoMatrixTableHtml(ammunitions) {
     const rowsHtml = ammunitions.map(ammo => {
         const p = ammo.projectile || {};
         const recipe = ammo.recipe || {};
         const yieldCount = recipe.products ? Object.values(recipe.products)[0] || 1 : 1;
         const workPerRound = recipe.workAmount ? Math.round(recipe.workAmount / yieldCount) : 0;
+        const specials = [
+            p.nuclear ? 'NUK' : null,
+            p.airburst ? 'AB' : null,
+            p.guided ? 'GLD' : null,
+            p.shellingProps ? `SHL ${p.shellingProps.range}t` : null,
+        ].filter(Boolean).join(' ');
 
         return `
             <tr>
-                <td><strong>${ammo.label}</strong></td>
-                <td><span class="badge badge-blue">${ammo.ammoClass}</span></td>
-                <td>${p.speed || 0} m/s</td>
-                <td><strong>${p.damageAmountBase || 0}</strong> ${p.damageDef || ''}</td>
-                <td><span style="color: var(--accent-rose); font-weight: 600;">${p.armorPenetrationSharp ? p.armorPenetrationSharp + ' mm' : '-'}</span></td>
-                <td><span style="color: var(--accent-amber);">${p.armorPenetrationBlunt ? p.armorPenetrationBlunt.toFixed(0) + ' MPa' : '-'}</span></td>
-                <td>${p.explosionRadius ? p.explosionRadius + ' m' : '-'}</td>
+                <td><strong>${escapeHtml(ammo.label)}</strong></td>
+                <td>${escapeHtml(ammo.ammoClass)}</td>
+                <td>${p.speed || 0}</td>
+                <td><strong>${p.damageAmountBase || 0}</strong> ${escapeHtml(p.damageDef || '')}</td>
+                <td>${p.armorPenetrationSharp ? p.armorPenetrationSharp + 'mm' : '&mdash;'}</td>
+                <td>${p.armorPenetrationBlunt ? Math.round(p.armorPenetrationBlunt) + ' MPa' : '&mdash;'}</td>
+                <td>${p.explosionRadius ? p.explosionRadius + 'm' : '&mdash;'}</td>
+                <td>${specials || '&mdash;'}</td>
                 <td>$${ammo.marketValue || 0}</td>
-                <td>${workPerRound ? workPerRound + ' t/rnd' : '-'}</td>
+                <td>${workPerRound ? workPerRound + 't' : '&mdash;'}</td>
             </tr>
         `;
     }).join('');
 
     return `
-        <div class="ammo-matrix-wrapper" tabindex="0" role="region" aria-label="Comparative shell matrix, scrolls horizontally">
+        <div class="ammo-matrix-wrapper" tabindex="0" role="region" aria-label="Comparative shell matrix">
             <table class="ammo-matrix-table">
                 <thead>
                     <tr>
-                        <th>Shell Variant</th>
-                        <th>Class</th>
-                        <th>Muzzle Velocity</th>
-                        <th>Direct Damage</th>
-                        <th>Sharp AP</th>
-                        <th>Blunt AP</th>
-                        <th>Blast Radius</th>
-                        <th>Market Value</th>
-                        <th>Crafting Work</th>
+                        <th>SHELL</th>
+                        <th>CLASS</th>
+                        <th>VEL (m/s)</th>
+                        <th>DAMAGE</th>
+                        <th>SHARP AP</th>
+                        <th>BLUNT AP</th>
+                        <th>BLAST</th>
+                        <th>SPECIAL</th>
+                        <th>VALUE</th>
+                        <th>WORK/RD</th>
                     </tr>
                 </thead>
-                <tbody>
-                    ${rowsHtml}
-                </tbody>
+                <tbody>${rowsHtml}</tbody>
             </table>
         </div>
     `;
