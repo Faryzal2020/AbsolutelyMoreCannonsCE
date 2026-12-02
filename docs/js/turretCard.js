@@ -115,7 +115,7 @@ export function createTurretCard(turret, onSelectCard) {
             </div>
         </div>
 
-        <div class="card-thumb-col" data-tip="AMC-layered assembly facing North (50% zoom). Click card for full view.">
+        <div class="card-thumb-col" data-tip="Click for full view.">
             <span class="compass-mark" aria-hidden="true">&blacktriangle; N</span>
             <div class="thumb-viewport">
                 ${thumbHtml}
