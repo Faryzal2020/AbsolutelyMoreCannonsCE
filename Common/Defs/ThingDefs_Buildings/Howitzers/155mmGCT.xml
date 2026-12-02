@@ -43,6 +43,16 @@
 		</building>
 		<designatorDropdown>Group_AMC_155mmGCT</designatorDropdown>
 		<comps>
+			<li Class="CompProperties_Power">
+				<compClass>CompPowerTrader</compClass>
+				<basePowerConsumption>500</basePowerConsumption>
+			</li>
+			<li Class="AbsolutelyMoreCannons.CompProperties_EnclosedTurret">
+				<bulletProtection>1.0</bulletProtection>     <!-- 100% immunity to bullets -->
+				<explosiveProtection>0.8</explosiveProtection>  <!-- 80% reduced explosive/bomb damage -->
+				<temperatureProtection>0.5</temperatureProtection> <!-- Safe even inside burning/freezing rooms -->
+				<hidePawnGraphics>true</hidePawnGraphics>
+			</li>
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretBarrel" />
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretSmoker">
 				<!-- Muzzle Smoke -->
@@ -84,16 +94,6 @@
 				<shockwaveGradientDensity>false</shockwaveGradientDensity> <!-- gradient density (1.0 = 100% at center, 0.1 = 10% at edge) -->
 				<shockwaveGradientParticleSize>true</shockwaveGradientParticleSize> <!-- gradient particle size (1.0 = 100% at center, 0.1 = 10% at edge) -->
 			</li>
-			<li Class="CompProperties_Power">
-				<compClass>CompPowerTrader</compClass>
-				<basePowerConsumption>500</basePowerConsumption>
-			</li>
-			<li Class="AbsolutelyMoreCannons.CompProperties_EnclosedTurret">
-				<bulletProtection>1.0</bulletProtection>     <!-- 100% immunity to bullets -->
-				<explosiveProtection>0.8</explosiveProtection>  <!-- 80% reduced explosive/bomb damage -->
-				<temperatureProtection>0.5</temperatureProtection> <!-- Safe even inside burning/freezing rooms -->
-				<hidePawnGraphics>true</hidePawnGraphics>
-			</li>
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretModeSwap">
 				<alternateDef>Turret_155mmGCT_indirect_Base</alternateDef>
 				<gizmoLabel>Switch to Indirect Fire</gizmoLabel>
@@ -111,15 +111,18 @@
 			<li>PlaceWorker_TurretTop</li>
 			<li>PlaceWorker_ShowTurretRadius</li>
 		</placeWorkers>
-    	<size>5,5</size>
+    	<size>(5,5)</size>
 		<terrainAffordanceNeeded>Heavy</terrainAffordanceNeeded>
 		<researchPrerequisites>
 			<li>Research_155mmGCT</li>
 		</researchPrerequisites>
     <interactionCellOffset>(0,0,-3)</interactionCellOffset>
     <modExtensions>
-		<li Class="AbsolutelyMoreCannons.TurretBarrelExtension"> <!-- PLACEHOLDER: copied unadjusted, needs visual tuning (values from 152mmMsta) -->
+		<li Class="AbsolutelyMoreCannons.TurretBarrelExtension">
 			<barrelHeight>2.1</barrelHeight>
+			<controlMode>MachineActuated</controlMode>
+			<actuatorStrength>2</actuatorStrength>
+			<turretHeadWeight>5.0</turretHeadWeight>
 			<barrelGraphic>
 				<texPath>Things/Building/M155mmGCT_Barrel</texPath>
 				<graphicClass>Graphic_Single</graphicClass>
@@ -156,6 +159,12 @@
 					</points>
 				</flashIntensityCurve>
 			</firingAnimation>
+		</li>
+		<li Class="AbsolutelyMoreCannons.TurretSuppressionImmunityExtension">
+			<preventOperatorSuppression>true</preventOperatorSuppression>
+		</li>
+		<li Class="AbsolutelyMoreCannons.TurretTrackingExtension">
+			<enableMidBurstTracking>true</enableMidBurstTracking>
 		</li>
     	<li Class="CombatExtended.NonSnapTurretExtension">
     		<speed>0.4</speed>
@@ -199,6 +208,7 @@
 				<ticksBetweenBurstShots>300</ticksBetweenBurstShots>
 				<burstShotCount>3</burstShotCount>
 				<recoilPattern>Mounted</recoilPattern>
+		    	<ignorePartialLoSBlocker>true</ignorePartialLoSBlocker>
 			</li>
 		</verbs>
 		<comps>
@@ -206,6 +216,10 @@
 				<magazineSize>42</magazineSize>
 				<reloadTime>1</reloadTime>
 				<ammoSet>AmmoSet_155mmGCT_Shells</ammoSet>
+			</li>
+			<li Class="CombatExtended.CompProperties_FireModes">
+				<aiUseBurstMode>true</aiUseBurstMode>
+				<aiAimMode>AimedShot</aiAimMode>
 			</li>
 		</comps>
 		<modExtensions>
