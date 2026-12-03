@@ -51,16 +51,14 @@ namespace AbsolutelyMoreCannons.Loader
 
             ModeResult result;
             string detail = null;
-            string payloadPath = null;
             try
             {
-                result = Run(content, out payloadPath, out detail);
+                result = Run(content, out detail);
             }
             catch (Exception e)
             {
                 result = new ModeResult(AmcModeKind.Refused, RefusalReason.PayloadLoadFailed);
                 detail = "loader error: " + e.Message;
-                payloadPath = null;
                 payload = null;
             }
 
@@ -78,9 +76,8 @@ namespace AbsolutelyMoreCannons.Loader
         }
 
         /// <summary>Decide, then load and register the payload. Sets <see cref="AmcMode"/> before any payload mod class is constructed.</summary>
-        private ModeResult Run(ModContentPack content, out string payloadPath, out string detail)
+        private ModeResult Run(ModContentPack content, out string detail)
         {
-            payloadPath = null;
             detail = null;
 
             // 1. Inputs.
@@ -183,7 +180,6 @@ namespace AbsolutelyMoreCannons.Loader
             }
 
             payload = loadedPayload;
-            payloadPath = path;
             return decision;
         }
 
