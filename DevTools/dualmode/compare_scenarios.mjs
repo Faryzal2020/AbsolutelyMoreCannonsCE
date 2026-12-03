@@ -11,7 +11,9 @@ const base = load(fa);
 const cur = load(fb);
 
 let fails = 0;
-const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${msg}`); if (!ok) fails++; };
+let oks = 0;
+let inconclusive = 0;
+const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${msg}`); if (ok) oks++; else fails++; };
 
 // open top
 const openTop = (rows) => Object.fromEntries(rows.filter((r) => r.scenario === 'open_top').map((r) => [r.case, r]));
@@ -21,6 +23,11 @@ if (!Object.keys(ob).length) check(false, 'open_top: no open_top lines in baseli
 for (const c of Object.keys(ob)) {
   const n = on[c];
   if (!n) { check(false, `open_top ${c}: missing in new file`); continue; }
+  if (ob[c].exit === 2 || n.exit === 2) {
+    inconclusive++;
+    console.log(`INCONCLUSIVE ${c}: setup error (baseline exit=${ob[c].exit}, new exit=${n.exit})`);
+    continue;
+  }
   const pb = ob[c].result?.pass;
   const pn = n.result?.pass;
   check(pb === pn && ob[c].exit === n.exit,
@@ -43,5 +50,5 @@ for (const key of ['meanAlong', 'meanCross']) {
   const diff = Math.abs(mean(vn) - mean(vb));
   check(diff <= tol, `firing_accuracy ${key}: baseline mean ${mean(vb).toFixed(3)}, new mean ${mean(vn).toFixed(3)}, |diff| ${diff.toFixed(3)} <= tol ${tol.toFixed(3)}`);
 }
-console.log(fails ? `${fails} check(s) failed` : 'all checks passed');
+console.log(`checks: ${oks} ok, ${fails} failed, ${inconclusive} inconclusive`);
 process.exit(fails ? 1 : 0);

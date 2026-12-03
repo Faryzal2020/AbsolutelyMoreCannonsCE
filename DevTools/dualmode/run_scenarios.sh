@@ -46,9 +46,15 @@ for run in 1 2 3; do
   wrap "{\"scenario\":\"firing_accuracy\",\"run\":$run}" "$ec" "$TMP" >> "$OUT"
 done
 for c in seat front rear enclosed; do
-  node "$AMC/DevTools/open_top_scenario.mjs" --port=$PORT --turret=Turret_20mmFlak38_Base --case=$c >"$TMP" 2>>"$TMP.err"
-  ec=$?
-  wrap "{\"scenario\":\"open_top\",\"case\":\"$c\"}" "$ec" "$TMP" >> "$OUT"
+  attempts=0
+  while :; do
+    attempts=$((attempts + 1))
+    node "$AMC/DevTools/open_top_scenario.mjs" --port=$PORT --turret=Turret_20mmFlak38_Base --case=$c >"$TMP" 2>>"$TMP.err"
+    ec=$?
+    # exit 2 = setup error (map-random): retry, up to 3 attempts; exit 0/1 are real results
+    if [ "$ec" -ne 2 ] || [ "$attempts" -ge 3 ]; then break; fi
+  done
+  wrap "{\"scenario\":\"open_top\",\"case\":\"$c\",\"attempts\":$attempts}" "$ec" "$TMP" >> "$OUT"
 done
 [ -s "$TMP.err" ] && { echo "--- scenario stderr ---" >&2; cat "$TMP.err" >&2; }
 rm -f "$TMP" "$TMP.err"
