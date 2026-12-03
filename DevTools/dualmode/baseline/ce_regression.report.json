@@ -3,7 +3,7 @@
   "controls": {
     "ce": {
       "errors": [
-        "Tried loading mod with the same packageId multiple times: Aoba.DeadManSwitch.Core. Ignoring the duplicates.\n/Users/visiadidayateknologi/Library/Application Support/Steam/steamapps/workshop/content/294100/3819799478\n/Users/visiadidayateknologi/Library/Application Support/Steam/steamapps/workshop/content/294100/3121742525",
+        "Tried loading mod with the same packageId multiple times: Aoba.DeadManSwitch.Core. Ignoring the duplicates.\n<workshop>/3819799478\n<workshop>/3121742525",
         "Combat Extended :: AsyncGPUReadback failed for Termite_east",
         "Combat Extended :: AsyncGPUReadback failed for Termite_south",
         "Combat Extended :: AsyncGPUReadback failed for Bear_east",
@@ -3965,27 +3965,7 @@
           "value": "True"
         },
         "modClass": {
-          "mods": [
-            {
-              "packageId": "faryzal2020.amcce_copy",
-              "name": "Absolutely More Cannons 2",
-              "rootDir": "/Users/visiadidayateknologi/Library/Application Support/Steam/steamapps/common/RimWorld/Mods/AbsolutelyMoreCannonsCE",
-              "loadOrder": 3,
-              "loadFolders": [
-                "/Users/visiadidayateknologi/Library/Application Support/Steam/steamapps/common/RimWorld/Mods/AbsolutelyMoreCannonsCE/Common",
-                "/Users/visiadidayateknologi/Library/Application Support/Steam/steamapps/common/RimWorld/Mods/AbsolutelyMoreCannonsCE"
-              ],
-              "assemblies": [
-                {
-                  "name": "AbsolutelyMoreCannons",
-                  "location": "/Users/visiadidayateknologi/Library/Application Support/Steam/steamapps/common/RimWorld/Mods/AbsolutelyMoreCannonsCE/Assemblies/AbsolutelyMoreCannons.dll"
-                }
-              ],
-              "modClasses": [
-                "AbsolutelyMoreCannons.TurretBarrelAnimationMod"
-              ]
-            }
-          ]
+          "note": "stripped: layout- and machine-dependent; compared with --ignore=modClass"
         }
       }
     }
