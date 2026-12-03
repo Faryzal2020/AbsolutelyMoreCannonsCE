@@ -49,39 +49,51 @@
 				<temperatureProtection>0</temperatureProtection> <!-- open top: no climate protection -->
 				<hidePawnGraphics>false</hidePawnGraphics>
 				<!-- Open-top seat & gun shield (placeholder values, tune in game) -->
-				<seatOffset>(0,0,-0.9)</seatOffset>    <!-- turret-top frame: +Z along barrel, +X barrel's right -->
-				<shieldArc>100</shieldArc>             <!-- front shield only -->
+				<seatOffset>(-0.8,0,-1.4)</seatOffset>    <!-- turret-top frame: +Z along barrel, +X barrel's right -->
+				<shieldArc>70</shieldArc>             <!-- front shield only -->
 				<shieldHeight>0.95</shieldHeight>      <!-- shield top above ground (barrelHeight 1.2 - 0.25) -->
-				<shieldArmor>8</shieldArmor>          <!-- mm RHA: stops 5.56 FMJ (CE 6) and 7.62 FMJ (7), not AP -->
+				<shieldArmor>15</shieldArmor>          <!-- mm RHA: stops 5.56 FMJ (CE 6) and 7.62 FMJ (7), not AP -->
 			</li>
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretBarrel" />
-			<li Class="AbsolutelyMoreCannons.CompProperties_TurretSmoker"> <!-- PLACEHOLDER: copied unadjusted, needs visual tuning (values from 75mmPak40) -->
+			<li Class="AbsolutelyMoreCannons.CompProperties_TurretSmoker">
+				<!-- Muzzle Smoke -->
 				<muzzleEnabled>true</muzzleEnabled>
 				<muzzleFleckDef>AMC_MuzzleSmoke</muzzleFleckDef>
-				<muzzleParticleCount>2</muzzleParticleCount>
-				<muzzleSpawnDuration>5</muzzleSpawnDuration>
-				<muzzleOffset>(0, 0, 3)</muzzleOffset>
-				<muzzleVelocity>15</muzzleVelocity>
-				<muzzleVelDuration>30</muzzleVelDuration>
-				<muzzleParticleSize>1.5</muzzleParticleSize>
-				<muzzleSpawnDelay>1</muzzleSpawnDelay>
+				<muzzleParticleCount>4</muzzleParticleCount>
+				<muzzleSpawnDuration>5</muzzleSpawnDuration> <!-- ticks to spread out particle spawning -->
+				<muzzleOffset>(0, 0, 3)</muzzleOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<muzzleVelocity>20</muzzleVelocity> <!-- cells per second initial velocity -->
+				<muzzleVelDuration>20~30</muzzleVelDuration> <!-- ticks for directional motion before transitioning to wind -->
+				<directionCone>4</directionCone>
+				<muzzleParticleSize>3~4</muzzleParticleSize> <!-- size multiplier (1.0 = default) -->
+				<muzzleSpawnDelay>1</muzzleSpawnDelay> <!-- ticks to delay spawn after firing -->
+				
+				<!-- Heat Smoke -->
 				<heatEnabled>true</heatEnabled>
 				<heatFleckDef>AMC_HeatSmoke</heatFleckDef>
-				<heatThreshold>4</heatThreshold>
-				<heatDecayRate>0.9</heatDecayRate>
-				<decayIncrease>0.12</decayIncrease>
-				<heatOffset>(0, 0, 1.5)</heatOffset>
-				<heatEmissionRate>2</heatEmissionRate>
-				<emissionIncrease>0.4</emissionIncrease>
-				<heatParticleSize>0.6</heatParticleSize>
-				<heatEmissionPoints>3</heatEmissionPoints>
-				<heatEmissionSpacing>0.5</heatEmissionSpacing>
+				<heatThreshold>12</heatThreshold> <!-- shots required to start emitting heat smoke -->
+				<heatDecayRate>0.24</heatDecayRate> <!-- heat loss per second -->
+				<decayIncrease>0.08</decayIncrease>
+
+				<heatOffset>(0, 0, 0.5)</heatOffset> <!-- offset in cells (x, y, z) from turret center -->
+
+				<heatEmissionRate>3.5</heatEmissionRate> <!-- particles per second while above threshold -->
+				<emissionIncrease>0.9</emissionIncrease>
+
+				<heatParticleSize>0.6</heatParticleSize> <!-- size multiplier (1.0 = default) -->
+				<heatEmissionPoints>4</heatEmissionPoints> <!-- number of emission points along barrel -->
+				<heatEmissionSpacing>0.5</heatEmissionSpacing> <!-- distance between points in cells -->
+				
+				<!-- Shockwave Smoke -->
 				<shockwaveEnabled>true</shockwaveEnabled>
 				<shockwaveFleckDef>AMC_ShockwaveSmoke</shockwaveFleckDef>
-				<shockwaveRadius>4</shockwaveRadius>
-				<shockwaveDensity>40</shockwaveDensity>
-				<shockwaveOffset>(0, 0, 4)</shockwaveOffset>
-				<shockwaveParticleSize>1.5</shockwaveParticleSize>
+				<shockwaveRadius>5</shockwaveRadius> <!-- radius in cells -->
+				<shockwaveDensity>50</shockwaveDensity> <!-- number of particles in the ring -->
+				<shockwaveOffset>(0, 0, 3)</shockwaveOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<shockwaveParticleSize>2.5</shockwaveParticleSize> <!-- size multiplier (1.0 = default) -->
+				<shockwaveFadeOutSpeed>0.4</shockwaveFadeOutSpeed> <!-- fade out speed multiplier (1.0 = default) -->
+				<shockwaveGradientDensity>false</shockwaveGradientDensity> <!-- gradient density (1.0 = 100% at center, 0.1 = 10% at edge) -->
+				<shockwaveGradientParticleSize>true</shockwaveGradientParticleSize> <!-- gradient particle size (1.0 = 100% at center, 0.1 = 10% at edge) -->
 			</li>
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretModeSwap">
 				<alternateDef>Turret_150mmSIG33_indirect_Base</alternateDef>
@@ -94,7 +106,7 @@
 			<li>PlaceWorker_TurretTop</li>
 			<li>PlaceWorker_ShowTurretRadius</li>
 		</placeWorkers>
-    	<size>3,3</size>
+    	<size>(3,3)</size>
 		<terrainAffordanceNeeded>Heavy</terrainAffordanceNeeded>
 		<researchPrerequisites>
 			<li>Research_150mmSIG33</li>
@@ -102,26 +114,32 @@
     	<interactionCellOffset>(0,0,-2)</interactionCellOffset>
     	<modExtensions>
 		<li Class="AbsolutelyMoreCannons.TurretBarrelExtension"> <!-- PLACEHOLDER: copied unadjusted, needs visual tuning (values from 152mmMsta) -->
-			<barrelHeight>1.2</barrelHeight>
+			<barrelHeight>1.5</barrelHeight>
 			<barrelGraphic>
 				<texPath>Things/Building/M150mmSIG33_Barrel</texPath>
 				<graphicClass>Graphic_Single</graphicClass>
 				<drawSize>(3,3)</drawSize>
 			</barrelGraphic>
+			<underBarrelGraphic>
+				<texPath>Things/Building/M150mmSIG33_UnderBarrel</texPath>
+				<graphicClass>Graphic_Single</graphicClass>
+				<drawSize>(3,3)</drawSize>
+			</underBarrelGraphic>
 			<barrelOffset>(0,0,0.0)</barrelOffset>
 			<barrelDrawSize>11.0</barrelDrawSize>
 			<drawOnTop>false</drawOnTop>
 			<barrelAmount>1</barrelAmount>
 			<recoilAnimation>
-				<maxDistance>2</maxDistance>
-				<recoilDuration>30</recoilDuration>
-				<returnDuration>100</returnDuration>
+				<maxDistance>0.5</maxDistance>
+				<recoilDuration>20</recoilDuration>
+				<returnDuration>40</returnDuration>
 				<useRecoilCurve>true</useRecoilCurve>
 				<useReturnCurve>false</useReturnCurve>
 				<affectsRotation>false</affectsRotation>
 			</recoilAnimation>
 			<firingAnimation>
 				<enabled>true</enabled>
+		  		<projectileSpawnOffset>3</projectileSpawnOffset>
 				<durationTicks>10</durationTicks>
 				<drawFlash>true</drawFlash>
 				<flashColor>(1,0.7,0.3,1)</flashColor>
@@ -170,14 +188,14 @@
 				<hasStandardCommand>true</hasStandardCommand>
 				<defaultProjectile>Bullet_150mmSIG33_HE</defaultProjectile>
 				<warmupTime>0.5</warmupTime>
-        <minRange>10</minRange>
-				<range>4700</range>
+        		<minRange>10</minRange>
+				<range>250</range>
 				<soundCast>Sound_sIG33</soundCast>
 				<soundCastTail>GunTail_Heavy</soundCastTail>
 				<muzzleFlashScale>100</muzzleFlashScale>
-        <targetParams>
-          <canTargetLocations>true</canTargetLocations>
-        </targetParams>
+				<targetParams>
+					<canTargetLocations>true</canTargetLocations>
+				</targetParams>
 				<ticksBetweenBurstShots>0</ticksBetweenBurstShots>
 				<burstShotCount>1</burstShotCount>
 				<recoilPattern>Mounted</recoilPattern>
@@ -186,7 +204,7 @@
 		<comps>
 			<li Class="CombatExtended.CompProperties_AmmoUser">
 				<magazineSize>1</magazineSize>
-				<reloadTime>15</reloadTime>
+				<reloadTime>14</reloadTime>
 				<ammoSet>AmmoSet_150mmSIG33_Shells</ammoSet>
 			</li>
 		</comps>
@@ -215,7 +233,7 @@
 		</statBases>
 		<costList>
 			<Steel>500</Steel>
-      <ComponentIndustrial>3</ComponentIndustrial>
+    		<ComponentIndustrial>3</ComponentIndustrial>
 			<Plasteel>5</Plasteel>
 		</costList>
 		<building>
@@ -223,7 +241,7 @@
 			<ai_combatDangerous>true</ai_combatDangerous>
 			<turretBurstCooldownTime>0</turretBurstCooldownTime>
 			<spawnedConceptLearnOpportunity>CE_MortarDirectFire</spawnedConceptLearnOpportunity>
-      <turretTopDrawSize>11</turretTopDrawSize>
+			<turretTopDrawSize>11</turretTopDrawSize>
 		</building>
 		<designatorDropdown>Group_AMC_150mmSIG33</designatorDropdown>
 		<comps>
@@ -235,39 +253,51 @@
 				<temperatureProtection>0</temperatureProtection> <!-- open top: no climate protection -->
 				<hidePawnGraphics>false</hidePawnGraphics>
 				<!-- Open-top seat & gun shield (placeholder values, tune in game) -->
-				<seatOffset>(0,0,-0.9)</seatOffset>    <!-- turret-top frame: +Z along barrel, +X barrel's right -->
-				<shieldArc>100</shieldArc>             <!-- front shield only -->
+				<seatOffset>(-0.8,0,-1.4)</seatOffset>    <!-- turret-top frame: +Z along barrel, +X barrel's right -->
+				<shieldArc>70</shieldArc>             <!-- front shield only -->
 				<shieldHeight>0.95</shieldHeight>      <!-- shield top above ground (barrelHeight 1.2 - 0.25) -->
-				<shieldArmor>8</shieldArmor>          <!-- mm RHA: stops 5.56 FMJ (CE 6) and 7.62 FMJ (7), not AP -->
+				<shieldArmor>15</shieldArmor>          <!-- mm RHA: stops 5.56 FMJ (CE 6) and 7.62 FMJ (7), not AP -->
 			</li>
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretBarrel" />
-			<li Class="AbsolutelyMoreCannons.CompProperties_TurretSmoker"> <!-- PLACEHOLDER: copied unadjusted, needs visual tuning (values from 75mmPak40) -->
+			<li Class="AbsolutelyMoreCannons.CompProperties_TurretSmoker">
+				<!-- Muzzle Smoke -->
 				<muzzleEnabled>true</muzzleEnabled>
 				<muzzleFleckDef>AMC_MuzzleSmoke</muzzleFleckDef>
-				<muzzleParticleCount>2</muzzleParticleCount>
-				<muzzleSpawnDuration>5</muzzleSpawnDuration>
-				<muzzleOffset>(0, 0, 3)</muzzleOffset>
-				<muzzleVelocity>15</muzzleVelocity>
-				<muzzleVelDuration>30</muzzleVelDuration>
-				<muzzleParticleSize>1.5</muzzleParticleSize>
-				<muzzleSpawnDelay>1</muzzleSpawnDelay>
+				<muzzleParticleCount>4</muzzleParticleCount>
+				<muzzleSpawnDuration>5</muzzleSpawnDuration> <!-- ticks to spread out particle spawning -->
+				<muzzleOffset>(0, 0, 1.2)</muzzleOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<muzzleVelocity>20</muzzleVelocity> <!-- cells per second initial velocity -->
+				<muzzleVelDuration>20~30</muzzleVelDuration> <!-- ticks for directional motion before transitioning to wind -->
+				<directionCone>4</directionCone>
+				<muzzleParticleSize>3~4</muzzleParticleSize> <!-- size multiplier (1.0 = default) -->
+				<muzzleSpawnDelay>1</muzzleSpawnDelay> <!-- ticks to delay spawn after firing -->
+				
+				<!-- Heat Smoke -->
 				<heatEnabled>true</heatEnabled>
 				<heatFleckDef>AMC_HeatSmoke</heatFleckDef>
-				<heatThreshold>4</heatThreshold>
-				<heatDecayRate>0.9</heatDecayRate>
-				<decayIncrease>0.12</decayIncrease>
-				<heatOffset>(0, 0, 1.5)</heatOffset>
-				<heatEmissionRate>2</heatEmissionRate>
-				<emissionIncrease>0.4</emissionIncrease>
-				<heatParticleSize>0.6</heatParticleSize>
-				<heatEmissionPoints>3</heatEmissionPoints>
-				<heatEmissionSpacing>0.5</heatEmissionSpacing>
+				<heatThreshold>12</heatThreshold> <!-- shots required to start emitting heat smoke -->
+				<heatDecayRate>0.24</heatDecayRate> <!-- heat loss per second -->
+				<decayIncrease>0.08</decayIncrease>
+
+				<heatOffset>(0, 0, 0.7)</heatOffset> <!-- offset in cells (x, y, z) from turret center -->
+
+				<heatEmissionRate>3.5</heatEmissionRate> <!-- particles per second while above threshold -->
+				<emissionIncrease>0.9</emissionIncrease>
+
+				<heatParticleSize>0.6</heatParticleSize> <!-- size multiplier (1.0 = default) -->
+				<heatEmissionPoints>2</heatEmissionPoints> <!-- number of emission points along barrel -->
+				<heatEmissionSpacing>0.4</heatEmissionSpacing> <!-- distance between points in cells -->
+				
+				<!-- Shockwave Smoke -->
 				<shockwaveEnabled>true</shockwaveEnabled>
 				<shockwaveFleckDef>AMC_ShockwaveSmoke</shockwaveFleckDef>
-				<shockwaveRadius>4</shockwaveRadius>
-				<shockwaveDensity>40</shockwaveDensity>
-				<shockwaveOffset>(0, 0, 4)</shockwaveOffset>
-				<shockwaveParticleSize>1.5</shockwaveParticleSize>
+				<shockwaveRadius>5</shockwaveRadius> <!-- radius in cells -->
+				<shockwaveDensity>50</shockwaveDensity> <!-- number of particles in the ring -->
+				<shockwaveOffset>(0, 0, 1.2)</shockwaveOffset> <!-- offset in cells (x, y, z) from turret center -->
+				<shockwaveParticleSize>2.5</shockwaveParticleSize> <!-- size multiplier (1.0 = default) -->
+				<shockwaveFadeOutSpeed>0.4</shockwaveFadeOutSpeed> <!-- fade out speed multiplier (1.0 = default) -->
+				<shockwaveGradientDensity>false</shockwaveGradientDensity> <!-- gradient density (1.0 = 100% at center, 0.1 = 10% at edge) -->
+				<shockwaveGradientParticleSize>true</shockwaveGradientParticleSize> <!-- gradient particle size (1.0 = 100% at center, 0.1 = 10% at edge) -->
 			</li>
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretModeSwap">
 				<alternateDef>Turret_150mmSIG33_Base</alternateDef>
@@ -284,30 +314,36 @@
     <interactionCellOffset>(0,0,-2)</interactionCellOffset>
     <modExtensions>
 		<li Class="AbsolutelyMoreCannons.TurretBarrelExtension"> <!-- PLACEHOLDER: copied unadjusted, needs visual tuning (values from 152mmMsta) -->
-			<barrelHeight>1.2</barrelHeight>
+			<barrelHeight>1.5</barrelHeight>
 			<barrelGraphic>
 				<texPath>Things/Building/M150mmSIG33_Barrel_Indirect</texPath>
 				<graphicClass>Graphic_Single</graphicClass>
 				<drawSize>(3,3)</drawSize>
 			</barrelGraphic>
+			<underBarrelGraphic>
+				<texPath>Things/Building/M150mmSIG33_UnderBarrel_Indirect</texPath>
+				<graphicClass>Graphic_Single</graphicClass>
+				<drawSize>(3,3)</drawSize>
+			</underBarrelGraphic>
 			<barrelOffset>(0,0,0.0)</barrelOffset>
 			<barrelDrawSize>11.0</barrelDrawSize>
 			<drawOnTop>false</drawOnTop>
 			<barrelAmount>1</barrelAmount>
 			<recoilAnimation>
-				<maxDistance>1</maxDistance>
-				<recoilDuration>30</recoilDuration>
-				<returnDuration>100</returnDuration>
+				<maxDistance>0.2</maxDistance>
+				<recoilDuration>20</recoilDuration>
+				<returnDuration>40</returnDuration>
 				<useRecoilCurve>true</useRecoilCurve>
 				<useReturnCurve>false</useReturnCurve>
 				<affectsRotation>false</affectsRotation>
 			</recoilAnimation>
 			<firingAnimation>
 				<enabled>true</enabled>
+		  		<projectileSpawnOffset>1.4</projectileSpawnOffset>
 				<durationTicks>10</durationTicks>
 				<drawFlash>true</drawFlash>
 				<flashColor>(1,0.7,0.3,1)</flashColor>
-				<flashSize>35</flashSize>
+				<flashSize>30</flashSize>
 				<flashBrightness>3.0</flashBrightness>
 				<flashOffset>-4</flashOffset>
 				<muzzleFlashEffect>AMC_MuzzleFlashLight</muzzleFlashEffect>
@@ -357,14 +393,14 @@
 				<hasStandardCommand>true</hasStandardCommand>
 				<defaultProjectile>Bullet_150mmSIG33_indirect_HE</defaultProjectile>
 				<warmupTime>0.5</warmupTime>
-        <minRange>15</minRange>
-				<range>4700</range>
+        		<minRange>20</minRange>
+				<range>250</range>
 				<soundCast>Sound_sIG33</soundCast>
 				<soundCastTail>GunTail_Heavy</soundCastTail>
 				<muzzleFlashScale>100</muzzleFlashScale>
-        <targetParams>
-          <canTargetLocations>true</canTargetLocations>
-        </targetParams>
+				<targetParams>	
+					<canTargetLocations>true</canTargetLocations>
+				</targetParams>
 				<ticksBetweenBurstShots>0</ticksBetweenBurstShots>
 				<burstShotCount>1</burstShotCount>
 				<recoilPattern>Mounted</recoilPattern>
@@ -385,7 +421,7 @@
 			</li>
 			<li Class="CombatExtended.CompProperties_AmmoUser">
 				<magazineSize>1</magazineSize>
-				<reloadTime>15</reloadTime>
+				<reloadTime>14</reloadTime>
 				<ammoSet>AmmoSet_150mmSIG33_indirect_Shells</ammoSet>
 			</li>
 		</comps>

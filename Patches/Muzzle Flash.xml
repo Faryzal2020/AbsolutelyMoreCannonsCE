@@ -347,6 +347,19 @@
 					</value>
 				</li>
 			
+				<li Class="PatchOperationAddModExtension">
+					<xpath>Defs/ThingDef[defName="Turret_150mmSIG33_indirect_Weapon"]</xpath>
+					<value>
+						<li Class="MuzzleFlash.MuzzleFlashProps">
+							<def>MF_StandardMuzzleFalsh</def>
+							<drawSize>(2.4,2)</drawSize>
+							<offsets>
+								<li>(0.5,0)</li>
+							</offsets>
+						</li>
+					</value>
+				</li>
+			
 				<!-- <li Class="PatchOperationAddModExtension">
 					<xpath>Defs/ThingDef[defName="Turret_152mmAkatsiya_Weapon"]</xpath>
 					<value>
