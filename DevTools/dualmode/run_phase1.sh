@@ -24,7 +24,7 @@ step "CE regression"
 (cd "$RTH/runner" && node runner.js matrix "$HERE/ce_regression.matrix.json" --out="$TMP/ce_regression.after.json")
 node "$HERE/compare_reports.mjs" "$HERE/baseline/ce_regression.report.json" "$TMP/ce_regression.after.json" --case=ce-right-order --ignore=mode,info,modClass
 
-step "broken payload"
+step "broken payload (corrupt file, type load failure)"
 node "$HERE/broken_payload_check.mjs"
 
 step "stale assembly in Assemblies/"

@@ -288,7 +288,9 @@ namespace AbsolutelyMoreCannons.Loader
                     .Where(x => x != null)
                     .Select(x => x.Message)
                     .Distinct();
-                foreach (string m in messages) text += " | " + m;
+                // .NET already lists the loader exceptions in the message; add only the ones it does not contain.
+                foreach (string m in messages)
+                    if (!text.Contains(m)) text += " | " + m;
             }
             return text;
         }
