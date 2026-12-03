@@ -13,7 +13,7 @@ if errorlevel 1 goto failed
 
 echo.
 echo Checking AMC.Loader.dll references...
-dotnet run --project "%~dp0..\Tools\AmcBuildTools" -- check-refs "%~dp0..\..\Assemblies\AMC.Loader.dll" --forbid CombatExtended --forbid AbsolutelyMoreCannons
+dotnet run --project "%~dp0..\Tools\AmcBuildTools" -- check-refs "%~dp0..\..\Assemblies\AMC.Loader.dll" --forbid CombatExtended --forbid AbsolutelyMoreCannons --forbid 0Harmony
 if errorlevel 1 goto failed
 
 echo.
