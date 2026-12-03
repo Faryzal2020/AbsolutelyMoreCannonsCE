@@ -701,3 +701,35 @@ cd "$AMC" && git add DevTools/dualmode && git commit -m "test: phase 1 load matr
 - `node --test tests/matrix_lib.test.mjs`, `node tests/early_log.mjs` and `node tests/mod_commands.mjs` pass in `$RTH/runner`.
 - A clean checkout builds with `bash Source/build.sh` (or `Build.bat`) with no local, untracked files.
 - The Windows build is confirmed by the owner (the plan's commands were only run on macOS).
+
+---
+
+## Outcome (2026-12-05)
+
+All tasks done on `feature/dual-mode-phase1` (AMC) and `feature/dual-mode-support` (RimTestHarness). A whole-branch review found two defects the task reviews could not see; both were fixed and re-reviewed:
+
+- The loader now re-applies its decision when the game reloads play data in-process (language change at the main menu), through `UnityStubs.ModLoadingHooks.AfterAssembliesLoaded`.
+- A leftover `Assemblies/AbsolutelyMoreCannons.dll` from the old layout gives its own refusal (`StaleAssemblyInAssembliesFolder`) that names the file to delete.
+
+Final state: 7/7 load-matrix cases pass; corrupt, type-load-failure and stale-DLL checks pass; CE mode equals the recorded baseline (121 Harmony patches, 409 ThingDefs); a rebuild leaves the tree clean.
+
+### Still open
+
+For the owner:
+- Run `Source\Absolutely More Cannons - CE Version\Build.bat` on Windows (never run; written on macOS).
+- Look at the refusal message box in a windowed game (the agent's screenshot was covered by the debug log window).
+- Confirm "Absolutely More Cannons 2" is listed under Options → Mod settings.
+
+Found, not caused by this work:
+- `DevTools/firing_accuracy.mjs` records zero shots in about 15% of runs on the pre-restructure build too (turret manned, loaded, forced target, stuck in warm-up).
+- `DevTools/open_top_scenario.mjs --case=seat` is `pass:false` on the pre-restructure build.
+- Combat Extended logs `… already has short hash.` errors on an in-process reload (45 alone, 101 with AMC, identical on the old layout). That is why the two CE reload cases are not in the committed matrix; they were checked by hand (409 defs, 121 patches before and after, same as the old layout).
+
+Deferred, none blocking:
+- No committed regression test for the CE-mode reload path (see above).
+- `phase1.matrix.json` uses a forward-slash path in one `contains` check (fails on Windows); the `wins contains Dialog_MessageBox` check would also pass for another mod's dialog.
+- No in-game case for CE under a `_steam` id (unit-tested only).
+- The mode log line carries no build stamp since the informational version lost its commit hash.
+- The harness DLL does not rebuild byte-identically; the matrix's single-instance guard is skipped on Windows; `matrix` accepts `wait: "none"`.
+- `TurretEditor/mcp-config-sample.json` contains an absolute path with an account name (pre-existing).
+- Phase 2 must read `AmcMode` only as set by the loader before the payload's mod constructor (now true) and add the `Standalone/` folder reconciliation next to the reload re-application.
