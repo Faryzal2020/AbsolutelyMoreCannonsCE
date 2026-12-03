@@ -1,0 +1,145 @@
+{
+  "controls": {
+    "ce": {
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "ceteam.combatextended",
+        "rimtestharness.harness"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ce-right-order",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "ceteam.combatextended",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "baseline": "ce",
+      "files": [
+        {
+          "path": "Config/Mod_AbsolutelyMoreCannonsCE_TurretBarrelAnimationMod.xml",
+          "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?><SettingsBlock><ModSettings Class=\"AbsolutelyMoreCannons.AMCSettings\"><logTurretClamping>True</logTurretClamping></ModSettings></SettingsBlock>"
+        }
+      ],
+      "probes": [
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "thingDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "recipeDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "RecipeDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "researchDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ResearchProjectDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "soundDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "SoundDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "jobDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "JobDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "workGiverDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "WorkGiverDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "ammoSets",
+          "cmd": "defs",
+          "args": {
+            "type": "CombatExtended.AmmoSetDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "ammoCategories",
+          "cmd": "defs",
+          "args": {
+            "type": "CombatExtended.AmmoCategoryDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "topics",
+          "cmd": "defs",
+          "args": {
+            "type": "AbsolutelyMoreCannons.FabricatorTopicDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "settingsSeed",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.TurretBarrelAnimationMod",
+            "member": "settings._logTurretClamping"
+          }
+        },
+        {
+          "as": "modClass",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "settingsSeed.value": "True",
+          "modClass.mods.0.modClasses": {
+            "contains": "AbsolutelyMoreCannons.TurretBarrelAnimationMod"
+          }
+        }
+      }
+    }
+  ]
+}
