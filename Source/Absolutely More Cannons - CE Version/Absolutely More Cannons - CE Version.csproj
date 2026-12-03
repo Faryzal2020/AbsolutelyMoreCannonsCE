@@ -31,7 +31,7 @@
 
   <ItemGroup>
     <!-- RimWorld 1.7 and Harmony 3.0 references via NuGet (matching CombatExtended 1.7) -->
-    <PackageReference Include="Krafs.Rimworld.Ref" Version="$(KrafsRefVersion)" ExcludeAssets="runtime" GeneratePathProperty="true" />
+    <PackageReference Include="Krafs.Rimworld.Ref" Version="$(KrafsRefVersion)" ExcludeAssets="runtime" />
     <PackageReference Include="Lib.Harmony" Version="3.0.0-rc.4" ExcludeAssets="runtime" />
     <!-- Compile-time type forwarder bridging Unity's UnityEngine.CoreModule (referenced by the Workshop CombatExtended.dll) to 1.7 UnityStubs -->
     <ProjectReference Include="..\UnityCoreModuleShim\UnityCoreModuleShim.csproj">
