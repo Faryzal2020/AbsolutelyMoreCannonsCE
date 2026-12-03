@@ -141,7 +141,10 @@ exception for `Payload/**/*.dll`, matching today's committed `Assemblies/*.dll`.
 
 3. **Refused:** clears `content.foldersToLoadDescendingOrder`, logs one error naming the
    fix ("move Absolutely More Cannons below Combat Extended"), queues a message box for the
-   main menu, loads no payload and applies no Harmony patches.
+   main menu, loads no payload and applies no Harmony patches. The game has already read the
+   mod's textures and sounds by then (it scans them before any mod code runs); no defs,
+   patches or code are loaded. An old `Assemblies/AbsolutelyMoreCannons.dll` left from the
+   previous layout is also a refusal: the loader unregisters it before its code can run.
 4. **CE or Standalone:** makes the load folders agree with the mode (removes `Standalone`
    if CE was detected only by assembly, i.e. a CE build with a different packageId),
    `Assembly.LoadFrom`s the payload, calls `GetTypes()`, adds it to
@@ -150,7 +153,12 @@ exception for `Payload/**/*.dll`, matching today's committed `Assemblies/*.dll`.
    settings files still match) and registers it in `LoadedModManager.runningModClasses` so
    it appears in Options and `GetMod<T>()` works. The loader's own mod class has no
    settings category.
-6. Exposes the decision as a static (`AmcMode.Current`) and logs one line stating the mode.
+6. Exposes the decision as a static (`AmcMode.Current`, set before the payload's mod class is
+   constructed) and logs one line stating the mode.
+7. Subscribes once to `UnityStubs.ModLoadingHooks.AfterAssembliesLoaded`. When the game
+   reloads play data in-process (e.g. a language change), it builds new mod content packs but
+   does not construct the loader again; the handler re-applies the decision to the new pack
+   (payload assembly back in, or load folders cleared again), with no second error or dialog.
 
 `About.xml` at release: `modDependencies` lists only `brrainz.harmony`; CE moves to
 `loadAfter` and `forceLoadAfter`; the description says CE is optional. The runtime check in
