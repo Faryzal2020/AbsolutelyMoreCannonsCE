@@ -5,9 +5,10 @@
 set -u
 OUT="${1:?usage: run_scenarios.sh <out.jsonl>}"
 case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-AMC="$(cd "$HERE/../.." && pwd)"
-RTH="$(cd "$AMC/../RimTestHarness" && pwd)"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || exit 1
+AMC="$(cd "$HERE/../.." && pwd)" || exit 1
+# Used in rm -rf below: stop here if the harness is not next to this mod.
+RTH="$(cd "$AMC/../RimTestHarness" && pwd)" || { echo "RimTestHarness not found next to $AMC" >&2; exit 1; }
 PORT=18620
 SAVE="$RTH/runner/runs/amc_scenarios"
 MODS="ludeon.rimworld,brrainz.harmony,ceteam.combatextended,faryzal2020.amcce_copy,rimtestharness.harness"

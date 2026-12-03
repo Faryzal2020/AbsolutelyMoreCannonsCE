@@ -13,6 +13,8 @@ step() { echo; echo "=== $* ==="; }
 
 step "build"
 bash "$AMC/Source/build.sh"
+# Builds are reproducible: a committed DLL that differs from a fresh build of its sources is stale.
+git -C "$AMC" diff --exit-code --stat -- Assemblies Payload || { echo "the committed DLLs differ from a fresh build: commit the rebuilt DLLs" >&2; exit 1; }
 
 step "loader unit tests"
 (cd "$AMC/Source/AMC.Loader.Tests" && dotnet run)
@@ -32,7 +34,8 @@ node "$HERE/stale_assembly_check.mjs"
 
 step "scenario regression"
 bash "$HERE/run_scenarios.sh" "$TMP/scenarios.jsonl"
-node "$HERE/compare_scenarios.mjs" "$HERE/baseline/scenarios.jsonl" "$TMP/scenarios.jsonl"
+node "$HERE/compare_scenarios.mjs" "$HERE/baseline/scenarios.jsonl" "$TMP/scenarios.jsonl" | tee "$TMP/scenarios.compare.txt"
 
 echo
+grep '^checks: ' "$TMP/scenarios.compare.txt" | tail -n 1
 echo "PHASE 1 GREEN"
