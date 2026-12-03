@@ -76,9 +76,7 @@
         "unexpectedErrors": 0,
         "probes": {
           "mode.value": "CE",
-          "amcDefs.count": {
-            "min": 1
-          },
+          "amcDefs.count": 409,
           "harmony.count": {
             "min": 1
           },
@@ -90,9 +88,11 @@
           },
           "info.mods.0.modClasses": {
             "contains": "AbsolutelyMoreCannons.TurretBarrelAnimationMod"
-          }
+          },
+          "info.mods.0.assemblies.length": 2
         }
-      }
+      },
+      "comment": "amcDefs.count 409 is the ThingDef count recorded in baseline/ce_regression.report.json (probe thingDefs, same args)."
     },
     {
       "name": "ce-with-standalone-switch",
@@ -215,7 +215,11 @@
           "harmony.count": 0,
           "wins": {
             "contains": "Dialog_MessageBox"
-          }
+          },
+          "info.mods.0.loadFolders": [],
+          "info.mods.0.modClasses": [
+            "AbsolutelyMoreCannons.Loader.AmcLoaderMod"
+          ]
         }
       }
     },
@@ -279,7 +283,11 @@
         ],
         "probes": {
           "amcDefs.count": 0,
-          "harmony.count": 0
+          "harmony.count": 0,
+          "info.mods.0.loadFolders": [],
+          "info.mods.0.modClasses": [
+            "AbsolutelyMoreCannons.Loader.AmcLoaderMod"
+          ]
         }
       }
     },
@@ -341,7 +349,11 @@
         "probes": {
           "mode.value": "Refused:CeRequiredInThisBuild",
           "amcDefs.count": 0,
-          "harmony.count": 0
+          "harmony.count": 0,
+          "info.mods.0.loadFolders": [],
+          "info.mods.0.modClasses": [
+            "AbsolutelyMoreCannons.Loader.AmcLoaderMod"
+          ]
         }
       }
     },
@@ -478,7 +490,12 @@
         ],
         "probes": {
           "mode.value": "Refused:PayloadMissing",
-          "amcDefs.count": 0
+          "amcDefs.count": 0,
+          "info.mods.0.loadFolders": [],
+          "info.mods.0.modClasses": [
+            "AbsolutelyMoreCannons.Loader.AmcLoaderMod"
+          ],
+          "harmony.count": 0
         }
       }
     }
