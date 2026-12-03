@@ -16,6 +16,8 @@ namespace AbsolutelyMoreCannons.Loader
                     return Prefix + "payload not found at " + detail + ".";
                 case RefusalReason.PayloadLoadFailed:
                     return Prefix + "payload failed to load: " + detail;
+                case RefusalReason.StaleAssemblyInAssembliesFolder:
+                    return Prefix + "an old copy of AbsolutelyMoreCannons.dll is in the mod's Assemblies folder. Delete " + detail + " and restart the game.";
                 default:
                     return Prefix + reason;
             }

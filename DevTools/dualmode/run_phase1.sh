@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage: run_phase1.sh
-# Phase 1 gate: build, loader unit tests, load matrix, CE regression, broken payload, scenario regression.
+# Phase 1 gate: build, loader unit tests, load matrix, CE regression, broken payload, stale assembly, scenario regression.
 # Stops at the first failure; prints PHASE 1 GREEN only if everything passed.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -26,6 +26,9 @@ node "$HERE/compare_reports.mjs" "$HERE/baseline/ce_regression.report.json" "$TM
 
 step "broken payload"
 node "$HERE/broken_payload_check.mjs"
+
+step "stale assembly in Assemblies/"
+node "$HERE/stale_assembly_check.mjs"
 
 step "scenario regression"
 bash "$HERE/run_scenarios.sh" "$TMP/scenarios.jsonl"

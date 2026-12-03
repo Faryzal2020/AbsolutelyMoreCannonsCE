@@ -5,7 +5,7 @@ namespace AbsolutelyMoreCannons.Loader
 {
     public enum AmcModeKind { CE, Standalone, Refused }
 
-    public enum RefusalReason { None, CeLoadedAfter, CeRequiredInThisBuild, PayloadMissing, PayloadLoadFailed }
+    public enum RefusalReason { None, CeLoadedAfter, CeRequiredInThisBuild, PayloadMissing, PayloadLoadFailed, StaleAssemblyInAssembliesFolder }
 
     public readonly struct ModeResult
     {
@@ -24,6 +24,8 @@ namespace AbsolutelyMoreCannons.Loader
         public const string CePackageId = "ceteam.combatextended";
         public const string CeAssemblyName = "CombatExtended";
         public const string StandaloneSwitch = "AmcStandalone";
+        /// <summary>Assembly name of the payload DLL (Payload/&lt;mode&gt;/AbsolutelyMoreCannons.dll; Assemblies/ in the old layout).</summary>
+        public const string PayloadAssemblyName = "AbsolutelyMoreCannons";
 
         public static string NormalizePackageId(string id)
         {
@@ -46,6 +48,15 @@ namespace AbsolutelyMoreCannons.Loader
                 }
             }
             return -1;
+        }
+
+        /// <summary>True when this mod's own registered assemblies already include one named <see cref="PayloadAssemblyName"/>.</summary>
+        public static bool HasPayloadAssembly(IReadOnlyList<string> ownAssemblyNames)
+        {
+            if (ownAssemblyNames == null) return false;
+            foreach (string name in ownAssemblyNames)
+                if (name == PayloadAssemblyName) return true;
+            return false;
         }
 
         public static ModeResult Decide(int selfIndex, int ceIndex, bool standaloneSwitch)

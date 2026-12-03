@@ -61,6 +61,18 @@ internal static class Program
         Eq(RefusalMessages.For(RefusalReason.PayloadLoadFailed, "boom"),
             pre + "payload failed to load: boom", "msg failed");
 
+        Eq(RefusalMessages.For(RefusalReason.StaleAssemblyInAssembliesFolder, "/m/Assemblies/AbsolutelyMoreCannons.dll"),
+            pre + "an old copy of AbsolutelyMoreCannons.dll is in the mod's Assemblies folder. Delete /m/Assemblies/AbsolutelyMoreCannons.dll and restart the game.", "msg stale");
+        Eq(ModeDecision.Summary(new ModeResult(AmcModeKind.Refused, RefusalReason.StaleAssemblyInAssembliesFolder)),
+            "Refused:StaleAssemblyInAssembliesFolder", "summary stale");
+
+        Eq(ModeDecision.PayloadAssemblyName, "AbsolutelyMoreCannons", "payload assembly name");
+        Eq(ModeDecision.HasPayloadAssembly(A("AMC.Loader", "AbsolutelyMoreCannons")).ToString(), "True", "stale present");
+        Eq(ModeDecision.HasPayloadAssembly(A("AMC.Loader")).ToString(), "False", "stale absent");
+        Eq(ModeDecision.HasPayloadAssembly(A("absolutelymorecannons", "AbsolutelyMoreCannons.Extra")).ToString(), "False", "stale exact name only");
+        Eq(ModeDecision.HasPayloadAssembly(A()).ToString(), "False", "stale empty");
+        Eq(ModeDecision.HasPayloadAssembly(null).ToString(), "False", "stale null");
+
         if (failures == 0) { Console.WriteLine("ALL PASS"); return 0; }
         return 1;
     }

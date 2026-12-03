@@ -23,12 +23,13 @@ namespace AbsolutelyMoreCannons.Loader
     /// </summary>
     public class AmcLoaderMod : Mod
     {
-        private const string PayloadFileName = "AbsolutelyMoreCannons.dll";
+        private const string PayloadFileName = ModeDecision.PayloadAssemblyName + ".dll";
         private const string LogPrefix = "[AMC] ";
 
         // Decided once, on the first pass; read by the hook handler on later passes.
         private static string packageId;
         private static Assembly payload;
+        private static Assembly staleAssembly;
         private static bool hookSubscribed;
 
         public AmcLoaderMod(ModContentPack content) : base(content)
@@ -69,6 +70,7 @@ namespace AbsolutelyMoreCannons.Loader
             if (result.Mode == AmcModeKind.Refused)
             {
                 SafeLog(() => ApplyToPack(content));
+                if (staleAssembly != null) SafeLog(() => QuarantineStaleModClasses(staleAssembly));
                 Refuse(result.Reason, detail);
             }
 
@@ -105,10 +107,19 @@ namespace AbsolutelyMoreCannons.Loader
             }
             if (selfIndex < 0) selfIndex = packageIds.IndexOf(content.PackageId);
 
+            // 2. An old Assemblies/AbsolutelyMoreCannons.dll (old layout) was already registered by the game: a second
+            //    assembly with that name cannot be loaded, and the old one must not run.
             List<Assembly> own = content.assemblies.loadedAssemblies;
+            if (ModeDecision.HasPayloadAssembly(own.Select(SafeAssemblyName).ToList()))
+            {
+                staleAssembly = own.FirstOrDefault(a => SafeAssemblyName(a) == ModeDecision.PayloadAssemblyName);
+                detail = SafeLocation(staleAssembly) ?? Path.Combine(content.RootDir, "Assemblies", PayloadFileName);
+                return new ModeResult(AmcModeKind.Refused, RefusalReason.StaleAssemblyInAssembliesFolder);
+            }
+
             bool standaloneSwitch = GenCommandLine.CommandLineArgPassed(ModeDecision.StandaloneSwitch);
 
-            // 2. Decide.
+            // 3. Decide.
             int ceIndex = ModeDecision.FindCeIndex(packageIds, assemblyNames);
             ModeResult decision = ModeDecision.Decide(selfIndex, ceIndex, standaloneSwitch);
             if (decision.Mode == AmcModeKind.Refused) return decision;
@@ -121,7 +132,7 @@ namespace AbsolutelyMoreCannons.Loader
                 return new ModeResult(AmcModeKind.Refused, RefusalReason.PayloadMissing);
             }
 
-            // 3. Load. The assembly is only registered once GetTypes() succeeded.
+            // 4. Load. The assembly is only registered once GetTypes() succeeded.
             Assembly loadedPayload;
             Type[] types;
             try
@@ -145,7 +156,7 @@ namespace AbsolutelyMoreCannons.Loader
             {
                 GenTypes.ClearCache();
 
-                // 4. Construct the payload's Mod subclasses; the game does not do this for a late-loaded assembly.
+                // 5. Construct the payload's Mod subclasses; the game does not do this for a late-loaded assembly.
                 modClasses = RunningModClasses();
                 foreach (Type type in types)
                 {
@@ -192,6 +203,8 @@ namespace AbsolutelyMoreCannons.Loader
             }
 
             pack.foldersToLoadDescendingOrder?.Clear();
+            if (loaded != null && loaded.RemoveAll(a => SafeAssemblyName(a) == ModeDecision.PayloadAssemblyName) > 0)
+                GenTypes.ClearCache();
         }
 
         private static void SubscribeHook()
@@ -214,6 +227,28 @@ namespace AbsolutelyMoreCannons.Loader
             {
                 SafeLog(() => Log.Warning(LogPrefix + "could not re-apply the load decision after a reload: " + e.Message));
             }
+        }
+
+        /// <summary>
+        /// The game constructs mod classes in one pass over all Mod subclasses, in no fixed order, so the stale assembly's
+        /// mod class may be constructed before or after this one. Before: drop it. After: occupy its slot so the game skips
+        /// it. Both are removed once loading has finished.
+        /// </summary>
+        private void QuarantineStaleModClasses(Assembly stale)
+        {
+            Dictionary<Type, Mod> modClasses = RunningModClasses();
+            if (modClasses == null) return;
+            foreach (Type type in SafeTypes(stale))
+            {
+                if (type == null || type.IsAbstract || !typeof(Mod).IsAssignableFrom(type)) continue;
+                modClasses[type] = this;
+            }
+            LongEventHandler.ExecuteWhenFinished(() => SafeLog(() =>
+            {
+                Dictionary<Type, Mod> current = RunningModClasses();
+                if (current == null) return;
+                foreach (Type type in current.Keys.Where(t => t.Assembly == stale).ToList()) current.Remove(type);
+            }));
         }
 
         private static Dictionary<Type, Mod> RunningModClasses()
@@ -258,9 +293,23 @@ namespace AbsolutelyMoreCannons.Loader
             return text;
         }
 
+        private static IEnumerable<Type> SafeTypes(Assembly a)
+        {
+            if (a == null) return Enumerable.Empty<Type>();
+            try { return a.GetTypes(); }
+            catch (ReflectionTypeLoadException e) { return e.Types ?? Enumerable.Empty<Type>(); }
+            catch { return Enumerable.Empty<Type>(); }
+        }
+
         private static string SafeAssemblyName(Assembly a)
         {
             try { return a?.GetName().Name; }
+            catch { return null; }
+        }
+
+        private static string SafeLocation(Assembly a)
+        {
+            try { return string.IsNullOrEmpty(a?.Location) ? null : a.Location; }
             catch { return null; }
         }
 
