@@ -20,6 +20,8 @@ x86/
 **/[Oo]bj/
 *.dll
 !Assemblies/*.dll
+!Payload/CE/*.dll
+!Payload/Standalone/*.dll
 *.exe
 *.pdb
 
