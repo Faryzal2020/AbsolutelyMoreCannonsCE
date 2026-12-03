@@ -150,7 +150,7 @@ namespace AbsolutelyMoreCannons.Loader
             string text = RefusalMessages.For(reason, detail);
             SafeLog(() => content.foldersToLoadDescendingOrder?.Clear());
             SafeLog(() => Log.Error(LogPrefix + text));
-            SafeLog(() => LongEventHandler.ExecuteWhenFinished(() =>
+            SafeLog(() => LongEventHandler.QueueLongEvent(() =>
             {
                 try
                 {
@@ -160,7 +160,7 @@ namespace AbsolutelyMoreCannons.Loader
                 {
                     Log.Warning(LogPrefix + "could not show the refusal dialog: " + e.Message);
                 }
-            }));
+            }, null, false, null));
         }
 
         private static string DescribeLoadFailure(Exception e)
