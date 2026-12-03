@@ -3,22 +3,51 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using UnityStubs;
 using Verse;
 
 namespace AbsolutelyMoreCannons.Loader
 {
     /// <summary>
     /// Constructed by the game after every mod's Assemblies/ are loaded and before any XML is read (off the main thread).
-    /// Decides the mode, loads the payload from Payload/&lt;CE|Standalone&gt;/ or refuses cleanly.
-    /// Nothing may throw out of the constructor.
+    /// Decides the mode once, loads the payload from Payload/&lt;CE|Standalone&gt;/ or refuses cleanly, and applies that
+    /// decision to this mod's ModContentPack.
+    ///
+    /// The game can reload play data in-process (a language change from the main menu or Options queues
+    /// PlayDataLoader.ClearAllPlayData + LoadAllPlayData). That pass builds new ModContentPacks (fresh load folders, only
+    /// Assemblies/*.dll registered) but does not construct this class again, so the decision is re-applied to the new
+    /// pack from UnityStubs.ModLoadingHooks.AfterAssembliesLoaded, which LoadedModManager.LoadAllActiveMods invokes on
+    /// every pass after the assemblies are loaded and before mod classes are created.
+    ///
+    /// Nothing may throw out of the constructor or the hook handler. Exactly one Log.Error per refusal, none otherwise.
     /// </summary>
     public class AmcLoaderMod : Mod
     {
         private const string PayloadFileName = "AbsolutelyMoreCannons.dll";
         private const string LogPrefix = "[AMC] ";
 
+        // Decided once, on the first pass; read by the hook handler on later passes.
+        private static string packageId;
+        private static Assembly payload;
+        private static bool hookSubscribed;
+
         public AmcLoaderMod(ModContentPack content) : base(content)
         {
+            try
+            {
+                Initialize(content);
+            }
+            catch (Exception e)
+            {
+                // Safety net only: Initialize guards each of its steps.
+                SafeLog(() => Log.Warning(LogPrefix + "loader failed unexpectedly: " + e));
+            }
+        }
+
+        private void Initialize(ModContentPack content)
+        {
+            packageId = content?.PackageId;
+
             ModeResult result;
             string detail = null;
             string payloadPath = null;
@@ -31,17 +60,23 @@ namespace AbsolutelyMoreCannons.Loader
                 result = new ModeResult(AmcModeKind.Refused, RefusalReason.PayloadLoadFailed);
                 detail = "loader error: " + e.Message;
                 payloadPath = null;
+                payload = null;
             }
 
-            AmcMode.Set(result, payloadPath);
+            if (result.Mode == AmcModeKind.Refused) AmcMode.Set(result, null);
             SafeLog(() => Log.Message(LogPrefix + "mode=" + AmcMode.Summary));
 
             if (result.Mode == AmcModeKind.Refused)
-                Refuse(content, result.Reason, detail);
+            {
+                SafeLog(() => ApplyToPack(content));
+                Refuse(result.Reason, detail);
+            }
+
+            SafeLog(SubscribeHook);
         }
 
-        /// <summary>Steps 1-4. Returns the decision; a refused result carries its detail in <paramref name="detail"/>.</summary>
-        private static ModeResult Run(ModContentPack content, out string payloadPath, out string detail)
+        /// <summary>Decide, then load and register the payload. Sets <see cref="AmcMode"/> before any payload mod class is constructed.</summary>
+        private ModeResult Run(ModContentPack content, out string payloadPath, out string detail)
         {
             payloadPath = null;
             detail = null;
@@ -70,6 +105,7 @@ namespace AbsolutelyMoreCannons.Loader
             }
             if (selfIndex < 0) selfIndex = packageIds.IndexOf(content.PackageId);
 
+            List<Assembly> own = content.assemblies.loadedAssemblies;
             bool standaloneSwitch = GenCommandLine.CommandLineArgPassed(ModeDecision.StandaloneSwitch);
 
             // 2. Decide.
@@ -86,11 +122,12 @@ namespace AbsolutelyMoreCannons.Loader
             }
 
             // 3. Load. The assembly is only registered once GetTypes() succeeded.
-            Assembly payload;
+            Assembly loadedPayload;
+            Type[] types;
             try
             {
-                payload = Assembly.LoadFrom(path);
-                payload.GetTypes();
+                loadedPayload = Assembly.LoadFrom(path);
+                types = loadedPayload.GetTypes();
             }
             catch (Exception e)
             {
@@ -98,8 +135,10 @@ namespace AbsolutelyMoreCannons.Loader
                 return new ModeResult(AmcModeKind.Refused, RefusalReason.PayloadLoadFailed);
             }
 
-            List<Assembly> contentAssemblies = content.assemblies.loadedAssemblies;
-            contentAssemblies.Add(payload);
+            // The payload may read the mode from its own mod constructor.
+            AmcMode.Set(decision, path);
+
+            own.Add(loadedPayload);
             var registered = new List<Type>();
             Dictionary<Type, Mod> modClasses = null;
             try
@@ -108,7 +147,7 @@ namespace AbsolutelyMoreCannons.Loader
 
                 // 4. Construct the payload's Mod subclasses; the game does not do this for a late-loaded assembly.
                 modClasses = RunningModClasses();
-                foreach (Type type in payload.GetTypes())
+                foreach (Type type in types)
                 {
                     if (type.IsAbstract || !typeof(Mod).IsAssignableFrom(type)) continue;
                     if (modClasses != null && modClasses.ContainsKey(type)) continue;
@@ -122,17 +161,59 @@ namespace AbsolutelyMoreCannons.Loader
             }
             catch (Exception e)
             {
-                // Roll back so a refusal leaves nothing of the payload registered.
+                // Unregister the payload so the game neither resolves its types nor runs its static constructors.
+                // Side effects of a payload mod constructor that already ran (e.g. Harmony patches it applied) are not undone.
                 if (modClasses != null)
                     foreach (Type t in registered) modClasses.Remove(t);
-                contentAssemblies.Remove(payload);
+                own.Remove(loadedPayload);
                 try { GenTypes.ClearCache(); } catch { }
                 detail = DescribeLoadFailure(e);
                 return new ModeResult(AmcModeKind.Refused, RefusalReason.PayloadLoadFailed);
             }
 
+            payload = loadedPayload;
             payloadPath = path;
             return decision;
+        }
+
+        /// <summary>Applies the decision to a pack: the first pass's own pack, or the new pack of a later load pass.</summary>
+        private static void ApplyToPack(ModContentPack pack)
+        {
+            if (pack == null) return;
+            List<Assembly> loaded = pack.assemblies?.loadedAssemblies;
+            if (AmcMode.Current != AmcModeKind.Refused)
+            {
+                if (payload != null && loaded != null && !loaded.Contains(payload))
+                {
+                    loaded.Add(payload);
+                    GenTypes.ClearCache();
+                }
+                return;
+            }
+
+            pack.foldersToLoadDescendingOrder?.Clear();
+        }
+
+        private static void SubscribeHook()
+        {
+            if (hookSubscribed) return;
+            ModLoadingHooks.AfterAssembliesLoaded += OnAfterAssembliesLoaded;
+            hookSubscribed = true;
+        }
+
+        /// <summary>Later load passes (play data reload, def hot reload). No log errors, no dialog: the refusal was reported once.</summary>
+        private static void OnAfterAssembliesLoaded(IReadOnlyList<Assembly> assemblies)
+        {
+            try
+            {
+                ModContentPack pack = LoadedModManager.RunningModsListForReading
+                    .FirstOrDefault(m => m != null && string.Equals(m.PackageId, packageId, StringComparison.OrdinalIgnoreCase));
+                ApplyToPack(pack);
+            }
+            catch (Exception e)
+            {
+                SafeLog(() => Log.Warning(LogPrefix + "could not re-apply the load decision after a reload: " + e.Message));
+            }
         }
 
         private static Dictionary<Type, Mod> RunningModClasses()
@@ -144,11 +225,10 @@ namespace AbsolutelyMoreCannons.Loader
             return dict;
         }
 
-        /// <summary>Step 6. Exactly one Log.Error per refusal.</summary>
-        private static void Refuse(ModContentPack content, RefusalReason reason, string detail)
+        /// <summary>Exactly one Log.Error per refusal, and the dialog once. Load folders were cleared by <see cref="ApplyToPack"/>.</summary>
+        private static void Refuse(RefusalReason reason, string detail)
         {
             string text = RefusalMessages.For(reason, detail);
-            SafeLog(() => content.foldersToLoadDescendingOrder?.Clear());
             SafeLog(() => Log.Error(LogPrefix + text));
             SafeLog(() => LongEventHandler.QueueLongEvent(() =>
             {
