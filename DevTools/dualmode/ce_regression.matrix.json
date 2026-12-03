@@ -129,6 +129,21 @@
           "args": {
             "mod": "faryzal2020.amcce"
           }
+        },
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "info",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
         }
       ],
       "expect": {
@@ -137,7 +152,8 @@
           "settingsSeed.value": "True",
           "modClass.mods.0.modClasses": {
             "contains": "AbsolutelyMoreCannons.TurretBarrelAnimationMod"
-          }
+          },
+          "mode.value": "CE"
         }
       }
     }

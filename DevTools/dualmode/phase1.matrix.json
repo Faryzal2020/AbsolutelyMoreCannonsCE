@@ -1,0 +1,411 @@
+{
+  "controls": {
+    "ce": {
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "ceteam.combatextended",
+        "rimtestharness.harness"
+      ]
+    },
+    "plain": {
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "rimtestharness.harness"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ce-right-order",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "ceteam.combatextended",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "amcDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "info",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        },
+        {
+          "as": "wins",
+          "cmd": "windows",
+          "args": {}
+        },
+        {
+          "as": "info2",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        }
+      ],
+      "baseline": "ce",
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "mode.value": "CE",
+          "amcDefs.count": {
+            "min": 1
+          },
+          "harmony.count": {
+            "min": 1
+          },
+          "info.mods.0.assemblies": {
+            "contains": "Payload/CE/AbsolutelyMoreCannons.dll"
+          },
+          "info2.mods.0.assemblies": {
+            "contains": "AMC.Loader"
+          },
+          "info.mods.0.modClasses": {
+            "contains": "AbsolutelyMoreCannons.TurretBarrelAnimationMod"
+          }
+        }
+      }
+    },
+    {
+      "name": "ce-with-standalone-switch",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "ceteam.combatextended",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "extra": "-AmcStandalone",
+      "baseline": "ce",
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "amcDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "info",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        },
+        {
+          "as": "wins",
+          "cmd": "windows",
+          "args": {}
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "mode.value": "CE",
+          "amcDefs.count": {
+            "min": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "ce-wrong-order",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "faryzal2020.amcce_copy",
+        "ceteam.combatextended",
+        "rimtestharness.harness"
+      ],
+      "baseline": "ce",
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "amcDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "info",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        },
+        {
+          "as": "wins",
+          "cmd": "windows",
+          "args": {}
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "errorsMatching": [
+          {
+            "pattern": "^\\[AMC\\] Absolutely More Cannons was not loaded: Combat Extended is active but loads after it\\. Move Absolutely More Cannons below Combat Extended in the mod list and restart\\.",
+            "count": 1
+          }
+        ],
+        "probes": {
+          "mode.value": "Refused:CeLoadedAfter",
+          "amcDefs.count": 0,
+          "harmony.count": 0,
+          "wins": {
+            "contains": "Dialog_MessageBox"
+          }
+        }
+      }
+    },
+    {
+      "name": "ce-wrong-order-playable",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "faryzal2020.amcce_copy",
+        "ceteam.combatextended",
+        "rimtestharness.harness"
+      ],
+      "wait": "playing",
+      "quicktest": true,
+      "baseline": "ce",
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "amcDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "info",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        },
+        {
+          "as": "wins",
+          "cmd": "windows",
+          "args": {}
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "errorsMatching": [
+          {
+            "pattern": "^\\[AMC\\] Absolutely More Cannons was not loaded: Combat Extended is active but loads after it\\. Move Absolutely More Cannons below Combat Extended in the mod list and restart\\.",
+            "count": 1
+          }
+        ],
+        "probes": {
+          "amcDefs.count": 0,
+          "harmony.count": 0
+        }
+      }
+    },
+    {
+      "name": "no-ce",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "baseline": "plain",
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "amcDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "info",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        },
+        {
+          "as": "wins",
+          "cmd": "windows",
+          "args": {}
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "errorsMatching": [
+          {
+            "pattern": "^\\[AMC\\] Absolutely More Cannons was not loaded: this build requires Combat Extended\\.",
+            "count": 1
+          }
+        ],
+        "probes": {
+          "mode.value": "Refused:CeRequiredInThisBuild",
+          "amcDefs.count": 0,
+          "harmony.count": 0
+        }
+      }
+    },
+    {
+      "name": "no-ce-standalone-switch",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "extra": "-AmcStandalone",
+      "baseline": "plain",
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "amcDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "info",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        },
+        {
+          "as": "wins",
+          "cmd": "windows",
+          "args": {}
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "errorsMatching": [
+          {
+            "pattern": "^\\[AMC\\] Absolutely More Cannons was not loaded: payload not found at ",
+            "count": 1
+          }
+        ],
+        "probes": {
+          "mode.value": "Refused:PayloadMissing",
+          "amcDefs.count": 0
+        }
+      }
+    }
+  ]
+}
