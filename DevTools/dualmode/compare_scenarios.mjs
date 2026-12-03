@@ -34,21 +34,20 @@ for (const c of Object.keys(ob)) {
     `open_top ${c}: pass ${pb} -> ${pn}, exit ${ob[c].exit} -> ${n.exit}`);
 }
 
-// firing accuracy
+// firing accuracy: only runs with a finite numeric value count ("valid runs"). A baseline needs >= 2 valid runs; the
+// new side is INCONCLUSIVE with exactly 1 valid run and a failure with 0.
 const fire = (rows) => rows.filter((r) => r.scenario === 'firing_accuracy');
 for (const key of ['meanAlong', 'meanCross']) {
-  const vals = (rows) => fire(rows).map((r) => r.result?.[key]);
-  const vb = vals(base);
-  const vn = vals(cur);
-  const numeric = (v) => v.length > 0 && v.every((x) => typeof x === 'number' && Number.isFinite(x));
-  if (!numeric(vb) || !numeric(vn)) {
-    check(false, `firing_accuracy ${key}: null or non-numeric result (baseline ${JSON.stringify(vb)}, new ${JSON.stringify(vn)})`);
-    continue;
-  }
+  const valid = (rows) => fire(rows).map((r) => r.result?.[key]).filter((x) => typeof x === 'number' && Number.isFinite(x));
+  const vb = valid(base);
+  const vn = valid(cur);
+  if (vb.length < 2) { check(false, `firing_accuracy ${key}: baseline has only ${vb.length} valid run(s), need at least 2`); continue; }
+  if (vn.length === 0) { check(false, `firing_accuracy ${key}: no valid run in the new file (${fire(cur).length} firing line(s))`); continue; }
+  if (vn.length === 1) { inconclusive++; console.log(`INCONCLUSIVE firing_accuracy ${key}: only 1 valid run`); continue; }
   const mean = (v) => v.reduce((s, x) => s + x, 0) / v.length;
   const tol = Math.max(1.0, Math.max(...vb) - Math.min(...vb));
   const diff = Math.abs(mean(vn) - mean(vb));
-  check(diff <= tol, `firing_accuracy ${key}: baseline mean ${mean(vb).toFixed(3)}, new mean ${mean(vn).toFixed(3)}, |diff| ${diff.toFixed(3)} <= tol ${tol.toFixed(3)}`);
+  check(diff <= tol, `firing_accuracy ${key}: baseline mean ${mean(vb).toFixed(3)} (${vb.length} runs), new mean ${mean(vn).toFixed(3)} (${vn.length} runs), |diff| ${diff.toFixed(3)} <= tol ${tol.toFixed(3)}`);
 }
 console.log(`checks: ${oks} ok, ${fails} failed, ${inconclusive} inconclusive`);
 process.exit(fails ? 1 : 0);

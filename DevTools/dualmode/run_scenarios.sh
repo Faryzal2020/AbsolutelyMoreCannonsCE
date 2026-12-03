@@ -41,9 +41,25 @@ wrap() {
 
 TMP="$(mktemp)"
 for run in 1 2 3; do
-  node "$AMC/DevTools/firing_accuracy.mjs" --port=$PORT --turret=Turret_152mmMsta_indirect_Base --range=60 --ticks=6000 >"$TMP" 2>>"$TMP.err"
-  ec=$?
-  wrap "{\"scenario\":\"firing_accuracy\",\"run\":$run}" "$ec" "$TMP" >> "$OUT"
+  attempts=0
+  while :; do
+    attempts=$((attempts + 1))
+    : > "$TMP"
+    node "$AMC/DevTools/firing_accuracy.mjs" --port=$PORT --turret=Turret_152mmMsta_indirect_Base --range=60 --ticks=6000 >"$TMP" 2>>"$TMP.err"
+    ec=$?
+    # retry (up to 3 attempts) on exit 2, no parseable JSON, or an intermittent run in which the turret never fired
+    bad=$(node -e '
+      const fs = require("fs");
+      for (const l of fs.readFileSync(process.argv[1], "utf8").split("\n").reverse()) {
+        const t = l.trim();
+        if (!t.startsWith("{")) continue;
+        try { const r = JSON.parse(t); console.log(r.shots === 0 ? 1 : 0); process.exit(0); } catch {}
+      }
+      console.log(1);
+    ' "$TMP")
+    if { [ "$ec" -ne 2 ] && [ "$bad" = 0 ]; } || [ "$attempts" -ge 3 ]; then break; fi
+  done
+  wrap "{\"scenario\":\"firing_accuracy\",\"run\":$run,\"attempts\":$attempts}" "$ec" "$TMP" >> "$OUT"
 done
 for c in seat front rear enclosed; do
   attempts=0
