@@ -27,6 +27,15 @@ dotnet run --project "%~dp0..\Tools\AmcBuildTools" -- check-refs "%~dp0..\..\Pay
 if errorlevel 1 goto failed
 
 echo.
+echo Checking the Standalone kernel against AMC's XML...
+rem The game's reference assembly comes from the Krafs.Rimworld.Ref package the payload build just restored.
+for /f "usebackq delims=" %%i in (`dotnet msbuild "%~dp0AbsolutelyMoreCannons.csproj" -p:Backend=Standalone -getProperty:NuGetPackageRoot`) do set "AMC_NUGET_ROOT=%%i"
+for /f "usebackq delims=" %%i in (`dotnet msbuild "%~dp0AbsolutelyMoreCannons.csproj" -p:Backend=Standalone -getProperty:KrafsRefVersion`) do set "AMC_KRAFS_VERSION=%%i"
+if "%AMC_NUGET_ROOT:~-1%"=="\" set "AMC_NUGET_ROOT=%AMC_NUGET_ROOT:~0,-1%"
+dotnet run --project "%~dp0..\Tools\AmcBuildTools" -- check-xml-fields "%~dp0..\..\Common\Defs" "%~dp0..\..\Payload\Standalone\AbsolutelyMoreCannons.dll" "%AMC_NUGET_ROOT%\krafs.rimworld.ref\%AMC_KRAFS_VERSION%\ref\net10.0\Assembly-CSharp.dll"
+if errorlevel 1 goto failed
+
+echo.
 echo Build successful! AMC.Loader.dll is in the Assemblies folder and AbsolutelyMoreCannons.dll is in Payload\CE and Payload\Standalone.
 goto done
 

@@ -16,10 +16,13 @@ namespace AmcBuildTools
                 return GenForwards(args[1], args[2]);
             if (args.Length >= 2 && args[0] == "check-refs")
                 return CheckRefs(args);
+            if (args.Length == 4 && args[0] == "check-xml-fields")
+                return CheckXmlFields.Run(args[1], args[2], args[3]);
 
             Console.Error.WriteLine("Usage:");
             Console.Error.WriteLine("  gen-forwards <UnityStubs.dll> <out.cs>");
             Console.Error.WriteLine("  check-refs <assembly.dll> --forbid <AssemblyName> [--forbid <AssemblyName> ...]");
+            Console.Error.WriteLine("  check-xml-fields <defsDir> <payload.dll> <Assembly-CSharp reference dll>");
             return 2;
         }
 

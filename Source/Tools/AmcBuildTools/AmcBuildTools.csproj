@@ -1,9 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Build helper: gen-forwards (UnityEngine.CoreModule shim sources) and check-refs (assembly reference audit). Uses System.Reflection.Metadata from the shared framework (no package). -->
+  <!--
+    Build helper: gen-forwards (UnityEngine.CoreModule shim sources), check-refs (assembly reference audit) and
+    check-xml-fields (every field AMC's XML sets on a Combat Extended class has a field of that name in the Standalone kernel).
+    gen-forwards and check-refs use System.Reflection.Metadata from the shared framework; check-xml-fields uses
+    System.Reflection.MetadataLoadContext to read the payload's types without loading them.
+  -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Reflection.MetadataLoadContext" Version="10.0.0" />
+  </ItemGroup>
 </Project>
