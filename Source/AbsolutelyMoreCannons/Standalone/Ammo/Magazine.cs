@@ -40,16 +40,22 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>
         /// Loads <paramref name="stackCount"/> rounds. When the stack is another type than the loaded one
         /// (<paramref name="sameType"/> false), the whole old content is unloaded first. Takes as many rounds as fit; the
-        /// new count is never above <paramref name="magSize"/> nor below 0.
+        /// new count is never above <paramref name="magSize"/> nor below 0. A load that would take no round (an empty
+        /// stack, a full magazine of the same type, a magazine of size 0) does nothing: nothing is unloaded and the count
+        /// stays (TakenFromStack 0, Unloaded 0).
         /// </summary>
         public static LoadResult Load(int magSize, int curCount, int stackCount, bool sameType)
         {
             int size = NonNegative(magSize);
             int current = Clamp(curCount, size);
             int unloaded = sameType ? 0 : current;
-            current -= unloaded;
-            int taken = System.Math.Min(NonNegative(stackCount), size - current);
-            return new LoadResult(current + taken, taken, unloaded);
+            int taken = System.Math.Min(NonNegative(stackCount), size - (current - unloaded));
+            if (taken == 0)
+            {
+                return new LoadResult(current, 0, 0);
+            }
+
+            return new LoadResult(current - unloaded + taken, taken, unloaded);
         }
 
         private static int NonNegative(int value) => value < 0 ? 0 : value;

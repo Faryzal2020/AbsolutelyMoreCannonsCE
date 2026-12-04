@@ -67,6 +67,14 @@ internal static class Program
             Load(10, -4, 3, false, 3, 3, 0);
         });
 
+        Test("load_taking_nothing_changes_nothing", () =>
+        {
+            Load(10, 4, 0, false, 4, 0, 0);
+            Load(10, 4, -2, false, 4, 0, 0);
+            Load(0, 0, 5, false, 0, 0, 0);
+            Load(10, 10, 0, true, 10, 0, 0);
+        });
+
         Test("load_count_above_size", () =>
         {
             Load(10, 12, 5, true, 10, 0, 0);

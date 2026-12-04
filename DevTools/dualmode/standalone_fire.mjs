@@ -21,7 +21,9 @@
 //                    spawns full; Turret_U20mmSPzMarder_Base (two ammo types) loads a stack of its loaded ammo into a
 //                    partial magazine, then a stack of the other ammo, which drops the old rounds as one stack and loads
 //                    the new ammo (CompAmmoUser.LoadAmmo, with a `reload` telemetry event per load); a partial magazine
-//                    of 7 rounds lies as a stack of 7 of that ammo next to the turret after the turret is deconstructed.
+//                    of 7 rounds lies as a stack of 7 of that ammo next to the turret after the turret is deconstructed;
+//                    a type change on a turret walled in so that its old rounds cannot be dropped changes nothing (the
+//                    magazine, its ammo and the new stack stay as they were).
 //                    The loading and the deconstruction run on the selected turret through the kernel's dev-mode debug
 //                    actions (category "AMC Standalone": "Load selected ammo from nearest stack", "Deconstruct selected
 //                    turrets").
@@ -490,6 +492,41 @@ async function stacksNear(h, ammoDef, at, radius) {
     .map((t) => ({ id: t.id, x: t.x, z: t.z, count: t.stackCount }));
 }
 
+// GenPlace's "near" search looks at the cells within 12.9 of the drop cell.
+const DROP_SEARCH_RADIUS = 12.9;
+
+// Spawns a player turret in the map's south-west corner, walls up every other cell within DROP_SEARCH_RADIUS of it and
+// covers its own cells with full stacks (cells outside the map are no place either), so nothing can be dropped near
+// it. Returns the turret plus the counts of `walls` and `items` spawned.
+async function boxedTurret(h, def) {
+  const d = await h.call('def_dump', { defName: def, type: 'ThingDef', depth: 2 });
+  const m = typeof d.tree?.size === 'string' ? /(\d+)\s*,\s*(\d+)/.exec(d.tree.size) : null;
+  const w = m ? Number(m[1]) : Number(d.tree?.size?.x ?? 1);
+  const l = m ? Number(m[2]) : Number(d.tree?.size?.z ?? 1);
+  // Vanilla's footprint of a north-facing thing at a cell: from cell - (size - 1) / 2 (integer), size cells long.
+  const lo = (n) => Math.floor((n - 1) / 2);
+  const at = { x: lo(w) + 1, z: lo(l) + 1 };
+  const inFootprint = (x, z) => x >= at.x - lo(w) && x < at.x - lo(w) + w && z >= at.z - lo(l) && z < at.z - lo(l) + l;
+  const t = await h.call('spawn_thing', { defName: def, x: at.x, z: at.z, faction: 'player', power: true });
+  const r = Math.ceil(DROP_SEARCH_RADIUS);
+  let walls = 0;
+  let items = 0;
+  for (let x = Math.max(0, at.x - r); x <= at.x + r; x++) {
+    for (let z = Math.max(0, at.z - r); z <= at.z + r; z++) {
+      if (Math.hypot(x - at.x, z - at.z) > DROP_SEARCH_RADIUS + 0.5) continue;
+      if (inFootprint(x, z)) {
+        // Items may lie under a pass-through turret: a full stack of steel on each of its cells takes that room.
+        const full = await h.call('spawn_thing', { defName: 'Steel', count: 75, x, z }).then(() => true).catch(() => false);
+        if (full) items++;
+        continue;
+      }
+      const ok = await h.call('spawn_thing', { defName: 'Wall', stuff: 'Steel', x, z }).then(() => true).catch(() => false);
+      if (ok) walls++;
+    }
+  }
+  return { ...t, x: t.x ?? at.x, z: t.z ?? at.z, walls, items };
+}
+
 // Selects the turret alone and runs one of the kernel's debug actions on it; returns null or the error text.
 async function turretDebugAction(h, path, turret) {
   try {
@@ -545,6 +582,18 @@ export async function magazineRules({ port }) {
   const probe = (await h.call('status')).probeLog;
   await h.call('telemetry_stop').catch(() => {});
 
+  // A type change whose old rounds cannot be dropped changes nothing: a turret in a map corner with every other cell
+  // within the game's drop search radius walled up keeps its 12 old rounds and its loaded ammo, and the stack of the
+  // new ammo is left as it was.
+  const boxed = await boxedTurret(h, RULES_TWO_TYPES);
+  await h.call('turret_ammo', { id: boxed.id, ammoDef: first, count: 12 });
+  await h.call('turret_select_ammo', { id: boxed.id, ammoDef: second });
+  const farStack = await h.call('spawn_thing', { defName: second, x: two.x + 3, z: two.z + 3, count: 20 });
+  const boxedErr = await turretDebugAction(h, DEBUG_LOAD, boxed);
+  const afterBoxed = await ammoOf(boxed);
+  const farStackAfter = await h.thing(farStack.id);
+  const boxedDropped = await stacksNear(h, first, boxed, 14);
+
   // Deconstruction drops a partial magazine as a stack next to where the turret stood.
   const loadedAmmo = ownAmmo?.currentAmmo;
   await h.call('turret_ammo', { id: own.id, count: 7 });
@@ -564,6 +613,8 @@ export async function magazineRules({ port }) {
     reloadEvents: reloads.length === 2 && reloads[0].f1 === 12 && reloads[1].f1 === afterOther?.magCount,
     deconstructed: !deconstructErr && gone,
     magazineDropped: newStacks.length === 1 && newStacks[0].count === 7,
+    blockedTypeChangeKeepsAll: !boxedErr && afterBoxed?.magCount === 12 && afterBoxed?.currentAmmo === first
+      && farStackAfter?.spawned === true && farStackAfter?.stackCount === 20 && boxedDropped.length === 0,
     noErrors: errors.length === 0,
   };
   return result('magazine-rules', RULES_TURRET, status.backend, {
@@ -577,6 +628,7 @@ export async function magazineRules({ port }) {
       probeLog: probe,
       telemetryProbe: telemetry?.probe,
       deconstruct: { ammo: loadedAmmo, error: deconstructErr, gone, newStacks },
+      blocked: { id: boxed.id, walls: boxed.walls, items: boxed.items, error: boxedErr, after: afterBoxed, stackAfter: farStackAfter?.stackCount, dropped: boxedDropped },
       errors: errors.slice(0, 5),
     },
   });

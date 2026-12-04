@@ -131,11 +131,14 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>
         /// Loads rounds from the ammo stack <paramref name="ammo"/> into the magazine: as many as fit, after unloading the
         /// magazine (<see cref="TryUnload"/>) when the stack is another type than the loaded one. The stack shrinks by
-        /// the rounds taken, or is destroyed when all of it is taken, and its ammo becomes the loaded ammo.
-        /// <paramref name="emptyMag"/>: the rounds in the magazine are not counted (the magazine is loaded as if empty,
-        /// and none are dropped).
+        /// the rounds taken, or is destroyed when all of it is taken, and its ammo becomes the loaded ammo. A load never
+        /// destroys rounds: <paramref name="emptyMag"/> unloads the magazine first as a type change does (the rounds are
+        /// dropped near the holder, not discarded), so the stack fills an empty magazine.
         /// Returns false, and changes nothing, when <paramref name="ammo"/> is not an ammo of <see cref="CurAmmoSet"/>
-        /// (or is destroyed). Without a stack: a gun that takes no ammo gets a full magazine; one that takes ammo returns
+        /// (or is destroyed), or when the load would take no round (an empty stack, a full magazine of the same type).
+        /// Returns false too, leaving the stack and the loaded ammo as they were, when old rounds have to be unloaded
+        /// and not all of them can be dropped (no spawned holder, no room near it): the rounds that found no place stay
+        /// in the magazine. Without a stack: a gun that takes no ammo gets a full magazine; one that takes ammo returns
         /// false.
         /// </summary>
         public bool LoadAmmo(Thing ammo = null, bool emptyMag = false)
@@ -156,13 +159,20 @@ namespace AbsolutelyMoreCannons.Standalone
                 return false;
             }
 
-            int current = emptyMag ? 0 : curMagCount;
-            LoadResult result = Magazine.Load(MagSize, current, ammo.stackCount, ammoDef == CurrentAmmo);
+            LoadResult result = Magazine.Load(MagSize, curMagCount, ammo.stackCount, ammoDef == CurrentAmmo && !emptyMag);
+            if (result.TakenFromStack == 0)
+            {
+                return false;
+            }
+
             if (result.Unloaded > 0)
             {
-                // Drops the old rounds; when they cannot be dropped (no spawned holder) they are lost, as the new type
-                // has to go in.
+                // The old rounds go to the ground first; any that find no place keep the magazine as it is.
                 TryUnload(out _, forbid: Holder != null && Holder.Faction != Faction.OfPlayer);
+                if (curMagCount > 0)
+                {
+                    return false;
+                }
             }
 
             curMagCount = result.NewCount;
