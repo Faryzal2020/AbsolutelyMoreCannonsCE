@@ -465,6 +465,19 @@ step 7: checks: 6 ok, 0 failed, 0 inconclusive  (open_top seat/front/rear/enclos
 PHASE 2 GREEN
 ```
 
+Run again 2026-12-04 after the whole-branch review fixes (same commit as the review-fix commits), exit 0:
+
+```
+step 1: build OK, Assemblies/ and Payload/ clean
+step 2: unit tests and seam check OK
+step 3: phase 1 matrix, phase 2 matrix, def parity OK   (phase 1 matrix 6/6; phase 2 matrix 5/5; PARITY OK: 21 probe(s))
+step 4: CE regression, broken payload, stale assembly OK
+step 5: Standalone turret smoke 56/56; empty-then-load and save-load pass   (attempts {1:56}, outcomes {pass:56}, noLaunch [])
+step 6: CE turret smoke OK   (56/56, 0 on the second round; attempts {1:52, 2:3, 3:1}, outcomes {pass:56, no-launch:5}; 4 turrets needed a retry for 0 launches, tripwire more than 15)
+step 7: checks: 6 ok, 0 failed, 0 inconclusive
+PHASE 2 GREEN
+```
+
 ### Not working yet in Standalone mode (and the phase that owns it)
 
 - **Phase 3 (ammo loop):** reloading by colonists, ammo switching, autoloaders (`Building_AutoloaderCE` is a shell), ammo recipes (the 20x102mm and 30x173mm stand-in cartridges have none), the bench/trader injector, the fabricator; ammo "hidden"/"destroy on drop" flags (plan decision 6). Magazines are filled only by `turret_ammo`.
