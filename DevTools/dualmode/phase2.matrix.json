@@ -1,0 +1,671 @@
+{
+  "controls": {
+    "ce": {
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "ceteam.combatextended",
+        "rimtestharness.harness"
+      ]
+    },
+    "plain": {
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "rimtestharness.harness"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "standalone-load",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "extra": "-AmcStandalone",
+      "baseline": "plain",
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "ceTypes",
+          "cmd": "find_types",
+          "args": {
+            "prefix": "CombatExtended",
+            "limit": 50
+          }
+        },
+        {
+          "as": "info",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        },
+        {
+          "as": "thingDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "ammoSets",
+          "cmd": "defs",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Standalone.AmmoSetDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "translated",
+          "cmd": "log",
+          "args": {
+            "level": "message",
+            "contains": "[AMC] Standalone: translated",
+            "limit": 100
+          }
+        },
+        {
+          "as": "patchAllErrors",
+          "cmd": "log",
+          "args": {
+            "level": "error",
+            "contains": "PatchAll",
+            "limit": 100
+          }
+        },
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "translatorPatch",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.Standalone.XmlTranslator"
+          }
+        },
+        {
+          "as": "parThingDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "parRecipeDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "RecipeDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "parResearchDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ResearchProjectDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "parAmmoSets",
+          "cmd": "defs",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Standalone.AmmoSetDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "dumpFlakBase",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_20mmFlak38_Base",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpFlakGun",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_20mmFlak38_Weapon",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpHowitzerBase",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_155mmGCT_Base",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpHowitzerGun",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_155mmGCT_Weapon",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpAmmo",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Ammo_155mmGCT_HE",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpAmmoSet",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "AmmoSet_155mmGCT_Shells",
+            "type": "AmmoSetDef"
+          }
+        },
+        {
+          "as": "dumpCasingOffset",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_25mmSIDAM_Weapon",
+            "type": "ThingDef",
+            "depth": 6
+          }
+        },
+        {
+          "as": "dumpBarrelOffsets",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_30mmFV510_Weapon",
+            "type": "ThingDef",
+            "depth": 6
+          }
+        },
+        {
+          "as": "ammoSetErrors",
+          "cmd": "log",
+          "args": {
+            "level": "error",
+            "contains": "ammo set entry",
+            "limit": 100
+          }
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "mode.value": "Standalone",
+          "ceTypes.count": 0,
+          "info.mods.0.assemblies": {
+            "contains": "Standalone"
+          },
+          "info.mods.0.loadFolders": {
+            "contains": "Standalone\""
+          },
+          "thingDefs.count": {
+            "min": 409
+          },
+          "ammoSets.count": {
+            "min": 47
+          },
+          "dumpFlakBase.tree.thingClass": "CE~.Building_TurretGunCE",
+          "translated.entries.length": 1,
+          "patchAllErrors.entries.length": 0,
+          "harmony.count": {
+            "min": 1
+          },
+          "translatorPatch.count": 1,
+          "translatorPatch.patches.0": {
+            "contains": "|prefix|Verse.LoadedModManager::CombineIntoUnifiedXML("
+          },
+          "ammoSetErrors.entries.length": 0
+        }
+      },
+      "comment": "First clean Standalone load. dumpCasingOffset / dumpBarrelOffsets show UnityEngine.Vector2 fields of kernel extensions filled from XML."
+    },
+    {
+      "name": "standalone-reload",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "extra": "-AmcStandalone",
+      "baseline": "plain",
+      "probes": [
+        {
+          "as": "thingDefsBefore",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "ammoSetsBefore",
+          "cmd": "defs",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Standalone.AmmoSetDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "reload",
+          "cmd": "reload_playdata",
+          "args": {
+            "timeout_s": 300
+          }
+        },
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "ceTypes",
+          "cmd": "find_types",
+          "args": {
+            "prefix": "CombatExtended",
+            "limit": 50
+          }
+        },
+        {
+          "as": "info",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        },
+        {
+          "as": "thingDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "ammoSets",
+          "cmd": "defs",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Standalone.AmmoSetDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "translated",
+          "cmd": "log",
+          "args": {
+            "level": "message",
+            "contains": "[AMC] Standalone: translated",
+            "limit": 100
+          }
+        },
+        {
+          "as": "patchAllErrors",
+          "cmd": "log",
+          "args": {
+            "level": "error",
+            "contains": "PatchAll",
+            "limit": 100
+          }
+        },
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "translatorPatch",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.Standalone.XmlTranslator"
+          }
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "mode.value": "Standalone",
+          "ceTypes.count": 0,
+          "info.mods.0.assemblies": {
+            "contains": "Standalone"
+          },
+          "info.mods.0.loadFolders": {
+            "contains": "Standalone\""
+          },
+          "thingDefs.count": 428,
+          "ammoSets.count": 47,
+          "patchAllErrors.entries.length": 0,
+          "harmony.count": {
+            "min": 1
+          },
+          "translatorPatch.count": 1,
+          "translatorPatch.patches.0": {
+            "contains": "|prefix|Verse.LoadedModManager::CombineIntoUnifiedXML("
+          },
+          "thingDefsBefore.count": 428,
+          "ammoSetsBefore.count": 47,
+          "reload.reloaded": true,
+          "translated.entries.length": 2
+        }
+      },
+      "comment": "In-process play data reload (what a language change does). The translator runs again on the new pack (a second '[AMC] Standalone: translated' line), its prefix stays applied once. Counts before and after are pinned to the same numbers: 428 ThingDefs = the 409 of CE mode + 19 stand-in ThingDefs; 47 ammo sets = AMC's 46 + the 30x173mm stand-in."
+    },
+    {
+      "name": "standalone-switch-with-ce",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "ceteam.combatextended",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "extra": "-AmcStandalone",
+      "baseline": "ce",
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "info",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        },
+        {
+          "as": "amcDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "translatorPatch",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.Standalone.XmlTranslator"
+          }
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "mode.value": "CE",
+          "info.mods.0.loadFolders.length": 2,
+          "amcDefs.count": 409,
+          "translatorPatch.count": 0
+        }
+      },
+      "comment": "With CE the switch is ignored: CE mode, no Standalone load folder, no translator."
+    },
+    {
+      "name": "no-ce-no-switch",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "baseline": "plain",
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "amcDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "info",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        },
+        {
+          "as": "wins",
+          "cmd": "windows",
+          "args": {}
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "errorsMatching": [
+          {
+            "pattern": "^\\[AMC\\] Absolutely More Cannons was not loaded: this build requires Combat Extended\\.",
+            "count": 1
+          }
+        ],
+        "probes": {
+          "mode.value": "Refused:CeRequiredInThisBuild",
+          "amcDefs.count": 0,
+          "harmony.count": 0,
+          "info.mods.0.loadFolders": [],
+          "info.mods.0.modClasses": [
+            "AbsolutelyMoreCannons.Loader.AmcLoaderMod"
+          ]
+        }
+      }
+    },
+    {
+      "name": "ce-right-order",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "ceteam.combatextended",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "baseline": "ce",
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "amcDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "info",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        },
+        {
+          "as": "wins",
+          "cmd": "windows",
+          "args": {}
+        },
+        {
+          "as": "info2",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        },
+        {
+          "as": "parThingDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "parRecipeDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "RecipeDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "parResearchDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ResearchProjectDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "parAmmoSets",
+          "cmd": "defs",
+          "args": {
+            "type": "CombatExtended.AmmoSetDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "dumpFlakBase",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_20mmFlak38_Base",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpFlakGun",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_20mmFlak38_Weapon",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpHowitzerBase",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_155mmGCT_Base",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpHowitzerGun",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_155mmGCT_Weapon",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpAmmo",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Ammo_155mmGCT_HE",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpAmmoSet",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "AmmoSet_155mmGCT_Shells",
+            "type": "AmmoSetDef"
+          }
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "mode.value": "CE",
+          "amcDefs.count": 409,
+          "harmony.count": {
+            "min": 1
+          },
+          "info.mods.0.assemblies": {
+            "contains": "Payload/CE/AbsolutelyMoreCannons.dll"
+          },
+          "info2.mods.0.assemblies": {
+            "contains": "AMC.Loader"
+          },
+          "info.mods.0.modClasses": {
+            "contains": "AbsolutelyMoreCannons.TurretBarrelAnimationMod"
+          },
+          "info.mods.0.assemblies.length": 2,
+          "info.mods.0.loadFolders.length": 2
+        }
+      },
+      "comment": "Copied from phase1.matrix.json, plus the parity probes (par*, dump*) that def_parity.mjs compares with standalone-load. loadFolders.length 2: '/' and 'Common', no 'Standalone'."
+    }
+  ]
+}

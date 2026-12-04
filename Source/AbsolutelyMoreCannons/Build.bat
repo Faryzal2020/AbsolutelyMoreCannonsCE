@@ -58,6 +58,11 @@ dotnet run --project "%~dp0..\Tools\AmcBuildTools" -- check-xml-fields "%~dp0..\
 if errorlevel 1 goto failed
 
 echo.
+echo Checking the Standalone payload against AMC's Standalone stand-in XML...
+dotnet run --project "%~dp0..\Tools\AmcBuildTools" -- check-xml-fields "%~dp0..\..\Standalone\Defs" "%AMC_STANDALONE_DLL%" "%AMC_GAME_REF_DIR%\Assembly-CSharp.dll"
+if errorlevel 1 goto failed
+
+echo.
 echo Checking the Standalone payload's types...
 dotnet run --project "%~dp0..\Tools\AmcBuildTools" -- check-types "%AMC_STANDALONE_DLL%" "%AMC_GAME_REF_DIR%" "%AMC_HARMONY_REF%"
 if errorlevel 1 goto failed

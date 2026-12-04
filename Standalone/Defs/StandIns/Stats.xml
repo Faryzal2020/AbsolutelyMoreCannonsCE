@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Standalone mode only (loaded when Combat Extended is not active). Stand-ins for the StatDefs that Combat Extended
+  defines and AMC's XML refers to. Numbers, categories and formats are Combat Extended's; label and help text are
+  AMC's own. Combat Extended's stat parts and workers are left out (their classes do not exist without it), and so
+  are the skill, capacity and curve factors of the two pawn stats: what those stats do in Standalone mode is decided
+  with the mechanics that read them.
+-->
+<Defs>
+
+	<StatDef>
+		<defName>Bulk</defName>
+		<label>bulk</label>
+		<description>How much carrying space the item takes up.</description>
+		<category>BasicsNonPawn</category>
+		<defaultBaseValue>1</defaultBaseValue>
+		<minValue>0.001</minValue>
+		<toStringStyle>FloatTwo</toStringStyle>
+		<displayPriorityInCategory>10</displayPriorityInCategory>
+	</StatDef>
+
+	<StatDef>
+		<defName>SightsEfficiency</defName>
+		<label>sight quality</label>
+		<description>How much the weapon's sights help the gunner judge range and lead a moving target.</description>
+		<category>Weapon</category>
+		<defaultBaseValue>1</defaultBaseValue>
+		<minValue>0.01</minValue>
+		<toStringStyle>PercentZero</toStringStyle>
+		<showIfUndefined>false</showIfUndefined>
+		<displayPriorityInCategory>896</displayPriorityInCategory>
+	</StatDef>
+
+	<StatDef>
+		<defName>ShotSpread</defName>
+		<label>dispersion</label>
+		<description>The weapon's own scatter: a random cone around the aim point that no amount of skill removes.</description>
+		<category>Weapon</category>
+		<defaultBaseValue>0</defaultBaseValue>
+		<minValue>0</minValue>
+		<toStringStyle>FloatTwo</toStringStyle>
+		<formatString>{0}°</formatString>
+		<showIfUndefined>false</showIfUndefined>
+		<displayPriorityInCategory>895</displayPriorityInCategory>
+	</StatDef>
+
+	<StatDef>
+		<defName>SwayFactor</defName>
+		<label>barrel sway</label>
+		<description>How hard the weapon is to hold on target while aiming.</description>
+		<category>Weapon</category>
+		<defaultBaseValue>0</defaultBaseValue>
+		<minValue>0</minValue>
+		<toStringStyle>FloatTwo</toStringStyle>
+		<showIfUndefined>false</showIfUndefined>
+		<displayPriorityInCategory>894</displayPriorityInCategory>
+	</StatDef>
+
+	<StatDef>
+		<defName>AimingAccuracy</defName>
+		<label>aiming skill</label>
+		<description>How well this shooter estimates range and leads moving targets.</description>
+		<category>PawnCombat</category>
+		<displayPriorityInCategory>50</displayPriorityInCategory>
+		<defaultBaseValue>1.0</defaultBaseValue>
+		<minValue>0.0</minValue>
+		<maxValue>6.5</maxValue>
+		<toStringStyle>PercentTwo</toStringStyle>
+		<showOnAnimals>false</showOnAnimals>
+	</StatDef>
+
+	<StatDef>
+		<defName>ReloadSpeed</defName>
+		<label>reloading speed</label>
+		<description>How quickly this pawn reloads guns.</description>
+		<category>PawnCombat</category>
+		<displayPriorityInCategory>60</displayPriorityInCategory>
+		<defaultBaseValue>1</defaultBaseValue>
+		<minValue>0.001</minValue>
+		<toStringStyle>PercentZero</toStringStyle>
+		<neverDisabled>true</neverDisabled>
+		<showOnAnimals>false</showOnAnimals>
+		<showOnMechanoids>true</showOnMechanoids>
+	</StatDef>
+
+	<StatDef>
+		<defName>NightVisionEfficiency_Weapon</defName>
+		<label>night sight quality</label>
+		<description>How much the weapon's optics offset the accuracy lost when firing in the dark.</description>
+		<category>Weapon</category>
+		<defaultBaseValue>0</defaultBaseValue>
+		<minValue>0</minValue>
+		<maxValue>1.0</maxValue>
+		<hideAtValue>0</hideAtValue>
+		<toStringStyle>PercentZero</toStringStyle>
+		<showIfUndefined>false</showIfUndefined>
+	</StatDef>
+
+</Defs>

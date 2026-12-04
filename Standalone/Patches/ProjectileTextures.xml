@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Standalone mode only. These AMC projectiles draw with Combat Extended's projectile art, which does not exist without
+  it. In Standalone mode they use AMC's own shell sprites instead: MediumShell for cannon rounds, LargeShell for
+  howitzer-style rounds, FinShell for finned and guided rounds. Every xpath names the AMC defs and the exact path it
+  replaces, so a change to AMC's XML makes the operation fail loudly instead of patching the wrong thing.
+-->
+<Patch>
+
+	<!-- Things/Projectile/Cannon/AP (1 defs) -->
+	<Operation Class="PatchOperationReplace">
+		<xpath>Defs/ThingDef[defName="Bullet_57mmOQF_AP"]/graphicData/texPath[text()="Things/Projectile/Cannon/AP"]</xpath>
+		<value>
+			<texPath>Things/Projectile/MediumShell</texPath>
+		</value>
+	</Operation>
+
+	<!-- Things/Projectile/Cannon/APCR (1 defs) -->
+	<Operation Class="PatchOperationReplace">
+		<xpath>Defs/ThingDef[defName="Bullet_57mmOQF_APDS"]/graphicData/texPath[text()="Things/Projectile/Cannon/APCR"]</xpath>
+		<value>
+			<texPath>Things/Projectile/MediumShell</texPath>
+		</value>
+	</Operation>
+
+	<!-- Things/Projectile/Cannon/APHE (10 defs) -->
+	<Operation Class="PatchOperationReplace">
+		<xpath>Defs/ThingDef[defName="Bullet_100mmBS3_APHE" or defName="Bullet_120mmTAK120_APHE" or defName="Bullet_120mmTAK120_indirect_APHE" or defName="Bullet_127mmMark16_APHE" or defName="Bullet_127mmMark16_indirect_APHE" or defName="Bullet_75mmPAK40_APHE" or defName="Bullet_76mmOtomelaraC_SAP" or defName="Bullet_76mmOtomelaraC_indirect_SAP" or defName="Bullet_88mmFLAK41_APHE" or defName="Bullet_90mmM26_APHE"]/graphicData/texPath[text()="Things/Projectile/Cannon/APHE"]</xpath>
+		<value>
+			<texPath>Things/Projectile/MediumShell</texPath>
+		</value>
+	</Operation>
+
+	<!-- Things/Projectile/Cannon/HE (12 defs) -->
+	<Operation Class="PatchOperationReplace">
+		<xpath>Defs/ThingDef[defName="Bullet_100mmBS3_HE" or defName="Bullet_100mmModel1953_HE" or defName="Bullet_100mmModel1953_indirect_HE" or defName="Bullet_120mmTAK120_HE" or defName="Bullet_120mmTAK120_indirect_HE" or defName="Bullet_75mmLEIG18_HE" or defName="Bullet_75mmLEIG18_indirect_HE" or defName="Bullet_75mmPAK40_HE" or defName="Bullet_76mmOtomelaraC_HE" or defName="Bullet_76mmOtomelaraC_indirect_HE" or defName="Bullet_88mmFLAK41_HE" or defName="Bullet_90mmM26_HE"]/graphicData/texPath[text()="Things/Projectile/Cannon/HE"]</xpath>
+		<value>
+			<texPath>Things/Projectile/MediumShell</texPath>
+		</value>
+	</Operation>
+
+	<!-- Things/Projectile/Cannon/Howitzer/AB (2 defs) -->
+	<Operation Class="PatchOperationReplace">
+		<xpath>Defs/ThingDef[defName="Bullet_76mmOtomelaraC_Airburst" or defName="Bullet_76mmOtomelaraC_indirect_Airburst"]/graphicData/texPath[text()="Things/Projectile/Cannon/Howitzer/AB"]</xpath>
+		<value>
+			<texPath>Things/Projectile/LargeShell</texPath>
+		</value>
+	</Operation>
+
+	<!-- Things/Projectile/Cannon/Howitzer/HE (2 defs) -->
+	<Operation Class="PatchOperationReplace">
+		<xpath>Defs/ThingDef[defName="Bullet_127mmMark16_HE" or defName="Bullet_127mmMark16_indirect_HE"]/graphicData/texPath[text()="Things/Projectile/Cannon/Howitzer/HE"]</xpath>
+		<value>
+			<texPath>Things/Projectile/LargeShell</texPath>
+		</value>
+	</Operation>
+
+	<!-- Things/Projectile/Mortar/Deadlife (2 defs) -->
+	<Operation Class="PatchOperationReplace">
+		<xpath>Defs/ThingDef[defName="Bullet_76mmOtomelaraC_Guided" or defName="Bullet_76mmOtomelaraC_indirect_Guided"]/graphicData/texPath[text()="Things/Projectile/Mortar/Deadlife"]</xpath>
+		<value>
+			<texPath>Things/Projectile/FinShell</texPath>
+		</value>
+	</Operation>
+
+	<!-- Things/Projectile/Recoilless/HEAT (1 defs) -->
+	<Operation Class="PatchOperationReplace">
+		<xpath>Defs/ThingDef[defName="Bullet_106mmM40_HEAT"]/graphicData/texPath[text()="Things/Projectile/Recoilless/HEAT"]</xpath>
+		<value>
+			<texPath>Things/Projectile/FinShell</texPath>
+		</value>
+	</Operation>
+
+</Patch>

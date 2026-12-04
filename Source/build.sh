@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds AMC.Loader, then the CE payload and the Standalone payload (all Release), then checks that the loader references
 # neither CE, the payload nor Harmony, that the Standalone payload references neither CE nor Unity's CoreModule, that every
-# class and field AMC's XML names exists in the Standalone payload, that every type of the Standalone payload resolves and
+# class and field AMC's XML names (Common/Defs and Standalone/Defs) exists in the Standalone payload, that every type of the Standalone payload resolves and
 # none is in a CombatExtended namespace, and that every Harmony attribute patch in it finds its target method.
 set -euo pipefail
 
@@ -40,6 +40,9 @@ STANDALONE_DLL="$ROOT/Payload/Standalone/AbsolutelyMoreCannons.dll"
 
 echo "Checking the Standalone payload against AMC's XML..."
 dotnet run --project "$SRC/Tools/AmcBuildTools" -- check-xml-fields "$ROOT/Common/Defs" "$STANDALONE_DLL" "$GAME_REF_DIR/Assembly-CSharp.dll"
+
+echo "Checking the Standalone payload against AMC's Standalone stand-in XML..."
+dotnet run --project "$SRC/Tools/AmcBuildTools" -- check-xml-fields "$ROOT/Standalone/Defs" "$STANDALONE_DLL" "$GAME_REF_DIR/Assembly-CSharp.dll"
 
 echo "Checking the Standalone payload's types..."
 dotnet run --project "$SRC/Tools/AmcBuildTools" -- check-types "$STANDALONE_DLL" "$GAME_REF_DIR" "$HARMONY_REF"

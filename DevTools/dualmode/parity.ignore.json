@@ -1,0 +1,10 @@
+[
+  {
+    "path": "dumpAmmo.tree.description",
+    "reason": "Combat Extended's AmmoInjector appends the ammo category text and a 'Used by' list to every ammo description in code after loading (AmmoDef.AddDescriptionParts); the XML description is the same in both modes."
+  },
+  {
+    "path": "dumpAmmo.tree.tradeability",
+    "reason": "Combat Extended's AmmoInjector sets tradeability in code from the CE_AutoEnableTrade tag (All while its ammo system is on); the XML value, inherited from AmmoBase, is None in both modes. Trading in Standalone mode is a later phase."
+  }
+]

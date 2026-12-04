@@ -90,6 +90,12 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - The matrix's single-instance guard is skipped on Windows.
 - `matrix` accepts `wait: "none"`, which makes a case pass without waiting for the game.
 
+### 16. `def_dump` cannot show which things a `ThingFilter` allows
+
+- **Seen:** 2026-12-04, Task 9 (phase 2), checking that `Standalone/Patches/Chemfuel.xml` turned the FSX ingredients of AMC's ammo recipes into Chemfuel.
+- **Evidence:** `def_dump defName=MakeAmmo_155mmGCT_HE type=RecipeDef depth=6` prints each `ingredients[i].filter` as `{"$class":"Verse.ThingFilter","allowedHitPointsConfigurable":true,"allowedQualitiesConfigurable":true}`: the allowed defs live in private fields, and the dump lists public fields only. So `def_parity.mjs` cannot compare recipe ingredients between modes. The swap is proven only indirectly (a patch operation that matches nothing logs "Patch operation ... failed", and the Standalone load has 0 errors).
+- **Idea:** let `def_dump` print a `ThingFilter` as its `AllowedThingDefs` (sorted defNames).
+
 ## Other
 
 ### 12. Combat Extended's "already has short hash" errors on reload

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Standalone mode only. Stand-ins for the other Combat Extended defs that AMC's defs (or the stand-in parents above)
+     refer to. Numbers, tree positions and prerequisites are Combat Extended's; text and icons are AMC's own. -->
+<Defs>
+
+	<ThingCategoryDef>
+		<defName>Ammo</defName>
+		<label>ammunition</label>
+		<parent>Weapons</parent>
+		<iconPath>Things/Icons/Shells_CategoryIcon</iconPath>
+		<resourceReadoutRoot>true</resourceReadoutRoot>
+	</ThingCategoryDef>
+
+	<ThingCategoryDef>
+		<defName>AmmoHighCaliber</defName>
+		<label>heavy calibre</label>
+		<parent>Ammo</parent>
+		<iconPath>Things/Icons/Shells_CategoryIcon</iconPath>
+	</ThingCategoryDef>
+
+	<ThingCategoryDef>
+		<defName>Ammo20x102mmNATO</defName>
+		<label>20x102mm</label>
+		<parent>AmmoHighCaliber</parent>
+		<iconPath>Things/Icons/Shells_CategoryIcon</iconPath>
+	</ThingCategoryDef>
+
+	<ThingCategoryDef>
+		<defName>Ammo30x173mmNATO</defName>
+		<label>30x173mm</label>
+		<parent>AmmoHighCaliber</parent>
+		<iconPath>Things/Icons/Shells_CategoryIcon</iconPath>
+	</ThingCategoryDef>
+
+	<ConceptDef>
+		<defName>CE_MortarDirectFire</defName>
+		<label>Artillery: firing on visible targets</label>
+		<priority>50</priority>
+		<needsOpportunity>True</needsOpportunity>
+		<helpText>An artillery piece is far more accurate against a target its crew can see directly. Out of sight, it has to rely on less precise indirect fire.</helpText>
+	</ConceptDef>
+
+	<ConceptDef>
+		<defName>CE_AmmoCrafting</defName>
+		<label>Ammunition crafting</label>
+		<priority>8</priority>
+		<helpText>Turret ammunition is made from raw materials at a crafting bench. Better ammunition types need research and rarer ingredients.</helpText>
+	</ConceptDef>
+
+	<ResearchProjectDef>
+		<defName>CE_AdvancedAmmo</defName>
+		<label>specialised ammunition</label>
+		<description>Teaches how to make specialised rounds such as armor-piercing incendiary, discarding sabot and explosive shells.</description>
+		<baseCost>1200</baseCost>
+		<techLevel>Industrial</techLevel>
+		<requiredResearchBuilding>HiTechResearchBench</requiredResearchBuilding>
+		<prerequisites>
+			<li>PrecisionRifling</li>
+		</prerequisites>
+		<researchViewX>13</researchViewX>
+		<researchViewY>5.30</researchViewY>
+	</ResearchProjectDef>
+
+	<ThingDef ParentName="UnfinishedBase">
+		<defName>UnfinishedAmmo</defName>
+		<label>ammunition in progress</label>
+		<graphicData>
+			<texPath>Things/Item/Unfinished/UnfinishedComponent</texPath>
+			<graphicClass>Graphic_Single</graphicClass>
+		</graphicData>
+		<stuffCategories Inherit="False" />
+	</ThingDef>
+
+</Defs>

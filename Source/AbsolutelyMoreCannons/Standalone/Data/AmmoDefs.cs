@@ -38,6 +38,9 @@ namespace AbsolutelyMoreCannons.Standalone
     public class AmmoCategoryDef : Def
     {
         public string labelShort;
+
+        /// <summary>Marks the specialised kinds (sabot, incendiary, ...), as Combat Extended does.</summary>
+        public bool advanced;
     }
 
     /// <summary>

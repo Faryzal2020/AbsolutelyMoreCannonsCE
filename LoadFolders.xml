@@ -3,5 +3,6 @@
   <v1.7>
     <li>/</li>
     <li>Common</li>
+    <li IfModNotActive="CETeam.CombatExtended">Standalone</li>
   </v1.7>
 </loadFolders>

@@ -36,6 +36,9 @@ namespace AbsolutelyMoreCannons.Standalone
         // Def names looked up when a casing is dropped, not cross-references: the loader never resolves them.
         public string casingMoteDefname;
         public string casingFilthDefname;
+
+        /// <summary>Multiplier on the damage this projectile deals to shields (Combat Extended's default 1).</summary>
+        public float shieldDamageMultiplier = 1f;
     }
 
     /// <summary>Extra damage a projectile deals on impact, after its main damage.</summary>
