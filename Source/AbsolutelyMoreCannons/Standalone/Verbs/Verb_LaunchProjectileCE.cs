@@ -26,15 +26,29 @@ namespace AbsolutelyMoreCannons.Standalone
 
         /// <summary>
         /// The projectile a shot launches: the one the loaded ammo fires, or the verb's default projectile when the gun
-        /// takes no ammunition (or its ammo set names no projectile for the loaded ammo).
+        /// takes no ammunition. Null when the gun takes ammunition but its ammo set names no projectile for the loaded
+        /// ammo: the verb is then not <see cref="Available"/> (vanilla's check) and no shot is fired or round consumed;
+        /// the broken def is logged once per gun def.
         /// </summary>
         public override ThingDef Projectile
         {
             get
             {
                 CompAmmoUser ammo = CompAmmo;
-                ThingDef fromAmmo = ammo != null && ammo.UseAmmo ? ammo.CurAmmoProjectile : null;
-                return fromAmmo ?? verbProps.defaultProjectile;
+                if (ammo == null || !ammo.UseAmmo)
+                {
+                    return verbProps.defaultProjectile;
+                }
+
+                ThingDef fromAmmo = ammo.CurAmmoProjectile;
+                if (fromAmmo == null)
+                {
+                    ThingDef gun = EquipmentSource?.def;
+                    Log.ErrorOnce($"[AMC] {gun?.defName ?? "a gun"}: ammo set {ammo.CurAmmoSet?.defName} has no projectile for the loaded ammo {ammo.CurrentAmmo?.defName ?? "(none)"}; the gun will not fire.",
+                        ("AMC.NoAmmoProjectile." + (gun?.defName ?? "")).GetHashCode());
+                }
+
+                return fromAmmo;
             }
         }
 

@@ -299,8 +299,8 @@
           "dumpFlakBase.tree.thingClass": "CE~.Building_TurretGunCE",
           "translated.entries.length": 1,
           "patchAllErrors.entries.length": 0,
-          "harmony.count": 58,
-          "harmonyBarrel.count": 51,
+          "harmony.count": 59,
+          "harmonyBarrel.count": 52,
           "harmonyAccuracy.count": 4,
           "harmonyBridge.count": 2,
           "translatorPatch.count": 1,
@@ -319,7 +319,7 @@
           "parAmmoSets.count": 47
         }
       },
-      "comment": "First clean Standalone load. standIn* probes cover stand-ins found only by name at run time (no load error if missing). harmony* counts are pinned per owner (the owner filter is a substring match, so harmony.count includes the translator's one patch). dumpCasingOffset / dumpBarrelOffsets show UnityEngine.Vector2 fields of kernel extensions filled from XML."
+      "comment": "First clean Standalone load. standIn* probes cover stand-ins found only by name at run time (no load error if missing). harmony* counts are pinned per owner (the owner filter is a substring match, so harmony.count includes the translator's one patch). harmonyBarrel is 52 since phase 2 Task 11: the shared PatchAll also applies the Standalone-only AvoidGridLongRange transpiler (51 + 1). dumpCasingOffset / dumpBarrelOffsets show UnityEngine.Vector2 fields of kernel extensions filled from XML."
     },
     {
       "name": "standalone-reload",
@@ -466,8 +466,8 @@
           "thingDefs.count": 431,
           "ammoSets.count": 47,
           "patchAllErrors.entries.length": 0,
-          "harmony.count": 58,
-          "harmonyBarrel.count": 51,
+          "harmony.count": 59,
+          "harmonyBarrel.count": 52,
           "harmonyAccuracy.count": 4,
           "harmonyBridge.count": 2,
           "translatorPatch.count": 1,
