@@ -1,0 +1,492 @@
+# AMC dual-mode (Combat Extended optional) — design
+
+Date: 2026-12-04
+Status: draft, awaiting approval
+
+## Intent
+
+Absolutely More Cannons (AMC) today hard-depends on Combat Extended (CE). The goal is one
+package that runs both with CE and without it, so it can replace the original non-CE AMC on
+its Steam item. The CE version is the single source of truth: the same XML, the same
+numbers, the same features. Without CE, AMC supplies its own implementation of the
+mechanics it needs ("Standalone mode").
+
+The owner's framing: this is the CE version made compatible with vanilla, not a vanilla mod
+with a CE patch. Nothing is taken from the old non-CE AMC.
+
+## Goals
+
+1. **Auto-detect.** The mod works out by itself whether CE is active. No user setting.
+2. **Wrong order never half-loads.** CE active but loaded after AMC → AMC loads nothing
+   and reports one clear error. It never falls back to Standalone mode when CE is present.
+3. **Harmony is the only declared dependency.**
+4. **One XML def set.** No per-mode copies of turret, gun, ammo, projectile or recipe defs.
+   Stats are identical in both modes.
+5. **CE mode is unchanged.** Same classes, same behaviour as today's build.
+6. **Standalone mode keeps the mechanics** listed under "Mechanic mapping", including the
+   current ammo system and cross-map shelling.
+7. **Automated tests through RimTestHarness** cover both modes and the load-order cases.
+
+## Non-goals
+
+- Old saves (RimWorld 1.5/1.6, the old AMC, the published AMCCE 1.5). New 1.7 saves only.
+- Switching a save between CE mode and Standalone mode. Never supported.
+- Separate vanilla balancing. Standalone mode uses the CE numbers through a few global
+  conversion constants (see "Conversion constants").
+- RimWorld 1.6. The target is 1.7; 1.6 is checked after release.
+- Renaming the package. `packageId` stays `Faryzal2020.AMCCE_copy` during development and
+  changes to `Faryzal2020.AMC` only at release.
+
+## Anti-goals
+
+- **Never impersonate CE.** In Standalone mode no type in the `CombatExtended` namespace may
+  exist, so other mods that detect CE by type name are not fooled.
+- **Never copy CE code.** CE is under a Creative Commons 4.0 licence. Standalone C#
+  implementations are written fresh from observed behaviour and AMC's own XML fields.
+  Stand-in **defs** do reproduce CE's current values (owner's decision, 2026-12-04; the
+  owner will notify the CE developers and credit CE on the Workshop page).
+- **A half-built Standalone mode never reaches players** (see "Interim behaviour").
+- **Never change CE-mode behaviour as a side effect** of making Standalone mode work.
+
+## Constraints found during research
+
+- The game loads each mod's `Assemblies/*.dll` in load order and rejects a DLL whose
+  `GetTypes()` fails. Six AMC classes inherit CE types, so today's DLL cannot load without
+  CE or before CE.
+- Mod classes are constructed after **all** assemblies are loaded and **before** any XML is
+  read (`LoadedModManager.LoadAllActiveMods`). A mod constructor can therefore load further
+  assemblies and change its own `foldersToLoadDescendingOrder`.
+- XML parent lookup (`ParentName`) only sees mods loaded earlier. Wrong order today gives
+  897 errors and a half-loaded mod.
+- `LoadFolders.xml` supports `IfModActive`, `IfModActiveAll`, `IfModNotActive`. They test
+  whether a mod is active, not where it sits in the order.
+- CE compares exact types in several places (`thingClass == typeof(ProjectileCE_Explosive)`
+  in `DefUtility`, `verbClass == typeof(Verb_ShootCE)` in the turret-radius patch,
+  `type == typeof(BulletCE)` in `ProjectileCE`). Pointing XML at AMC subclasses of CE
+  classes would change CE-mode behaviour.
+- A mod class inside a late-loaded assembly is not constructed by the game and is not
+  listed in Options unless it is added to `LoadedModManager.runningModClasses`.
+- The project does not build on macOS as checked in: the csproj only probes Windows/Linux
+  game paths, and it needs a local, untracked `lib/UnityEngine.CoreModule.dll` type
+  forwarder.
+- The modular release split is scrapped (owner's decision, 2026-12-04). AMC ships as a
+  single mod and `DevTools/deploy_modules.py` is deleted. A core-only split may come after
+  this project and is out of scope here.
+
+## Evidence
+
+Two throwaway mods were run headless on game 1.7.5026 through RimTestHarness, then deleted.
+
+| Case | Result |
+|---|---|
+| Loader picks a payload DLL in its constructor, no CE | Payload class based on vanilla `Bullet`; 0 errors |
+| Same, CE before the mod | Same class name based on `CombatExtended.BulletCE`; only the 425 baseline headless CE errors |
+| CE after the mod | Exactly 1 error from the loader, no defs loaded |
+| Shared XML in today's CE vocabulary, CE active | Turret is `CombatExtended.Building_TurretGunCE`, magazine 30/30, 9 launches, 8 impacts in 900 ticks |
+| Same XML, no CE, translated on load | Turret is the stand-in class, fired from a 30-round magazine using the ammo-set link, target destroyed, 0 errors, no `CombatExtended.*` type visible |
+
+## Approaches
+
+**A. Translate on load (chosen).** XML stays exactly as written today, in CE vocabulary.
+Without CE, AMC rewrites `CombatExtended.X` to its own `X` in AMC's XML before the game
+parses it. CE mode is byte-for-byte unchanged. TurretEditor, the MCP server and the wiki
+scripts need no changes.
+
+**B. Rename XML to AMC classes.** XML points at AMC classes that subclass CE's when CE is
+installed. Explicit, but CE's exact-type checks make it a standing CE-mode regression risk,
+and it needs a mass rename of 106 def files and every tool that reads them.
+
+**C. Two def sets.** A CE folder and a vanilla folder. Ruled out by goal 4.
+
+**D. Shim types in the `CombatExtended` namespace.** Zero translation, but it impersonates
+CE to every other mod. Ruled out by the first anti-goal.
+
+The owner picked A on 2026-12-04.
+
+## Architecture
+
+### Package layout
+
+```
+About/About.xml                 Harmony is the only modDependency; CE in forceLoadAfter
+LoadFolders.xml                 v1.7: "/", "Common", and "Standalone" IfModNotActive CE
+Assemblies/AMC.Loader.dll       tiny, references neither CE nor the payload
+Payload/CE/AbsolutelyMoreCannons.dll          built against CombatExtended.dll
+Payload/Standalone/AbsolutelyMoreCannons.dll  no CE reference
+Common/Defs, Textures, Sounds, Languages      unchanged, shared by both modes
+Patches/                        unchanged, shared; must not contain CE class names
+Standalone/Defs                 stand-in defs, loaded only without CE
+Standalone/Patches              small adaptations of shared defs, loaded only without CE
+```
+
+`Payload/` is deliberately not an `Assemblies/` folder, so the game never loads those DLLs
+by itself. Both payloads keep the assembly name `AbsolutelyMoreCannons` and the namespace
+`AbsolutelyMoreCannons`; only one is ever loaded in a session. `.gitignore` gets an
+exception for `Payload/**/*.dll`, matching today's committed `Assemblies/*.dll`.
+
+### Loader
+
+`AMC.Loader.dll` contains one `Verse.Mod` subclass. In its constructor it:
+
+1. Decides whether CE is present: any running mod whose packageId, lower-cased and with a
+   trailing `_steam` or `_copy` removed, equals `ceteam.combatextended`, **or** any loaded
+   mod assembly named `CombatExtended`.
+2. Picks a mode:
+
+   | Situation | Mode |
+   |---|---|
+   | CE not present | Standalone |
+   | CE present and earlier in the load order than AMC | CE |
+   | CE present and later than AMC | Refused |
+
+3. **Refused:** clears `content.foldersToLoadDescendingOrder`, logs one error naming the
+   fix ("move Absolutely More Cannons below Combat Extended"), queues a message box for the
+   main menu, loads no payload and applies no Harmony patches. The game has already read the
+   mod's textures and sounds by then (it scans them before any mod code runs); no defs,
+   patches or code are loaded. An old `Assemblies/AbsolutelyMoreCannons.dll` left from the
+   previous layout is also a refusal: the loader unregisters it before its code can run.
+4. **CE or Standalone:** makes the load folders agree with the mode (removes `Standalone`
+   if CE was detected only by assembly, i.e. a CE build with a different packageId),
+   `Assembly.LoadFrom`s the payload, calls `GetTypes()`, adds it to
+   `content.assemblies.loadedAssemblies`, calls `GenTypes.ClearCache()`.
+5. Constructs the payload's mod class (`TurretBarrelAnimationMod`, name kept so existing
+   settings files still match) and registers it in `LoadedModManager.runningModClasses` so
+   it appears in Options and `GetMod<T>()` works. The loader's own mod class has no
+   settings category.
+6. Exposes the decision as a static (`AmcMode.Current`, set before the payload's mod class is
+   constructed) and logs one line stating the mode.
+7. Subscribes once to `UnityStubs.ModLoadingHooks.AfterAssembliesLoaded`. When the game
+   reloads play data in-process (e.g. a language change), it builds new mod content packs but
+   does not construct the loader again; the handler re-applies the decision to the new pack
+   (payload assembly back in, or load folders cleared again), with no second error or dialog.
+
+`About.xml` at release: `modDependencies` lists only `brrainz.harmony`; CE moves to
+`loadAfter` and `forceLoadAfter`; the description says CE is optional. The runtime check in
+the loader is still required, because mod managers and hand-edited configs bypass the UI.
+
+### Interim behaviour (author's call)
+
+Standalone mode is not playable until phase 6 is done. Until the release phase:
+
+- `About.xml` keeps CE as a hard dependency, exactly as today. It flips to Harmony-only in
+  phase 7 together with the packageId rename.
+- Without CE the loader refuses, like the wrong-order case, with the message "this build
+  requires Combat Extended". Standalone mode is reachable only with a developer switch
+  (the `-AmcStandalone` command-line argument), which RimTestHarness passes for Standalone
+  runs. Phase 7 removes the switch and makes Standalone the normal no-CE result.
+- Nothing is published to the original AMC Steam item before phase 7. CE-only interim
+  builds may go out on the existing CE item as usual; for CE users they behave as today.
+
+So "shippable alone" for phase 1 means: safe for CE users, with a clean refusal in place of
+897 errors for a wrong load order.
+
+### Payload builds
+
+One C# project, built twice with a `Backend` property (`CE` or `Standalone`).
+
+```
+Source/AMC.Loader/               loader project
+Source/AbsolutelyMoreCannons/
+  Shared/                        compiled into both payloads
+  BackendCE/                     CE build only: code that only has meaning with CE
+  Standalone/                    Standalone build only: AMC's own combat kernel
+```
+
+- The **Standalone kernel** lives in namespace `AbsolutelyMoreCannons.Standalone`. It
+  defines types with the same simple names as the CE types AMC uses
+  (`Building_TurretGunCE`, `Verb_ShootCE`, `ProjectileCE`, `CompAmmoUser`, `AmmoDef`,
+  `AmmoSetDef`, …) and the subset of members AMC's shared code touches.
+- Shared code reaches the backend through one namespace switch (a global using/alias set
+  by the build: `CombatExtended` for the CE build, `AbsolutelyMoreCannons.Standalone` for
+  the Standalone build). The aim is that most of the 39 CE-touching files compile against
+  either backend with no per-line `#if`.
+- Reflection-by-name strings (`"CombatExtended.Building_TurretGunCE"`) go through one
+  helper that returns the right full name for the active backend.
+- A file moves to `BackendCE/` when its mechanic is switched off in Standalone mode (see
+  the mapping table). The kernel does not grow inert members just to keep such a file
+  compiling.
+- The csproj detects the game and Workshop folders on Windows, Linux and macOS (as
+  RimTestHarness's csproj does), with property overrides. The `UnityEngine.CoreModule`
+  type-forwarder shim becomes a small tracked project so a clean checkout builds.
+- A static check fails the build if `AMC.Loader.dll` or the Standalone payload references
+  the `CombatExtended` assembly.
+
+### XML translation (Standalone mode only)
+
+The Standalone payload installs a Harmony prefix on
+`LoadedModManager.CombineIntoUnifiedXML`. For every XML asset that belongs to an AMC
+content pack it rewrites these prefixes in def-type element names, `Class` attributes and
+text nodes that start with the prefix:
+
+| From | To |
+|---|---|
+| `CombatExtended.` | `AbsolutelyMoreCannons.Standalone.` |
+| `ProjectileImpactFX.` (a namespace inside CombatExtended.dll) | `AbsolutelyMoreCannons.Standalone.ImpactFX.` |
+
+Only the loader's own content pack is translated. Other mods' XML is never touched. Translation runs before XML patches, so third-party patches see the
+translated names in Standalone mode.
+
+`Patches/` files are loaded by a different path and are not translated. Rule: AMC's shared
+patch files contain no CE class names; a test enforces it.
+
+Every field the XML sets on a translated class must exist on the stand-in class, otherwise
+the game logs an unknown-field error. The Standalone load test (0 errors) is the gate; a
+fast static pre-check may be added by the builder.
+
+### Stand-in defs (`Standalone/Defs`)
+
+Loaded only without CE. They carry the same names the shared XML already refers to, and
+reproduce CE's current values for every field that has a Standalone meaning, so stats AMC
+inherits from CE are identical in both modes. A dev script extracts those values from the
+installed CE and diffs them against `Standalone/Defs`, so drift after a CE update is
+visible. The def-parity test covers inherited stats.
+
+- **StatDefs:** `Bulk`, `SightsEfficiency`, `ShotSpread`, `SwayFactor`, `AimingAccuracy`,
+  `NightVisionEfficiency_Weapon`, `ReloadSpeed`.
+- **Abstract parents:** `BaseTurretGun`, `MediumAmmoBase`, `HeavyAmmoBase`, `BaseBulletCE`,
+  `BaseExplosiveBullet`, `BaseFragment`, `AdvancedAmmoRecipeBase`,
+  `Base20x102mmNATOBullet`.
+- **Ammo categories:** `GrenadeHE`, `ExplosiveAP`, `GrenadeIncendiary`, `Sabot`,
+  `ArmorPiercing`, `GrenadeHETF`, `RocketHEAT`, `Antigrain`, `IncendiaryAP`.
+- **Projectiles and effects:** `Fragment_Small`, `Fragment_Large`, the casing filth and
+  flecks, `Fleck_SparkThrownFast`.
+- **Damage defs:** `Bomb_Secondary`, `Flame_Secondary`, `Fragment`.
+- **Other:** ThingCategoryDef `Ammo`, ConceptDef `CE_MortarDirectFire`.
+- **Shelling:** the travelling-shell world object, shelling-response defs per tech level
+  and world-object health modifiers, with CE's values. The world-map shell icon is an AMC
+  texture (CE's art is not reused).
+- **Stock CE ammo AMC uses directly** (M61 Vulcan, GAU-8): AMC-authored stand-ins for
+  `AmmoSet_30x173mmNATO`, `Bullet_30x173mmNATO_AP`, `Bullet_20x102mmNATO_AP` and the four
+  `Ammo_20x102mmNATO_*` items.
+
+`Standalone/Patches` swaps the CE-only recipe ingredients `FSX` and `Prometheum` for
+Chemfuel in AMC recipes and the fabricator's material list.
+
+Known risk: another non-CE mod could define a def with one of these names. Accepted for
+now; the load tests will show it if it happens with a tested mod.
+
+## Mechanic mapping in Standalone mode
+
+"Same" = AMC's own implementation of the same mechanic, driven by the same XML numbers.
+
+| Mechanic | Standalone behaviour | Status |
+|---|---|---|
+| Ammo items, ammo sets, magazines, reload hauling, ammo-type switching | Kernel implementation | Same |
+| Autoloaders | Kernel implementation | Same |
+| Ammo recipes, ammo fabricator | Unchanged; FSX/Prometheum → Chemfuel | Same |
+| Fire modes (auto/burst/single) | Kernel implementation | Same |
+| Direct/indirect mode swap | Unchanged | Same |
+| Cross-map shelling, incl. nuclear shell, settlement damage and retaliation | Kernel implementation that plays like CE's (below) | Same |
+| Barrel recoil/spin, muzzle smoke, enclosed turret, view transfer, FCS requirement, prioritize closest, preserve ammo, spray discipline, cook-off, impact decals, tracers, scattered sparks, nuclear effects, status overlay, fabricator personality, settings, Muzzle Flash and SOS2 compat | Shared code on the kernel's hook points | Same |
+| Projectile flight | Flat 2D flight at the XML speed, hits what it crosses; indirect shells fly overhead | Analogue |
+| Accuracy: sway, spread, sights, recoil, aim modes, FCS bonus, accuracy override, light penalty | Same numbers feed an AMC angular-spread model | Analogue |
+| Armour penetration, damage | Converted by global constants | Analogue |
+| Explosions, fragments, secondary damage, airburst | Vanilla explosion with XML radius/damage; AMC fragment projectiles; airburst detonates over the target cell | Analogue |
+| Guided and VLS missiles | Kernel homing projectile | Analogue |
+| Inertial traverse, rotation arc limit | Kernel turret rotation speed and arc | Analogue |
+| Open-top gun shield | Block chance by front arc | Analogue |
+| Indirect-fire charges | Charge selects shell speed and min/max range | Analogue |
+| Trader stock and bench enabling (`CE_AutoEnable*` tags) | Small AMC injector reading the same tags | Analogue |
+| Casings | Fleck and filth on firing | Analogue |
+| CIWS interception (two rotary cannons) | Simplified: targets incoming shells and drop pods. Until built, they act as ordinary guns | Analogue, last phase |
+| Suppression immunity, tactical-manager fix | — | Off |
+| Shot height, barrel height, elevation clamp | Minimum range only | Off |
+| Charge boost (steep arcs) | — | Off |
+| Bulk, CE loadouts | Stat exists so XML parses; not shown | Off |
+| Ballistics telemetry overlay | CE-only dev tool | Off |
+| Artillery markers (spotting bonus, marker requirement) | Depends on CE's binoculars; any open-sky cell can be targeted | Off |
+
+## Standalone kernel components
+
+Each is specified by behaviour; class shapes are left to the builder, except that names
+match the CE names the XML and shared code use.
+
+**Turret (`Building_TurretGunCE`, based on vanilla `Building_TurretGun`).** Reads its
+magazine from the gun's `CompAmmoUser`; will not fire when empty; shows ammo status;
+supports manned and unmanned operation as vanilla does. Rotation is non-snapping with a
+traverse speed, and honours `CompFireArc` and AMC's clamping extension as a horizontal arc.
+`GunDrawExtension` and `MultiBarrelExtension` drive the top's draw size, offset and barrel
+cycling.
+
+**Verbs (`Verb_ShootCE`, `Verb_ShootMortarCE`).** Consume one round per shot; take the
+projectile from the current ammo's link in the ammo set; apply the spread model; honour
+fire mode burst sizes. The mortar verb fires overhead shells, uses `circularError` and
+charges, and is the entry point for cross-map shelling.
+
+**Ammo (`AmmoDef`, `AmmoSetDef`, `AmmoCategoryDef`, `CompAmmoUser`).** Parses the existing
+XML including the `<Ammo_X>Bullet_X</Ammo_X>` link form. Colonists haul the selected ammo
+to a turret and reload it over `reloadTime`; switching ammo type unloads the current
+rounds; empty turrets request a reload automatically. AMC's cook-off comp and fabricator
+work against this comp unchanged.
+
+**Autoloader (`Building_AutoloaderCE`, `CompProperties_AmmoListUser`).** Holds ammo of the
+listed sets and reloads the turret it serves without a colonist, with the same player
+controls AMC's three autoloaders offer today.
+
+**Fire modes (`CompFireModes`).** Auto/burst/single gizmo. Aim modes exist and scale
+warm-up and spread.
+
+**Projectiles (`ProjectileCE`, `BulletCE`, `ProjectileCE_Explosive`, properties and
+comps).** Based on vanilla `Projectile` so vanilla shields and interceptors keep working.
+Parse every CE field AMC's XML sets; fields with no Standalone meaning are inert.
+Explosive, fragment and secondary-damage comps act on impact. AMC's airburst, damage
+radius, decals, tracer, sparks and nuclear hooks attach to the kernel's impact point.
+
+**Accuracy model.** One function turns `ShotSpread`, `SwayFactor`, `SightsEfficiency`,
+`AimingAccuracy`, recoil within a burst, aim mode, lighting, FCS multipliers and AMC's
+accuracy override into an angular deviation, and the shot flies along the deviated line.
+Requirements: with zero sway and recoil the cone equals `ShotSpread` in degrees; the
+result is monotonic in every input; it is unit-tested without the game (as
+`OpenTopGeometry.Tests` is). The exact formula is the builder's.
+
+**Cross-map shelling.** Owner's requirement: it plays like CE's on the surface and ships
+complete in one phase. The behaviour below was taken from observing CE; the code is AMC's
+own. Numbers come from the shared XML (`shellingProps`) and from stand-in defs that
+reproduce CE's values.
+
+*Ordering a strike*
+- An indirect-fire turret shows an "Attack world tile" command while it is active and its
+  loaded shell has `shellingProps`.
+- The command opens the world map with a range ring of `floor(shellingProps.range)` tiles.
+  Mouse text shows distance over maximum, "beyond maximum range", or "invalid target".
+- A valid target is a world object that either has a loaded map or is a settlement, site
+  or peace-talks object. Empty tiles, caravans and the turret's own tile are not valid.
+- Target has a loaded map with player pawns on it: the camera jumps there and the player
+  picks a cell that is open to the sky. (CE's marker requirement is off, see the table.)
+- Otherwise the order is tile-level. A destroyed target or a player-owned one is refused;
+  a non-hostile faction asks for confirmation.
+- All selected turrets that are active and in range take the order. It shows as a forced
+  target, repeats until cancelled or the target is destroyed, and is cancelled like any
+  forced target.
+
+*Firing and flight*
+- The turret uses its normal warm-up, burst, ammo, reload and manning rules and will not
+  fire from under a roof. It aims at the map edge in the direction of the target tile.
+- The shell leaves the map and becomes a travelling world object with a shell icon,
+  heading toward the target. Flight time is tile distance / `tilesPerTick`.
+
+*Arrival on a loaded map*
+- The shell comes in from the map edge along the firing line and lands on the chosen cell
+  with scatter from `circularError`, growing with distance relative to range. With no
+  chosen cell it lands on a random open-sky cell weighted toward the map centre.
+- From there it is a normal impact, so airburst, fragments and the nuclear detonation work
+  unchanged.
+
+*Arrival with no loaded map*
+- Settlements, sites and peace talks have health: 100 × tech level, with the same
+  modifiers CE uses. Each shell removes `shellingProps.damage` × 100 × a random factor of
+  0.4 to 1.5. Health regenerates slowly. A health bar and an inspect line show it.
+- At zero the object is destroyed, its quests end, and the player gets the same kind of
+  letter or message CE gives. There is no loot.
+- If a map is later generated for a damaged object, the remembered shells are applied to
+  it as craters, fires and damage.
+
+*Consequences*
+- Each shell that lands costs goodwill with the target's faction (CE: −75).
+- A shelled object with no loaded map may retaliate, by tech level, using stand-in
+  response defs with CE's chances: counter-battery fire onto the player's map (vanilla
+  mortar shells stand in for CE's 81mm and 105mm) and delayed raids. Letters announce both.
+- Destroying a settlement or site weakens that faction's raids for a while, as in CE.
+- Factions never shell first; retaliation is the only enemy use, as in CE.
+
+**CIWS.** Final phase; simplified interception of hostile overhead shells and incoming drop
+pods using the existing XML verb properties.
+
+## Conversion constants
+
+One tuning def (or settings block) holds the global constants. Defaults are the builder's
+starting point; the owner tunes them by playtest. They are global on purpose, so turret
+stats never fork between modes.
+
+| Constant | Meaning | Starting value |
+|---|---|---|
+| Sharp penetration scale | vanilla armour penetration = CE sharp mm × scale | 0.05 (20 mm ≈ 100%) |
+| Damage scale | multiplier on projectile and explosion damage | 1.0 |
+| Spread scale | multiplier on the final angular deviation | 1.0 |
+
+Same numbers will not give the same outcomes as in CE: vanilla armour and health are on a
+different scale. That is accepted.
+
+## RimTestHarness upgrades
+
+1. **Early log capture.** Backfill lines logged before the harness's own constructor, so
+   the loader's messages are visible to `log`.
+2. **Backend-neutral telemetry.** Hook vanilla `Projectile` and `Building_TurretGun`
+   (and so the kernel) into the same events/samples tables the CE probe fills.
+3. **`mod_info`.** Per running mod: loaded assemblies and paths, load folders, AMC's
+   reported mode, Harmony patch owners.
+4. **`def_dump`.** A def's class, base chain and selected fields, for cross-mode diffs.
+5. **Ammo commands for the kernel.** `turret_ammo` works against the kernel's
+   `CompAmmoUser` as it does against CE's.
+6. **`matrix` runner.** Launches a list of mod orders, filters the 425 baseline headless
+   CE errors against a CE-only control run, and exits non-zero on any unexpected error.
+7. **Man-a-turret helper** for manned turrets.
+
+## Testing
+
+- **Static, no game:** loader and Standalone payload have no `CombatExtended` reference;
+  shared `Patches/` contain no CE class names.
+- **Unit, no game:** accuracy model; XML translator on sample documents.
+- **Load matrix (headless, to main menu):**
+
+  | Mod order | Expect |
+  |---|---|
+  | Core, Harmony, AMC | Standalone mode, 0 errors, all 56 turret defs present on kernel classes |
+  | Core, Harmony, CE, AMC | CE mode, no errors beyond the CE-only control run, defs on CE classes |
+  | Core, Harmony, AMC, CE | Refused: exactly 1 AMC error, 0 AMC defs, 0 AMC Harmony patches |
+  | CE as `_steam` id | Same as CE mode |
+
+- **CE regression:** record `DevTools/firing_accuracy.mjs` and
+  `DevTools/open_top_scenario.mjs` on the current commit before any restructuring; rerun
+  after phase 1 and compare within statistical tolerance.
+- **Per-turret smoke, both modes:** for every turret def: spawn, man if needed, load ammo,
+  give it a hostile target, assert burst, launch and impact events and no errors.
+- **Feature scenarios, both modes:** reload by hauling, ammo-type switch, autoloader, mode
+  swap, FCS gate, cook-off, airburst, guided missile, fabricator cycle, cross-map shell to
+  a second map, nuclear shell, save/load round trip.
+- **Def parity:** the same def names exist in both modes with the same size, cost,
+  research and AMC comps.
+- **Windowed spot checks** for things headless cannot show (barrel animation, enclosed
+  pawn drawing).
+
+## Phases
+
+Each phase ends with its tests green; CE mode must pass its regression at every phase.
+
+1. **Restructure, CE behaviour unchanged.** Cross-platform build; loader; payload folder;
+   `LoadFolders.xml`; `About.xml`; refused-order behaviour; harness upgrades 1, 3, 6.
+   Shippable alone.
+2. **Standalone foundation.** Source split; kernel skeleton; translator; stand-in defs;
+   every def loads with 0 errors; turrets fire flat shots from a magazine. Harness
+   upgrades 2, 4, 5, 7.
+3. **Ammo loop.** Reload jobs, ammo switching, autoloaders, recipes, bench/trader
+   injector, fabricator.
+4. **Shared features on the kernel.** The "Same" row of AMC features.
+5. **Combat model.** Accuracy, penetration, explosions, fragments, secondary damage,
+   airburst, missiles, traverse and arc, gun shield, casings, and same-map indirect fire
+   (charges, overhead shells).
+6. **Cross-map shelling.** The whole feature in one phase: ordering, flight, arrival on
+   loaded maps, settlement health and destruction, goodwill, retaliation, nuclear shell.
+7. **Remainder and release.** CIWS, 1.6 check, packageId rename, `About.xml` flip,
+   removal of the `-AmcStandalone` switch, README/About/wiki text.
+
+## Left to the builder
+
+- Class and file breakdown inside the kernel, and which shared files need small seams
+  versus a move to `BackendCE/`.
+- Whether shared features keep Harmony patches on kernel methods or call the kernel
+  directly.
+- The accuracy formula, within the stated requirements.
+- Exact log/dialog wording; names of helper types.
+- Whether a static XML-versus-kernel field pre-check is worth adding on top of the load
+  test.
+
+## Decisions log
+
+- 2026-12-04: translate-on-load chosen over renaming XML to AMC classes.
+- 2026-12-04: modular release split scrapped; single mod; `deploy_modules.py` deleted.
+- 2026-12-04: stand-in defs reproduce CE's current values; owner notifies CE developers
+  and credits CE.
+- 2026-12-04: cross-map shelling ships complete in one phase and plays like CE's.
+
+No questions are open.

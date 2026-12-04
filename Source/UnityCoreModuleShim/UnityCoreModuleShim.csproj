@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compile-time shim: an assembly named UnityEngine.CoreModule that type-forwards to RimWorld 1.7's UnityStubs.
+       Workshop builds of CombatExtended reference Unity's UnityEngine.CoreModule; this lets us compile against them.
+       Forwards.cs is generated: run Tools/AmcBuildTools with: gen-forwards <UnityStubs.dll> Forwards.cs -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>UnityEngine.CoreModule</AssemblyName>
+    <AssemblyVersion>0.0.0.0</AssemblyVersion>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Krafs.Rimworld.Ref" Version="$(KrafsRefVersion)" ExcludeAssets="runtime" />
+  </ItemGroup>
+</Project>

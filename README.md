@@ -15,5 +15,18 @@ Howitzers and some Naval Guns now capable of firing over obstacles like mortars,
 Automated Machine powered with ancient AI, forced to serve your needs of mass producing all CE ammunitions. Can be upgraded, obtain modules from various sources to make it better at some things while worse at others, and has internal storage for crafting materials.
  
 
+## Building
+Requires the .NET SDK. From the mod root, build the loader and then the payload:
+
+```
+dotnet build "Source/AMC.Loader/AMC.Loader.csproj" -c Release
+dotnet build "Source/Absolutely More Cannons - CE Version/Absolutely More Cannons - CE Version.csproj" -c Release
+```
+
+`Source/build.sh` (macOS/Linux) and `Source/Absolutely More Cannons - CE Version/Build.bat` (Windows) run both and then check that the loader has no reference to Combat Extended, the payload or Harmony. If RimWorld or Combat Extended are not in their default locations, pass `-p:RimWorldPath=<path>` and/or `-p:CombatExtendedDll=<path to CombatExtended.dll>` to the build commands (the scripts forward extra arguments on macOS/Linux).
+
+## Load modes
+`Assemblies/AMC.Loader.dll` is what the game loads; it then loads the real mod assembly from `Payload/CE/`. If Combat Extended loads before AMC, AMC runs in CE mode. If Combat Extended loads after AMC, or is not installed, the mod refuses to load and shows a message explaining why. It also refuses if an old `Assemblies/AbsolutelyMoreCannons.dll` from a previous version is still there, and names the file to delete. When the mod refuses to load, the game still reads its textures and sounds (the game scans them before any mod code runs); no defs, patches or code of AMC are loaded.
+
 **Wiki Page**
 https://faryzal2020.github.io/AbsolutelyMoreCannonsCE/

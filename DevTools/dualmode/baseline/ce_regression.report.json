@@ -1,0 +1,3973 @@
+{
+  "startedAt": "2026-12-03T19:31:44.243Z",
+  "controls": {
+    "ce": {
+      "errors": [
+        "Tried loading mod with the same packageId multiple times: Aoba.DeadManSwitch.Core. Ignoring the duplicates.\n<workshop>/3819799478\n<workshop>/3121742525",
+        "Combat Extended :: AsyncGPUReadback failed for Termite_east",
+        "Combat Extended :: AsyncGPUReadback failed for Termite_south",
+        "Combat Extended :: AsyncGPUReadback failed for Bear_east",
+        "Combat Extended :: AsyncGPUReadback failed for Bear_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Bear_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Bear_south",
+        "Combat Extended :: AsyncGPUReadback failed for Ostrich_east",
+        "Combat Extended :: AsyncGPUReadback failed for Ostrich_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Ostrich_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Ostrich_south",
+        "Combat Extended :: AsyncGPUReadback failed for Emu_east",
+        "Combat Extended :: AsyncGPUReadback failed for Emu_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Emu_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Emu_south",
+        "Combat Extended :: AsyncGPUReadback failed for Cassowary_east",
+        "Combat Extended :: AsyncGPUReadback failed for Cassowary_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Cassowary_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Cassowary_south",
+        "Combat Extended :: AsyncGPUReadback failed for Cougar_east",
+        "Combat Extended :: AsyncGPUReadback failed for Cougar_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Cougar_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Cougar_south",
+        "Combat Extended :: AsyncGPUReadback failed for Lynx_east",
+        "Combat Extended :: AsyncGPUReadback failed for Lynx_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Lynx_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Lynx_south",
+        "Combat Extended :: AsyncGPUReadback failed for Cat_east",
+        "Combat Extended :: AsyncGPUReadback failed for Cat_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Cat_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Cat_south",
+        "Combat Extended :: AsyncGPUReadback failed for YorkshireTerrier_east",
+        "Combat Extended :: AsyncGPUReadback failed for YorkshireTerrier_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_YorkshireTerrier_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_YorkshireTerrier_south",
+        "Combat Extended :: AsyncGPUReadback failed for GuineaPig_east",
+        "Combat Extended :: AsyncGPUReadback failed for GuineaPig_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_GuineaPig_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_GuineaPig_south",
+        "Combat Extended :: AsyncGPUReadback failed for Labrador_east",
+        "Combat Extended :: AsyncGPUReadback failed for Labrador_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Labrador_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Labrador_south",
+        "Combat Extended :: AsyncGPUReadback failed for Husky_east",
+        "Combat Extended :: AsyncGPUReadback failed for Husky_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Husky_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Husky_south",
+        "Combat Extended :: AsyncGPUReadback failed for Monkey_east",
+        "Combat Extended :: AsyncGPUReadback failed for Monkey_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Monkey_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Monkey_south",
+        "Combat Extended :: AsyncGPUReadback failed for Chicken_east",
+        "Combat Extended :: AsyncGPUReadback failed for Chicken_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Chicken_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Chicken_south",
+        "Combat Extended :: AsyncGPUReadback failed for DuckFemale_east",
+        "Combat Extended :: AsyncGPUReadback failed for DuckFemale_south",
+        "Combat Extended :: AsyncGPUReadback failed for DuckMale_east",
+        "Combat Extended :: AsyncGPUReadback failed for DuckMale_south",
+        "Combat Extended :: AsyncGPUReadback failed for TurkeyHen_east",
+        "Combat Extended :: AsyncGPUReadback failed for TurkeyHen_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_TurkeyHen_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_TurkeyHen_south",
+        "Combat Extended :: AsyncGPUReadback failed for TurkeyTom_east",
+        "Combat Extended :: AsyncGPUReadback failed for TurkeyTom_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_TurkeyTom_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_TurkeyTom_south",
+        "Combat Extended :: AsyncGPUReadback failed for Goose_east",
+        "Combat Extended :: AsyncGPUReadback failed for Goose_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Goose_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Goose_south",
+        "Combat Extended :: AsyncGPUReadback failed for Bull_east",
+        "Combat Extended :: AsyncGPUReadback failed for Bull_south",
+        "Combat Extended :: AsyncGPUReadback failed for Cow_east",
+        "Combat Extended :: AsyncGPUReadback failed for Cow_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Bull_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Bull_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Cow_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Cow_south",
+        "Combat Extended :: AsyncGPUReadback failed for Boomalope_east",
+        "Combat Extended :: AsyncGPUReadback failed for Boomalope_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Boomalope_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Boomalope_south",
+        "Combat Extended :: AsyncGPUReadback failed for Muffalo_east",
+        "Combat Extended :: AsyncGPUReadback failed for Muffalo_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Muffalo_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Muffalo_south",
+        "Combat Extended :: AsyncGPUReadback failed for Bison_east",
+        "Combat Extended :: AsyncGPUReadback failed for Bison_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Bison_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Bison_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dromedary_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dromedary_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Dromedary_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Dromedary_south",
+        "Combat Extended :: AsyncGPUReadback failed for GoatFemale_east",
+        "Combat Extended :: AsyncGPUReadback failed for GoatFemale_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_GoatFemale_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_GoatFemale_south",
+        "Combat Extended :: AsyncGPUReadback failed for GoatMale_east",
+        "Combat Extended :: AsyncGPUReadback failed for GoatMale_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_GoatMale_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_GoatMale_south",
+        "Combat Extended :: AsyncGPUReadback failed for ElkFemale_east",
+        "Combat Extended :: AsyncGPUReadback failed for ElkFemale_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_ElkFemale_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_ElkFemale_south",
+        "Combat Extended :: AsyncGPUReadback failed for ElkMale_east",
+        "Combat Extended :: AsyncGPUReadback failed for ElkMale_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_ElkMale_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_ElkMale_south",
+        "Combat Extended :: AsyncGPUReadback failed for YakMale_east",
+        "Combat Extended :: AsyncGPUReadback failed for YakMale_south",
+        "Combat Extended :: AsyncGPUReadback failed for YakFemale_east",
+        "Combat Extended :: AsyncGPUReadback failed for YakFemale_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_YakMale_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_YakMale_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_YakFemale_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_YakFemale_south",
+        "Combat Extended :: AsyncGPUReadback failed for Caribou_east",
+        "Combat Extended :: AsyncGPUReadback failed for Caribou_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Caribou_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Caribou_south",
+        "Combat Extended :: AsyncGPUReadback failed for Horse_east",
+        "Combat Extended :: AsyncGPUReadback failed for Horse_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Horse_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Horse_south",
+        "Combat Extended :: AsyncGPUReadback failed for Donkey_east",
+        "Combat Extended :: AsyncGPUReadback failed for Donkey_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Donkey_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Donkey_south",
+        "Combat Extended :: AsyncGPUReadback failed for Elephant_east",
+        "Combat Extended :: AsyncGPUReadback failed for Elephant_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Elephant_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Elephant_south",
+        "Combat Extended :: AsyncGPUReadback failed for Rhino_east",
+        "Combat Extended :: AsyncGPUReadback failed for Rhino_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Rhino_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Rhino_south",
+        "Combat Extended :: AsyncGPUReadback failed for Hare_east",
+        "Combat Extended :: AsyncGPUReadback failed for Hare_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Hare_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Hare_south",
+        "Combat Extended :: AsyncGPUReadback failed for Megascarab_east",
+        "Combat Extended :: AsyncGPUReadback failed for Megascarab_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Megascarab_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Megascarab_south",
+        "Combat Extended :: AsyncGPUReadback failed for Spelopede_east",
+        "Combat Extended :: AsyncGPUReadback failed for Spelopede_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Spelopede_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Spelopede_south",
+        "Combat Extended :: AsyncGPUReadback failed for Megaspider_east",
+        "Combat Extended :: AsyncGPUReadback failed for Megaspider_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Megaspider_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Megaspider_south",
+        "Combat Extended :: AsyncGPUReadback failed for Thrumbo_east",
+        "Combat Extended :: AsyncGPUReadback failed for Thrumbo_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Thrumbo_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Thrumbo_south",
+        "Combat Extended :: AsyncGPUReadback failed for Cobra_east",
+        "Combat Extended :: AsyncGPUReadback failed for Cobra_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Cobra_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Cobra_south",
+        "Combat Extended :: AsyncGPUReadback failed for Tortoise_east",
+        "Combat Extended :: AsyncGPUReadback failed for Tortoise_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Tortoise_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Tortoise_south",
+        "Combat Extended :: AsyncGPUReadback failed for Beaver_east",
+        "Combat Extended :: AsyncGPUReadback failed for Beaver_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Beaver_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Beaver_south",
+        "Combat Extended :: AsyncGPUReadback failed for Pig_east",
+        "Combat Extended :: AsyncGPUReadback failed for Pig_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Pig_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Pig_south",
+        "Combat Extended :: AsyncGPUReadback failed for WildBoar_east",
+        "Combat Extended :: AsyncGPUReadback failed for WildBoar_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_WildBoar_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_WildBoar_south",
+        "Combat Extended :: AsyncGPUReadback failed for IbexFemale_east",
+        "Combat Extended :: AsyncGPUReadback failed for IbexFemale_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_IbexFemale_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_IbexFemale_south",
+        "Combat Extended :: AsyncGPUReadback failed for IbexMALE_east",
+        "Combat Extended :: AsyncGPUReadback failed for IbexMale_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_IbexMale_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_IbexMale_south",
+        "Combat Extended :: AsyncGPUReadback failed for DeerBaby_east",
+        "Combat Extended :: AsyncGPUReadback failed for DeerBaby_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_DeerBaby_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_DeerBaby_south",
+        "Combat Extended :: AsyncGPUReadback failed for DeerMale_east",
+        "Combat Extended :: AsyncGPUReadback failed for DeerMale_south",
+        "Combat Extended :: AsyncGPUReadback failed for DeerFemale_east",
+        "Combat Extended :: AsyncGPUReadback failed for DeerFemale_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_DeerMale_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_DeerMale_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_DeerFemale_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_DeerFemale_south",
+        "Combat Extended :: AsyncGPUReadback failed for Gazelle_east",
+        "Combat Extended :: AsyncGPUReadback failed for Gazelle_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Gazelle_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Gazelle_south",
+        "Combat Extended :: AsyncGPUReadback failed for Chinchilla_east",
+        "Combat Extended :: AsyncGPUReadback failed for Chinchilla_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Chinchilla_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Chinchilla_south",
+        "Combat Extended :: AsyncGPUReadback failed for SheepFemale_east",
+        "Combat Extended :: AsyncGPUReadback failed for SheepFemale_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_SheepFemale_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_SheepFemale_south",
+        "Combat Extended :: AsyncGPUReadback failed for SheepMale_east",
+        "Combat Extended :: AsyncGPUReadback failed for SheepMale_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_SheepMale_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_SheepMale_south",
+        "Combat Extended :: AsyncGPUReadback failed for Alpaca_east",
+        "Combat Extended :: AsyncGPUReadback failed for Alpaca_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Alpaca_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Alpaca_south",
+        "Combat Extended :: AsyncGPUReadback failed for Megasloth_east",
+        "Combat Extended :: AsyncGPUReadback failed for Megasloth_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Megasloth_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Megasloth_south",
+        "Combat Extended :: AsyncGPUReadback failed for Capybara_east",
+        "Combat Extended :: AsyncGPUReadback failed for Capybara_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Capybara_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Capybara_south",
+        "Combat Extended :: AsyncGPUReadback failed for Squirrel_east",
+        "Combat Extended :: AsyncGPUReadback failed for Squirrel_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Squirrel_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Squirrel_south",
+        "Combat Extended :: AsyncGPUReadback failed for Rat_east",
+        "Combat Extended :: AsyncGPUReadback failed for Rat_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Rat_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Rat_south",
+        "Combat Extended :: AsyncGPUReadback failed for Boomrat_east",
+        "Combat Extended :: AsyncGPUReadback failed for Boomrat_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Boomrat_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Boomrat_south",
+        "Combat Extended :: AsyncGPUReadback failed for Raccoon_east",
+        "Combat Extended :: AsyncGPUReadback failed for Raccoon_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Raccoon_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Raccoon_south",
+        "Combat Extended :: AsyncGPUReadback failed for Iguana_east",
+        "Combat Extended :: AsyncGPUReadback failed for Iguana_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Iguana_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Iguana_south",
+        "Combat Extended :: AsyncGPUReadback failed for Warg_east",
+        "Combat Extended :: AsyncGPUReadback failed for Warg_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Warg_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Warg_south",
+        "Combat Extended :: AsyncGPUReadback failed for Wolf_Timber_east",
+        "Combat Extended :: AsyncGPUReadback failed for Wolf_Timber_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Wolf_Timber_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Wolf_Timber_south",
+        "Combat Extended :: AsyncGPUReadback failed for Wolf_Arctic_east",
+        "Combat Extended :: AsyncGPUReadback failed for Wolf_Arctic_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Wolf_Arctic_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Wolf_Arctic_south",
+        "Combat Extended :: AsyncGPUReadback failed for Fox_Fennec_east",
+        "Combat Extended :: AsyncGPUReadback failed for Fox_Fennec_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Fox_Fennec_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Fox_Fennec_south",
+        "Combat Extended :: AsyncGPUReadback failed for Fox_Red_east",
+        "Combat Extended :: AsyncGPUReadback failed for Fox_Red_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Fox_Red_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Fox_Red_south",
+        "Combat Extended :: AsyncGPUReadback failed for Fox_Arctic_east",
+        "Combat Extended :: AsyncGPUReadback failed for Fox_Arctic_south",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Fox_Arctic_east",
+        "Combat Extended :: AsyncGPUReadback failed for Dessicated_Fox_Arctic_south",
+        "Combat Extended :: AsyncGPUReadback failed for Centipede_east",
+        "Combat Extended :: AsyncGPUReadback failed for Centipede_south",
+        "Combat Extended :: AsyncGPUReadback failed for CentipedeGunner_east",
+        "Combat Extended :: AsyncGPUReadback failed for CentipedeGunner_south",
+        "Combat Extended :: AsyncGPUReadback failed for CentipedeBurner_east",
+        "Combat Extended :: AsyncGPUReadback failed for CentipedeBurner_south",
+        "Combat Extended :: AsyncGPUReadback failed for Lancer_east",
+        "Combat Extended :: AsyncGPUReadback failed for Lancer_south",
+        "Combat Extended :: AsyncGPUReadback failed for Scyther_east",
+        "Combat Extended :: AsyncGPUReadback failed for Scyther_south",
+        "Combat Extended :: AsyncGPUReadback failed for Pikeman_east",
+        "Combat Extended :: AsyncGPUReadback failed for Pikeman_south",
+        "Combat Extended :: AsyncGPUReadback failed for GlowstoolA",
+        "Combat Extended :: AsyncGPUReadback failed for GlowstoolB",
+        "Combat Extended :: AsyncGPUReadback failed for AgariluxA",
+        "Combat Extended :: AsyncGPUReadback failed for AgariluxB",
+        "Combat Extended :: AsyncGPUReadback failed for BryoluxA",
+        "Combat Extended :: AsyncGPUReadback failed for BryoluxB",
+        "Combat Extended :: AsyncGPUReadback failed for BryoluxC",
+        "Combat Extended :: AsyncGPUReadback failed for RoseA",
+        "Combat Extended :: AsyncGPUReadback failed for DaylilyA",
+        "Combat Extended :: AsyncGPUReadback failed for DaylilyB",
+        "Combat Extended :: AsyncGPUReadback failed for RicePlantA",
+        "Combat Extended :: AsyncGPUReadback failed for RicePlantImmature",
+        "Combat Extended :: AsyncGPUReadback failed for PotatoPlant",
+        "Combat Extended :: AsyncGPUReadback failed for PotatoPlantImmature",
+        "Combat Extended :: AsyncGPUReadback failed for CornPlantA",
+        "Combat Extended :: AsyncGPUReadback failed for CornPlantB",
+        "Combat Extended :: AsyncGPUReadback failed for CornPlantA",
+        "Combat Extended :: AsyncGPUReadback failed for StrawberryPlant",
+        "Combat Extended :: AsyncGPUReadback failed for StrawberryPlant",
+        "Combat Extended :: AsyncGPUReadback failed for HaygrassA",
+        "Combat Extended :: AsyncGPUReadback failed for HaygrassImmature",
+        "Combat Extended :: AsyncGPUReadback failed for CottonPlantA",
+        "Combat Extended :: AsyncGPUReadback failed for CottonPlantB",
+        "Combat Extended :: AsyncGPUReadback failed for CottonPlant",
+        "Combat Extended :: AsyncGPUReadback failed for DevilstrandA",
+        "Combat Extended :: AsyncGPUReadback failed for DevilstrandB",
+        "Combat Extended :: AsyncGPUReadback failed for DevilstrandImmature",
+        "Combat Extended :: AsyncGPUReadback failed for HealrootA",
+        "Combat Extended :: AsyncGPUReadback failed for HealrootImmature",
+        "Combat Extended :: AsyncGPUReadback failed for HopsPlantA",
+        "Combat Extended :: AsyncGPUReadback failed for SmokeleafPlantA",
+        "Combat Extended :: AsyncGPUReadback failed for PsychoidPlantA",
+        "Combat Extended :: AsyncGPUReadback failed for PsychoidPlantImmature",
+        "Combat Extended :: AsyncGPUReadback failed for TreeCocoaA",
+        "Combat Extended :: AsyncGPUReadback failed for TreeCocoaImmature",
+        "Combat Extended :: AsyncGPUReadback failed for BurnedTreeA",
+        "Combat Extended :: AsyncGPUReadback failed for BurnedTreeB",
+        "Combat Extended :: AsyncGPUReadback failed for StumpChoppedA",
+        "Combat Extended :: AsyncGPUReadback failed for StumpChoppedB",
+        "Combat Extended :: AsyncGPUReadback failed for StumpSmashedA",
+        "Combat Extended :: AsyncGPUReadback failed for StumpSmashedB",
+        "Combat Extended :: AsyncGPUReadback failed for Ambrosia",
+        "Combat Extended :: AsyncGPUReadback failed for Ambrosia_Leafless",
+        "Combat Extended :: AsyncGPUReadback failed for Ambrosia",
+        "Combat Extended :: AsyncGPUReadback failed for TinctoriaA",
+        "Combat Extended :: AsyncGPUReadback failed for TinctoriaB",
+        "Combat Extended :: AsyncGPUReadback failed for TinctoriaC",
+        "Combat Extended :: AsyncGPUReadback failed for TinctoriaD",
+        "Combat Extended :: AsyncGPUReadback failed for TimbershroomA",
+        "Combat Extended :: AsyncGPUReadback failed for TimbershroomB",
+        "Combat Extended :: AsyncGPUReadback failed for TimbershroomC",
+        "Combat Extended :: AsyncGPUReadback failed for AgaveA",
+        "Combat Extended :: AsyncGPUReadback failed for AgaveB",
+        "Combat Extended :: AsyncGPUReadback failed for PincushionCactus",
+        "Combat Extended :: AsyncGPUReadback failed for SaguaroCactus",
+        "Combat Extended :: AsyncGPUReadback failed for SaguaroCactus_Leafless",
+        "Combat Extended :: AsyncGPUReadback failed for TreeDragoA",
+        "Combat Extended :: AsyncGPUReadback failed for TreeDragoImmature",
+        "Combat Extended :: AsyncGPUReadback failed for GrassA",
+        "Combat Extended :: AsyncGPUReadback failed for GrassB",
+        "Combat Extended :: AsyncGPUReadback failed for GrassA_Leafless",
+        "Combat Extended :: AsyncGPUReadback failed for BushA",
+        "Combat Extended :: AsyncGPUReadback failed for BushB",
+        "Combat Extended :: AsyncGPUReadback failed for Bush_LeaflessA",
+        "Combat Extended :: AsyncGPUReadback failed for Bush_LeaflessB",
+        "Combat Extended :: AsyncGPUReadback failed for BramblesA",
+        "Combat Extended :: AsyncGPUReadback failed for BramblesB",
+        "Combat Extended :: AsyncGPUReadback failed for Brambles_LeaflessA",
+        "Combat Extended :: AsyncGPUReadback failed for Brambles_LeaflessB",
+        "Combat Extended :: AsyncGPUReadback failed for TreeWillowA",
+        "Combat Extended :: AsyncGPUReadback failed for TreeWillowB",
+        "Combat Extended :: AsyncGPUReadback failed for TreeWillow_LeaflessA",
+        "Combat Extended :: AsyncGPUReadback failed for TreeWillow_LeaflessB",
+        "Combat Extended :: AsyncGPUReadback failed for TreeWillowImmature",
+        "Combat Extended :: AsyncGPUReadback failed for TreeWillowLeaflessImmature",
+        "Combat Extended :: AsyncGPUReadback failed for TreeCypressA",
+        "Combat Extended :: AsyncGPUReadback failed for TreeCypressB",
+        "Combat Extended :: AsyncGPUReadback failed for TreeCypress_LeaflessA",
+        "Combat Extended :: AsyncGPUReadback failed for TreeCypressImmature",
+        "Combat Extended :: AsyncGPUReadback failed for TreeCypressLeaflessImmature",
+        "Combat Extended :: AsyncGPUReadback failed for TreeMapleA",
+        "Combat Extended :: AsyncGPUReadback failed for TreeMapleB",
+        "Combat Extended :: AsyncGPUReadback failed for TreeMaple_LeaflessA",
+        "Combat Extended :: AsyncGPUReadback failed for TreeMapleImmature",
+        "Combat Extended :: AsyncGPUReadback failed for TreeMapleLeaflessImmature",
+        "Combat Extended :: AsyncGPUReadback failed for ChokevineA",
+        "Combat Extended :: AsyncGPUReadback failed for ChokevineB",
+        "Combat Extended :: AsyncGPUReadback failed for Chokevine_LeaflessA",
+        "Combat Extended :: AsyncGPUReadback failed for Dandelion",
+        "Combat Extended :: AsyncGPUReadback failed for DandelionB",
+        "Combat Extended :: AsyncGPUReadback failed for DandelionC",
+        "Combat Extended :: AsyncGPUReadback failed for AstragalusA",
+        "Combat Extended :: AsyncGPUReadback failed for AstragalusB",
+        "Combat Extended :: AsyncGPUReadback failed for AstragalusC",
+        "Combat Extended :: AsyncGPUReadback failed for MossA",
+        "Combat Extended :: AsyncGPUReadback failed for MossB",
+        "Combat Extended :: AsyncGPUReadback failed for Moss_LeaflessA",
+        "Combat Extended :: AsyncGPUReadback failed for Moss_LeaflessB",
+        "Combat Extended :: AsyncGPUReadback failed for BerryBushA",
+        "Combat Extended :: AsyncGPUReadback failed for BerryBushLeaflessA",
+        "Combat Extended :: AsyncGPUReadback failed for BerryBushImmatureA",
+        "Combat Extended :: AsyncGPUReadback failed for TreeOakA",
+        "Combat Extended :: AsyncGPUReadback failed for TreeOakB",
+        "Combat Extended :: AsyncGPUReadback failed for TreeOak_LeaflessA",
+        "Combat Extended :: AsyncGPUReadback failed for TreeOak_LeaflessB",
+        "Combat Extended :: AsyncGPUReadback failed for TreeOakImmature",
+        "Combat Extended :: AsyncGPUReadback failed for TreeOakLeaflessImmature",
+        "Combat Extended :: AsyncGPUReadback failed for TreePoplarA",
+        "Combat Extended :: AsyncGPUReadback failed for TreePoplar_LeaflessA",
+        "Combat Extended :: AsyncGPUReadback failed for TreePoplarImmature",
+        "Combat Extended :: AsyncGPUReadback failed for TreePoplarLeaflessImmature",
+        "Combat Extended :: AsyncGPUReadback failed for TreePineA",
+        "Combat Extended :: AsyncGPUReadback failed for TreePineImmature",
+        "Combat Extended :: AsyncGPUReadback failed for TreeBirchA",
+        "Combat Extended :: AsyncGPUReadback failed for TreeBirchA_Leafless",
+        "Combat Extended :: AsyncGPUReadback failed for TreeBirchImmature",
+        "Combat Extended :: AsyncGPUReadback failed for TreeBirchLeaflessImmature",
+        "Combat Extended :: AsyncGPUReadback failed for ShrubLowA",
+        "Combat Extended :: AsyncGPUReadback failed for ShrubLowB",
+        "Combat Extended :: AsyncGPUReadback failed for AlocasiaA",
+        "Combat Extended :: AsyncGPUReadback failed for AlocasiaB",
+        "Combat Extended :: AsyncGPUReadback failed for Alocasia_Leafless",
+        "Combat Extended :: AsyncGPUReadback failed for CliviaA",
+        "Combat Extended :: AsyncGPUReadback failed for CliviaB",
+        "Combat Extended :: AsyncGPUReadback failed for RafflesiaA",
+        "Combat Extended :: AsyncGPUReadback failed for TreeTeakA",
+        "Combat Extended :: AsyncGPUReadback failed for TreeTeakB",
+        "Combat Extended :: AsyncGPUReadback failed for TreeTeakImmature",
+        "Combat Extended :: AsyncGPUReadback failed for TreeCecropiaA",
+        "Combat Extended :: AsyncGPUReadback failed for TreeCecropiaA_Leafless",
+        "Combat Extended :: AsyncGPUReadback failed for TreeCecropiaImmature",
+        "Combat Extended :: AsyncGPUReadback failed for TreeCecropiaLeaflessImmature",
+        "Combat Extended :: AsyncGPUReadback failed for TreePalmA",
+        "Combat Extended :: AsyncGPUReadback failed for TreePalmImmature",
+        "Combat Extended :: AsyncGPUReadback failed for TreeBambooA",
+        "Combat Extended :: AsyncGPUReadback failed for TreeBamboo_Leafless",
+        "Combat Extended :: AsyncGPUReadback failed for Blazebulb_a",
+        "Combat Extended :: AsyncGPUReadback failed for Blazebulb_b",
+        "Combat Extended :: AsyncGPUReadback failed for Blazebulb_c",
+        "Combat Extended :: AsyncGPUReadback failed for Blazebulb_a",
+        "Combat Extended :: AsyncGPUReadback failed for Blazebulb_b",
+        "Combat Extended :: AsyncGPUReadback failed for Blazebulb_c",
+        "Combat Extended :: AsyncGPUReadback failed for Plant_Sowing"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ce-right-order",
+      "pass": true,
+      "failures": [],
+      "errorsTotal": 426,
+      "unexpectedErrors": [],
+      "probes": {
+        "harmony": {
+          "count": 121,
+          "patches": [
+            "AbsolutelyMoreCannons.AccuracyControl|postfix|CombatExtended.Building_TurretGunCE::Tick()|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_TurretWarmupScale",
+            "AbsolutelyMoreCannons.AccuracyControl|postfix|CombatExtended.Verb_LaunchProjectileCE::GetRecoilVec(Single&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_GetRecoilVec",
+            "AbsolutelyMoreCannons.AccuracyControl|postfix|CombatExtended.Verb_LaunchProjectileCE::GetSwayVec(Single&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_GetSwayVec",
+            "AbsolutelyMoreCannons.AccuracyControl|postfix|CombatExtended.Verb_LaunchProjectileCE::ShiftVecReportFor(LocalTargetInfo)|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_ShiftVecReportFor",
+            "AbsolutelyMoreCannons.AccuracyControl|postfix|CombatExtended.Verb_LaunchProjectileCE::TryCastShot()|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_CEVerbShotFired",
+            "AbsolutelyMoreCannons.AccuracyControl|postfix|RimWorld.Building_TurretGun::Tick()|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_TurretWarmupScale",
+            "AbsolutelyMoreCannons.AccuracyControl|postfix|Verse.Verb::CanHitTargetFrom(IntVec3,LocalTargetInfo)|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_CanHitTargetFrom",
+            "AbsolutelyMoreCannons.AccuracyControl|prefix|CombatExtended.Verb_LaunchProjectileCE::GetRecoilVec(Single&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Prefix_GetRecoilVec",
+            "AbsolutelyMoreCannons.AccuracyControl|prefix|CombatExtended.Verb_LaunchProjectileCE::GetSwayVec(Single&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Prefix_GetSwayVec",
+            "AbsolutelyMoreCannons.BallisticsTelemetry|postfix|CombatExtended.ProjectileCE::Launch(Thing,Vector2,Single,Single,Single,Single,Thing,Single)|AbsolutelyMoreCannons.HarmonyPatches_BallisticsTelemetry::Postfix_ProjectileLaunch",
+            "AbsolutelyMoreCannons.BallisticsTelemetry|postfix|CombatExtended.Verb_LaunchProjectileCE::GetRecoilVec(Single&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_BallisticsTelemetry::Postfix_GetRecoilVec",
+            "AbsolutelyMoreCannons.BallisticsTelemetry|postfix|CombatExtended.Verb_LaunchProjectileCE::GetSwayVec(Single&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_BallisticsTelemetry::Postfix_GetSwayVec",
+            "AbsolutelyMoreCannons.BallisticsTelemetry|postfix|CombatExtended.Verb_LaunchProjectileCE::ShiftTarget(ShiftVecReport,Vector3,Single&,Boolean,Boolean)|AbsolutelyMoreCannons.HarmonyPatches_BallisticsTelemetry::Postfix_ShiftTarget",
+            "AbsolutelyMoreCannons.BallisticsTelemetry|prefix|CombatExtended.Verb_LaunchProjectileCE::GetRecoilVec(Single&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_BallisticsTelemetry::Prefix_GetRecoilVec",
+            "AbsolutelyMoreCannons.BallisticsTelemetry|prefix|CombatExtended.Verb_LaunchProjectileCE::GetSwayVec(Single&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_BallisticsTelemetry::Prefix_GetSwayVec",
+            "AbsolutelyMoreCannons.BallisticsTelemetry|prefix|CombatExtended.Verb_LaunchProjectileCE::ShiftTarget(ShiftVecReport,Vector3,Single&,Boolean,Boolean)|AbsolutelyMoreCannons.HarmonyPatches_BallisticsTelemetry::Prefix_ShiftTarget",
+            "AbsolutelyMoreCannons.ChargeBoost|postfix|CombatExtended.CompCharges::GetChargeBracket(Single,Single,Single,Vector2&)|AbsolutelyMoreCannons.HarmonyPatches_ChargeBoost::Postfix_GetChargeBracket",
+            "AbsolutelyMoreCannons.DevAgentBridge|postfix|Verse.Root::OnGUI()|AbsolutelyMoreCannons.DevAgentBridge::ProcessGUIQueue",
+            "AbsolutelyMoreCannons.DevAgentBridge|postfix|Verse.Root::Update()|AbsolutelyMoreCannons.DevAgentBridge::ProcessUpdateQueue",
+            "AbsolutelyMoreCannons.LightPenalty|postfix|CombatExtended.Verb_LaunchProjectileCE::ShiftVecReportFor(LocalTargetInfo,IntVec3)|AbsolutelyMoreCannons.HarmonyPatches_LightPenalty::Postfix_ShiftVecReportFor",
+            "AbsolutelyMoreCannons.PrioritizeClosest|postfix|CombatExtended.Verb_LaunchProjectileCE::TryCastShot()|AbsolutelyMoreCannons.HarmonyPatches_PrioritizeClosest::Postfix_Verb_LaunchProjectileCE_TryCastShot",
+            "AbsolutelyMoreCannons.PrioritizeClosest|prefix|CombatExtended.Building_TurretGunCE::TryFindNewTarget()|AbsolutelyMoreCannons.HarmonyPatches_PrioritizeClosest::Prefix_Building_TurretGunCE_TryFindNewTarget",
+            "AbsolutelyMoreCannons.PrioritizeClosest|prefix|CombatExtended.Building_TurretGunCE::TryStartShootSomething(Boolean)|AbsolutelyMoreCannons.HarmonyPatches_PrioritizeClosest::Prefix_Building_TurretGunCE_TryStartShootSomething",
+            "AbsolutelyMoreCannons.ProjectileTracking|postfix|CombatExtended.ProjectileCE::Launch(Thing,Vector2,Single,Single,Single,Single,Thing,Single)|AbsolutelyMoreCannons.HarmonyPatches_ProjectileTracking::Postfix_ProjectileCE_Launch",
+            "AbsolutelyMoreCannons.ProjectileTracking|postfix|CombatExtended.ProjectileCE::Tick()|AbsolutelyMoreCannons.HarmonyPatches_ProjectileTracking::Postfix_ProjectileCE_Tick",
+            "AbsolutelyMoreCannons.ProjectileTracking|prefix|Verse.ThingWithComps::Destroy(DestroyMode)|AbsolutelyMoreCannons.HarmonyPatches_ProjectileTracking::Prefix_ThingWithComps_Destroy",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|finalizer|CombatExtended.Verb_LaunchProjectileCE::CanHitCellFromCellIgnoringRange(Vector3,IntVec3,Thing)|AbsolutelyMoreCannons.HarmonyPatches::Finalizer_Verb_CanHitCellFromCellIgnoringRange",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|finalizer|Verse.DamageWorker::ExplosionDamageThing(Explosion,Thing,List`1,List`1,IntVec3)|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Finalizer_ExplosionDamageThing",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|finalizer|Verse.DamageWorker_Vaporize::ExplosionDamageThing(Explosion,Thing,List`1,List`1,IntVec3)|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Finalizer_ExplosionDamageThing",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Building_CIWS_CE::Tick()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_TurretGun_Tick",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Building_CIWS_CE::Tick()|AbsolutelyMoreCannons.Patch_Building_CIWS_CE_Tick_PreventNonSnapOverride::Postfix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Building_TurretGunCE::BeginBurst()|AbsolutelyMoreCannons.Patch_Building_TurretGunCE_BeginBurst::Postfix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Building_TurretGunCE::BurstComplete()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_BurstComplete",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Building_TurretGunCE::DrawAt(Vector3,Boolean)|AbsolutelyMoreCannons.HarmonyPatches::Postfix_TurretDrawAt",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Building_TurretGunCE::IsValidTarget(Thing)|AbsolutelyMoreCannons.Patch_Building_TurretGunCE_IsValidTarget_SprayDiscipline::Postfix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Building_TurretGunCE::TargSearcher()|AbsolutelyMoreCannons.HarmonyPatches_TurretViewTransfer::Postfix_TargSearcher",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Building_TurretGunCE::Tick()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_TurretGun_Tick",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Building_TurretGunCE::Tick()|AbsolutelyMoreCannons.Patch_Building_TurretGunCE_Tick_TargetTracking::Postfix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Building_TurretGunCE::TryFindNewTarget()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_TurretGun_TryFindNewTarget",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Building_TurretGunCE::get_Active()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_TurretGun_Active",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Building_Turret_MultiVerbs::TryFindNewTarget()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_TurretGun_TryFindNewTarget",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.CollisionVertical::CalculateHeightRange(Thing,FloatRange&,Single&)|AbsolutelyMoreCannons.HarmonyPatches::Postfix_CollisionVertical_CalculateHeightRange",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.CollisionVertical::CalculateHeightRange(Thing,FloatRange&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Postfix_CalculateHeightRange",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.CompSuppressable::get_CanReactToSuppression()|AbsolutelyMoreCannons.HarmonyPatches_EnclosedTurret::Postfix_CompSuppressable_CanReactToSuppression",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.CompSuppressable::get_CanReactToSuppression()|AbsolutelyMoreCannons.Patch_CompSuppressable_CanReactToSuppression::Postfix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.ProjectileCE::Impact(Thing)|AbsolutelyMoreCannons.Patch_ProjectileCE_Impact_ScatteredSparks::Postfix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.ProjectileCE::Launch(Thing,Vector2,Single,Single,Single,Single,Thing,Single)|AbsolutelyMoreCannons.HarmonyPatches::Postfix_ProjectileCE_Launch_V2",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::CanHitTarget(LocalTargetInfo,String&)|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_ShootCE_CanHitTarget",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::IncrementBarrelCount()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_LaunchProjectileCE_IncrementBarrelCount",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::Reset()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_Reset",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::Retarget()|AbsolutelyMoreCannons.Patch_Verb_LaunchProjectileCE_Retarget_PreventNonSnapOverride::Postfix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::ShiftTarget(ShiftVecReport,Boolean,Boolean)|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_LaunchProjectileCE_ShiftTarget_ClampRotation",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::ShiftTarget(ShiftVecReport,Boolean,Boolean)|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_LaunchProjectileCE_ShiftTarget_DetailedLogging",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::ShiftTarget(ShiftVecReport,Vector3,Single&,Boolean,Boolean)|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_LaunchProjectileCE_ShiftTarget_ClampRotation",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::ShiftTarget(ShiftVecReport,Vector3,Single&,Boolean,Boolean)|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_LaunchProjectileCE_ShiftTarget_DetailedLogging",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::ShiftTarget(ShiftVecReport,Vector3,Single&,Boolean,Boolean)|AbsolutelyMoreCannons.Patch_Verb_LaunchProjectileCE_ShiftTarget_MidBurstRangeEstimate::Postfix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::ShotRotation(Vector3,Vector3)|AbsolutelyMoreCannons.Patch_Verb_LaunchProjectileCE_ShotRotation_NonSnapPhysicalAnchor::Postfix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::TryCastShot()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_LaunchProjectileCE_TryCastShot",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::TryCastShot()|AbsolutelyMoreCannons.Patch_Verb_LaunchProjectileCE_ShotTelemetry::Postfix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::TryCastShot()|AbsolutelyMoreCannons.Patch_Verb_LaunchProjectileCE_SprayDiscipline::Postfix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::TryStartCastOn(LocalTargetInfo,LocalTargetInfo,Boolean,Boolean,Boolean,Boolean)|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_TryStartCastOn",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::WarmupComplete()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_WarmupComplete",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::get_LockRotationAndAngle()|AbsolutelyMoreCannons.Patch_Verb_LaunchProjectileCE_LockRotationAndAngle::Postfix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::get_ShotHeight()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_ShotHeight",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_ShootCE::ShotsPerBurstFor(FireMode)|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_ShotsPerBurstFor",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_ShootCE::get_ShotHeight()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_ShotHeight",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|RimWorld.Building_TurretGun::TargSearcher()|AbsolutelyMoreCannons.HarmonyPatches_TurretViewTransfer::Postfix_TargSearcher",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|RimWorld.Building_TurretGun::Tick()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_TurretGun_Tick",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|RimWorld.Building_TurretGun::TryFindNewTarget()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_TurretGun_TryFindNewTarget",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|RimWorld.Building_TurretGun::get_Active()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_TurretGun_Active",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|RimWorld.MapInterface::MapInterfaceOnGUI_BeforeMainTabs()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_MapInterfaceOnGUI_BeforeMainTabs",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|Verse.DamageWorker::ExplosionAffectCell(Explosion,IntVec3,List`1,List`1,Boolean)|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Postfix_ExplosionAffectCell",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|Verse.DamageWorker_Flame::ExplosionAffectCell(Explosion,IntVec3,List`1,List`1,Boolean)|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Postfix_ExplosionAffectCell",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|Verse.DamageWorker_Vaporize::ExplosionAffectCell(Explosion,IntVec3,List`1,List`1,Boolean)|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Postfix_ExplosionAffectCell",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|Verse.Pawn_RotationTracker::ProcessPostTickVisuals(Int32)|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Postfix_RotationTracker",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|Verse.Pawn_RotationTracker::UpdateRotation()|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Postfix_RotationTracker",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|Verse.Projectile::Impact(Thing,Boolean)|AbsolutelyMoreCannons.Patch_Projectile_Impact_ScatteredSparks::Postfix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|Verse.Verb::TryCastNextBurstShot()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_TryCastNextBurstShot",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.Building_TurretGunCE::BurstComplete()|AbsolutelyMoreCannons.Patch_Building_TurretGunCE_BurstComplete::Prefix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.Building_TurretGunCE::Tick()|AbsolutelyMoreCannons.Patch_Building_TurretGunCE_Tick_TargetTracking::Prefix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.CompSuppressable::AddSuppression(Single,IntVec3)|AbsolutelyMoreCannons.HarmonyPatches_EnclosedTurret::Prefix_CompSuppressable_AddSuppression",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.CompSuppressable::AddSuppression(Single,IntVec3)|AbsolutelyMoreCannons.Patch_CompSuppressable_AddSuppression::Prefix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.CompSuppressable::get_IsHunkering()|AbsolutelyMoreCannons.Patch_CompSuppressable_IsHunkering::Prefix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.CompTacticalManager::CompTickRare()|AbsolutelyMoreCannons.Patch_CompTacticalManager_CompTickRare::Prefix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.ProjectileCE::Impact(Thing)|AbsolutelyMoreCannons.Patch_ProjectileCE_Impact_AirburstShrapnelSmoke::Prefix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.ProjectileCE::Impact(Thing)|AbsolutelyMoreCannons.Patch_ProjectileCE_Impact_DamageRadius::Prefix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.ProjectileCE::Impact(Thing)|AbsolutelyMoreCannons.Patch_ProjectileCE_Impact_GroundDecals::Prefix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.ProjectileCE::Impact(Thing)|AbsolutelyMoreCannons.Patch_ProjectileCE_Impact_NuclearDetonation::Prefix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.Verb_LaunchProjectileCE::CanHitCellFromCellIgnoringRange(Vector3,IntVec3,Thing)|AbsolutelyMoreCannons.HarmonyPatches::Prefix_Verb_CanHitCellFromCellIgnoringRange",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.Verb_LaunchProjectileCE::CanHitTargetFrom(IntVec3,LocalTargetInfo)|AbsolutelyMoreCannons.HarmonyPatches_TurretViewTransfer::Prefix_CanHitTargetFrom",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.Verb_LaunchProjectileCE::CanHitTargetFrom(IntVec3,LocalTargetInfo,String&)|AbsolutelyMoreCannons.HarmonyPatches_TurretViewTransfer::Prefix_CanHitTargetFrom",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.Verb_LaunchProjectileCE::ShiftTarget(ShiftVecReport,Vector3,Single&,Boolean,Boolean)|AbsolutelyMoreCannons.Patch_Verb_LaunchProjectileCE_ShiftTarget_MidBurstRangeEstimate::Prefix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.Verb_LaunchProjectileCE::TryCastShot()|AbsolutelyMoreCannons.Patch_Verb_LaunchProjectileCE_PreserveAmmo::Prefix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.Verb_LaunchProjectileCE::TryCastShot()|AbsolutelyMoreCannons.Patch_Verb_LaunchProjectileCE_SprayDiscipline::Prefix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|RimWorld.FireUtility::TryAttachFire(Thing,Single,Thing)|AbsolutelyMoreCannons.HarmonyPatches_EnclosedTurret::Prefix_FireUtility_TryAttachFire",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|RimWorld.PlaceWorker_ShowTurretRadius::AllowsPlacing(BuildableDef,IntVec3,Rot4,Map,Thing,Thing)|AbsolutelyMoreCannons.HarmonyPatches::Prefix_PlaceWorker_ShowTurretRadius_AllowsPlacing",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.DamageWorker::ExplosionDamageThing(Explosion,Thing,List`1,List`1,IntVec3)|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Prefix_ExplosionDamageThing",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.DamageWorker_Vaporize::ExplosionDamageThing(Explosion,Thing,List`1,List`1,IntVec3)|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Prefix_ExplosionDamageThing",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.GenDraw::DrawRadiusRing(IntVec3,Single)|AbsolutelyMoreCannons.HarmonyPatches::Prefix_DrawRadiusRing",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.GenSight::LineOfSight(IntVec3,IntVec3,Map,Boolean,Func`2,Int32,Int32)|AbsolutelyMoreCannons.HarmonyPatches_TurretViewTransfer::Prefix_GenSight_LineOfSight",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.HediffGiver_Hypothermia::OnIntervalPassed(Pawn,Hediff)|AbsolutelyMoreCannons.HarmonyPatches_EnclosedTurret::Prefix_HediffGiver_Temperature",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.Pawn::DrawAt(Vector3,Boolean)|AbsolutelyMoreCannons.HarmonyPatches_EnclosedTurret::Prefix_Pawn_DrawAt",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.Pawn::DynamicDrawPhaseAt(DrawPhase,Vector3,Boolean)|AbsolutelyMoreCannons.HarmonyPatches_EnclosedTurret::Prefix_Pawn_DynamicDrawPhaseAt",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.Pawn::PreApplyDamage(DamageInfo&,Boolean&)|AbsolutelyMoreCannons.HarmonyPatches_EnclosedTurret::Prefix_Pawn_PreApplyDamage",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.Pawn::get_DrawPos()|AbsolutelyMoreCannons.HarmonyPatches_EnclosedTurret::Prefix_Pawn_DrawPos",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.PawnRenderTree::Draw(PawnDrawParms)|AbsolutelyMoreCannons.HarmonyPatches_EnclosedTurret::Prefix_PawnRenderTree_Draw",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.PawnRenderer::DynamicDrawPhaseAt(DrawPhase,Vector3,Nullable`1,Boolean)|AbsolutelyMoreCannons.HarmonyPatches_EnclosedTurret::Prefix_PawnRenderer_DynamicDrawPhaseAt",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.PawnRenderer::RenderPawnAt(Vector3,Nullable`1,Boolean)|AbsolutelyMoreCannons.HarmonyPatches_EnclosedTurret::Prefix_PawnRenderer_RenderPawnAt",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.Pawn_DrawTracker::get_DrawPos()|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Prefix_DrawTracker_DrawPos",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.Pawn_RotationTracker::Face(Vector3)|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Prefix_RotationTracker_Face",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.Pawn_RotationTracker::FaceCell(IntVec3)|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Prefix_RotationTracker_Face",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.Pawn_RotationTracker::FaceTarget(LocalTargetInfo)|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Prefix_RotationTracker_Face",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.Thing::get_AmbientTemperature()|AbsolutelyMoreCannons.HarmonyPatches_EnclosedTurret::Prefix_Pawn_AmbientTemperature",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.Verb::CanHitTargetFrom(IntVec3,LocalTargetInfo)|AbsolutelyMoreCannons.HarmonyPatches_TurretViewTransfer::Prefix_CanHitTargetFrom",
+            "AbsolutelyMoreCannons.TurretRecoil|prefix|CombatExtended.ProjectileCE::Launch(Thing,Vector2,Single,Single,Single,Single,Thing,Single)|AbsolutelyMoreCannons.HarmonyPatches_TurretRecoil::Prefix_ProjectileLaunch_CapAccuracyFactor",
+            "AbsolutelyMoreCannons.TurretRecoil|prefix|CombatExtended.Verb_LaunchProjectileCE::GetRecoilVec(Single&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_TurretRecoil::Prefix_GetRecoilVec",
+            "AbsolutelyMoreCannons.TurretTargeting|postfix|CombatExtended.Verb_LaunchProjectileCE::TryCastShot()|AbsolutelyMoreCannons.HarmonyPatches_TurretTargeting::Postfix_TryCastShot",
+            "AbsolutelyMoreCannons.TurretTargeting|postfix|Verse.Pawn::Kill(Nullable`1,Hediff)|AbsolutelyMoreCannons.HarmonyPatches_TurretTargeting::Postfix_PawnKill",
+            "AbsolutelyMoreCannons.TurretTargeting|prefix|CombatExtended.Building_TurretGunCE::BurstComplete()|AbsolutelyMoreCannons.HarmonyPatches_TurretTargeting::Prefix_BurstComplete",
+            "AbsolutelyMoreCannons.TurretTargeting|prefix|CombatExtended.Verb_LaunchProjectileCE::TryCastShot()|AbsolutelyMoreCannons.HarmonyPatches_TurretTargeting::Prefix_TryCastShot",
+            "AbsolutelyMoreCannons.TurretTargeting|prefix|CombatExtended.Verb_LaunchProjectileCE::WarmupComplete()|AbsolutelyMoreCannons.HarmonyPatches_TurretTargeting::Prefix_VerbWarmupComplete"
+          ]
+        },
+        "thingDefs": {
+          "type": "Verse.ThingDef",
+          "count": 409,
+          "defs": [
+            {
+              "defName": "Ammo_100mmBS3_APHE",
+              "label": "100mm BR-412D (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_100mmBS3_HE",
+              "label": "100mm OF-412 (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_100mmBS3_APHE",
+              "label": "100mm BR-412D shell (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_100mmBS3_HE",
+              "label": "100mm OF-412 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_100mmModel1953_HE",
+              "label": "100mm OEA F1 (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_100mmModel1953_HE",
+              "label": "100mm OEA F1 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_100mmModel1953_indirect_HE",
+              "label": "100mm OEA F1 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_105mmL7A3_APFSDS",
+              "label": "105mm DM23 (APFSDS)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_105mmL7A3_HEAT",
+              "label": "105mm DM12 (HEAT)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_105mmL7A3_APFSDS",
+              "label": "105mm DM23 shell (APFSDS)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_105mmL7A3_HEAT",
+              "label": "105mm DM12 shell (HEAT)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_106mmM40_HEAT",
+              "label": "106mm M344 (HEAT)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_106mmM40_HEAT",
+              "label": "106mm M344 shell (HEAT)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_120mmTAK120_HE",
+              "label": "120mm slsgr m/95 (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_120mmTAK120_APHE",
+              "label": "120mm Pansargranat m/94 (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_120mmTAK120_HE",
+              "label": "120mm slsgr m/95 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_120mmTAK120_APHE",
+              "label": "120mm Pansargranat m/94 shell (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_120mmTAK120_indirect_HE",
+              "label": "120mm slsgr m/95 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_120mmTAK120_indirect_APHE",
+              "label": "120mm Pansargranat m/94 shell (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_122mm2A12_HE",
+              "label": "122mm OF-462 (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_122mm2A12_AB",
+              "label": "122mm OF-462 (Airburst)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_122mm2A12_HE",
+              "label": "122mm OF-462 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_122mm2A12_AB",
+              "label": "122mm OF-462 shell (Airburst)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_122mm2A12_indirect_HE",
+              "label": "122mm OF-462 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_122mm2A12_indirect_AB",
+              "label": "122mm OF-462 shell (Airburst)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_127mmMark16_HE",
+              "label": "5\" HC Mark 41 Mod 0 (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_127mmMark16_APHE",
+              "label": "5\" AP Mark 46 (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_127mmMark16_HE",
+              "label": "5\" HC Mark 41 Mod 0 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_127mmMark16_APHE",
+              "label": "5\" AP Mark 46 shell (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_127mmMark16_indirect_HE",
+              "label": "5\" HC Mark 41 Mod 0 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_127mmMark16_indirect_APHE",
+              "label": "5\" AP Mark 46 shell (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_127mmSKC34_HE",
+              "label": "12.7cm Sprgr L/4.5 Kz (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_127mmSKC34_HE",
+              "label": "12.7cm Sprgr L/4.5 Kz shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_127mmSKC34_indirect_HE",
+              "label": "12.7cm Sprgr L/4.5 Kz shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_127mmTypeC_HE",
+              "label": "12.7cm Type 1 (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_127mmTypeC_HE",
+              "label": "12.7cm Type 1 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_127mmTypeC_indirect_HE",
+              "label": "12.7cm Type 1 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_128mmPAK44_APHE",
+              "label": "128mm Pzgr. (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_128mmPAK44_HE",
+              "label": "128mm Sprgr. L/5 (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_128mmPAK44_APHE",
+              "label": "128mm Pzgr. shell (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_128mmPAK44_HE",
+              "label": "128mm Sprgr. L/5 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_150mmKC36_HE",
+              "label": "15 cm Spgr. L/4,5 Kz (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_150mmKC36_APHE",
+              "label": "15 cm Pzgr. L/3,7 (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_150mmKC36_HE",
+              "label": "15 cm Spgr. L/4,5 Kz shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_150mmKC36_APHE",
+              "label": "15 cm Pzgr. L/3,7 shell (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_150mmKC36_indirect_HE",
+              "label": "15 cm Spgr. L/4,5 Kz shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_150mmKC36_indirect_APHE",
+              "label": "15 cm Pzgr. L/3,7 shell (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_150mmSIG33_HE",
+              "label": "150mm IGr 33 (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_150mmSIG33_HE",
+              "label": "150mm IGr 33 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_150mmSIG33_indirect_HE",
+              "label": "150mm IGr 33 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_152mm2A65_HE",
+              "label": "152mm OF-540 (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_152mm2A65_AB",
+              "label": "152mm OF-540 (Airburst)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_152mm2A65_HE",
+              "label": "152mm OF-540 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_152mm2A65_AB",
+              "label": "152mm OF-540 shell (Airburst)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_152mm2A65_indirect_HE",
+              "label": "152mm OF-540 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_152mm2A65_indirect_AB",
+              "label": "152mm OF-540 shell (Airburst)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_155mmGCT_HE",
+              "label": "155mm M795 (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_155mmGCT_HE",
+              "label": "155mm M795 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_155mmGCT_indirect_HE",
+              "label": "155mm M795 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_203mmSKC34_HE",
+              "label": "20.3cm Spgr. L/4,7 Kz (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_203mmSKC34_APHE",
+              "label": "20.3 cm Pzgr. L/4,4 (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_203mmSKC34_Airburst",
+              "label": "20.3cm Spgr. L/4,7 (Airburst)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_203mmSKC34_HE",
+              "label": "20.3cm Spgr. L/4,7 Kz shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_203mmSKC34_APHE",
+              "label": "20.3 cm Pzgr. L/4,4 shell (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_203mmSKC34_Airburst",
+              "label": "20.3cm Spgr. L/4,7 shell (Airburst)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_203mmSKC34_indirect_HE",
+              "label": "20.3cm Spgr. L/4,7 Kz shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_203mmSKC34_indirect_APHE",
+              "label": "20.3 cm Pzgr. L/4,4 shell (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_203mmSKC34_indirect_Airburst",
+              "label": "20.3cm Spgr. L/4,7 shell (Airburst)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_20x102mmVulcan_AP",
+              "label": "20x102mm Vulcan tracer (AP)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_20x102mmVulcan_Incendiary",
+              "label": "20x102mm Vulcan tracer (AP-I)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_20x102mmVulcan_HE",
+              "label": "20x102mm Vulcan tracer (AP-HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_20x102mmVulcan_Sabot",
+              "label": "20x102mm Vulcan tracer (Sabot)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_20x138mm_AP",
+              "label": "20x138mm Swiss (AP)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_20x138mm_AP",
+              "label": "20x138mm Swiss shell (AP)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_20x139mm_HE",
+              "label": "20x139mm (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_20x139mm_APDS",
+              "label": "20x139mm (APDS)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_20x139mm_HE",
+              "label": "20x139mm shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_20x139mm_APDS",
+              "label": "20x139mm shell (APDS)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_25x137mm_HE",
+              "label": "25x137mm M792 (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_25x137mm_APDS",
+              "label": "25x137mm M791 (APDS)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_25x137mm_HE",
+              "label": "25x137mm M792 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_25x137mm_APDS",
+              "label": "25x137mm M791 shell (APDS)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_30x165mm_HE",
+              "label": "30x165mm (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_30x165mm_APDS",
+              "label": "30x165mm (APDS)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_30x165mm_HE",
+              "label": "30x165mm shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_30x165mm_APDS",
+              "label": "30x165mm shell (APDS)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_30x170mm_HE",
+              "label": "30x170mm (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_30x170mm_APDS",
+              "label": "30x170mm (APDS)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_30x170mm_HE",
+              "label": "30x170mm shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_30x170mm_APDS",
+              "label": "30x170mm shell (APDS)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_30x184mm_HE",
+              "label": "30x184mm M.Gr. (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_30x184mm_AP",
+              "label": "30x184mm Pz.Gr. H (AP)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_30x184mm_HE",
+              "label": "30x184mm M.Gr. shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_30x184mm_AP",
+              "label": "30x184mm Pz.Gr. H shell (AP)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_37x249mm_HE",
+              "label": "37x249mm (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_37x249mm_AP",
+              "label": "37x249mm (AP)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_37x249mm_HE",
+              "label": "37x249mm shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_37x249mm_AP",
+              "label": "37x249mm shell (AP)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_406mm2A3_Nuclear",
+              "label": "406mm W23 (Nuclear)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_406mm2A3_indirect_Nuclear",
+              "label": "406mm W23 shell (Nuclear)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_40x365mm_HE",
+              "label": "40x365mm M811 (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_40x365mm_AP",
+              "label": "40x365mm M822 (AP)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_40x365mm_HE",
+              "label": "40x365mm M811 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_40x365mm_AP",
+              "label": "40x365mm M822 shell (AP)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_57mmOQF_AP",
+              "label": "57mm Shot Mk.8 (AP)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_57mmOQF_APDS",
+              "label": "57mm Shot Mk.1T (APDS)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_57mmOQF_AP",
+              "label": "57mm Shot Mk.8 shell (AP)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_57mmOQF_APDS",
+              "label": "57mm Shot Mk.1T shell (APDS)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_600mmKarlGerat_HE",
+              "label": "60cm Sch.Btgr (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_600mmKarlGeratLeichte_HE",
+              "label": "60cm Lch.Btgr (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_600mmKarlGerat_HE",
+              "label": "60cm Sch.Btgr shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_600mmKarlGeratLeichte_HE",
+              "label": "60cm Lch.Btgr shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_600mmKarlGerat_indirect_HE",
+              "label": "60cm Sch.Btgr shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_600mmKarlGeratLeichte_indirect_HE",
+              "label": "60cm Lch.Btgr shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_75mmLEIG18_HE",
+              "label": "75mm Jgr. 18 (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_75mmLEIG18_HE",
+              "label": "75mm Jgr. 18 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_75mmLEIG18_indirect_HE",
+              "label": "75mm Jgr. 18 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_75mmPAK40_APHE",
+              "label": "75mm Pzgr 39 (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_75mmPAK40_HE",
+              "label": "75mm Sprgr. 34 (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_75mmPAK40_APHE",
+              "label": "75mm Pzgr 39 shell (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_75mmPAK40_HE",
+              "label": "75mm Sprgr. 34 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_76mmOtomelaraC_HE",
+              "label": "76x636mm (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_76mmOtomelaraC_SAP",
+              "label": "76x636mm (SAP)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_76mmOtomelaraC_Airburst",
+              "label": "76x636mm (Airburst)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_76mmOtomelaraC_Guided",
+              "label": "76x636mm (Guided)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_76mmOtomelaraC_HE",
+              "label": "76x636mm shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_76mmOtomelaraC_SAP",
+              "label": "76x636mm shell (SAP)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_76mmOtomelaraC_Airburst",
+              "label": "76x636mm shell (Airburst)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_76mmOtomelaraC_Guided",
+              "label": "76x636mm shell (Guided)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_76mmOtomelaraC_indirect_HE",
+              "label": "76x636mm shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_76mmOtomelaraC_indirect_SAP",
+              "label": "76x636mm shell (SAP)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_76mmOtomelaraC_indirect_Airburst",
+              "label": "76x636mm shell (Airburst)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_76mmOtomelaraC_indirect_Guided",
+              "label": "76x636mm shell (Guided)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_88mmFLAK41_APHE",
+              "label": "88mm Pzgr 39 (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_88mmFLAK41_HE",
+              "label": "88mm Sprgr. 43 (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_88mmFLAK41_APHE",
+              "label": "88mm Pzgr 39 shell (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_88mmFLAK41_HE",
+              "label": "88mm Sprgr. 43 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_90mmM26_APHE",
+              "label": "90mm M82 (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Ammo_90mmM26_HE",
+              "label": "90mm M71 (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_90mmM26_APHE",
+              "label": "90mm M82 shell (APHE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Bullet_90mmM26_HE",
+              "label": "90mm M71 shell (HE)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Airburst_Fragment",
+              "label": "airburst fragments",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Airburst_Fragment_Large",
+              "label": "large airburst fragments",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Mote_NuclearFlash",
+              "label": "Mote",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Mote_MuzzleFlash",
+              "label": "Mote",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_NuclearMushroom",
+              "label": "Mote",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_NuclearMushroom2a",
+              "label": "Mote",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_NuclearMushroomring",
+              "label": "Mote",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_NuclearMushroomringexpanse",
+              "label": "Mote",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Mote_AMC_MuzzleSmoke",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Mote_AMC_MuzzleSmokeHeavy",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_AmmoFabricator",
+              "label": "AMC Automated Ammo Fabricator",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_20mmFlak38_Base",
+              "label": "Flak 38",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_20mmFlak38_Weapon",
+              "label": "Flak 38 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_20mmSPzMarder_Base",
+              "label": "SPz Marder",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_20mmSPzMarder_Weapon",
+              "label": "SPz Marder Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_25mmSIDAM_Base",
+              "label": "SIDAM 25",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_25mmSIDAM_Weapon",
+              "label": "SIDAM 25 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_30mmBMP2_Base",
+              "label": "BMP-2",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_30mmBMP2_Weapon",
+              "label": "BMP-2 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_30mmFV510_Base",
+              "label": "FV 510 Warrior",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_30mmFV510_Weapon",
+              "label": "FV 510 Warrior Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_30mmKugelblitz_Base",
+              "label": "FlakPz IV Kugelblitz",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_30mmKugelblitz_Weapon",
+              "label": "FlakPz IV Kugelblitz Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_37mmFlakM42_Base",
+              "label": "3.7cm Flak M42",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_37mmFlakM42_Weapon",
+              "label": "3.7cm Flak M42 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_40mmDCA40_Base",
+              "label": "DCA 40",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_40mmDCA40_Weapon",
+              "label": "DCA 40 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_40mmM247_Base",
+              "label": "M247",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_40mmM247_Weapon",
+              "label": "M247 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Autoloader_Small",
+              "label": "Small Autoloader",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Autoloader_Medium",
+              "label": "Medium Autoloader",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Autoloader_Large",
+              "label": "Large Autoloader",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_100mmBS3_Base",
+              "label": "M1944 BS-3",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_100mmBS3_Weapon",
+              "label": "M1944 BS-3 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_100mmT54_Base",
+              "label": "T-54",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_100mmT54_Weapon",
+              "label": "T-54 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_105mmLeo1A5_Base",
+              "label": "Leopard 1A5",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_105mmLeo1A5_Weapon",
+              "label": "Leopard 1A5 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_106mmM40_Base",
+              "label": "R3-T106",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_106mmM40_Weapon",
+              "label": "R3-T106 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_128mmPak44_Base",
+              "label": "Pak 44",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_128mmPak44_Weapon",
+              "label": "Pak 44 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_57mmDeacon_Base",
+              "label": "AEC Deacon",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_57mmDeacon_Weapon",
+              "label": "AEC Deacon Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_75mmPak40_Base",
+              "label": "Pak 40",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_75mmPak40_Weapon",
+              "label": "Pak 40 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_88mmFlak41_Base",
+              "label": "Flak 41",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_88mmFlak41_Weapon",
+              "label": "Flak 41 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_90mmM26_Base",
+              "label": "M26",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_90mmM26_Weapon",
+              "label": "M26 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "CNCmachine",
+              "label": "AMC CNC Machine",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "CNCmodule",
+              "label": "CNC module",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_122mmGvozdika_Base",
+              "label": "2S1 Gvozdika",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_122mmGvozdika_Weapon",
+              "label": "2S1 Gvozdika Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_122mmGvozdika_indirect_Base",
+              "label": "2S1 Gvozdika (indirect)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_122mmGvozdika_indirect_Weapon",
+              "label": "2S1 Gvozdika Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_150mmSIG33_Base",
+              "label": "15 cm sIG 33",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_150mmSIG33_Weapon",
+              "label": "15 cm sIG 33 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_150mmSIG33_indirect_Base",
+              "label": "15 cm sIG 33 (indirect)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_150mmSIG33_indirect_Weapon",
+              "label": "15 cm sIG 33 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_152mmMsta_Base",
+              "label": "2S19 Msta",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_152mmMsta_Weapon",
+              "label": "2S19 Msta Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_152mmMsta_indirect_Base",
+              "label": "2S19 Msta (indirect)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_152mmMsta_indirect_Weapon",
+              "label": "2S19 Msta Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_155mmGCT_Base",
+              "label": "155mm GCT AUF1",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_155mmGCT_Weapon",
+              "label": "155mm GCT AUF1 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_155mmGCT_indirect_Base",
+              "label": "155mm GCT AUF1 (indirect)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_155mmGCT_indirect_Weapon",
+              "label": "155mm GCT AUF1 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_406mm2A3_indirect_Base",
+              "label": "2A3 Kondensator 2P (indirect)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_406mm2A3_indirect_Weapon",
+              "label": "2A3 Kondensator 2P Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_600mmKarlGerat_indirect_Base",
+              "label": "Karl-Gerät 040 (indirect)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_600mmKarlGerat_indirect_Weapon",
+              "label": "Karl-Gerät 040 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_75mmLEIG18_Base",
+              "label": "7.5 cm le.IG 18",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_75mmLEIG18_Weapon",
+              "label": "7.5 cm le.IG 18 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_75mmLEIG18_indirect_Base",
+              "label": "7.5 cm le.IG 18 (indirect)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_75mmLEIG18_indirect_Weapon",
+              "label": "7.5 cm le.IG 18 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "FCSComputer",
+              "label": "Automated FCS Computer",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_100mmModel1953_Base",
+              "label": "100mm Creusot-Loire",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_100mmModel1953_Weapon",
+              "label": "10cm/55 Model 1953 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_100mmModel1953_indirect_Base",
+              "label": "100mm Creusot-Loire (indirect)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_100mmModel1953_indirect_Weapon",
+              "label": "10cm/55 Model 1953 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_120mmTAK120_Base",
+              "label": "12cm/46 TAK120",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_120mmTAK120_Weapon",
+              "label": "12cm/46 TAK120 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_120mmTAK120_indirect_Base",
+              "label": "12cm/46 TAK120 (indirect)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_120mmTAK120_indirect_Weapon",
+              "label": "12cm/46 TAK120 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_127mmMark16_Base",
+              "label": "5\"/54 (12.7 cm) Mark 16",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_127mmMark16_Weapon",
+              "label": "5\"/54 (12.7 cm) Mark 16 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_127mmMark16_indirect_Base",
+              "label": "5\"/54 (12.7 cm) Mark 16 (indirect)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_127mmMark16_indirect_Weapon",
+              "label": "5\"/54 (12.7 cm) Mark 16 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_127mmOtobredaC_Base",
+              "label": "Otobreda 127/54C",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_127mmOtobredaC_Weapon",
+              "label": "Otobreda 127/54C Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_127mmOtobredaC_indirect_Base",
+              "label": "Otobreda 127/54C (indirect)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_127mmOtobredaC_indirect_Weapon",
+              "label": "Otobreda 127/54C Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_127mmSKC34_Base",
+              "label": "12.7cm SK C/34",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_127mmSKC34_Weapon",
+              "label": "12.7cm SK C/34 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_127mmTypeC_Base",
+              "label": "12.7cm 3rd Year Type C",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_127mmTypeC_Weapon",
+              "label": "12.7cm 3rd Year Type C Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_127mmTypeC_indirect_Base",
+              "label": "12.7cm 3rd Year Type C (indirect)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_127mmTypeC_indirect_Weapon",
+              "label": "12.7cm 3rd Year Type C Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_150mmKC36_Base",
+              "label": "15cm Tbts KC/36",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_150mmKC36_Weapon",
+              "label": "15cm Tbts KC/36 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_150mmKC36T_Base",
+              "label": "15cm Tbts KC/36T",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_150mmKC36T_Weapon",
+              "label": "15cm Tbts KC/36T Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_203mmSKC34_Base",
+              "label": "20.3cm SK C/34",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_203mmSKC34_Weapon",
+              "label": "20.3cm SK C/34 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_76mmOtomelaraC_Base",
+              "label": "OTO Melara 76/62C",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_76mmOtomelaraC_Weapon",
+              "label": "OTO Melara 76/62C Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_76mmOtomelaraC_indirect_Base",
+              "label": "OTO Melara 76/62C (indirect)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_76mmOtomelaraC_indirect_Weapon",
+              "label": "OTO Melara 76/62C Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_20mmM61Vulcan_Base",
+              "label": "M61 Vulcan",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_20mmM61Vulcan_Weapon",
+              "label": "M61 Vulcan Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_30mmGAU8Avenger_Base",
+              "label": "GAU-8 Avenger",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_30mmGAU8Avenger_Weapon",
+              "label": "GAU-8 Avenger gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_U127mmMark16_Base",
+              "label": "5\"/54 (12.7 cm) Mark 16 (Auto)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_U127mmMark16_Weapon",
+              "label": "Auto 5\"/54 (12.7 cm) Mark 16 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_U127mmMark16_indirect_Base",
+              "label": "5\"/54 (12.7 cm) Mark 16 (Auto)(indirect)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_U127mmMark16_indirect_Weapon",
+              "label": "Auto 5\"/54 (12.7 cm) Mark 16 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_U152mmMsta_Base",
+              "label": "Auto 2S19 Msta (Auto)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_U152mmMsta_Weapon",
+              "label": "Auto 2S19 Msta Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_U152mmMsta_indirect_Base",
+              "label": "Auto 2S19 Msta (indirect)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_U152mmMsta_indirect_Weapon",
+              "label": "Auto 2S19 Msta Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_U20mmFlak38_Base",
+              "label": "Auto Flak 38 (Unmanned)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_U20mmFlak38_Weapon",
+              "label": "Auto Flak 38 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_U20mmSPzMarder_Base",
+              "label": "Auto Spz Marder (Auto)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_U20mmSPzMarder_Weapon",
+              "label": "Auto Spz Marder Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_U40mmDCA40_Base",
+              "label": "Auto DCA 40 (Auto)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_U40mmDCA40_Weapon",
+              "label": "Auto DCA 40 Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_U57mmDeacon_Base",
+              "label": "Auto AEC Deacon (Auto)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Turret_U57mmDeacon_Weapon",
+              "label": "Auto AEC Deacon Gun",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Module_CannonFocus",
+              "label": "Cannon Focus Mod",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Module_SpaceOptimizer",
+              "label": "Space Optimizer Mod",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_FCS_Basic",
+              "label": "Basic Fire Control System",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_FCS_Advanced",
+              "label": "Advanced Fire Control System",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_FCS_Spacer",
+              "label": "Spacer Fire Control System",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_AMC_AmmoFabricator",
+              "label": "AMC Automated Ammo Fabricator (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_AMC_AmmoFabricator",
+              "label": "AMC Automated Ammo Fabricator (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_20mmFlak38_Base",
+              "label": "Flak 38 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_20mmFlak38_Base",
+              "label": "Flak 38 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_20mmSPzMarder_Base",
+              "label": "SPz Marder (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_20mmSPzMarder_Base",
+              "label": "SPz Marder (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_25mmSIDAM_Base",
+              "label": "SIDAM 25 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_25mmSIDAM_Base",
+              "label": "SIDAM 25 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_30mmBMP2_Base",
+              "label": "BMP-2 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_30mmBMP2_Base",
+              "label": "BMP-2 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_30mmFV510_Base",
+              "label": "FV 510 Warrior (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_30mmFV510_Base",
+              "label": "FV 510 Warrior (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_30mmKugelblitz_Base",
+              "label": "FlakPz IV Kugelblitz (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_30mmKugelblitz_Base",
+              "label": "FlakPz IV Kugelblitz (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_37mmFlakM42_Base",
+              "label": "3.7cm Flak M42 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_37mmFlakM42_Base",
+              "label": "3.7cm Flak M42 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_40mmDCA40_Base",
+              "label": "DCA 40 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_40mmDCA40_Base",
+              "label": "DCA 40 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_40mmM247_Base",
+              "label": "M247 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_40mmM247_Base",
+              "label": "M247 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_AMC_Autoloader_Small",
+              "label": "Small Autoloader (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_AMC_Autoloader_Small",
+              "label": "Small Autoloader (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_AMC_Autoloader_Medium",
+              "label": "Medium Autoloader (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_AMC_Autoloader_Medium",
+              "label": "Medium Autoloader (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_AMC_Autoloader_Large",
+              "label": "Large Autoloader (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_AMC_Autoloader_Large",
+              "label": "Large Autoloader (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_100mmBS3_Base",
+              "label": "M1944 BS-3 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_100mmBS3_Base",
+              "label": "M1944 BS-3 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_100mmT54_Base",
+              "label": "T-54 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_100mmT54_Base",
+              "label": "T-54 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_105mmLeo1A5_Base",
+              "label": "Leopard 1A5 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_105mmLeo1A5_Base",
+              "label": "Leopard 1A5 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_106mmM40_Base",
+              "label": "R3-T106 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_106mmM40_Base",
+              "label": "R3-T106 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_128mmPak44_Base",
+              "label": "Pak 44 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_128mmPak44_Base",
+              "label": "Pak 44 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_57mmDeacon_Base",
+              "label": "AEC Deacon (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_57mmDeacon_Base",
+              "label": "AEC Deacon (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_75mmPak40_Base",
+              "label": "Pak 40 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_75mmPak40_Base",
+              "label": "Pak 40 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_88mmFlak41_Base",
+              "label": "Flak 41 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_88mmFlak41_Base",
+              "label": "Flak 41 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_90mmM26_Base",
+              "label": "M26 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_90mmM26_Base",
+              "label": "M26 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_CNCmachine",
+              "label": "AMC CNC Machine (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_CNCmachine",
+              "label": "AMC CNC Machine (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Install_CNCmachine",
+              "label": "AMC CNC Machine (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_CNCmodule",
+              "label": "CNC module (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_CNCmodule",
+              "label": "CNC module (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Install_CNCmodule",
+              "label": "CNC module (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_122mmGvozdika_Base",
+              "label": "2S1 Gvozdika (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_122mmGvozdika_Base",
+              "label": "2S1 Gvozdika (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_122mmGvozdika_indirect_Base",
+              "label": "2S1 Gvozdika (indirect) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_122mmGvozdika_indirect_Base",
+              "label": "2S1 Gvozdika (indirect) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_150mmSIG33_Base",
+              "label": "15 cm sIG 33 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_150mmSIG33_Base",
+              "label": "15 cm sIG 33 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_150mmSIG33_indirect_Base",
+              "label": "15 cm sIG 33 (indirect) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_150mmSIG33_indirect_Base",
+              "label": "15 cm sIG 33 (indirect) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_152mmMsta_Base",
+              "label": "2S19 Msta (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_152mmMsta_Base",
+              "label": "2S19 Msta (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_152mmMsta_indirect_Base",
+              "label": "2S19 Msta (indirect) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_152mmMsta_indirect_Base",
+              "label": "2S19 Msta (indirect) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_155mmGCT_Base",
+              "label": "155mm GCT AUF1 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_155mmGCT_Base",
+              "label": "155mm GCT AUF1 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_155mmGCT_indirect_Base",
+              "label": "155mm GCT AUF1 (indirect) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_155mmGCT_indirect_Base",
+              "label": "155mm GCT AUF1 (indirect) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_406mm2A3_indirect_Base",
+              "label": "2A3 Kondensator 2P (indirect) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_406mm2A3_indirect_Base",
+              "label": "2A3 Kondensator 2P (indirect) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_600mmKarlGerat_indirect_Base",
+              "label": "Karl-Gerät 040 (indirect) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_600mmKarlGerat_indirect_Base",
+              "label": "Karl-Gerät 040 (indirect) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_75mmLEIG18_Base",
+              "label": "7.5 cm le.IG 18 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_75mmLEIG18_Base",
+              "label": "7.5 cm le.IG 18 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_75mmLEIG18_indirect_Base",
+              "label": "7.5 cm le.IG 18 (indirect) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_75mmLEIG18_indirect_Base",
+              "label": "7.5 cm le.IG 18 (indirect) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_100mmModel1953_Base",
+              "label": "100mm Creusot-Loire (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_100mmModel1953_Base",
+              "label": "100mm Creusot-Loire (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_100mmModel1953_indirect_Base",
+              "label": "100mm Creusot-Loire (indirect) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_100mmModel1953_indirect_Base",
+              "label": "100mm Creusot-Loire (indirect) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_120mmTAK120_Base",
+              "label": "12cm/46 TAK120 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_120mmTAK120_Base",
+              "label": "12cm/46 TAK120 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_120mmTAK120_indirect_Base",
+              "label": "12cm/46 TAK120 (indirect) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_120mmTAK120_indirect_Base",
+              "label": "12cm/46 TAK120 (indirect) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_127mmMark16_Base",
+              "label": "5\"/54 (12.7 cm) Mark 16 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_127mmMark16_Base",
+              "label": "5\"/54 (12.7 cm) Mark 16 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_127mmMark16_indirect_Base",
+              "label": "5\"/54 (12.7 cm) Mark 16 (indirect) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_127mmMark16_indirect_Base",
+              "label": "5\"/54 (12.7 cm) Mark 16 (indirect) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_127mmOtobredaC_Base",
+              "label": "Otobreda 127/54C (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_127mmOtobredaC_Base",
+              "label": "Otobreda 127/54C (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_127mmOtobredaC_indirect_Base",
+              "label": "Otobreda 127/54C (indirect) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_127mmOtobredaC_indirect_Base",
+              "label": "Otobreda 127/54C (indirect) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_127mmSKC34_Base",
+              "label": "12.7cm SK C/34 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_127mmSKC34_Base",
+              "label": "12.7cm SK C/34 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_127mmTypeC_Base",
+              "label": "12.7cm 3rd Year Type C (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_127mmTypeC_Base",
+              "label": "12.7cm 3rd Year Type C (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_127mmTypeC_indirect_Base",
+              "label": "12.7cm 3rd Year Type C (indirect) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_127mmTypeC_indirect_Base",
+              "label": "12.7cm 3rd Year Type C (indirect) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_150mmKC36_Base",
+              "label": "15cm Tbts KC/36 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_150mmKC36_Base",
+              "label": "15cm Tbts KC/36 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_150mmKC36T_Base",
+              "label": "15cm Tbts KC/36T (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_150mmKC36T_Base",
+              "label": "15cm Tbts KC/36T (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_203mmSKC34_Base",
+              "label": "20.3cm SK C/34 (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_203mmSKC34_Base",
+              "label": "20.3cm SK C/34 (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_76mmOtomelaraC_Base",
+              "label": "OTO Melara 76/62C (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_76mmOtomelaraC_Base",
+              "label": "OTO Melara 76/62C (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_76mmOtomelaraC_indirect_Base",
+              "label": "OTO Melara 76/62C (indirect) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_76mmOtomelaraC_indirect_Base",
+              "label": "OTO Melara 76/62C (indirect) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_20mmM61Vulcan_Base",
+              "label": "M61 Vulcan (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_20mmM61Vulcan_Base",
+              "label": "M61 Vulcan (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_30mmGAU8Avenger_Base",
+              "label": "GAU-8 Avenger (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_30mmGAU8Avenger_Base",
+              "label": "GAU-8 Avenger (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_U127mmMark16_Base",
+              "label": "5\"/54 (12.7 cm) Mark 16 (Auto) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_U127mmMark16_Base",
+              "label": "5\"/54 (12.7 cm) Mark 16 (Auto) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Install_Turret_U127mmMark16_Base",
+              "label": "5\"/54 (12.7 cm) Mark 16 (Auto) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_U127mmMark16_indirect_Base",
+              "label": "5\"/54 (12.7 cm) Mark 16 (Auto)(indirect) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_U127mmMark16_indirect_Base",
+              "label": "5\"/54 (12.7 cm) Mark 16 (Auto)(indirect) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Install_Turret_U127mmMark16_indirect_Base",
+              "label": "5\"/54 (12.7 cm) Mark 16 (Auto)(indirect) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_U152mmMsta_Base",
+              "label": "Auto 2S19 Msta (Auto) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_U152mmMsta_Base",
+              "label": "Auto 2S19 Msta (Auto) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Install_Turret_U152mmMsta_Base",
+              "label": "Auto 2S19 Msta (Auto) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_U152mmMsta_indirect_Base",
+              "label": "Auto 2S19 Msta (indirect) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_U152mmMsta_indirect_Base",
+              "label": "Auto 2S19 Msta (indirect) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Install_Turret_U152mmMsta_indirect_Base",
+              "label": "Auto 2S19 Msta (indirect) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_U20mmFlak38_Base",
+              "label": "Auto Flak 38 (Unmanned) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_U20mmFlak38_Base",
+              "label": "Auto Flak 38 (Unmanned) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Install_Turret_U20mmFlak38_Base",
+              "label": "Auto Flak 38 (Unmanned) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_U20mmSPzMarder_Base",
+              "label": "Auto Spz Marder (Auto) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_U20mmSPzMarder_Base",
+              "label": "Auto Spz Marder (Auto) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Install_Turret_U20mmSPzMarder_Base",
+              "label": "Auto Spz Marder (Auto) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_U40mmDCA40_Base",
+              "label": "Auto DCA 40 (Auto) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_U40mmDCA40_Base",
+              "label": "Auto DCA 40 (Auto) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Install_Turret_U40mmDCA40_Base",
+              "label": "Auto DCA 40 (Auto) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Turret_U57mmDeacon_Base",
+              "label": "Auto AEC Deacon (Auto) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Frame_Turret_U57mmDeacon_Base",
+              "label": "Auto AEC Deacon (Auto) (building)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Blueprint_Install_Turret_U57mmDeacon_Base",
+              "label": "Auto AEC Deacon (Auto) (blueprint)",
+              "mod": "faryzal2020.amcce_copy"
+            }
+          ]
+        },
+        "recipeDefs": {
+          "type": "Verse.RecipeDef",
+          "count": 61,
+          "defs": [
+            {
+              "defName": "MakeAmmo_100mmBS3_APHE",
+              "label": "make 100mm BR-412D (APHE) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_100mmBS3_HE",
+              "label": "make 100mm OF-412 (HE) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_100mmModel1953_HE",
+              "label": "make 100mm OEA F1 (HE) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_105mmL7A3_APFSDS",
+              "label": "make 105mm DM23 (APFSDS) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_105mmL7A3_HEAT",
+              "label": "make 105mm DM12 (HEAT) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_106mmM40_HEAT",
+              "label": "make 106mm M344 (HEAT) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_120mmTAK120_HE",
+              "label": "make 120mm slsgr m/95 (HE) ammo x5",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_120mmTAK120_APHE",
+              "label": "make 120mm Pansargranat m/94 (APHE) ammo x5",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_122mm2A12_HE",
+              "label": "make 122mm OF-462 (HE) ammo x5",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_122mm2A12_AB",
+              "label": "make 122mm OF-462 (Airburst) ammo x5",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_127mmMark16_HE",
+              "label": "make 5\" HC Mark 41 Mod 0 (HE) ammo x5",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_127mmMark16_APHE",
+              "label": "make 5\" AP Mark 46 (APHE) ammo x5",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_127mmSKC34_HE",
+              "label": "make 12.7cm Sprgr L/4.5 Kz (HE) ammo x5",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_127mmTypeC_HE",
+              "label": "make 12.7cm Type 1 (HE) ammo x5",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_128mmPAK44_APHE",
+              "label": "make 128mm Pzgr. (APHE) ammo x5",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_128mmPAK44_HE",
+              "label": "make 128mm Sprgr. L/5 (HE) ammo x5",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_150mmKC36_HE",
+              "label": "make 15 cm Spgr. L/4,5 Kz (HE) ammo x1",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_150mmKC36_APHE",
+              "label": "make 15 cm Pzgr. L/3,7 (APHE) ammo x1",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_150mmSIG33_HE",
+              "label": "make 150mm IGr 33 (HE) ammo x1",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_152mm2A65_HE",
+              "label": "make 152mm OF-540 (HE) ammo x1",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_152mm2A65_AB",
+              "label": "make 152mm OF-540 (Airburst) ammo x1",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_155mmGCT_HE",
+              "label": "make 155mm M795 (HE) ammo x1",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_203mmSKC34_HE",
+              "label": "make 20.3cm Spgr. L/4,7 Kz (HE) ammo x1",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_203mmSKC34_APHE",
+              "label": "make 20.3 cm Pzgr. L/4,4 (APHE) ammo x1",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_203mmSKC34_Airburst",
+              "label": "make 20.3cm Spgr. L/4,7 (Airburst) ammo x1",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_20x138mm_AP",
+              "label": "make 20x138mm Swiss (AP) ammo x100",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_20x139mm_HE",
+              "label": "make 20x139mm (HE) ammo x100",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_20x139mm_APDS",
+              "label": "make 20x139mm (APDS) ammo x100",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_25x137mm_HE",
+              "label": "make 25x137mm M792 (HE) ammo x100",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_25x137mm_APDS",
+              "label": "make 25x137mm M791 (APDS) ammo x100",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_30x165mm_HE",
+              "label": "make 30x165mm (HE) ammo x50",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_30x165mm_APDS",
+              "label": "make 30x165mm (APDS) ammo x50",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_30x170mm_HE",
+              "label": "make 30x170mm (HE) ammo x50",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_30x170mm_APDS",
+              "label": "make 30x170mm (APDS) ammo x50",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_30x184mm_HE",
+              "label": "make 30x184mm M.Gr. (HE) ammo x50",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_30x184mm_AP",
+              "label": "make 30x184mm Pz.Gr. H (AP) ammo x50",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_37x249mm_HE",
+              "label": "make 37x249mm (HE) ammo x50",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_37x249mm_AP",
+              "label": "make 37x249mm (AP) ammo x50",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_406mm2A3_Nuclear",
+              "label": "make 406mm W23 (Nuclear) ammo x1",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_40x365mm_HE",
+              "label": "make 40x365mm M811 (HE) ammo x25",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_40x365mm_AP",
+              "label": "make 40x365mm M822 (AP) ammo x25",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_57mmOQF_AP",
+              "label": "make 57mm Shot Mk.8 (AP) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_57mmOQF_APDS",
+              "label": "make 57mm Shot Mk.1T (APDS) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_600mmKarlGerat_HE",
+              "label": "make 60cm Sch.Btgr (HE) ammo x1",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_600mmKarlGeratLeichte_HE",
+              "label": "make 60cm Lch.Btgr (HE) ammo x1",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_75mmLEIG18_HE",
+              "label": "make 75mm Jgr. 18 (HE) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_75mmPAK40_APHE",
+              "label": "make 75mm Pzgr 39 (APHE) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_75mmPAK40_HE",
+              "label": "make 75mm Sprgr. 34 (HE) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_76mmOtomelaraC_HE",
+              "label": "make 76x636mm (HE) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_76mmOtomelaraC_SAP",
+              "label": "make 76x636mm (SAP) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_76mmOtomelaraC_Airburst",
+              "label": "make 76x636mm (Airburst) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_76mmOtomelaraC_Guided",
+              "label": "make 76x636mm (Guided) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_88mmFLAK41_APHE",
+              "label": "make 88mm Pzgr 39 (APHE) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_88mmFLAK41_HE",
+              "label": "make 88mm Sprgr. 43 (HE) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_90mmM26_APHE",
+              "label": "make 90mm M82 (APHE) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "MakeAmmo_90mmM26_HE",
+              "label": "make 90mm M71 (HE) ammo x10",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Make_Module_CannonFocus",
+              "label": "make Cannon Focus Mod",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Make_Module_SpaceOptimizer",
+              "label": "make Space Optimizer Mod",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Make_FCS_Basic",
+              "label": "make basic FCS module",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Make_FCS_Advanced",
+              "label": "make advanced FCS module",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Make_FCS_Spacer",
+              "label": "make spacer FCS module",
+              "mod": "faryzal2020.amcce_copy"
+            }
+          ]
+        },
+        "researchDefs": {
+          "type": "Verse.ResearchProjectDef",
+          "count": 58,
+          "defs": [
+            {
+              "defName": "HeavyCannons",
+              "label": "Large Caliber Cannon Turrets",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "HeavyAutocannons",
+              "label": "Autocannon Turrets",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Howitzers",
+              "label": "Artillery Cannons",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "NavalGuns",
+              "label": "Naval Guns",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "RFNavalGuns",
+              "label": "Rapid Firing Naval Guns",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "HeavyNavalGuns",
+              "label": "Heavy Naval Guns",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "RotaryCannons",
+              "label": "Rotary Gun Turrets",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Automated_FCS",
+              "label": "fire control system module",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Automated_FCS_2",
+              "label": "advanced fcs",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_AmmoFabricator",
+              "label": "automated ammo fabricator",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_20mmFlak38",
+              "label": "20mm Flak 38",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_40mmDCA40",
+              "label": "40mm DCA 40",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_30mmFV510",
+              "label": "30mm FV 510 Warrior",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_30mmKugelblitz",
+              "label": "30mm FlakPz IV Kugelblitz",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_40mmM247",
+              "label": "40mm M247",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_37mmFlakM42",
+              "label": "37mm Flak M42",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_20mmSPzMarder",
+              "label": "20mm SPz Marder",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_30mmBMP2",
+              "label": "30mm BMP-2",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_25mmSIDAM",
+              "label": "25mm SIDAM 25",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "UnmannedLargeAutocannons",
+              "label": "Unmanned Autocannon Turrets",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_U20mmFlak38",
+              "label": "Unmanned 20mm Flak 38",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_U20mmSPzMarder",
+              "label": "Unmanned Spz Marder",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_U40mmDCA40",
+              "label": "Unmanned DCA 40",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_57mmDeacon",
+              "label": "AEC Deacon",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_75mmPak40",
+              "label": "Pak 40",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_88mmFlak41",
+              "label": "Flak 41",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_100mmBS3",
+              "label": "M1944 BS-3",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_128mmPak44",
+              "label": "Pak 44",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_90mmM26",
+              "label": "M26",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_100mmT54",
+              "label": "T-54",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_106mmM40",
+              "label": "R3-T106",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_105mmLeo1A5",
+              "label": "Leopard 1A5",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "UnmannedLargeCannons",
+              "label": "Unmanned Cannon Turrets",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_U57mmDeacon",
+              "label": "Unmanned AEC Deacon",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_75mmLEIG18",
+              "label": "75mm leIG 18",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_150mmSIG33",
+              "label": "15cm sIG 33",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_600mmKarlGerat",
+              "label": "Karl-Gerät 040",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_406mm2A3",
+              "label": "406mm 2A3 Kondensator 2P",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_122mmGvozdika",
+              "label": "2S1 Gvozdika",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_152mmMsta",
+              "label": "2S19 Msta",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_155mmGCT",
+              "label": "155mm GCT AUF1",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "UnmannedHowitzers",
+              "label": "Unmanned Artillery Cannons",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_U152mmMsta",
+              "label": "Unmanned 2S19 Msta",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_127mmSKC34",
+              "label": "127mm SK C/34",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_150mmKC36",
+              "label": "15cm Tbts KC/36",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_127mmTypeC",
+              "label": "12.7cm 3rd Year Type C",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_150mmKC36T",
+              "label": "15cm Tbts KC/36T",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_203mmSKC34",
+              "label": "20.3cm SK C/34",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_127mmMark16",
+              "label": "5\"/54 (12.7 cm) Mark 16",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_127mmOtobredaC",
+              "label": "Otobreda 127/54C",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_100mmModel1953",
+              "label": "10cm/55 Model 1953",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_120mmTAK120",
+              "label": "12cm/46 TAK120",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_76mmOtomelaraC",
+              "label": "OTO Melara 76/62C",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "UnmannedNavalGuns",
+              "label": "Unmanned Naval Guns",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_U127mmMark16",
+              "label": "Unmanned 5\"/54 Mark 16",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_20mmM61Vulcan",
+              "label": "20mm M163 VADS",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Research_30mmGAU8Avenger",
+              "label": "30mm GAU-8 Avenger",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "UnmannedRotaryCannons",
+              "label": "Unmanned Rotary Gun Turrets",
+              "mod": "faryzal2020.amcce_copy"
+            }
+          ]
+        },
+        "soundDefs": {
+          "type": "Verse.SoundDef",
+          "count": 51,
+          "defs": [
+            {
+              "defName": "Sound_Flak38",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_40mm",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_RARDEN",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_Kugelblitz",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_M247",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_37mm",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_RH202",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_BMP2",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_SIDAM",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_GAU8",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_6Pdr",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_75mm",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_88mm",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_Russian100mm",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_Pak44",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_M26",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_M40",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_Leo1A5",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_sIG33",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_600mm",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_122mm",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_152mm",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_155mm",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_406mm",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_Single127mm",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_Naval150mm",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_Double127mm",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_203mm",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_Naval100mm",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_120mm",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_76mm",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Sound_Railgun",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Big_Explosion",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Small_Pop",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_AutoloaderS_loading",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_AutoloaderM_loading",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Large_Reload",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Small_Interact",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Large_Interact",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Directfire_PreImpact",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_NukeExplosionSound",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Turret_Small_Reload",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Turret_Medium_Reload",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Vulcan_SpinUp",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Vulcan_SpinDown",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Vulcan_DrySpinDown",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Vulcan_DrySpinLoop",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Vulcan_BurstLoop",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Avenger_StartBurst",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Avenger_BurstLoop",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Avenger_EndBurst",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            }
+          ]
+        },
+        "jobDefs": {
+          "type": "Verse.JobDef",
+          "count": 3,
+          "defs": [
+            {
+              "defName": "AMC_Job_HaulToAmmoCapacitor",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Job_UpgradeAmmoCapacitor",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Job_LoadTurretFCS",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            }
+          ]
+        },
+        "workGiverDefs": {
+          "type": "RimWorld.WorkGiverDef",
+          "count": 4,
+          "defs": [
+            {
+              "defName": "AMC_WorkGiver_HaulToAmmoCapacitor",
+              "label": "fill ammo fabricator capacitor",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_WorkGiver_UpgradeAmmoCapacitor",
+              "label": "upgrade ammo fabricator",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_WorkGiver_LoadTurretFCS",
+              "label": "load turret FCS",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "DoBillsCNCMachine",
+              "label": "make things at cnc machine",
+              "mod": "faryzal2020.amcce_copy"
+            }
+          ]
+        },
+        "ammoSets": {
+          "type": "CombatExtended.AmmoSetDef",
+          "count": 46,
+          "defs": [
+            {
+              "defName": "AmmoSet_100mmBS3_Shells",
+              "label": "100mm BS-3 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_100mmModel1953_Shells",
+              "label": "100mm/55 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_100mmModel1953_indirect_Shells",
+              "label": "100mm/55 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_105mmL7A3_Shells",
+              "label": "L7A3 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_106mmM40_Shells",
+              "label": "M40 Recoilless Rifle ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_120mmTAK120_Shells",
+              "label": "120mm/46 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_120mmTAK120_indirect_Shells",
+              "label": "120mm/46 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_122mm2A12_Shells",
+              "label": "122 mm 2A12  ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_122mm2A12_indirect_Shells",
+              "label": "122 mm 2A12  ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_127mmMark16_Shells",
+              "label": "127mm/54 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_127mmMark16_indirect_Shells",
+              "label": "127mm/54 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_127mmSKC34_Shells",
+              "label": "127mm/45 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_127mmSKC34_indirect_Shells",
+              "label": "127mm/45 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_127mmTypeC_Shells",
+              "label": "127mm/50 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_127mmTypeC_indirect_Shells",
+              "label": "127mm/50 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_128mmPAK44_Shells",
+              "label": "12.8cm L55 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_150mmKC36_Shells",
+              "label": "150mm/48 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_150mmKC36_indirect_Shells",
+              "label": "150mm/48 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_150mmSIG33_Shells",
+              "label": "15cm L11 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_150mmSIG33_indirect_Shells",
+              "label": "15cm L11 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_152mm2A65_Shells",
+              "label": "152.4mm 2A65 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_152mm2A65_indirect_Shells",
+              "label": "152.4mm 2A65 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_155mmGCT_Shells",
+              "label": "155mm CN 155 AUF1 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_155mmGCT_indirect_Shells",
+              "label": "155mm CN 155 AUF1 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_203mmSKC34_Shells",
+              "label": "203mm/60 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_203mmSKC34_indirect_Shells",
+              "label": "203mm/60 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_20x102mmVulcan",
+              "label": "20x102mm NATO (Vulcan)",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_20x138mm_Shells",
+              "label": "Flak 38 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_20x139mm_Shells",
+              "label": "Mk 20 Rh-202 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_25x137mm_Shells",
+              "label": "Oerlikon KBA ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_30x165mm_Shells",
+              "label": "2A42 Shipunov ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_30x170mm_Shells",
+              "label": "L21A1 RARDEN ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_30x184mm_Shells",
+              "label": "MK103 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_37x249mm_Shells",
+              "label": "3.7cm Flak M42 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_406mm2A3_indirect_Shells",
+              "label": "406mm SM-54 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_40x365mm_Shells",
+              "label": "40mm Bofors L/70 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_57mmOQF_Shells",
+              "label": "OQF 6-pounder 7 cwt ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_600mmKarlGerat_Shells",
+              "label": "60cm Karl Gerat ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_600mmKarlGerat_indirect_Shells",
+              "label": "60cm Karl Gerat ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_75mmLEIG18_Shells",
+              "label": "7.5cm L11.2 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_75mmLEIG18_indirect_Shells",
+              "label": "7.5cm L11.2 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_75mmPAK40_Shells",
+              "label": "7.5cm L46 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_76mmOtomelaraC_Shells",
+              "label": "76mm/62 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_76mmOtomelaraC_indirect_Shells",
+              "label": "76mm/62 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_88mmFLAK41_Shells",
+              "label": "8.8cm L72 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AmmoSet_90mmM26_Shells",
+              "label": "90mm Gun M3 ammunitions",
+              "mod": "faryzal2020.amcce_copy"
+            }
+          ]
+        },
+        "ammoCategories": {
+          "type": "CombatExtended.AmmoCategoryDef",
+          "count": 1,
+          "defs": [
+            {
+              "defName": "AMC_Guided",
+              "label": "guided",
+              "mod": "faryzal2020.amcce_copy"
+            }
+          ]
+        },
+        "topics": {
+          "type": "AbsolutelyMoreCannons.FabricatorTopicDef",
+          "count": 35,
+          "defs": [
+            {
+              "defName": "AMC_Topic_SilenceAndNoises",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_FakeFacts",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_Chatter",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_Crafting",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_ObservingPawn",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_PawnMissingArm",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_Prisoner",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_MultipleFabricators",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_LowMaterials",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_FullStorage",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_Upgrading",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_HostilesPresent",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_Event_PowerLost",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_Event_PowerRestored",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_Event_BrokenDown",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_Event_UpgradeComplete",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_Event_NewColonist",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_Event_MilestoneReached",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_CorpseNearby",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_ColonistCorpseNearby",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_HighWealth",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_LowWealth",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_TrackedPawnArmed",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_TrackedPawnInjured",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_TrackedPawnMentalBreak",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_TrackedPawnDrafted",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_BadWeather",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_ExtremeCold",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_ExtremeHeat",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_ToxicFallout",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_NightTime",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_HighProduction",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_IdleTooLong",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_NearTurret",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "AMC_Topic_TurretFiringNearby",
+              "label": null,
+              "mod": "faryzal2020.amcce_copy"
+            }
+          ]
+        },
+        "settingsSeed": {
+          "found": true,
+          "value": "True"
+        },
+        "modClass": {
+          "note": "stripped: layout- and machine-dependent; compared with --ignore=modClass"
+        }
+      }
+    }
+  ]
+}
