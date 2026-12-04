@@ -38,7 +38,7 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Seen:** phase 1, game 1.7.5026. 7 of 40 runs on the old layout, 5 of 35 on the new one.
 - **What happens:** the turret is manned, loaded and given a forced target, then stays in warm-up and never fires.
 - **Effect:** the gate retries and compares only valid runs, so a change in this rate would not show.
-- **Also seen in phase 2** (2026-12-04, `DevTools/dualmode/turret_smoke.mjs`, CE mode, every AMC turret): in two full runs 5 and 8 of 56 turrets needed more than one attempt (a setup error or no shot; the run of the same script in Standalone mode needed none), and once `Turret_37mmFlakM42_Base` fired none in 3 attempts in a row; it then passed 4 of 4 runs on the same build and 3 of 3 on 3730f1e (before phase 2). With 3 attempts per turret, `run_phase2.sh` step 6 can fail on this alone, a few runs in a hundred.
+- **Also seen in phase 2** (2026-12-04, `DevTools/dualmode/turret_smoke.mjs`, CE mode, every AMC turret): in three full runs 5, 8 and 7 of 56 turrets needed more than one attempt (a setup error or no shot; the last two Standalone runs of the same script needed 0 and 1), and once `Turret_37mmFlakM42_Base` fired none in 3 attempts in a row; it then passed 4 of 4 runs on the same build and 3 of 3 on 3730f1e (before phase 2). With 3 attempts per turret, `run_phase2.sh` step 6 can fail on this stall alone: observed in 1 of 3 full CE runs; by arithmetic, with 10-15% of attempts firing no shot, about 5-17% of gate runs (56 turrets x p^3). The remedy today is to rerun the gate when the only failure is a CE turret with 0 launches.
 - **Not known:** whether this is a harness artefact or a real stall players can hit.
 
 ### 6. No committed test for the CE-mode reload path
@@ -98,16 +98,6 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Evidence:** `BackendCE/HarmonyPatches_SuppressionImmunity.cs` patches `CompSuppressable.CanReactToSuppression` (getter, postfix) and `CompSuppressable.AddSuppression` by attribute; `Shared/HarmonyPatches_EnclosedTurret.cs` (around lines 206-215) patches the same two members again by string. Both run in CE mode.
 - **Idea:** keep one of them (the attribute one lives in `BackendCE/`, where a CE-only patch belongs).
 
-## Loader and build
-
-### 9. A refused mod still reads its textures and sounds
-
-- Documented, not fixed. Costs start-up time in a state the player is told to fix.
-
-### 10. The mode log line carries no build stamp
-
-- The commit hash was dropped from the DLL version to make builds reproducible, so a log no longer says which build produced it.
-
 ### 22. `DevAgentBridge` opens a TCP listener on every game start
 
 - **Seen:** 2026-12-04, phase 2 research (section 7.3).
@@ -119,6 +109,16 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Seen:** 2026-12-04, phase 2 research (section 7.3). Code reading against the CE build in use.
 - **Evidence:** these already resolve to null and their code paths are dead: the type `CombatExtended.TurretTop` (so `TryPatchCETurretTop` and `Postfix_TurretTopDraw` never apply), `Building_TurretGunCE.resetTargetTicks`, `CompAmmoUser.IsReloading`, `ProjectileCE.exactRotation`, a `shotHeight` field on the verb, and `IsOperational`/`CanSetTarget` on the CE turret classes. Leftovers from older CE versions, it seems.
 - **Idea:** delete them, or point them at the members today's CE has.
+
+## Loader and build
+
+### 9. A refused mod still reads its textures and sounds
+
+- Documented, not fixed. Costs start-up time in a state the player is told to fix.
+
+### 10. The mode log line carries no build stamp
+
+- The commit hash was dropped from the DLL version to make builds reproducible, so a log no longer says which build produced it.
 
 ## Harness (RimTestHarness)
 

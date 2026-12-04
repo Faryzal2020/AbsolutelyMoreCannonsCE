@@ -130,11 +130,21 @@ bash "$HERE/run_scenarios.sh" "$TMP/scenarios.jsonl"
 cmp_ec=0
 node "$HERE/compare_scenarios.mjs" "$HERE/baseline/scenarios.jsonl" "$TMP/scenarios.jsonl" >"$TMP/scenarios.compare.txt" || cmp_ec=$?
 cat "$TMP/scenarios.compare.txt"
-grep -q '^checks: ' "$TMP/scenarios.compare.txt" || fail "compare_scenarios printed no checks line (exit $cmp_ec)"
+checks_line="$(grep '^checks: ' "$TMP/scenarios.compare.txt" | tail -n 1 || true)"
+[ -n "$checks_line" ] || fail "compare_scenarios printed no checks line (exit $cmp_ec)"
+# Enough real checks: at least one check passed, and at most one is inconclusive (a setup error after 3 attempts or a
+# single valid firing run); more inconclusive results mean the comparison did not really run.
+n_ok="$(echo "$checks_line" | sed -nE 's/^checks: ([0-9]+) ok.*/\1/p')"
+n_inc="$(echo "$checks_line" | sed -nE 's/.* ([0-9]+) inconclusive.*/\1/p')"
+[ -n "$n_ok" ] && [ -n "$n_inc" ] || fail "cannot read the checks line: $checks_line"
+[ "$n_ok" -ge 1 ] || fail "scenario regression: no check passed ($checks_line)"
+[ "$n_inc" -le 1 ] || fail "scenario regression: $n_inc inconclusive checks ($checks_line)"
 if [ "$cmp_ec" != 0 ]; then
   [ "$cmp_ec" = 1 ] || fail "compare_scenarios exit $cmp_ec"
-  # Known flaky checks (docs/TODO.md 1 and 2): open_top front and rear. Any other failed check fails the gate.
-  other="$(grep '^FAIL ' "$TMP/scenarios.compare.txt" | grep -Ev '^FAIL open_top (front|rear):' || true)"
+  # Known flaky checks (docs/TODO.md 1 and 2): open_top front and rear failing with a result that differs from the
+  # baseline ("pass ... -> ..., exit ... -> ..."). Any other failed check fails the gate, including a missing case.
+  flaky_re='^FAIL open_top (front|rear): pass (true|false) -> (true|false), exit [0-9]+ -> [0-9]+$'
+  other="$(grep '^FAIL ' "$TMP/scenarios.compare.txt" | grep -Ev "$flaky_re" || true)"
   [ -z "$other" ] || fail "scenario regression: $other"
   grep -q '^FAIL ' "$TMP/scenarios.compare.txt" || fail "compare_scenarios exit 1 without a FAIL line"
   echo "known flaky (not failing the gate): $(grep '^FAIL ' "$TMP/scenarios.compare.txt" | cut -d: -f1 | sed 's/^FAIL //' | paste -sd, -)"

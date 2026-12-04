@@ -20,13 +20,36 @@ namespace AbsolutelyMoreCannons.Standalone
     /// long-range turret marks every cell the table reaches (its largest radius, about 80 cells) outside its minimum
     /// range: what vanilla itself ends up marking after the error, minus the error. A minimum range beyond the table
     /// marks nothing (no cell of the table is in the gun's reach). Turrets whose range fits the table are untouched.
-    /// In the CE build this file is not compiled: CE's turrets are not <c>Building_TurretGun</c>s.
+    /// In a Standalone game the patch applies to every colonist turret, AMC's or another mod's: for one whose range fits
+    /// the table the cells are identical to vanilla's; for one beyond it they are the cells vanilla marks after its error,
+    /// without the error. In the CE build this file is not compiled.
+    ///
+    /// Fail-safe: the patch runs inside the shared <c>PatchAll</c>, where an exception would stop every attribute patch
+    /// class not yet processed. <see cref="Prepare"/> therefore checks first that the target method and
+    /// <c>GenRadial.NumCellsInRadius(float)</c> exist; if either is gone (a game update), it logs one warning and Harmony
+    /// skips this class.
     /// </summary>
-    [HarmonyPatch(typeof(AvoidGrid), "PrintAvoidGridAroundTurret")]
+    [HarmonyPatch(typeof(AvoidGrid), TargetName)]
     public static class AvoidGridLongRange
     {
+        private const string TargetName = "PrintAvoidGridAroundTurret";
+
         private static readonly MethodInfo Vanilla = AccessTools.Method(typeof(GenRadial), nameof(GenRadial.NumCellsInRadius), new[] { typeof(float) });
         private static readonly MethodInfo Clamped = AccessTools.Method(typeof(AvoidGridLongRange), nameof(NumCellsInRadiusClamped));
+
+        /// <summary>
+        /// Harmony asks this before it resolves the target: false (with one warning) when the target method or
+        /// <c>GenRadial.NumCellsInRadius(float)</c> cannot be found, so the class is skipped instead of throwing.
+        /// </summary>
+        public static bool Prepare()
+        {
+            string missing = null;
+            if (AccessTools.DeclaredMethod(typeof(AvoidGrid), TargetName) == null) missing = "AvoidGrid." + TargetName;
+            else if (Vanilla == null) missing = "GenRadial.NumCellsInRadius(float)";
+            if (missing == null) return true;
+            Log.Warning("[AMC] Standalone: " + missing + " not found; long-range turrets may log radial pattern errors when the avoid grid is rebuilt.");
+            return false;
+        }
 
         /// <summary>
         /// <see cref="GenRadial.NumCellsInRadius"/> for a radius the radial table holds; the number of cells in the
