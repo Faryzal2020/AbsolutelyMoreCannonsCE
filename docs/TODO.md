@@ -38,7 +38,8 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Seen:** phase 1, game 1.7.5026. 7 of 40 runs on the old layout, 5 of 35 on the new one.
 - **What happens:** the turret is manned, loaded and given a forced target, then stays in warm-up and never fires.
 - **Effect:** the gate retries and compares only valid runs, so a change in this rate would not show.
-- **Also seen in phase 2** (2026-12-04, `DevTools/dualmode/turret_smoke.mjs`, CE mode, every AMC turret): in three full runs 5, 8 and 7 of 56 turrets needed more than one attempt (a setup error or no shot; the last two Standalone runs of the same script needed 0 and 1), and once `Turret_37mmFlakM42_Base` fired none in 3 attempts in a row; it then passed 4 of 4 runs on the same build and 3 of 3 on 3730f1e (before phase 2). With 3 attempts per turret, `run_phase2.sh` step 6 can fail on this stall alone: observed in 1 of 3 full CE runs; by arithmetic, with 10-15% of attempts firing no shot, about 5-17% of gate runs (56 turrets x p^3). The remedy today is to rerun the gate when the only failure is a CE turret with 0 launches.
+- **Also seen in phase 2** (2026-12-04, `DevTools/dualmode/turret_smoke.mjs`, CE mode, every AMC turret): in three full runs 5, 8 and 7 of 56 turrets needed more than one attempt (a setup error or no shot; the last two Standalone runs of the same script needed 0 and 1), and once `Turret_37mmFlakM42_Base` fired none in 3 attempts in a row; it then passed 4 of 4 runs on the same build and 3 of 3 on 3730f1e (before phase 2). With 3 attempts per turret, `run_phase2.sh` step 6 failed on this stall alone in 1 of 3 full CE runs; by arithmetic, with 10-15% of attempts firing no shot, about 5-17% of gate runs (56 turrets x p^3).
+- **How the gate handles it now** (whole-branch review of phase 2, 2026-12-04): `withRetries` (`DevTools/dualmode/standalone_fire.mjs`) retries "0 launches" in CE mode only; in Standalone mode a turret that fires nothing fails at once (AMC's own kernel has no such excuse), and setup errors are retried in both modes. Every attempt's outcome (`pass`, `fail: …`, `no-launch`, `setup-error: …`) is recorded in the turret's line of `turret_smoke.mjs` (`attemptOutcomes`) and counted in its summary. Step 6 gives turrets whose only failure after 3 attempts is "0 launches" one more round of 3 attempts in a fresh CE game (printed `stalled, passed on second round`); a turret that fires nothing again fails the step, so the stall alone now fails a gate run with odds of about 56 x p^6 (well under 1% for p = 0.15). A tripwire fails step 6 when more than 15 of the 56 turrets needed a retry for "0 launches" (today 5-8), so a rising stall rate still turns the gate red.
 - **Not known:** whether this is a harness artefact or a real stall players can hit.
 
 ### 6. No committed test for the CE-mode reload path
@@ -82,7 +83,7 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 ### 19. Two copies of `AMC_Keys.xml`; the root one is never read
 
 - **Seen:** 2026-12-04, phase 2 Task 10.
-- **Evidence:** `Languages/English/Keyed/AMC_Keys.xml` and `Common/Languages/English/Keyed/AMC_Keys.xml` are identical files with the same relative path. The game loads a language file of a given relative path once per mod, from the first load folder that has it (`Common` before the root), so keys added only to the root copy are missing in game (seen as a pseudo-translated key in the inspect string).
+- **Evidence:** `Languages/English/Keyed/AMC_Keys.xml` and `Common/Languages/English/Keyed/AMC_Keys.xml` have the same relative path. They are identical except that only the `Common/Languages` copy has the two Standalone keys `AMC_Standalone_Magazine` and `AMC_Standalone_NoAmmo` (corrected by the whole-branch review of phase 2; this entry first said the files were identical). The game loads a language file of a given relative path once per mod, from the first load folder that has it (`Common` before the root), so keys added only to the root copy are missing in game (seen as a pseudo-translated key in the inspect string).
 - **Idea:** delete the root copy.
 
 ### 20. `OpenTopShield.IsExplosive` tests AMC's own `ProjectilePropertiesCE`, probably not the class meant
@@ -109,6 +110,12 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Seen:** 2026-12-04, phase 2 research (section 7.3). Code reading against the CE build in use.
 - **Evidence:** these already resolve to null and their code paths are dead: the type `CombatExtended.TurretTop` (so `TryPatchCETurretTop` and `Postfix_TurretTopDraw` never apply), `Building_TurretGunCE.resetTargetTicks`, `CompAmmoUser.IsReloading`, `ProjectileCE.exactRotation`, a `shotHeight` field on the verb, and `IsOperational`/`CanSetTarget` on the CE turret classes. Leftovers from older CE versions, it seems.
 - **Idea:** delete them, or point them at the members today's CE has.
+
+### 24. Standalone: three stand-in stats would show on every item and pawn
+
+- **Seen:** 2026-12-04, whole-branch review of phase 2. Inferred from the def fields, not seen in a windowed game.
+- **Evidence:** the stand-in StatDefs `Bulk`, `AimingAccuracy` and `ReloadSpeed` (`Standalone/Defs/StandIns/Stats.xml`) have no hide flag (`showIfUndefined`, `alwaysHide`, `hideAtValue`), so in a Standalone game they would appear on every item and pawn of every mod. The design's mapping table says Bulk is "not shown".
+- **Idea:** hide them (for example `alwaysHide` on `Bulk`, `showIfUndefined false` where that fits), once the owner has looked at the info card in a windowed Standalone game.
 
 ## Loader and build
 
