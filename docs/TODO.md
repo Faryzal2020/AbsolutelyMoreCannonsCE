@@ -158,6 +158,12 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Evidence:** the debug action re-reads the XML and copies fresh values onto the existing def objects, and never calls `StaticConstructorOnStartupUtility.CallAll`, the call `Standalone/Setup/AmmoSetup.cs` hangs on (via `StandaloneBootstrap`). Afterwards AMC's ammo recipes are on no bench and its tradeability is `None` until the game restarts. Combat Extended's ammo injector has the same gap. Only a dev action reaches it; a full play data reload (language change) runs the pass again.
 - **Idea:** also hook the end of `HotReloadDefs`, if a player ever needs it.
 
+### 34. The Ammo Fabricator's recipe and module lists are cached for the whole process
+
+- **Seen:** 2026-12-05, phase 3 Task 8 (code reading of `Shared/CompAmmoCapacitor.cs`, not run).
+- **Evidence:** `CompAmmoCapacitor.AllAmmoRecipes` and `AllModuleDefs` fill static lists (`cachedAmmoRecipes`, `cachedModuleDefs`) on first use and never clear them. A play data reload in the same process (language change) builds new def objects, so after one the fabricator's tab and its new tickets would offer the old `RecipeDef` objects, whose products are old `ThingDef`s no longer in the database. Both modes (shared code). `fabricator_scenario.mjs` passes in both modes on a fresh start; no case covers a reload.
+- **Idea:** clear both caches when play data loads (or compare against `DefDatabase` generation), then a scenario that changes language before opening the fabricator.
+
 ## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds
