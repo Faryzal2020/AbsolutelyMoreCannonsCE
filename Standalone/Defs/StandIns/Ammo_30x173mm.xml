@@ -2,8 +2,8 @@
 <!--
   Standalone mode only. Stand-in for Combat Extended's 30x173mm ammo set, which AMC's GAU-8 and small autoloader use
   directly, with its four cartridges and four projectiles. Masses, bulk, stack size, ammo classes, spawn chances and
-  ballistics are Combat Extended's; labels, descriptions and textures are AMC's own. Recipes come with the crafting
-  work of a later phase.
+  ballistics are Combat Extended's; labels, descriptions and textures are AMC's own. The cartridges' recipes
+  are in Recipes_StandInAmmo.xml.
 -->
 <Defs>
 

@@ -4,7 +4,7 @@
   and for the projectile parent and the four 20x102mm projectiles (AP, incendiary, HE, sabot), which are the cartridges'
   cook-off projectiles; AMC's M61 Vulcan guns also name the AP one directly as their default projectile. Masses, bulk, stack size, ammo classes, spawn chances
   and ballistics are Combat Extended's; labels, descriptions and textures are AMC's own.
-  The cartridges' recipes come with the crafting work of a later phase.
+  The cartridges' recipes are in Recipes_StandInAmmo.xml.
 -->
 <Defs>
 

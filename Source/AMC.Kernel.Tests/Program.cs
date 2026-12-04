@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using AbsolutelyMoreCannons.Standalone;
 
 internal static class Program
@@ -10,6 +12,22 @@ internal static class Program
         if (actual == expected) return;
         failures++;
         Console.WriteLine("FAIL: " + name + " expected [" + expected + "] got [" + actual + "]");
+    }
+
+    private static void Eq(string actual, string expected, string name)
+    {
+        if (actual == expected) return;
+        failures++;
+        Console.WriteLine("FAIL: " + name + " expected [" + (expected ?? "null") + "] got [" + (actual ?? "null") + "]");
+    }
+
+    private static void Seq(IEnumerable<string> actual, string[] expected, string name)
+    {
+        string got = actual == null ? "null" : string.Join(",", actual);
+        string want = string.Join(",", expected);
+        if (actual != null && got == want) return;
+        failures++;
+        Console.WriteLine("FAIL: " + name + " expected [" + want + "] got [" + got + "]");
     }
 
     private static void Test(string name, Action body)
@@ -80,6 +98,59 @@ internal static class Program
             Load(10, 12, 5, true, 10, 0, 0);
             Load(10, 12, 5, false, 5, 5, 10);
             Eq(Magazine.MissingToFull(10, 12, true), 0, "MissingToFull(10, 12, true)");
+        });
+
+        Test("recipe_name_for", () =>
+        {
+            Eq(AmmoSetupRules.RecipeNameFor("Ammo_20x138mm_AP"), "MakeAmmo_20x138mm_AP", "RecipeNameFor(Ammo_20x138mm_AP)");
+        });
+
+        Test("benches_for_bench_tags", () =>
+        {
+            Seq(AmmoSetupRules.BenchesFor(new[] { "CE_AmmoInjector", "CE_MediumAmmo", "CE_AutoEnableTrade",
+                "CE_AutoEnableCrafting_CNCmachine", "CE_AutoEnableCrafting_TableMachining" }),
+                new[] { "CNCmachine", "TableMachining" }, "BenchesFor(AMC ammo tags)");
+        });
+
+        Test("benches_for_plain_tag", () =>
+        {
+            Seq(AmmoSetupRules.BenchesFor(new[] { "CE_AutoEnableCrafting" }), AmmoSetupRules.DefaultBenches,
+                "BenchesFor(plain tag)");
+            Seq(AmmoSetupRules.DefaultBenches, new[] { "CNCmachine", "TableMachining" }, "DefaultBenches");
+        });
+
+        Test("benches_for_no_duplicates", () =>
+        {
+            Seq(AmmoSetupRules.BenchesFor(new[] { "CE_AutoEnableCrafting_TableMachining", "CE_AutoEnableCrafting" }),
+                new[] { "TableMachining", "CNCmachine" }, "BenchesFor(bench tag, plain tag)");
+            Seq(AmmoSetupRules.BenchesFor(new[] { "CE_AutoEnableCrafting", "CE_AutoEnableCrafting_CNCmachine",
+                "CE_AutoEnableCrafting_CNCmachine" }),
+                new[] { "CNCmachine", "TableMachining" }, "BenchesFor(plain tag, bench tag twice)");
+        });
+
+        Test("benches_for_nothing", () =>
+        {
+            Seq(AmmoSetupRules.BenchesFor(new string[0]), new string[0], "BenchesFor([])");
+            Seq(AmmoSetupRules.BenchesFor(null), new string[0], "BenchesFor(null)");
+            Seq(AmmoSetupRules.BenchesFor(new[] { "CE_MediumAmmo", null, "" }), new string[0], "BenchesFor(no crafting tag)");
+        });
+
+        Test("benches_for_not_a_crafting_tag", () =>
+        {
+            Seq(AmmoSetupRules.BenchesFor(new[] { "CE_AutoEnableCraftingX" }), new string[0], "BenchesFor(CE_AutoEnableCraftingX)");
+            Seq(AmmoSetupRules.BenchesFor(new[] { "CE_AutoEnableCrafting_" }), new string[0], "BenchesFor(CE_AutoEnableCrafting_)");
+        });
+
+        Test("tradeability_for", () =>
+        {
+            Eq(AmmoSetupRules.TradeabilityFor(new[] { "CE_AutoEnableTrade" }), "All", "TradeabilityFor(CE_AutoEnableTrade)");
+            Eq(AmmoSetupRules.TradeabilityFor(new[] { "CE_AutoEnableTrade_Sellable" }), "Sellable", "TradeabilityFor(CE_AutoEnableTrade_Sellable)");
+            Eq(AmmoSetupRules.TradeabilityFor(new[] { "CE_MediumAmmo" }), null, "TradeabilityFor(CE_MediumAmmo)");
+            Eq(AmmoSetupRules.TradeabilityFor(new string[0]), null, "TradeabilityFor([])");
+            Eq(AmmoSetupRules.TradeabilityFor(null), null, "TradeabilityFor(null)");
+            Eq(AmmoSetupRules.TradeabilityFor(new[] { "CE_AmmoInjector", "CE_AutoEnableTrade", "CE_AutoEnableTrade_Buyable" }), "All",
+                "TradeabilityFor(first trade tag wins)");
+            Eq(AmmoSetupRules.TradeabilityFor(new[] { "CE_AutoEnableTradeX" }), null, "TradeabilityFor(CE_AutoEnableTradeX)");
         });
 
         if (failures > 0)

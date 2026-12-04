@@ -20,11 +20,19 @@ namespace AbsolutelyMoreCannons.Standalone
     /// The same holds on an in-process play data reload, which runs <c>LoadAllActiveMods</c> again with documents freshly
     /// read from disk.
     ///
+    /// It also hooks <see cref="AmmoSetup"/>: a Harmony postfix on <c>StaticConstructorOnStartupUtility.CallAll</c>.
+    /// Every play data load (<c>PlayDataLoader.DoPlayLoad</c>, at startup and on an in-process reload such as a language
+    /// change) queues that call with <c>LongEventHandler.ExecuteWhenFinished</c>, so it runs on the main thread after
+    /// every def is loaded, cross-referenced and resolved and after the language data is injected, before the player can
+    /// open a bench. Class constructors themselves run once per process; the method that runs them is called on every
+    /// load, which is why the pass hangs on it and not on a class constructor.
+    ///
     /// No settings category: AMC's settings stay on the shared mod class.
     /// </summary>
     public class StandaloneBootstrap : Mod
     {
         public const string HarmonyId = "AbsolutelyMoreCannons.Standalone.XmlTranslator";
+        public const string AmmoSetupHarmonyId = "AbsolutelyMoreCannons.Standalone.AmmoSetup";
         private const string LogPrefix = "[AMC] Standalone: ";
 
         private static readonly object gate = new object();
@@ -50,12 +58,32 @@ namespace AbsolutelyMoreCannons.Standalone
                     }
                     new Harmony(HarmonyId).Patch(target, prefix: new HarmonyMethod(typeof(StandaloneBootstrap), nameof(Prefix_CombineIntoUnifiedXML)));
                     patched = true;
+                    HookAmmoSetup();
                 }
             }
             catch (Exception e)
             {
                 Log.Error(LogPrefix + "could not hook the XML translator: " + e);
             }
+        }
+
+        private static void HookAmmoSetup()
+        {
+            MethodInfo target = AccessTools.Method(typeof(StaticConstructorOnStartupUtility), nameof(StaticConstructorOnStartupUtility.CallAll));
+            if (target == null)
+            {
+                Log.Error(LogPrefix + "StaticConstructorOnStartupUtility.CallAll not found; AMC's ammo cannot be crafted or traded.");
+                return;
+            }
+            new Harmony(AmmoSetupHarmonyId).Patch(target, postfix: new HarmonyMethod(typeof(StandaloneBootstrap), nameof(Postfix_CallAll)));
+        }
+
+        // Never throws (AmmoSetup.Run catches everything). The game calls CallAll on the main thread; should anything call
+        // it from another thread, the pass waits for the main thread.
+        private static void Postfix_CallAll()
+        {
+            if (UnityData.IsInMainThread) AmmoSetup.Run(CurrentOwnPack());
+            else LongEventHandler.ExecuteWhenFinished(() => AmmoSetup.Run(CurrentOwnPack()));
         }
 
         /// <summary>The pack whose XML is translated: the running pack with the constructed pack's packageId.</summary>

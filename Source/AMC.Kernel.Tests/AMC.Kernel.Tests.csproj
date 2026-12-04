@@ -11,5 +11,6 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="../AbsolutelyMoreCannons/Standalone/Ammo/Magazine.cs" Link="Magazine.cs" />
+    <Compile Include="../AbsolutelyMoreCannons/Standalone/Setup/AmmoSetupRules.cs" Link="AmmoSetupRules.cs" />
   </ItemGroup>
 </Project>

@@ -404,7 +404,7 @@
           "dumpFlakBase.tree.thingClass": "CE~.Building_TurretGunCE",
           "translated.entries.length": 1,
           "patchAllErrors.entries.length": 0,
-          "harmony.count": 59,
+          "harmony.count": 60,
           "harmonyBarrel.count": 52,
           "harmonyAccuracy.count": 4,
           "harmonyBridge.count": 2,
@@ -420,7 +420,7 @@
           "standInFilthHighCal.defName": "Filth_RifleAmmoCasings_HighCal",
           "standInFilthCannon.defName": "Filth_CannonAmmoCasings",
           "parThingDefs.count": 431,
-          "parRecipeDefs.count": 61,
+          "parRecipeDefs.count": 69,
           "parResearchDefs.count": 59,
           "parAmmoSets.count": 47
         }
@@ -572,7 +572,7 @@
           "thingDefs.count": 431,
           "ammoSets.count": 47,
           "patchAllErrors.entries.length": 0,
-          "harmony.count": 59,
+          "harmony.count": 60,
           "harmonyBarrel.count": 52,
           "harmonyAccuracy.count": 4,
           "harmonyBridge.count": 2,

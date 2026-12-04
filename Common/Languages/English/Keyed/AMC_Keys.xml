@@ -29,6 +29,9 @@
   <!-- Ammunition item inspect line, AMC Standalone mode -->
   <AMC_Standalone_AmmoUsedBy>Fits: {0}</AMC_Standalone_AmmoUsedBy>
   <AMC_Standalone_AmmoUsedByMore>{0} (+{1} more)</AMC_Standalone_AmmoUsedByMore>
+  <!-- Ammunition item description, AMC Standalone mode: added after the XML description -->
+  <AMC_Standalone_AmmoDescCategory>{0}: {1}</AMC_Standalone_AmmoDescCategory>
+  <AMC_Standalone_AmmoDescUsedBy>Fired by: {0}</AMC_Standalone_AmmoDescUsedBy>
   <!-- Autoloaders, AMC Standalone mode -->
   <AMC_Standalone_AutoloaderAmmoLabel>Rounds to stock</AMC_Standalone_AutoloaderAmmoLabel>
   <AMC_Standalone_AutoloaderAmmoDesc>Pick the kind of round colonists bring to this autoloader. Rounds of another kind still inside are dropped when the new ones arrive.</AMC_Standalone_AutoloaderAmmoDesc>

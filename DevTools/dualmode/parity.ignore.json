@@ -1,11 +1,7 @@
 [
   {
     "path": "dumpAmmo.tree.description",
-    "reason": "Combat Extended's AmmoInjector appends the ammo category text and a 'Used by' list to every ammo description in code after loading (AmmoDef.AddDescriptionParts); the XML description is the same in both modes."
-  },
-  {
-    "path": "dumpAmmo.tree.tradeability",
-    "reason": "Combat Extended's AmmoInjector sets tradeability in code from the CE_AutoEnableTrade tag (All while its ammo system is on); the XML value, inherited from AmmoBase, is None in both modes. Trading in Standalone mode is a later phase."
+    "reason": "An ammo description gets the ammo category and the guns that fire it appended in code after loading: by Combat Extended's injector in CE mode, by AMC's setup pass (Standalone/Setup/AmmoSetup.cs) in Standalone mode, each in its own words; the XML description is the same in both modes."
   },
   {
     "path": "dumpCeBullet30AP.mod",
@@ -25,11 +21,7 @@
   },
   {
     "path": "dumpCeAmmo20AP.tree.description",
-    "reason": "Stand-in text is written fresh; in CE mode Combat Extended's AmmoInjector also appends the category text and a 'Used by' list in code after loading."
-  },
-  {
-    "path": "dumpCeAmmo20AP.tree.tradeability",
-    "reason": "Combat Extended's AmmoInjector sets tradeability in code from the CE_AutoEnableTrade tag (All); the XML value is None in both modes. Trading in Standalone mode is a later phase."
+    "reason": "Stand-in text is written fresh; the category and the guns that fire it are appended in code in both modes, each in its own words."
   },
   {
     "path": "dumpCeAmmo20AP.tree.graphicData.texPath",
@@ -42,6 +34,10 @@
   {
     "path": "dumpCeAmmo20AP.tree.graphic.path",
     "reason": "The resolved graphic of the same texture path as graphicData.texPath (no CE textures)."
+  },
+  {
+    "path": "dumpCeAmmo20AP.tree.descriptionHyperlinks.*",
+    "reason": "Links to the guns that fire the cartridge: with Combat Extended its own Gun_AutocannonTurret fires it too (listed first), without it only AMC's M61 Vulcan does."
   },
   {
     "path": "dumpFragLarge.mod",
@@ -158,5 +154,97 @@
   {
     "path": "dumpAmmoCatGrenadeHE.tree.description",
     "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
+    "path": "dumpAmmo20x138AP.tree.description",
+    "reason": "An ammo description gets the ammo category and the guns that fire it appended in code after loading: by Combat Extended's injector in CE mode, by AMC's setup pass (Standalone/Setup/AmmoSetup.cs) in Standalone mode, each in its own words; the XML description is the same in both modes."
+  },
+  {
+    "path": "dumpAmmo152HE.tree.description",
+    "reason": "An ammo description gets the ammo category and the guns that fire it appended in code after loading: by Combat Extended's injector in CE mode, by AMC's setup pass (Standalone/Setup/AmmoSetup.cs) in Standalone mode, each in its own words; the XML description is the same in both modes."
+  },
+  {
+    "path": "dumpAmmo406Nuclear.tree.description",
+    "reason": "An ammo description gets the ammo category and the guns that fire it appended in code after loading: by Combat Extended's injector in CE mode, by AMC's setup pass (Standalone/Setup/AmmoSetup.cs) in Standalone mode, each in its own words; the XML description is the same in both modes."
+  },
+  {
+    "path": "dumpRecipe20x138AP.tree.defaultIngredientFilter.allowed.0",
+    "reason": "Standalone/Patches/Chemfuel.xml turns FSX, a Combat Extended resource, into Chemfuel in AMC's ammo recipes (same counts)."
+  },
+  {
+    "path": "dumpRecipe20x138AP.tree.fixedIngredientFilter.allowed.0",
+    "reason": "Standalone/Patches/Chemfuel.xml turns FSX, a Combat Extended resource, into Chemfuel in AMC's ammo recipes (same counts)."
+  },
+  {
+    "path": "dumpRecipe20x138AP.tree.ingredients.1.filter.allowed.0",
+    "reason": "Standalone/Patches/Chemfuel.xml turns FSX, a Combat Extended resource, into Chemfuel in AMC's ammo recipes (same counts)."
+  },
+  {
+    "path": "dumpRecipeStandIn20HE.mod",
+    "reason": "Stand-in recipe (Standalone/Defs/StandIns/Recipes_StandInAmmo.xml): in CE mode the recipe is Combat Extended's own def."
+  },
+  {
+    "path": "dumpRecipeStandIn20HE.tree.label",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
+    "path": "dumpRecipeStandIn20HE.tree.description",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
+    "path": "dumpRecipeStandIn20HE.tree.jobString",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
+    "path": "dumpRecipeStandIn20HE.tree.defaultIngredientFilter.allowed.0",
+    "reason": "Stand-in recipe: Combat Extended's FSX and Prometheum do not exist without it; the stand-in uses Chemfuel at the same count."
+  },
+  {
+    "path": "dumpRecipeStandIn20HE.tree.fixedIngredientFilter.allowed.0",
+    "reason": "Stand-in recipe: Combat Extended's FSX and Prometheum do not exist without it; the stand-in uses Chemfuel at the same count."
+  },
+  {
+    "path": "dumpRecipeStandIn20HE.tree.ingredients.1.filter.allowed.0",
+    "reason": "Stand-in recipe: Combat Extended's FSX and Prometheum do not exist without it; the stand-in uses Chemfuel at the same count."
+  },
+  {
+    "path": "dumpRecipeStandIn20HE.tree.recipeUsers.*",
+    "reason": "Plan decision 2: Combat Extended puts its own cartridges' recipes on its AmmoBench (plain CE_AutoEnableCrafting tag), which does not exist without it; in Standalone mode that tag means AMC's CNCmachine and the base game's TableMachining."
+  },
+  {
+    "path": "dumpRecipeStandIn30Inc.mod",
+    "reason": "Stand-in recipe (Standalone/Defs/StandIns/Recipes_StandInAmmo.xml): in CE mode the recipe is Combat Extended's own def."
+  },
+  {
+    "path": "dumpRecipeStandIn30Inc.tree.label",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
+    "path": "dumpRecipeStandIn30Inc.tree.description",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
+    "path": "dumpRecipeStandIn30Inc.tree.jobString",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
+    "path": "dumpRecipeStandIn30Inc.tree.defaultIngredientFilter.allowed.0",
+    "reason": "Stand-in recipe: Combat Extended's FSX and Prometheum do not exist without it; the stand-in uses Chemfuel at the same count."
+  },
+  {
+    "path": "dumpRecipeStandIn30Inc.tree.fixedIngredientFilter.allowed.0",
+    "reason": "Stand-in recipe: Combat Extended's FSX and Prometheum do not exist without it; the stand-in uses Chemfuel at the same count."
+  },
+  {
+    "path": "dumpRecipeStandIn30Inc.tree.ingredients.1.filter.allowed.0",
+    "reason": "Stand-in recipe: Combat Extended's FSX and Prometheum do not exist without it; the stand-in uses Chemfuel at the same count."
+  },
+  {
+    "path": "dumpRecipeStandIn30Inc.tree.recipeUsers.*",
+    "reason": "Plan decision 2: Combat Extended puts its own cartridges' recipes on its AmmoBench (plain CE_AutoEnableCrafting tag), which does not exist without it; in Standalone mode that tag means AMC's CNCmachine and the base game's TableMachining."
+  },
+  {
+    "path": "traderKind.tree.stockGenerators.*",
+    "reason": "Not a parity probe: the matrix pins the number of stock generators of Orbital_CombatSupplier in each mode (Standalone: vanilla's 15 plus AMC's two CE_MediumAmmo/CE_HeavyAmmo generators from Standalone/Patches/TraderStock.xml; CE: Combat Extended's patched list, which AMC does not reproduce beyond those two tags)."
   }
 ]
