@@ -120,8 +120,10 @@ namespace AbsolutelyMoreCannons.Standalone
         /// Starts feeding <paramref name="turret"/> when it accepts: the turret is spawned on this map, of this faction, not
         /// forbidden to it and not reloading; this autoloader is idle (not feeding, nobody stocking it), holds rounds and is
         /// powered; the turret's ammo set
-        /// holds the autoloader's type; and either the turret has that type selected and loaded and is not full, or
-        /// replace is on (the turret then switches to it). Returns whether the cycle started.
+        /// holds the autoloader's type; either the turret has that type selected and loaded, or replace is on (the turret
+        /// then switches to it); and the cycle would move at least one round. A turret whose magazine is full of the
+        /// autoloader's type while another type is selected is not fed; with replace on its selection becomes the
+        /// autoloader's type. Returns whether the cycle started.
         /// </summary>
         public bool StartReload(Building_TurretGunCE turret)
         {
@@ -145,28 +147,53 @@ namespace AbsolutelyMoreCannons.Standalone
                 return false;
             }
 
-            return TurretValid(turret) && Accepts(turret.CompAmmo, CompAmmoUser.CurrentAmmo);
+            if (!TurretValid(turret))
+            {
+                return false;
+            }
+
+            CompAmmoUser gun = turret.CompAmmo;
+            AmmoDef ammo = CompAmmoUser.CurrentAmmo;
+            // Full of the autoloader's type with another selected: nothing to move; replace makes the selection match.
+            if (shouldReplaceAmmo && gun != null && InSet(gun, ammo) && gun.CurrentAmmo == ammo && gun.CurMagCount >= gun.MagSize
+                && gun.SelectedAmmo != ammo)
+            {
+                gun.SelectedAmmo = ammo;
+            }
+
+            return Accepts(gun, ammo);
         }
+
+        private static bool InSet(CompAmmoUser gun, AmmoDef ammo) =>
+            ammo != null && gun.CurAmmoSet?.ammoTypes?.Any(link => link?.ammo == ammo) == true;
 
         // The turret is still one this autoloader may feed: spawned on its map, of its faction, not forbidden to it.
         private bool TurretValid(Building_TurretGunCE turret) =>
             turret != null && turret.Spawned && turret.Map == Map && turret.Faction == Faction && !turret.IsForbidden(Faction);
 
-        // Whether the gun takes rounds of `ammo` from this autoloader now.
+        // Whether the gun takes rounds of `ammo` from this autoloader now: the ammo is in its set, the gun has it selected
+        // and loaded or replace is on, and a feed would move at least one round.
         private bool Accepts(CompAmmoUser gun, AmmoDef ammo)
         {
-            if (gun == null || !gun.UseAmmo || !gun.HasMagazine || ammo == null
-                || gun.CurAmmoSet?.ammoTypes?.Any(link => link?.ammo == ammo) != true)
+            if (gun == null || !gun.UseAmmo || !gun.HasMagazine || !InSet(gun, ammo))
             {
                 return false;
             }
 
-            if (gun.SelectedAmmo == ammo && gun.CurrentAmmo == ammo)
+            if (!shouldReplaceAmmo && (gun.SelectedAmmo != ammo || gun.CurrentAmmo != ammo))
             {
-                return gun.CurMagCount < gun.MagSize;
+                return false;
             }
 
-            return shouldReplaceAmmo;
+            return RoundsToMove(gun, ammo) > 0;
+        }
+
+        // Rounds a feed moves: what the magazine misses of `ammo` (all of it when another type is loaded), at most what the
+        // autoloader holds.
+        private int RoundsToMove(CompAmmoUser gun, AmmoDef ammo)
+        {
+            int missing = gun.CurrentAmmo == ammo ? gun.MagSize - gun.CurMagCount : gun.MagSize;
+            return Mathf.Min(CompAmmoUser?.CurMagCount ?? 0, missing);
         }
 
         /// <summary>
@@ -259,8 +286,7 @@ namespace AbsolutelyMoreCannons.Standalone
             AmmoDef ammo = store?.CurrentAmmo;
             if (gun != null && Accepts(gun, ammo))
             {
-                int missing = gun.CurrentAmmo == ammo ? gun.MagSize - gun.CurMagCount : gun.MagSize;
-                int count = Mathf.Min(store.CurMagCount, missing);
+                int count = RoundsToMove(gun, ammo);
                 if (count > 0)
                 {
                     Thing rounds = ThingMaker.MakeThing(ammo);

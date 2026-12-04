@@ -72,6 +72,10 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
   - The "feed turrets" button's reject messages, the inspect lines, the stocking job's fail reasons (`AMC_Standalone_AutoloaderBusyReason`, `_AutoloaderForbidden`, `_AutoloaderReserved`), and the repair of a stocking flag no colonist is behind.
   - A manned turret asking its autoloader before its gunner (`TryOrderReload`), and the autoloader moving on to the next empty turret after a feed.
 - **Not done (Combat Extended has them, the brief left them out):** a non-player autoloader starting filled on its first spawn (R-CE 3.13); the god-mode "+1" command; the extension's `allowedTurrets`/`allowedTurretTags` filter (no AMC def sets it); damage to the dropped stack when an autoloader is destroyed (ammo cook-off, phase 5).
+  - The god-mode empty and fill commands of the autoloader.
+- **Known gaps (Task 6 review, 2026-12-05):**
+  - A turret whose old rounds cannot all be dropped at a type swap (no room around it) gets feeding cycles that load nothing: every 300 ticks while idle it is flagged as reloading for one cycle, then released with its magazine as it was.
+  - An autoloader that leaves the map holding more rounds than fit around it loses the remainder (`TryUnload` leaves them in the store, which goes with the building), as a deconstructed turret does.
 - **Idea:** a case per item where the harness can see it (ammo-set change, a manned turret next to an autoloader, two turrets next to one autoloader).
 
 ### 30. A Standalone turret fired no shot once in the turret smoke

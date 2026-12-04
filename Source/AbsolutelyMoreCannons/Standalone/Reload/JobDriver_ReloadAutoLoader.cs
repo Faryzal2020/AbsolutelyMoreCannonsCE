@@ -11,8 +11,9 @@ namespace AbsolutelyMoreCannons.Standalone
     /// fetches the rounds, walks to touch the autoloader, drops the autoloader's rounds of another type, works for the
     /// autoloader's reload time divided by its <c>ReloadSpeed</c> with a progress bar while the autoloader is being
     /// stocked (<see cref="Building_AutoloaderCE.isReloading"/>; it feeds no turret then), and loads the rounds
-    /// (<see cref="CompAmmoUser.LoadAmmo"/>). The job ends without loading if the autoloader is gone or forbidden, stops
-    /// needing rounds, the ammo is gone, forbidden or burning before it is picked up, or the pawn can no longer
+    /// (<see cref="CompAmmoUser.LoadAmmo"/>). The job ends without loading if the autoloader is gone or forbidden, is
+    /// feeding a turret when the pawn arrives, stops needing rounds, the ammo is gone, forbidden or burning before it is
+    /// picked up, or the pawn can no longer
     /// manipulate; the autoloader stops being stocked however the job ends.
     /// </summary>
     public class JobDriver_ReloadAutoLoader : JobDriver
@@ -91,6 +92,13 @@ namespace AbsolutelyMoreCannons.Standalone
         private void StartStocking()
         {
             Building_AutoloaderCE autoloader = Autoloader;
+            if (autoloader?.Feeding == true)
+            {
+                // A feed started while the pawn walked: the store is not touched mid-cycle.
+                EndJobWith(JobCondition.Incompletable);
+                return;
+            }
+
             if (autoloader != null)
             {
                 autoloader.isReloading = true;

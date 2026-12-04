@@ -26,10 +26,14 @@
 //                       holds A (selected and loaded), min(200, magazine size) rounds of it (its magazine holds 1250);
 //                       one stack of 40 B lies within 2 cells of the turret; the autoloader gave those rounds; no errors.
 //   wrong-calibre       Turret_152mmMsta_indirect_Base (its set is not one of the autoloader's) next to the autoloader
-//                       holding 200 rounds of its default ammo, replace on: after 1500 ticks the turret's selectedAmmo,
+//                       holding 200 rounds of its default ammo, replace on: the autoloader never touches the turret (no
+//                       cycle seen, the turret never reloading) and after 1500 ticks the turret's selectedAmmo,
 //                       currentAmmo and count are unchanged, the autoloader still holds 200, no errors. (Combat Extended
 //                       overwrites the turret's selected ammo here, a bug AMC does not copy: in a CE game this case
 //                       records what CE does.)
+//   replace-full-same-type  Turret_U20mmSPzMarder_Base with a full magazine of A and B selected; the autoloader holds
+//                       200 A, replace on: within 1500 ticks the turret's selection becomes A, no cycle is seen (no
+//                       targetTurretId) and the turret is never reloading; magazine and autoloader unchanged; no errors.
 //   power-loss          as feeds; when the cycle is first seen the autoloader's power is cut (`power`): over 400 ticks
 //                       (longer than the turret's 300-tick check) ticksToComplete does not fall and the turret stays
 //                       reloading; with power back the cycle completes (turret full, not reloading), no errors.
@@ -282,11 +286,12 @@ export async function wrongCalibre({ port }) {
   await h.call('autoloader_set', { id: w.loader.id, replace: true });
   const before = (await turretOf(h, w.turret.id)).ammo;
   const cursor = await logCursor(h);
-  await watch(h, w, 1500, { step: 50 });
+  const s = await watch(h, w, 1500, { step: 5 });
   const t = await turretOf(h, w.turret.id);
   const l = await loaderOf(h, w.loader.id);
   const errors = await newErrors(h, cursor);
   const checks = {
+    neverTouched: !s.cycleSeen && !s.reloadingSeen,
     selectedUnchanged: t?.ammo?.selectedAmmo === before.selectedAmmo,
     currentUnchanged: t?.ammo?.currentAmmo === before.currentAmmo,
     countUnchanged: t?.ammo?.magCount === before.magCount,
@@ -295,6 +300,35 @@ export async function wrongCalibre({ port }) {
   };
   await h.call('telemetry_stop').catch(() => {});
   return result('wrong-calibre', OTHER_CALIBRE_TURRET, w.backend, checks, { before, after: t?.ammo, loaderAmmo: l?.ammo, loaderSet: lq.ammo.ammoSet, errors: errors.slice(0, 5) });
+}
+
+export async function replaceFullSameType({ port }) {
+  const h = client(port);
+  const w = await world(h, { turretDef: TWO_TYPE_TURRET });
+  const set = w.turretAmmo.ammoSet;
+  const [a, b] = await setTypes(h, set);
+  if (!a || !b) throw new SetupError(`${set} has fewer than two types`);
+  await h.call('turret_ammo', { id: w.turret.id, ammoDef: a, count: w.magSize });
+  await h.call('turret_select_ammo', { id: w.turret.id, ammoDef: b });
+  await h.call('autoloader_set', { id: w.loader.id, ammoSet: defOf(set), replace: true });
+  await stock(h, w.loader.id, a);
+  const before = (await turretOf(h, w.turret.id)).ammo;
+  if (before.currentAmmo !== a || before.selectedAmmo !== b || before.magCount !== w.magSize) throw new SetupError(`turret not full of ${a} with ${b} selected: ${JSON.stringify(before)}`);
+  const cursor = await logCursor(h);
+  const s = await watch(h, w, 1500, { step: 5 });
+  const t = await turretOf(h, w.turret.id);
+  const l = await loaderOf(h, w.loader.id);
+  const errors = await newErrors(h, cursor);
+  const checks = {
+    selectionBecameA: t?.ammo?.selectedAmmo === a,
+    noCycle: !s.cycleSeen,
+    neverReloading: !s.reloadingSeen,
+    magazineUnchanged: t?.ammo?.currentAmmo === a && t.ammo.magCount === w.magSize,
+    autoloaderUnchanged: l?.ammo?.magCount === LOADED,
+    noErrors: errors.length === 0,
+  };
+  await h.call('telemetry_stop').catch(() => {});
+  return result('replace-full-same-type', TWO_TYPE_TURRET, w.backend, checks, { a, b, before, after: t?.ammo, loaderAmmo: l?.ammo, errors: errors.slice(0, 5) });
 }
 
 export async function powerLoss({ port }) {
@@ -479,6 +513,7 @@ export const CASES = {
   diagonal,
   'wrong-type': wrongType,
   'wrong-calibre': wrongCalibre,
+  'replace-full-same-type': replaceFullSameType,
   'power-loss': powerLoss,
   deconstruct,
   'save-load-mid-cycle': saveLoadMidCycle,
