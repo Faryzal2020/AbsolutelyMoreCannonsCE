@@ -10,11 +10,20 @@ namespace AbsolutelyMoreCannons.Standalone
     /// power) with the members shared code reads on a turret: the gun and its ammo and fire-mode comps, the non-snapping
     /// traverse extension and rotation, the firing arc. It fires from the gun's magazine: with too few rounds for a shot
     /// its verb is not available, so vanilla's turret starts no burst (see <see cref="Verb_LaunchProjectileCE.Available"/>),
-    /// and its inspect string shows the magazine. The traverse speed comes in a later task; until then the top turns as
-    /// vanilla's does.
+    /// and its inspect string shows the magazine. A turret that is not the player's, or not on a player home map, gets
+    /// one full magazine the first time it spawns; deconstructing a turret drops its magazine as an ammo stack (minifying
+    /// keeps the rounds in the gun, destruction loses them). The traverse speed comes in a later task; until then the top
+    /// turns as vanilla's does.
     /// </summary>
     public class Building_TurretGunCE : Building_TurretGun
     {
+        /// <summary>True while a reload is in progress: the turret does not fire then. Read by name by test tools.</summary>
+        public bool isReloading;
+
+        // Set on the first spawn, so the free magazine of a non-player or away turret is given once (minifying and
+        // reinstalling does not refill it).
+        private bool everSpawned;
+
         /// <summary>The turret's gun (vanilla's <c>gun</c>).</summary>
         public Thing Gun => gun;
 
@@ -77,6 +86,58 @@ namespace AbsolutelyMoreCannons.Standalone
         {
             get => base.burstWarmupTicksLeft;
             set => base.burstWarmupTicksLeft = value;
+        }
+
+        public override void PostMake()
+        {
+            base.PostMake();
+            LinkGun();
+        }
+
+        public override void SpawnSetup(Map map, bool respawningAfterLoad)
+        {
+            base.SpawnSetup(map, respawningAfterLoad);
+            if (!everSpawned)
+            {
+                everSpawned = true;
+                // A turret loaded from a save made before the flag existed has spawned before: no free magazine then.
+                if (!respawningAfterLoad && (Faction != Faction.OfPlayer || !map.IsPlayerHome))
+                {
+                    CompAmmo?.ResetAmmoCount();
+                }
+            }
+        }
+
+        public override void DeSpawn(DestroyMode mode = DestroyMode.Vanish)
+        {
+            // Still spawned here, so the rounds drop at the turret's cell.
+            if (mode == DestroyMode.Deconstruct)
+            {
+                CompAmmo?.TryUnload(out _);
+            }
+
+            base.DeSpawn(mode);
+        }
+
+        public override void ExposeData()
+        {
+            base.ExposeData();
+            Scribe_Values.Look(ref isReloading, "isReloading");
+            Scribe_Values.Look(ref everSpawned, "everSpawned");
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                LinkGun();
+            }
+        }
+
+        // Points the gun's ammo comp back at this turret (vanilla makes the gun in PostMake and loads it in ExposeData).
+        private void LinkGun()
+        {
+            CompAmmoUser ammo = CompAmmo;
+            if (ammo != null)
+            {
+                ammo.turret = this;
+            }
         }
 
         // The kernel declares its own Tick, BeginBurst, BurstComplete and DrawAt so that patches shared code applies to

@@ -10,6 +10,9 @@ namespace AbsolutelyMoreCannons.Standalone
         public int magazineSize;
         /// <summary>Seconds to reload (Combat Extended's default).</summary>
         public float reloadTime = 1f;
+        /// <summary>Loads one round per reload instead of a whole stack (Combat Extended's field; no AMC def sets it, and
+        /// the kernel does not act on it yet).</summary>
+        public bool reloadOneAtATime;
 
         public CompProperties_AmmoUser()
         {

@@ -2,7 +2,7 @@
 # Usage: run_phase2.sh
 # Phase 2 gate. Steps:
 #   1. build (loader, both payloads, build checks) and a clean `git status` for Assemblies/ and Payload/
-#   2. unit tests (loader, translator, open-top geometry) and the shared-code seam check
+#   2. unit tests (loader, translator, open-top geometry, Standalone kernel) and the shared-code seam check
 #   3. phase 1 load matrix, phase 2 load matrix, CE/Standalone def parity
 #   4. CE regression against the recorded baseline; broken-payload and stale-assembly checks
 #   5. every AMC turret fires in Standalone mode (turret_smoke.mjs; must be 56/56, a turret that fires nothing fails at
@@ -72,6 +72,7 @@ step "2. unit tests and seam check"
 (cd "$AMC/Source/AMC.Loader.Tests" && dotnet run)
 (cd "$AMC/Source/AMC.Translator.Tests" && dotnet run)
 (cd "$AMC/Source/OpenTopGeometry.Tests" && dotnet run)
+(cd "$AMC/Source/AMC.Kernel.Tests" && dotnet run)
 bash "$HERE/check_shared_seam.sh"
 echo "step 2: unit tests and seam check OK"
 

@@ -13,8 +13,18 @@
 //                    error; the notes' text is reported in details.notes).
 //   empty-then-load  same setup with an empty magazine: 600 ticks with 0 launches, 0 new errors and an inspect string
 //                    that mentions ammo; then a full magazine and up to 1500 ticks: >= 1 launch.
-//   save-load        fire, then save and load: the turret's magazine count and current ammo are what they were, and
+//   save-load        loads the second ammo of the turret's set (or --ammo), fire, then save and load: the loaded ammo
+//                    is that ammo after loading the magazine and after the load, the magazine count is what it was, and
 //                    no error was logged during the save or the load.
+//   magazine-rules   (Standalone mode; --turret is not used) the magazine's rules, on a quicktest home map: a player
+//                    turret (Turret_U20mmFlak38_Base) spawns with an empty magazine, one spawned for a hostile faction
+//                    spawns full; Turret_U20mmSPzMarder_Base (two ammo types) loads a stack of its loaded ammo into a
+//                    partial magazine, then a stack of the other ammo, which drops the old rounds as one stack and loads
+//                    the new ammo (CompAmmoUser.LoadAmmo, with a `reload` telemetry event per load); a partial magazine
+//                    of 7 rounds lies as a stack of 7 of that ammo next to the turret after the turret is deconstructed.
+//                    The loading and the deconstruction run on the selected turret through the kernel's dev-mode debug
+//                    actions (category "AMC Standalone": "Load selected ammo from nearest stack", "Deconstruct selected
+//                    turrets").
 // Prints one JSON line {case, turret, backend, pass, attempts, details}; exit 0 pass, 1 fail, 2 setup error.
 // A case is retried by withRetries (below): up to 3 attempts while it is a setup error, or (CE mode only) fires 0 shots.
 //
@@ -202,7 +212,8 @@ async function placeTurret(h, def) {
   throw new SetupError(`no cell with a clear ${known ?? PREFERRED_DISTANCE}-cell line found for ${def}`);
 }
 
-async function setup(h, def, { loadAmmo, ammo }) {
+// ammoIndex: load the ammo at that index of the turret's ammo set (used when `ammo` is not given).
+async function setup(h, def, { loadAmmo, ammo, ammoIndex }) {
   await freshGame(h);
   let status = await h.call('status');
   let p;
@@ -229,7 +240,13 @@ async function setup(h, def, { loadAmmo, ammo }) {
     if (!m.manned) throw new SetupError(`man_turret did not man ${def}: ${JSON.stringify(m)}`);
     gunner = m.pawnId;
   }
-  const ammoDef = ammo || tq.turret.ammo?.currentAmmo;
+  let ammoDef = ammo || tq.turret.ammo?.currentAmmo;
+  if (!ammo && ammoIndex !== undefined) {
+    const set = tq.turret.ammo?.ammoSet;
+    const all = set ? await ammoOfSet(h, set) : [];
+    if (all.length <= ammoIndex) throw new SetupError(`${def}: ammo set ${set} has no ammo at index ${ammoIndex} (${all.join(', ')})`);
+    ammoDef = all[ammoIndex];
+  }
   if (!ammoDef) throw new SetupError(`${def} reports no current ammo (ammo block: ${JSON.stringify(tq.turret.ammo)})`);
   if (loadAmmo) await h.call('turret_ammo', { id: p.turret.id, ammoDef });
   const mag0 = (await h.thing(p.turret.id)).turret.ammo?.magCount;
@@ -391,9 +408,17 @@ export async function emptyThenLoad({ port, turret, ammo }) {
   });
 }
 
+// The ammo defs of an ammo set, in the set's order (def_dump prints each link's ammo as "AmmoDef:<defName>").
+async function ammoOfSet(h, ammoSet) {
+  const d = await h.call('def_dump', { defName: ammoSet, type: 'AmmoSetDef', depth: 3 });
+  return (d.tree?.ammoTypes || []).map((l) => String(l.ammo || '').replace(/^AmmoDef:/, '')).filter(Boolean);
+}
+
 export async function saveLoad({ port, turret, ammo }) {
   const h = client(port);
-  const s = await setup(h, turret, { loadAmmo: true, ammo });
+  // Without --ammo, the second ammo of the turret's set: a save must keep a loaded ammo that is not the set's default.
+  const s = await setup(h, turret, { loadAmmo: true, ammo, ammoIndex: ammo ? undefined : 1 });
+  const loaded = (await h.thing(s.turretId)).turret.ammo?.currentAmmo;
   const f = await fireOn(h, s);
   const before = (await h.thing(s.turretId)).turret.ammo;
   const ticksSaved = (await h.call('status')).ticksGame;
@@ -416,17 +441,20 @@ export async function saveLoad({ port, turret, ammo }) {
   // colonist turret's range: this is also the check that a long-range turret logs no vanilla AvoidGrid error.)
   const errorsAfterSave = await newErrors(h, cursorSaved);
   const checks = {
+    ammoLoaded: !!s.ammoDef && loaded === s.ammoDef,
     fired: f.pass,
     turretLoaded: !!after,
     telemetryAcrossLoad: launchesAfterLoad !== null || ticksLoaded === ticksSaved,
     magCount: after?.magCount === before?.magCount - ROUNDS_PER_SHOT * (launchesAfterLoad ?? 0),
-    currentAmmo: after?.currentAmmo === before?.currentAmmo,
+    currentAmmo: after?.currentAmmo === before?.currentAmmo && after?.currentAmmo === s.ammoDef,
     noErrorsOnSaveLoad: errorsAfterSave.length === 0,
   };
   return result('save-load', turret, st.backend ?? s.backend, {
     pass: Object.values(checks).every(Boolean),
     details: {
       checks,
+      ammo: s.ammoDef,
+      loaded,
       before: { magCount: before?.magCount, currentAmmo: before?.currentAmmo },
       after: { magCount: after?.magCount, currentAmmo: after?.currentAmmo },
       ticksSaved,
@@ -438,12 +466,128 @@ export async function saveLoad({ port, turret, ammo }) {
   });
 }
 
-export const CASES = { fire, 'empty-then-load': emptyThenLoad, 'save-load': saveLoad };
+// The magazine-rules case's turrets: a one-type set (first spawn, deconstruction) and a two-type set (type change).
+const RULES_TURRET = 'Turret_U20mmFlak38_Base';
+const RULES_TWO_TYPES = 'Turret_U20mmSPzMarder_Base';
+const DEBUG_LOAD = 'Actions\\Load selected ammo from nearest stack';
+const DEBUG_DECONSTRUCT = 'Actions\\Deconstruct selected turrets';
+
+// A spawn cell near the map centre with room around it; `avoid` lists cells already used (kept 12 cells apart).
+async function freeCell(h, avoid) {
+  const st = await h.call('status');
+  for (const [fx, fz] of [[0.5, 0.5], [0.35, 0.5], [0.65, 0.5], [0.5, 0.35], [0.5, 0.65], [0.35, 0.35], [0.65, 0.65]]) {
+    const c = await h.call('find_cell', { x: Math.floor(st.mapSize.x * fx), z: Math.floor(st.mapSize.z * fz), radius: 20, clearRadius: 4 }).catch(() => null);
+    if (c && avoid.every((a) => Math.max(Math.abs(a.x - c.x), Math.abs(a.z - c.z)) >= 12)) return c;
+  }
+  throw new SetupError('no free cell for a turret');
+}
+
+// Item stacks of an ammo def within `radius` cells of a cell: [{id, x, z, count}].
+async function stacksNear(h, ammoDef, at, radius) {
+  const r = await h.call('query_things', { defName: ammoDef, limit: 200 });
+  return r.things
+    .filter((t) => t.spawned !== false && Math.max(Math.abs(t.x - at.x), Math.abs(t.z - at.z)) <= radius)
+    .map((t) => ({ id: t.id, x: t.x, z: t.z, count: t.stackCount }));
+}
+
+// Selects the turret alone and runs one of the kernel's debug actions on it; returns null or the error text.
+async function turretDebugAction(h, path, turret) {
+  try {
+    await h.call('select', { id: turret.id });
+    await h.call('debug_action', { path });
+    return null;
+  } catch (e) {
+    return String(e.message || e);
+  }
+}
+
+export async function magazineRules({ port }) {
+  const h = client(port);
+  await freshGame(h);
+  const status = await h.call('status');
+  const cursor = status.logCount;
+  const used = [];
+  const spawn = async (def, faction) => {
+    const c = await freeCell(h, used);
+    used.push(c);
+    const t = await h.call('spawn_thing', { defName: def, x: c.x, z: c.z, faction, power: true });
+    return { ...t, x: t.x ?? c.x, z: t.z ?? c.z };
+  };
+  const ammoOf = async (t) => (await h.thing(t.id))?.turret?.ammo;
+
+  // First spawn: the player's turret on the home map is empty, a hostile one is full.
+  const own = await spawn(RULES_TURRET, 'player');
+  const ownAmmo = await ammoOf(own);
+  const hostile = await spawn(RULES_TURRET, 'hostile');
+  const hostileAmmo = await ammoOf(hostile);
+
+  // Loading from stacks (CompAmmoUser.LoadAmmo), with telemetry for the `reload` events.
+  await h.call('telemetry_stop').catch(() => {});
+  const telemetry = await h.call('telemetry_start', { runId: `standalone_fire-magazine-rules-${Date.now()}` });
+  const two = await spawn(RULES_TWO_TYPES, 'player');
+  const twoStart = await ammoOf(two);
+  const [first, second] = twoStart?.ammoSet ? await ammoOfSet(h, twoStart.ammoSet) : [];
+  if (!first || !second) throw new SetupError(`${RULES_TWO_TYPES} has fewer than two ammo types`);
+  await h.call('turret_ammo', { id: two.id, ammoDef: first, count: 7 });
+  // Same type: a stack of 5 of the loaded ammo tops the 7 rounds up to 12 and is used up.
+  const sameStack = await h.call('spawn_thing', { defName: first, x: two.x + 3, z: two.z, count: 5 });
+  const sameErr = await turretDebugAction(h, DEBUG_LOAD, two);
+  const afterSame = await ammoOf(two);
+  const sameStackLeft = (await h.thing(sameStack.id))?.spawned === true;
+  // Other type: select the second ammo; a stack of 20 of it unloads the 12 old rounds next to the turret first.
+  await h.call('turret_select_ammo', { id: two.id, ammoDef: second });
+  const otherStack = await h.call('spawn_thing', { defName: second, x: two.x + 3, z: two.z, count: 20 });
+  const otherErr = await turretDebugAction(h, DEBUG_LOAD, two);
+  const afterOther = await ammoOf(two);
+  const otherStackLeft = (await h.thing(otherStack.id))?.spawned === true;
+  const dropped = await stacksNear(h, first, two, 6);
+  const reloads = (await h.call('events', { type: 'reload', limit: 100 })).events.filter((e) => e.id === two.id);
+  const probe = (await h.call('status')).probeLog;
+  await h.call('telemetry_stop').catch(() => {});
+
+  // Deconstruction drops a partial magazine as a stack next to where the turret stood.
+  const loadedAmmo = ownAmmo?.currentAmmo;
+  await h.call('turret_ammo', { id: own.id, count: 7 });
+  const before = await stacksNear(h, loadedAmmo, own, 6);
+  const deconstructErr = await turretDebugAction(h, DEBUG_DECONSTRUCT, own);
+  const gone = !(await h.thing(own.id))?.spawned;
+  const after = await stacksNear(h, loadedAmmo, own, 6);
+  const newStacks = after.filter((a) => !before.some((b) => b.id === a.id));
+
+  const errors = await newErrors(h, cursor);
+  const checks = {
+    playerSpawnsEmpty: ownAmmo?.magCount === 0,
+    hostileSpawnsFull: hostileAmmo?.magCount > 0 && hostileAmmo?.magCount === hostileAmmo?.magSize,
+    loadSameType: !sameErr && afterSame?.magCount === 12 && afterSame?.currentAmmo === first && !sameStackLeft,
+    loadOtherType: !otherErr && afterOther?.magCount === Math.min(20, afterOther?.magSize ?? 0) && afterOther?.currentAmmo === second && !otherStackLeft,
+    oldRoundsDropped: dropped.reduce((n, d) => n + d.count, 0) === 12,
+    reloadEvents: reloads.length === 2 && reloads[0].f1 === 12 && reloads[1].f1 === afterOther?.magCount,
+    deconstructed: !deconstructErr && gone,
+    magazineDropped: newStacks.length === 1 && newStacks[0].count === 7,
+    noErrors: errors.length === 0,
+  };
+  return result('magazine-rules', RULES_TURRET, status.backend, {
+    pass: Object.values(checks).every(Boolean),
+    details: {
+      checks,
+      own: { id: own.id, ammo: ownAmmo },
+      hostile: { id: hostile.id, ammo: hostileAmmo },
+      twoTypes: { id: two.id, start: twoStart, first, second, afterSame, afterOther, dropped, sameErr, otherErr },
+      reloads: reloads.map((e) => ({ tick: e.tick, f1: e.f1, detail: e.detail })),
+      probeLog: probe,
+      telemetryProbe: telemetry?.probe,
+      deconstruct: { ammo: loadedAmmo, error: deconstructErr, gone, newStacks },
+      errors: errors.slice(0, 5),
+    },
+  });
+}
+
+export const CASES = { fire, 'empty-then-load': emptyThenLoad, 'save-load': saveLoad, 'magazine-rules': magazineRules };
 
 export const MAX_ATTEMPTS = 3;
 
 // Launches the result shows: `fire` reports them in details.launches, `save-load` in details.fire.launches; a case that
-// reports none (empty-then-load) is not retried for it.
+// reports none (empty-then-load, magazine-rules) is not retried for it.
 function launchesOf(r) {
   const d = r?.details || {};
   if (typeof d.launches === 'number') return d.launches;
