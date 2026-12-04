@@ -6,20 +6,25 @@
 //
 // Cases (each starts from a fresh quicktest game):
 //   fire             turret for the player with power (gunner if it has CompMannable, FCS if it takes one), full
-//                    magazine, a hostile pawn in front of it; up to 3000 ticks. Pass: >= 1 launch by the turret or its
-//                    gunner, >= 1 impact of those projectiles, magazine dropped by launches x rounds per shot, the
+//                    magazine, a hostile pawn in front of it; up to 3000 ticks. Pass: >= 1 shot (a launch by the turret
+//                    or its gunner aimed at the pawn; CE's shell fragments are not shots), >= 1 impact of those shots, magazine dropped by launches x rounds per shot, the
 //                    turret's telemetry rows carry the real magazine (not -1), every burst_complete carries the magazine
 //                    left after that burst, no new error in the log.
 //   empty-then-load  same setup with an empty magazine: 600 ticks with 0 launches, 0 new errors and an inspect string
 //                    that mentions ammo; then a full magazine and up to 1500 ticks: >= 1 launch.
-//   save-load        fire, then save and load: the turret's magazine count and current ammo are what they were.
-// Prints one JSON line {case, turret, backend, pass, details}; exit 0 pass, 1 fail, 2 setup error.
+//   save-load        fire, then save and load: the turret's magazine count and current ammo are what they were, and
+//                    no error was logged during the save or the load.
+// Prints one JSON line {case, turret, backend, pass, attempts, details}; exit 0 pass, 1 fail, 2 setup error.
+// A case is retried by withRetries (below): up to 3 attempts while it is a setup error or fires 0 shots.
 //
 // The target: a hostile Drifter given an ordered Wait job on its cell, so it stands still and does not attack, while
 // still being an active hostile pawn (auto-targetable by an unmanned turret; manned turrets also get it as a forced
-// target). Its distance is 15 cells, or the turret's minimum range + 5 when that is more.
+// target). Its distance is 15 cells, or the turret's minimum range + 5 when that is more. The turret stands on a cell
+// with a clear straight line to the target (only the ends of it for a line past 40 cells: indirect guns with a large
+// minimum range); a gunner is spawned just outside the footprint behind it.
 //
-// fire() is exported for scripts that run every turret: import { fire } from './standalone_fire.mjs'.
+// fire() is exported for scripts that run every turret, with the retry rule:
+//   import { fire, withRetries } from './standalone_fire.mjs'; await withRetries(() => fire({ port, turret }))
 
 import { pathToFileURL } from 'node:url';
 
@@ -110,57 +115,116 @@ async function minRangeOf(h, turretId) {
 
 const DIRS = [{ x: 0, z: 1 }, { x: 1, z: 0 }, { x: 0, z: -1 }, { x: -1, z: 0 }];
 
-// Is the line from cell c in direction d clear for `distance` cells (and the target cell inside the map)?
-async function clearLine(h, mapSize, c, d, distance, strict) {
+// Is the line from cell c in direction d clear for `distance` cells (and the target cell inside the map)? The line
+// starts `skip` cells out, clear of the turret's own footprint. `strict`: true = no trees either; false = trees
+// allowed; 'ends' = only the first cells out of the turret and the cells around the target are checked (used only
+// for lines longer than LONG_LINE, i.e. for indirect-fire guns with a large minimum range, whose shells do not fly
+// along the ground line).
+async function clearLine(h, mapSize, c, d, distance, strict, skip) {
   const target = { x: c.x + d.x * distance, z: c.z + d.z * distance };
   if (target.x < 5 || target.z < 5 || target.x > mapSize.x - 6 || target.z > mapSize.z - 6) return null;
-  // Start the line clear of the turret's own footprint (up to 4x4); end one cell past the target.
-  const start = { x: c.x + d.x * 2, z: c.z + d.z * 2 };
-  return (await lineIsClear(h, start, { x: target.x + d.x, z: target.z + d.z }, strict)) ? target : null;
+  // Start the line clear of the turret's own footprint; end one cell past the target.
+  const start = { x: c.x + d.x * skip, z: c.z + d.z * skip };
+  const end = { x: target.x + d.x, z: target.z + d.z };
+  if (strict === 'ends') {
+    const at = (k) => ({ x: c.x + d.x * k, z: c.z + d.z * k });
+    const ok = (await lineIsClear(h, at(skip - 1), at(skip + 3), false)) && (await lineIsClear(h, at(distance - 3), end, false));
+    return ok ? target : null;
+  }
+  return (await lineIsClear(h, start, end, strict)) ? target : null;
 }
 
-// Spawns the turret (player, power, FCS when it takes one) on a cell with a clear line of LONG_LINE (else
-// PREFERRED_DISTANCE) cells in one of four directions, then reads its minimum range and, when that needs a longer line, looks for one from the same
-// cell. (There is no harness command to remove a thing, so the turret is spawned once.) Returns
-// {turret, target cell, distance, dir}.
+// Half the turret's footprint, rounded down, from the def's `size` (AMC's turrets run from 2x2 to 12x12).
+async function halfSizeOf(h, def) {
+  const d = await h.call('def_dump', { defName: def, type: 'ThingDef', depth: 2 });
+  const size = d.tree?.size;
+  const m = typeof size === 'string' ? /(\d+)\s*,\s*(\d+)/.exec(size) : null;
+  const x = m ? Number(m[1]) : Number(size?.x ?? 1);
+  const z = m ? Number(m[2]) : Number(size?.z ?? 1);
+  return Math.floor(Math.max(x, z, 1) / 2);
+}
+
+// Target distance for a gun with this minimum range.
+const distanceFor = (minRange) => Math.max(PREFERRED_DISTANCE, Math.ceil(minRange + 5));
+
+// Minimum range per turret def, learnt from the first spawn (it is read from the spawned turret's inspect text, as
+// def_dump cannot show a ThingDef's verbs). Lets a later placement look for a line long enough from the start.
+const minRangeByDef = new Map();
+
+// The spawned turret's cell has no line as long as its minimum range needs: placeTurret learnt that range, so a
+// placement on a fresh map can look for the right length from the start.
+class NeedLongerLine extends SetupError {}
+
+// Spawns the turret (player, power, FCS when it takes one) on a cell with a clear straight line in one of four
+// directions: LONG_LINE (else PREFERRED_DISTANCE) cells, or the target distance its minimum range needs when that is
+// known (minRangeByDef). The line starts outside the turret's footprint. Then reads its minimum range and looks for the
+// target line from the same cell. (There is no harness command to remove a thing, so the turret is spawned once.)
+// Returns {turret, target cell, distance, dir}.
 async function placeTurret(h, def) {
   const st = await h.call('status');
-  // Seeds on a 5x5 grid over the map, centre first.
+  const half = await halfSizeOf(h, def);
+  const skip = half + 1; // first cell outside the footprint, whatever the rotation
+  const clearRadius = Math.max(5, half + 1);
+  const known = minRangeByDef.has(def) ? distanceFor(minRangeByDef.get(def)) : null;
+  // Seeds over the map, centre first: a 5x5 grid, or a 9x9 grid when the line must be longer than LONG_LINE (a gun with
+  // a minimum range near 100 cells needs a 105-cell line, which a quicktest map often has from few cells only).
   const seeds = [];
-  for (const fx of [3, 2, 4, 1, 5]) for (const fz of [3, 2, 4, 1, 5]) seeds.push({ x: Math.floor((st.mapSize.x * fx) / 6), z: Math.floor((st.mapSize.z * fz) / 6) });
+  const fractions = known && known > LONG_LINE ? [5, 4, 6, 3, 7, 2, 8, 1, 9].map((f) => f / 10) : [3, 2, 4, 1, 5].map((f) => f / 6);
+  for (const fx of fractions) for (const fz of fractions) seeds.push({ x: Math.floor(st.mapSize.x * fx), z: Math.floor(st.mapSize.z * fz) });
   // Prefer a cell with a long clear line, so a gun with a large minimum range finds its line from the same cell.
-  for (const [length, strict] of [[LONG_LINE, true], [LONG_LINE, false], [PREFERRED_DISTANCE, true], [PREFERRED_DISTANCE, false]]) {
+  const passes = known && known > PREFERRED_DISTANCE
+    ? [[Math.max(LONG_LINE, known), true], [Math.max(LONG_LINE, known), false], ...(known <= LONG_LINE ? [[known, true], [known, false]] : [[known, 'ends']])]
+    : [[LONG_LINE, true], [LONG_LINE, false], [PREFERRED_DISTANCE, true], [PREFERRED_DISTANCE, false]];
+  for (const [length, strict] of passes) {
     for (const seed of seeds) {
-      const c = await h.call('find_cell', { x: seed.x, z: seed.z, radius: 20, clearRadius: 5 }).catch(() => null);
+      const c = await h.call('find_cell', { x: seed.x, z: seed.z, radius: 20, clearRadius }).catch(() => null);
       if (!c) continue;
       let first = null;
       for (const d of DIRS) {
-        if (await clearLine(h, st.mapSize, c, d, length, strict)) { first = d; break; }
+        if (await clearLine(h, st.mapSize, c, d, length, strict, skip)) { first = d; break; }
       }
       if (!first) continue;
       const turret = await h.call('spawn_thing', { defName: def, x: c.x, z: c.z, faction: 'player', power: true });
       await h.call('turret_fcs', { id: turret.id }).catch(() => {}); // only turrets that take an FCS
-      const distance = Math.max(PREFERRED_DISTANCE, Math.ceil((await minRangeOf(h, turret.id)) + 5));
+      const minRange = await minRangeOf(h, turret.id);
+      const firstTime = !minRangeByDef.has(def);
+      minRangeByDef.set(def, minRange);
+      const distance = distanceFor(minRange);
       for (const d of [first, ...DIRS.filter((x) => x !== first)]) {
-        const target = await clearLine(h, st.mapSize, c, d, distance, false);
-        if (target) return { turret, target, distance, dir: d };
+        const target = await clearLine(h, st.mapSize, c, d, distance, strict === 'ends' ? 'ends' : false, skip);
+        if (target) return { turret: { ...turret, x: turret.x ?? c.x, z: turret.z ?? c.z }, target, distance, dir: d, half };
       }
-      throw new SetupError(`no clear ${distance}-cell line from ${def} at (${c.x},${c.z})`);
+      const msg = `no clear ${distance}-cell line from ${def} at (${c.x},${c.z})`;
+      throw firstTime ? new NeedLongerLine(msg) : new SetupError(msg);
     }
   }
-  throw new SetupError(`no cell with a clear ${PREFERRED_DISTANCE}-cell line found for ${def}`);
+  throw new SetupError(`no cell with a clear ${known ?? PREFERRED_DISTANCE}-cell line found for ${def}`);
 }
 
 async function setup(h, def, { loadAmmo, ammo }) {
   await freshGame(h);
-  const status = await h.call('status');
+  let status = await h.call('status');
+  let p;
+  try {
+    p = await placeTurret(h, def);
+  } catch (e) {
+    if (!(e instanceof NeedLongerLine)) throw e;
+    // The minimum range is known now: place the turret again on a fresh map with a line that long.
+    await freshGame(h);
+    status = await h.call('status');
+    p = await placeTurret(h, def);
+  }
   const cursor = status.logCount;
-  const p = await placeTurret(h, def);
   const tq = await h.thing(p.turret.id);
   if (!tq?.turret) throw new SetupError(`${def} did not spawn as a turret`);
   let gunner = null;
   if (tq.comps.includes('CompMannable')) {
-    const m = await h.call('man_turret', { id: p.turret.id });
+    // The gunner starts just outside the footprint behind the turret (man_turret's default spot, 3 cells south, is
+    // inside the larger turrets), with time to walk round a 12x12 gun.
+    const behind = { x: p.turret.x ?? 0, z: (p.turret.z ?? 0) - p.dir.z * (p.half + 2) };
+    if (p.dir.z === 0) { behind.x = (p.turret.x ?? 0) - p.dir.x * (p.half + 2); behind.z = p.turret.z ?? 0; }
+    const colonist = await h.call('spawn_pawn', { kindDef: 'Colonist', faction: 'player', x: behind.x, z: behind.z });
+    const m = await h.call('man_turret', { id: p.turret.id, pawnId: colonist.id, timeoutTicks: 1500 });
     if (!m.manned) throw new SetupError(`man_turret did not man ${def}: ${JSON.stringify(m)}`);
     gunner = m.pawnId;
   }
@@ -177,13 +241,22 @@ async function setup(h, def, { loadAmmo, ammo }) {
 }
 
 // Events of this turret's projectiles: launches by the turret or its gunner, and the impacts of those projectiles.
+// A launch is a shot of the gun when its launcher is the turret or its gunner and it was aimed at the target pawn
+// (the launch event's detail ends `target=<label>#<thingId>`). In CE mode an exploding shell launches its fragments
+// with the same launcher, aimed at cells.
+function isGunShot(s, e) {
+  if (e.type !== 'launch' || !(e.other_id === s.turretId || (s.gunner !== null && e.other_id === s.gunner))) return false;
+  const m = /target=[^|]*#(\d+)/.exec(e.detail || '');
+  return !!m && Number(m[1]) === s.target;
+}
+
 async function shots(h, s) {
   const ev = (await h.call('events', { limit: 5000 })).events;
-  const shooters = new Set([s.turretId, s.gunner].filter((x) => x !== null));
-  const launches = ev.filter((e) => e.type === 'launch' && shooters.has(e.other_id));
+  const launches = ev.filter((e) => isGunShot(s, e));
   const ids = new Set(launches.map((e) => e.id));
   const impacts = ev.filter((e) => e.type === 'impact' && ids.has(e.id));
-  return { launches, impacts };
+  const otherLaunches = ev.filter((e) => e.type === 'launch' && !ids.has(e.id) && (e.other_id === s.turretId || e.other_id === s.gunner)).length;
+  return { launches, impacts, otherLaunches };
 }
 
 async function fireOn(h, s) {
@@ -235,6 +308,7 @@ async function fireOn(h, s) {
       magNow,
       launches: fired.launches.length,
       impacts: fired.impacts.length,
+      otherLaunches: fired.otherLaunches,
       hits: fired.impacts.slice(0, 6).map((e) => e.detail),
       // Cells flown from launch to impact, per impact.
       flown: fired.impacts.slice(0, 6).map((e) => {
@@ -242,6 +316,9 @@ async function fireOn(h, s) {
         return +Math.hypot(e.x - l.x, e.z - l.z).toFixed(1);
       }),
       launchers: [...new Set(fired.launches.map((e) => e.other_id))],
+      // Launches per projectile def (the def is the first field of a launch event's detail).
+      launchDefs: fired.launches.reduce((m, e) => { const d = String(e.detail || '').split('|')[0]; m[d] = (m[d] || 0) + 1; return m; }, {}),
+      launchSample: fired.launches.slice(0, 8).map((e) => ({ tick: e.tick, x: +(+e.x).toFixed(1), z: +(+e.z).toFixed(1), detail: e.detail })),
       stateRows: stateRows.length,
       stateMags: [...new Set(stateRows.map((r) => r.mag))].slice(0, 12),
       badMagRows: badMagRows.length,
@@ -326,13 +403,11 @@ export async function saveLoad({ port, turret, ammo }) {
   const after = tq?.turret?.ammo;
   // A loaded game is not paused, so the turret may fire between the load and the pause. Telemetry stays open across
   // the load; launches recorded after the save account for any rounds fired then.
-  const shooters = new Set([s.turretId, s.gunner].filter((x) => x !== null));
   const sinceSave = await h.call('events', { since: seqSaved, type: 'launch', limit: 5000 }).catch(() => null);
-  const launchesAfterLoad = sinceSave ? sinceSave.events.filter((e) => shooters.has(e.other_id)).length : null;
+  const launchesAfterLoad = sinceSave ? sinceSave.events.filter((e) => isGunShot(s, e)).length : null;
   await h.call('telemetry_stop').catch(() => {});
-  // Errors logged while the save loads are reported, not judged: loading a map with a colonist turret whose range is
-  // beyond vanilla's radial table logs one from vanilla's AvoidGrid in Standalone mode (docs/TODO.md), unrelated to
-  // the magazine.
+  // Any error logged while saving or loading fails the case. (Loading regenerates the avoid grid, which reads every
+  // colonist turret's range: this is also the check that a long-range turret logs no vanilla AvoidGrid error.)
   const errorsAfterSave = await newErrors(h, cursorSaved);
   const checks = {
     fired: f.pass,
@@ -340,6 +415,7 @@ export async function saveLoad({ port, turret, ammo }) {
     telemetryAcrossLoad: launchesAfterLoad !== null || ticksLoaded === ticksSaved,
     magCount: after?.magCount === before?.magCount - ROUNDS_PER_SHOT * (launchesAfterLoad ?? 0),
     currentAmmo: after?.currentAmmo === before?.currentAmmo,
+    noErrorsOnSaveLoad: errorsAfterSave.length === 0,
   };
   return result('save-load', turret, st.backend ?? s.backend, {
     pass: Object.values(checks).every(Boolean),
@@ -358,6 +434,39 @@ export async function saveLoad({ port, turret, ammo }) {
 
 export const CASES = { fire, 'empty-then-load': emptyThenLoad, 'save-load': saveLoad };
 
+export const MAX_ATTEMPTS = 3;
+
+// Launches the result shows: `fire` reports them in details.launches, `save-load` in details.fire.launches; a case that
+// reports none (empty-then-load) is not retried for it.
+function launchesOf(r) {
+  const d = r?.details || {};
+  if (typeof d.launches === 'number') return d.launches;
+  if (typeof d.fire?.launches === 'number') return d.fire.launches;
+  return null;
+}
+
+/**
+ * The retry rule, in one place: runs `once()` up to MAX_ATTEMPTS times while it throws a SetupError (a quicktest map
+ * without a clear cell, a game that did not answer) or returns a result with 0 launches (in CE mode about 15% of
+ * firing runs fire no shot for a reason unrelated to AMC; docs/TODO.md). A result with launches is final, pass or fail.
+ * Returns {result, attempts} where result is the last case result, or {setupError} when every attempt was a setup error.
+ * Any other exception propagates.
+ */
+export async function withRetries(once, maxAttempts = MAX_ATTEMPTS) {
+  let last = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      last = await once();
+    } catch (e) {
+      if (!(e instanceof SetupError)) throw e;
+      last = { setupError: String(e.message || e) };
+      continue;
+    }
+    if (launchesOf(last) !== 0) return { result: last, attempts: attempt };
+  }
+  return { result: last, attempts: maxAttempts };
+}
+
 async function main() {
   const args = Object.fromEntries(process.argv.slice(2).map((a) => {
     const m = a.match(/^--([^=]+)=?(.*)$/);
@@ -371,16 +480,15 @@ async function main() {
     console.log(JSON.stringify({ case: caseName, turret, backend: null, pass: false, details: { error: `unknown case; one of ${Object.keys(CASES).join(', ')}` } }));
     process.exit(2);
   }
-  try {
-    const r = await run({ port, turret, ammo: args.ammo || undefined });
-    console.log(JSON.stringify(r));
-    process.exit(r.pass ? 0 : 1);
-  } catch (e) {
+  const { result: r, attempts } = await withRetries(() => run({ port, turret, ammo: args.ammo || undefined }));
+  if (r.setupError) {
     let backend = null;
     try { backend = (await client(port).call('status', {}, 5000)).backend; } catch { /* no game */ }
-    console.log(JSON.stringify({ case: caseName, turret, backend, pass: false, details: { setupError: String(e.message || e) } }));
+    console.log(JSON.stringify({ case: caseName, turret, backend, pass: false, attempts, details: { setupError: r.setupError } }));
     process.exit(2);
   }
+  console.log(JSON.stringify({ ...r, attempts }));
+  process.exit(r.pass ? 0 : 1);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();

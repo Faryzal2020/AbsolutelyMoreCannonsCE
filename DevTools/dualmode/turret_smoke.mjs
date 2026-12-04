@@ -1,0 +1,142 @@
+#!/usr/bin/env node
+// Every AMC turret fires, checked in-game through RimTestHarness against an already running game of either mode
+// (Combat Extended or AMC Standalone).
+//
+//   node DevTools/dualmode/turret_smoke.mjs --port=18620 --out=<file.jsonl> [--only=<def>] [--from=<i> --count=<n>]
+//        [--resume] [--expect=56]
+//
+// Lists AMC's turret building defs from the game (`defs` of AMC's pack, then `def_dump` -> the ThingDefs with
+// `building.turretGunDef`), sorted by name, and runs the `fire` case of standalone_fire.mjs for each in a fresh
+// quicktest game, with standalone_fire's retry rule (up to 3 attempts while a setup error or 0 launches).
+// Appends one JSON line per turret to --out: {turret, backend, pass, attempts, launches, impacts, newErrors, reason}
+// and a final summary line {summary: true, backend, total, passed, failed: [...], attempts: {n: count}}.
+//   --only=<def>         just that turret (comma-separated list allowed)
+//   --from=<i> --count=<n>  a slice of the sorted list (0-based)
+//   --resume             skip turrets that already have a line in --out (the summary covers every selected turret
+//                        with a line in the file)
+//   --expect=<n>         fail (exit 2) unless the game lists exactly n turrets (default 56; 0 disables)
+// Progress goes to stderr. Exit 0 when every selected turret passed, 1 when any failed, 2 on bad input or no game.
+
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { fire, withRetries } from './standalone_fire.mjs';
+
+const PACKAGE_ID = 'faryzal2020.amcce_copy';
+
+const args = Object.fromEntries(process.argv.slice(2).map((a) => {
+  const m = a.match(/^--([^=]+)=?(.*)$/);
+  return m ? [m[1], m[2] === '' ? true : m[2]] : [a, true];
+}));
+const port = Number(args.port || 18620);
+const out = typeof args.out === 'string' ? args.out : null;
+const expect = args.expect === undefined ? 56 : Number(args.expect);
+if (!out) {
+  console.error('usage: turret_smoke.mjs --port=<n> --out=<file.jsonl> [--only=<def>] [--from=<i> --count=<n>] [--resume] [--expect=56]');
+  process.exit(2);
+}
+
+async function call(cmd, body = {}, timeoutMs = 120000) {
+  const res = await fetch(`http://127.0.0.1:${port}/${cmd}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ...body, timeout_ms: timeoutMs }),
+  });
+  const json = JSON.parse(await res.text());
+  if (!json.ok) throw new Error(`${cmd} ${JSON.stringify(body)} failed: ${json.error}`);
+  return json.result;
+}
+
+async function listTurrets() {
+  const r = await call('defs', { type: 'ThingDef', mod: PACKAGE_ID, limit: 5000 });
+  const names = r.defs.map((d) => (typeof d === 'string' ? d : d.defName)).filter(Boolean);
+  const turrets = [];
+  for (const name of names) {
+    const d = await call('def_dump', { defName: name, type: 'ThingDef', depth: 2 });
+    if (d.tree?.building?.turretGunDef) turrets.push(name);
+  }
+  return turrets.sort();
+}
+
+const log = (m) => console.error(`[turret_smoke] ${m}`);
+
+let status;
+try {
+  status = await call('status', {}, 5000);
+} catch (e) {
+  console.error(`no game on port ${port}: ${e.message}`);
+  process.exit(2);
+}
+const backend = status.backend;
+
+let all;
+try {
+  all = await listTurrets();
+} catch (e) {
+  console.error(`could not list turrets: ${e.message}`);
+  process.exit(2);
+}
+log(`${backend}: ${all.length} AMC turret defs`);
+if (expect && all.length !== expect) {
+  console.error(`expected ${expect} AMC turret defs, the game lists ${all.length}`);
+  process.exit(2);
+}
+
+let selected = all;
+if (typeof args.only === 'string') {
+  const want = args.only.split(',').map((s) => s.trim()).filter(Boolean);
+  const unknown = want.filter((w) => !all.includes(w));
+  if (unknown.length) { console.error(`not an AMC turret: ${unknown.join(', ')}`); process.exit(2); }
+  selected = want;
+}
+if (args.from !== undefined || args.count !== undefined) {
+  const from = Number(args.from || 0);
+  const count = args.count === undefined ? selected.length : Number(args.count);
+  selected = selected.slice(from, from + count);
+}
+
+const readLines = () => (existsSync(out) ? readFileSync(out, 'utf8').split('\n') : [])
+  .map((l) => { try { return JSON.parse(l); } catch { return null; } })
+  .filter((x) => x && typeof x.turret === 'string');
+const done = new Set(args.resume ? readLines().map((x) => x.turret) : []);
+
+let i = 0;
+for (const turret of selected) {
+  i++;
+  if (done.has(turret)) { log(`${i}/${selected.length} ${turret}: already in ${out}, skipped`); continue; }
+  const t0 = Date.now();
+  const { result: r, attempts } = await withRetries(() => fire({ port, turret }));
+  let line;
+  if (r.setupError) {
+    line = { turret, backend, pass: false, attempts, launches: 0, impacts: 0, newErrors: [], reason: `setup error: ${r.setupError}` };
+  } else {
+    const d = r.details;
+    const failed = Object.entries(d.checks).filter(([, ok]) => !ok).map(([k]) => k);
+    line = {
+      turret,
+      backend: r.backend ?? backend,
+      pass: r.pass,
+      attempts,
+      launches: d.launches,
+      impacts: d.impacts,
+      newErrors: d.errors,
+      reason: r.pass ? null : `failed checks: ${failed.join(', ')}`,
+      ammo: d.ammo,
+      mag: [d.mag0, d.magNow],
+      hits: d.hits,
+    };
+  }
+  appendFileSync(out, JSON.stringify(line) + '\n');
+  log(`${i}/${selected.length} ${turret}: ${line.pass ? 'PASS' : 'FAIL'} (attempts ${attempts}, launches ${line.launches}, ${((Date.now() - t0) / 1000).toFixed(0)}s)${line.reason ? ' ' + line.reason : ''}`);
+}
+
+// Summary over every selected turret that has a line in the file (the last line per turret counts).
+const last = new Map();
+for (const x of readLines()) last.set(x.turret, x);
+const rows = selected.map((t) => last.get(t)).filter(Boolean);
+const missing = selected.filter((t) => !last.has(t));
+const failed = rows.filter((x) => !x.pass).map((x) => ({ turret: x.turret, reason: x.reason }));
+const attemptsDist = {};
+for (const x of rows) attemptsDist[x.attempts] = (attemptsDist[x.attempts] || 0) + 1;
+const summary = { summary: true, backend, total: selected.length, passed: rows.filter((x) => x.pass).length, failed, missing, attempts: attemptsDist };
+appendFileSync(out, JSON.stringify(summary) + '\n');
+console.log(JSON.stringify(summary));
+process.exit(failed.length || missing.length ? 1 : 0);
