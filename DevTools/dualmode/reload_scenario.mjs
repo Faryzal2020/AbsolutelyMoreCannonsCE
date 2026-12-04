@@ -74,18 +74,18 @@ const STACK = 200;
 
 const isReloadJob = (job) => /Reload/.test(job || '');
 
-async function pawnOf(h, id) {
+export async function pawnOf(h, id) {
   return (await h.thing(id))?.pawn ?? null;
 }
 
-async function turretOf(h, id) {
+export async function turretOf(h, id) {
   const t = await h.thing(id);
   return t?.turret ?? null;
 }
 
 // Spawns `n` player colonists next to `at` that accept `hauling` priority for Hauling (0 leaves it as it is), then
 // removes every other colonist of their faction (the quicktest's own), spawned first so the colony is never empty.
-async function colonists(h, at, n, hauling = 1) {
+export async function colonists(h, at, n, hauling = 1) {
   const pawns = [];
   let tries = 0;
   while (pawns.length < n) {
@@ -110,7 +110,7 @@ async function colonists(h, at, n, hauling = 1) {
 }
 
 // A stack of `count` rounds of `ammoDef` on a free cell about `distance` cells east of the turret.
-async function stackNear(h, turret, ammoDef, distance, count = STACK) {
+export async function stackNear(h, turret, ammoDef, distance, count = STACK) {
   const c = await h.call('find_cell', { x: turret.x + distance, z: turret.z, radius: 3, clearRadius: 0 }).catch(() => null);
   if (!c) throw new SetupError(`no cell for the ammo stack near (${turret.x + distance},${turret.z})`);
   const s = await h.call('spawn_thing', { defName: ammoDef, x: c.x, z: c.z, count });
@@ -118,12 +118,12 @@ async function stackNear(h, turret, ammoDef, distance, count = STACK) {
   return s;
 }
 
-async function stackCount(h, id) {
+export async function stackCount(h, id) {
   const t = await h.thing(id);
   return t && t.spawned !== false && !t.destroyed ? t.stackCount : 0;
 }
 
-async function reloadEvents(h, turretId) {
+export async function reloadEvents(h, turretId) {
   return (await h.call('events', { type: 'reload', limit: 1000 })).events.filter((e) => e.id === turretId);
 }
 
@@ -177,7 +177,7 @@ async function watch(h, turretId, pawnIds, limit, { done = () => false, onReload
 
 const full = (t) => !!t?.ammo && t.ammo.magCount === t.ammo.magSize;
 
-function result(caseName, turret, backend, checks, details) {
+export function result(caseName, turret, backend, checks, details) {
   return { case: caseName, turret, backend, pass: Object.values(checks).every(Boolean), details: { checks, ...details } };
 }
 
@@ -428,7 +428,7 @@ export async function saveLoadMidReload({ port }) {
 // Saves the game, loads that save and pauses it as soon as it is playing. A loaded game is not paused, and a short
 // reload (the 20 mm guns' take under 2 s) could finish before a slower check looked: the status is polled every 25 ms.
 // Returns {savedTick, loadedTick} (the game tick at the save and once paused after the load).
-async function saveAndLoad(h) {
+export async function saveAndLoad(h) {
   const name = `reload_scenario_${Date.now()}`;
   const savedTick = (await h.call('status')).ticksGame;
   await h.call('save_game', { name });
@@ -448,7 +448,7 @@ async function saveAndLoad(h) {
 }
 
 // Where the telemetry stands before a save: the last turret sample row and the last event.
-async function telemetryCursor(h) {
+export async function telemetryCursor(h) {
   const q = async (sql) => (await h.call('telemetry_sql', { sql })).rows[0].r;
   return { sample: await q('SELECT COALESCE(MAX(rowid), 0) AS r FROM turret_samples'), event: await q('SELECT COALESCE(MAX(seq), 0) AS r FROM events') };
 }
@@ -612,7 +612,7 @@ const RELOAD_COMMAND = 'Command_ReloadTurret';
 
 // English text of AMC's translation keys, read from AMC_Keys.xml (labels are asserted through their keys).
 let keyTexts = null;
-async function keyText(key) {
+export async function keyText(key) {
   if (!keyTexts) {
     const { readFile } = await import('node:fs/promises');
     const xml = await readFile(new URL('../../Common/Languages/English/Keyed/AMC_Keys.xml', import.meta.url), 'utf8');
@@ -622,7 +622,7 @@ async function keyText(key) {
   return keyTexts[key];
 }
 
-const defOf = (ref) => String(ref).split(':').pop();
+export const defOf = (ref) => String(ref).split(':').pop();
 const capFirst = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 // The ammo of a turret's set in set order, each with its category's LabelCap and its own LabelCap:
@@ -662,14 +662,14 @@ async function menuEntries(types) {
 const categoryEntries = async (types) => (await menuEntries(types)).map((e) => e.label);
 
 // Item stacks of `ammoDef` on the map (spawned): [{id, x, z, count}].
-async function stacksOf(h, ammoDef) {
+export async function stacksOf(h, ammoDef) {
   const r = await h.call('query_things', { defName: ammoDef, limit: 200 });
   return r.things.filter((t) => t.spawned !== false && !t.destroyed).map((t) => ({ id: t.id, x: t.x, z: t.z, count: t.stackCount }));
 }
-const near = (s, at, radius) => Math.max(Math.abs(s.x - at.x), Math.abs(s.z - at.z)) <= radius;
-const sum = (stacks) => stacks.reduce((n, s) => n + s.count, 0);
+export const near = (s, at, radius) => Math.max(Math.abs(s.x - at.x), Math.abs(s.z - at.z)) <= radius;
+export const sum = (stacks) => stacks.reduce((n, s) => n + s.count, 0);
 
-async function closeMenus(h) {
+export async function closeMenus(h) {
   await h.call('windows', { close: 'all' }).catch(() => {});
 }
 

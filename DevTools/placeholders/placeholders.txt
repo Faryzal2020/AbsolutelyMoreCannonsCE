@@ -1,1 +1,6 @@
 Common/Textures/UI/Buttons/AMC_Reload.png
+Common/Textures/UI/Buttons/AMC_AutoLoader_SelectAmmoSet.png
+Common/Textures/UI/Buttons/AMC_AutoLoader_Unload.png
+Common/Textures/UI/Buttons/AMC_AutoLoader_ReloadTurrets.png
+Common/Textures/UI/Buttons/AMC_AutoLoader_ReplaceOn.png
+Common/Textures/UI/Buttons/AMC_AutoLoader_ReplaceOff.png

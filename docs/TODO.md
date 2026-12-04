@@ -63,6 +63,23 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
   - The 5-second wait after the last shot before an unforced reload (`TryOrderReload`).
 - **Idea:** a harness command listing a pawn's float-menu options on a thing; a case that fires a manned turret dry at a target and times the gunner's reload.
 
+### 29. Autoloader behaviour with no automated test (Standalone)
+
+- **Seen:** 2026-12-05, phase 3 Task 6 (implemented, no case in `autoloader_scenario.mjs`).
+- **Evidence:**
+  - The fill bar, the loading sound and the full/part/empty graphics: headless runs draw and play nothing (AMC's three autoloaders use one texture for all levels anyway).
+  - Choosing another ammo set through the menu drops the contents and picks the same category in the new set (`CompAmmoListUser.TrySelectAmmoSet`); the `gizmos` case only counts the menu's entries.
+  - The "feed turrets" button's reject messages, the inspect lines, the stocking job's fail reasons (`AMC_Standalone_AutoloaderBusyReason`, `_AutoloaderForbidden`, `_AutoloaderReserved`), and the repair of a stocking flag no colonist is behind.
+  - A manned turret asking its autoloader before its gunner (`TryOrderReload`), and the autoloader moving on to the next empty turret after a feed.
+- **Not done (Combat Extended has them, the brief left them out):** a non-player autoloader starting filled on its first spawn (R-CE 3.13); the god-mode "+1" command; the extension's `allowedTurrets`/`allowedTurretTags` filter (no AMC def sets it); damage to the dropped stack when an autoloader is destroyed (ammo cook-off, phase 5).
+- **Idea:** a case per item where the harness can see it (ammo-set change, a manned turret next to an autoloader, two turrets next to one autoloader).
+
+### 30. A Standalone turret fired no shot once in the turret smoke
+
+- **Seen:** 2026-12-05, phase 3 Task 6, `turret_smoke.mjs` in a Standalone game: `Turret_100mmT54_Base` fired nothing in its one attempt (`no-launch`, magazine 34 of 34 before and after, no errors), so the run was 55/56.
+- **Evidence:** the same turret then passed 5 of 5 single runs (`--only=Turret_100mmT54_Base`) in the same game, and a second full run on the same build was 56/56 (and so was a third, on the final build). The turret is not next to an autoloader, and the task's turret change only runs when the magazine needs rounds or an autoloader is adjacent. Phase 2 had seen one Standalone turret need a retry (item 5 above).
+- **Not known:** the cause; whether it is the stall seen in CE mode.
+
 ## Possible mod bugs
 
 ### 8. One hit reached the gunner from the front below the shield

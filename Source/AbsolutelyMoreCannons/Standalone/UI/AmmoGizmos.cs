@@ -29,7 +29,7 @@ namespace AbsolutelyMoreCannons.Standalone
                 yield break;
             }
 
-            yield return new Gizmo_MagazineStatus(turret, devOnly: !player);
+            yield return new Gizmo_MagazineStatus(turret, () => turret.CompAmmo, devOnly: !player);
             yield return new Command_ReloadTurret(turret);
 
             if (DebugSettings.godMode)
@@ -49,26 +49,85 @@ namespace AbsolutelyMoreCannons.Standalone
 
         /// <summary>True when a gunner mans the turret right now.</summary>
         internal static bool MannedNow(Building_TurretGunCE turret) => turret.MannableComp?.MannedNow == true;
+
+        /// <summary>
+        /// The ammo menu of one or more ammo users of one ammo set (the set of the first): one entry per ammo category of
+        /// the set, or one per type for a category that holds several types of the set, so every type can be chosen
+        /// (whether or not any is on the map). Choosing an entry sets every user's <see cref="CompAmmoUser.SelectedAmmo"/>.
+        /// With several users, each entry starts with how many of them have that category (or type) loaded. A set without
+        /// ammo gives one entry that does nothing.
+        /// </summary>
+        internal static IEnumerable<FloatMenuOption> AmmoTypeOptions(List<CompAmmoUser> users)
+        {
+            List<AmmoDef> types = (users[0].CurAmmoSet?.ammoTypes ?? Enumerable.Empty<AmmoLink>())
+                .Select(link => link?.ammo).Where(ammo => ammo != null).Distinct().ToList();
+            var seen = new HashSet<Def>();
+            bool any = false;
+            foreach (AmmoDef ammo in types)
+            {
+                AmmoCategoryDef category = ammo.ammoClass;
+                // One entry per category; a category that holds several types of the set lists each of them, so every
+                // type can be chosen. An ammo without a category stands for itself.
+                bool shared = category != null && types.Count(other => other.ammoClass == category) > 1;
+                Def key = shared || category == null ? (Def)ammo : category;
+                if (!seen.Add(key))
+                {
+                    continue;
+                }
+
+                any = true;
+                string label = category == null ? ammo.LabelCap.ToString()
+                    : shared ? "AMC_Standalone_AmmoMenuTypeEntry".Translate(category.LabelCap, ammo.LabelCap).ToString()
+                    : category.LabelCap.ToString();
+                if (users.Count > 1)
+                {
+                    int loaded = users.Count(u => u.CurMagCount > 0 && (shared ? u.CurrentAmmo == ammo : LoadedCategory(u) == key));
+                    label = "AMC_Standalone_AmmoMenuCount".Translate(loaded, users.Count, label);
+                }
+
+                yield return new FloatMenuOption(label, () =>
+                {
+                    foreach (CompAmmoUser u in users)
+                    {
+                        u.SelectedAmmo = ammo;
+                    }
+                }, ammo);
+            }
+
+            if (!any)
+            {
+                yield return new FloatMenuOption("AMC_Standalone_NoAmmoTypes".Translate(), null);
+            }
+        }
+
+        private static Def LoadedCategory(CompAmmoUser comp) => (Def)comp.CurrentAmmo?.ammoClass ?? comp.CurrentAmmo;
+
+        /// <summary>The icon of a command that loads <paramref name="ammo"/>: the ammo's own, else AMC's reload icon.</summary>
+        internal static Texture2D AmmoIcon(AmmoDef ammo) =>
+            ammo?.uiIcon != null && ammo.uiIcon != BaseContent.BadTex ? ammo.uiIcon : ContentFinder<Texture2D>.Get(Command_ReloadTurret.FallbackIconPath);
     }
 
     /// <summary>
-    /// The magazine readout: a bar of the rounds in the magazine out of the rounds it holds, with the text "N / M". The
-    /// title is the category of the loaded ammo, or the gun's label while the magazine is empty (prefixed for a turret
-    /// shown only in dev mode); with several things selected the header names the turret first. The bar cannot be
-    /// dragged.
+    /// The magazine readout of a turret or an autoloader (the holder): a bar of the rounds in the magazine out of the
+    /// rounds it holds, with the text "N / M". The title is the category of the loaded ammo, or while the magazine is
+    /// empty the turret's gun label (an autoloader's own label), prefixed for a holder shown only in dev mode; with several
+    /// things selected the header names the holder first. The bar cannot be dragged. The comp is read through
+    /// <c>comp</c> every time, so a turret whose gun changes shows the new one.
     /// </summary>
     public class Gizmo_MagazineStatus : Gizmo_Slider
     {
-        private readonly Building_TurretGunCE turret;
+        private readonly Thing holder;
+        private readonly System.Func<CompAmmoUser> comp;
         private readonly bool devOnly;
 
-        public Gizmo_MagazineStatus(Building_TurretGunCE turret, bool devOnly)
+        public Gizmo_MagazineStatus(Thing holder, System.Func<CompAmmoUser> comp, bool devOnly)
         {
-            this.turret = turret;
+            this.holder = holder;
+            this.comp = comp;
             this.devOnly = devOnly;
         }
 
-        private CompAmmoUser Comp => turret.CompAmmo;
+        private CompAmmoUser Comp => comp();
 
         protected override float Width => 120f;
 
@@ -104,17 +163,18 @@ namespace AbsolutelyMoreCannons.Standalone
             {
                 CompAmmoUser comp = Comp;
                 AmmoCategoryDef category = comp != null && comp.CurMagCount > 0 ? comp.CurrentAmmo?.ammoClass : null;
-                string title = category != null ? category.LabelCap.ToString() : turret.Gun?.LabelCap.ToString() ?? turret.LabelCap.ToString();
+                string title = category != null ? category.LabelCap.ToString()
+                    : (holder as Building_TurretGunCE)?.Gun?.LabelCap.ToString() ?? holder.LabelCap.ToString();
                 return devOnly ? "AMC_Standalone_DevTitle".Translate(title).ToString() : title;
             }
         }
 
-        /// <summary>With several things selected, the header names the turret (its short label) before the title.</summary>
+        /// <summary>With several things selected, the header names the holder (its short label) before the title.</summary>
         protected override void DrawHeader(Rect headerRect, ref bool mouseOverElement)
         {
             if (Find.Selector.NumSelected > 1)
             {
-                string header = "AMC_Standalone_MagazineTitleOf".Translate(turret.LabelShortCap, Title);
+                string header = "AMC_Standalone_MagazineTitleOf".Translate(holder.LabelShortCap, Title);
                 Widgets.Label(headerRect, header.Truncate(headerRect.width));
                 return;
             }
@@ -156,9 +216,7 @@ namespace AbsolutelyMoreCannons.Standalone
             defaultLabel = comp.HasMagazine ? "AMC_Standalone_ReloadLabel".Translate().ToString() : string.Empty;
             defaultDesc = "AMC_Standalone_ReloadDesc".Translate();
             AmmoDef selected = comp.SelectedAmmo;
-            icon = selected?.uiIcon != null && selected.uiIcon != BaseContent.BadTex
-                ? selected.uiIcon
-                : ContentFinder<Texture2D>.Get(FallbackIconPath);
+            icon = AmmoGizmos.AmmoIcon(selected);
             if (selected != null)
             {
                 defaultIconColor = selected.uiIconColor;
@@ -214,44 +272,9 @@ namespace AbsolutelyMoreCannons.Standalone
         private IEnumerable<FloatMenuOption> MenuOptions()
         {
             List<Building_TurretGunCE> turrets = Turrets.ToList();
-            List<AmmoDef> types = (Comp.CurAmmoSet?.ammoTypes ?? Enumerable.Empty<AmmoLink>())
-                .Select(link => link?.ammo).Where(ammo => ammo != null).Distinct().ToList();
-            var seen = new HashSet<Def>();
-            bool any = false;
-            foreach (AmmoDef ammo in types)
+            foreach (FloatMenuOption option in AmmoGizmos.AmmoTypeOptions(turrets.Select(t => t.CompAmmo).ToList()))
             {
-                AmmoCategoryDef category = ammo.ammoClass;
-                // One entry per category; a category that holds several types of the set lists each of them, so every
-                // type can be chosen. An ammo without a category stands for itself.
-                bool shared = category != null && types.Count(other => other.ammoClass == category) > 1;
-                Def key = shared || category == null ? (Def)ammo : category;
-                if (!seen.Add(key))
-                {
-                    continue;
-                }
-
-                any = true;
-                string label = category == null ? ammo.LabelCap.ToString()
-                    : shared ? "AMC_Standalone_AmmoMenuTypeEntry".Translate(category.LabelCap, ammo.LabelCap).ToString()
-                    : category.LabelCap.ToString();
-                if (turrets.Count > 1)
-                {
-                    int loaded = turrets.Count(t => t.CompAmmo.CurMagCount > 0 && (shared ? t.CompAmmo.CurrentAmmo == ammo : LoadedCategory(t.CompAmmo) == key));
-                    label = "AMC_Standalone_AmmoMenuCount".Translate(loaded, turrets.Count, label);
-                }
-
-                yield return new FloatMenuOption(label, () =>
-                {
-                    foreach (Building_TurretGunCE t in turrets)
-                    {
-                        t.CompAmmo.SelectedAmmo = ammo;
-                    }
-                }, ammo);
-            }
-
-            if (!any)
-            {
-                yield return new FloatMenuOption("AMC_Standalone_NoAmmoTypes".Translate(), null);
+                yield return option;
             }
 
             if (!AmmoGizmos.MannedNow(turret))
@@ -276,7 +299,5 @@ namespace AbsolutelyMoreCannons.Standalone
                 yield return new FloatMenuOption("AMC_Standalone_ReloadNow".Translate(), OrderReload);
             }
         }
-
-        private static Def LoadedCategory(CompAmmoUser comp) => (Def)comp.CurrentAmmo?.ammoClass ?? comp.CurrentAmmo;
     }
 }

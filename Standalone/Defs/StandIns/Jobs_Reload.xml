@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Standalone mode only (loaded when Combat Extended is not active). Colonists reload AMC's turrets: the reload job and
-  the Hauling work that gives it. AMC's own defs and classes; priority and required capacity are Combat Extended's.
+  Standalone mode only (loaded when Combat Extended is not active). Colonists reload AMC's turrets and stock its
+  autoloaders: the jobs and the Hauling work that gives them. AMC's own defs and classes; priorities and required
+  capacities are Combat Extended's.
 -->
 <Defs>
 
@@ -19,6 +20,26 @@
 		<verb>reload</verb>
 		<gerund>reloading</gerund>
 		<priorityInType>105</priorityInType>
+		<requiredCapacities>
+			<li>Manipulation</li>
+		</requiredCapacities>
+	</WorkGiverDef>
+
+	<!-- Colonists stock autoloaders with their selected ammo. -->
+	<JobDef>
+		<defName>AMC_ReloadAutoLoader</defName>
+		<driverClass>AbsolutelyMoreCannons.Standalone.JobDriver_ReloadAutoLoader</driverClass>
+		<reportString>stocking TargetA with TargetB.</reportString>
+	</JobDef>
+
+	<WorkGiverDef>
+		<defName>AMC_ReloadAutoLoader</defName>
+		<label>stock autoloaders</label>
+		<giverClass>AbsolutelyMoreCannons.Standalone.WorkGiver_ReloadAutoLoader</giverClass>
+		<workType>Hauling</workType>
+		<verb>stock</verb>
+		<gerund>stocking</gerund>
+		<priorityInType>106</priorityInType>
 		<requiredCapacities>
 			<li>Manipulation</li>
 		</requiredCapacities>

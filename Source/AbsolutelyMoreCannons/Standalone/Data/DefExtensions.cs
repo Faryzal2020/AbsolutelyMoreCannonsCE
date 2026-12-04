@@ -35,7 +35,12 @@ namespace AbsolutelyMoreCannons.Standalone
         public List<Vector2> offsets = new List<Vector2>();
     }
 
-    /// <summary>Graphics and sounds of an autoloader building by fill level.</summary>
+    /// <summary>
+    /// Graphics and sounds of an autoloader building (<see cref="Building_AutoloaderCE"/>): the graphic drawn when it
+    /// holds more than 75 % of its capacity, some rounds, or none (each falling back to the def's own graphic), the sound
+    /// played while it feeds a turret, and the sound at the end of a feed (falling back to the turret gun's interact
+    /// sound).
+    /// </summary>
     public class ModExtension_AutoLoaderGraphics : DefModExtension
     {
         public GraphicData fullGraphic;

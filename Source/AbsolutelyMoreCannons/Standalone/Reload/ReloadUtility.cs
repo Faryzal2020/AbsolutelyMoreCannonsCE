@@ -98,9 +98,14 @@ namespace AbsolutelyMoreCannons.Standalone
         /// The nearest stack of the turret's selected ammo that <paramref name="pawn"/> can reach, that is not forbidden
         /// to it or burning, and that has a round it can reserve; anywhere on the map. Null when there is none.
         /// </summary>
-        public static Thing FindAmmo(Pawn pawn, Building_TurretGunCE turret)
+        public static Thing FindAmmo(Pawn pawn, Building_TurretGunCE turret) => FindAmmo(pawn, turret?.CompAmmo?.SelectedAmmo);
+
+        /// <summary>
+        /// The nearest stack of <paramref name="selected"/> that <paramref name="pawn"/> can reach, that is not forbidden
+        /// to it or burning, and that has a round it can reserve; anywhere on the map. Null when there is none.
+        /// </summary>
+        public static Thing FindAmmo(Pawn pawn, AmmoDef selected)
         {
-            AmmoDef selected = turret?.CompAmmo?.SelectedAmmo;
             if (selected == null || pawn?.Map == null)
             {
                 return null;
@@ -140,8 +145,8 @@ namespace AbsolutelyMoreCannons.Standalone
             return CanReload(pawn, turret, forced) ? MakeReloadJob(pawn, turret, FindAmmo(pawn, turret)) : null;
         }
 
-        // Rounds of the stack that no other pawn has reserved.
-        private static int RoundsReservable(Pawn pawn, Thing ammo) =>
+        /// <summary>Rounds of the stack that no other pawn has reserved.</summary>
+        public static int RoundsReservable(Pawn pawn, Thing ammo) =>
             pawn.Map.reservationManager.CanReserveStack(pawn, ammo, MaxPawnsPerStack);
     }
 }

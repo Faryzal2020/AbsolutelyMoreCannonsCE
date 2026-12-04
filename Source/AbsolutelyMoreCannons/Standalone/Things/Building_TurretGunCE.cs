@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using RimWorld;
 using UnityEngine;
@@ -14,8 +15,10 @@ namespace AbsolutelyMoreCannons.Standalone
     /// its verb is not available, so vanilla's turret starts no burst (see <see cref="Verb_LaunchProjectileCE.Available"/>),
     /// and its inspect string shows the magazine. A turret that is not the player's, or not on a player home map, gets
     /// one full magazine the first time it spawns; deconstructing a turret drops its magazine as an ammo stack (minifying
-    /// keeps the rounds in the gun, destruction loses them). A manned turret orders its gunner to reload an empty magazine
-    /// (<see cref="TryOrderReload"/>); colonists doing Hauling reload any turret whose magazine is not full
+    /// keeps the rounds in the gun, destruction loses them). A turret asks an adjacent autoloader for rounds
+    /// (<see cref="Building_AutoloaderCE.StartReload"/>) every 300 ticks while nobody mans it and it aims at nothing, and
+    /// when it runs out; a manned turret orders its gunner to reload an empty magazine (<see cref="TryOrderReload"/>,
+    /// which asks an adjacent autoloader first); colonists doing Hauling reload any turret whose magazine is not full
     /// (<see cref="WorkGiver_ReloadTurrets"/>). The player sees the magazine and chooses the ammo through its gizmos
     /// (<see cref="AmmoGizmos"/>). The traverse speed comes in a later task; until then the top turns as
     /// vanilla's does.
@@ -176,15 +179,38 @@ namespace AbsolutelyMoreCannons.Standalone
             {
                 TryOrderReload();
             }
+            else if (!CurrentTarget.IsValid)
+            {
+                TryReloadViaAutoloader();
+            }
+        }
+
+        /// <summary>Asks the adjacent autoloaders, one after the other, to feed the turret. Returns whether one started.</summary>
+        public bool TryReloadViaAutoloader()
+        {
+            foreach (Building_AutoloaderCE autoloader in Building_AutoloaderCE.AdjacentTo(this))
+            {
+                if (autoloader.StartReload(this))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
-        /// True when something is reloading the turret now: a pawn holding a reservation on it is on the reload job
-        /// aimed at it. The turret's periodic check clears <see cref="isReloading"/> when this is false. Other reloaders
-        /// (an autoloader feeding the turret) add their own test here.
+        /// True when something is reloading the turret now: an adjacent autoloader is feeding it, or a pawn holding a
+        /// reservation on it is on the reload job aimed at it. The turret's periodic check clears
+        /// <see cref="isReloading"/> when this is false.
         /// </summary>
         protected virtual bool IsBeingReloaded()
         {
+            if (Building_AutoloaderCE.AdjacentTo(this).Any(autoloader => autoloader.TargetTurret == this))
+            {
+                return true;
+            }
+
             JobDef reloadJob = ReloadUtility.ReloadJobDef;
             foreach (ReservationManager.Reservation reservation in Map.reservationManager.ReservationsReadOnly)
             {
@@ -213,17 +239,23 @@ namespace AbsolutelyMoreCannons.Standalone
         }
 
         /// <summary>
-        /// Orders the gunner of a manned player turret to reload it with its selected ammo, then to man it again. Nothing
-        /// happens for a turret that is not the player's, when the magazine is full of the selected ammo, the turret is
-        /// not manned now, or the gunner may not reload it
-        /// (<see cref="ReloadUtility.CanReload"/>). Unless <paramref name="forced"/>, it also waits until the magazine is
-        /// empty and 5 seconds have passed since the last shot.
+        /// Reloads the turret when its magazine is not full of the selected ammo: an adjacent autoloader feeds it when one
+        /// accepts (<see cref="TryReloadViaAutoloader"/>); otherwise the gunner of a manned player turret reloads it with
+        /// its selected ammo, then mans it again. The gunner does nothing for a turret that is not the player's, when the
+        /// turret is not manned now, or when it may not reload it (<see cref="ReloadUtility.CanReload"/>). Unless
+        /// <paramref name="forced"/>, the gunner also waits until the magazine is empty and 5 seconds have passed since
+        /// the last shot.
         /// </summary>
         public void TryOrderReload(bool forced = false)
         {
             CompAmmoUser comp = CompAmmo;
-            // Only the player's turrets order a reload (non-player turrets keep their free magazine).
-            if (Faction != Faction.OfPlayer || !ReloadUtility.NeedsReload(this) || mannableComp?.MannedNow != true)
+            if (!ReloadUtility.NeedsReload(this) || TryReloadViaAutoloader())
+            {
+                return;
+            }
+
+            // Only the player's gunners reload (non-player turrets keep their free magazine).
+            if (Faction != Faction.OfPlayer || mannableComp?.MannedNow != true)
             {
                 return;
             }
