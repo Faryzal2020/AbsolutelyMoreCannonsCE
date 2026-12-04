@@ -126,11 +126,10 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Evidence:** the stand-in StatDefs `Bulk`, `AimingAccuracy` and `ReloadSpeed` (`Standalone/Defs/StandIns/Stats.xml`) have no hide flag (`showIfUndefined`, `alwaysHide`, `hideAtValue`), so in a Standalone game they would appear on every item and pawn of every mod. The design's mapping table says Bulk is "not shown".
 - **Idea:** hide them (for example `alwaysHide` on `Bulk`, `showIfUndefined false` where that fits), once the owner has looked at the info card in a windowed Standalone game.
 
-### 28. Two Karl-Gerät ammo types share a category, so only one can be chosen
+### 28. Two Karl-Gerät HE types share one ammo category (note, nothing to fix)
 
-- **Seen:** 2026-12-05, phase 3 Task 5, the Standalone config check added with the turret's ammo menu.
-- **Evidence:** every Standalone load logs two warnings: `AmmoSet_600mmKarlGerat_Shells` and `AmmoSet_600mmKarlGerat_indirect_Shells` each hold `Ammo_600mmKarlGerat_HE` and `Ammo_600mmKarlGeratLeichte_HE`, both of category `GrenadeHE`. The menu (CE's and AMC's alike) has one entry per category, so the "Leichte" shell can never be selected on those turrets.
-- **Idea:** give the light shell its own category (an AMC `AmmoCategoryDef`), once the owner decides what it is.
+- **Seen:** 2026-12-05, phase 3 Task 5 (ammo menu).
+- **Note:** both 600 mm Karl-Gerät sets (`AmmoSet_600mmKarlGerat_Shells`, `AmmoSet_600mmKarlGerat_indirect_Shells`) hold `Ammo_600mmKarlGerat_HE` and `Ammo_600mmKarlGeratLeichte_HE`, both of category `GrenadeHE`. With Combat Extended the one menu entry for that category switches between them; in Standalone the menu lists the two types as separate entries. No def change is needed.
 
 ## Loader and build
 

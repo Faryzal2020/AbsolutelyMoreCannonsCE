@@ -54,7 +54,8 @@ namespace AbsolutelyMoreCannons.Standalone
     /// <summary>
     /// The magazine readout: a bar of the rounds in the magazine out of the rounds it holds, with the text "N / M". The
     /// title is the category of the loaded ammo, or the gun's label while the magazine is empty (prefixed for a turret
-    /// shown only in dev mode). The bar cannot be dragged.
+    /// shown only in dev mode); with several things selected the header names the turret first. The bar cannot be
+    /// dragged.
     /// </summary>
     public class Gizmo_MagazineStatus : Gizmo_Slider
     {
@@ -108,6 +109,19 @@ namespace AbsolutelyMoreCannons.Standalone
             }
         }
 
+        /// <summary>With several things selected, the header names the turret (its short label) before the title.</summary>
+        protected override void DrawHeader(Rect headerRect, ref bool mouseOverElement)
+        {
+            if (Find.Selector.NumSelected > 1)
+            {
+                string header = "AMC_Standalone_MagazineTitleOf".Translate(turret.LabelShortCap, Title);
+                Widgets.Label(headerRect, header.Truncate(headerRect.width));
+                return;
+            }
+
+            base.DrawHeader(headerRect, ref mouseOverElement);
+        }
+
         protected override string GetTooltip()
         {
             CompAmmoUser comp = Comp;
@@ -121,10 +135,11 @@ namespace AbsolutelyMoreCannons.Standalone
     /// The reload command, showing the selected ammo's icon. On a turret manned right now a click orders the gunner to
     /// reload (<see cref="Building_TurretGunCE.TryOrderReload"/>) and a right-click opens the ammo menu; when there is
     /// nothing to reload, and on a turret nobody mans, a click opens the menu. The menu has one entry per ammo category
-    /// of the set (every type, whether or not any is on the map), and on a manned turret "load now" when it needs rounds
-    /// and "empty the magazine" when it holds some. Choosing a category only records the selection: the swap happens at
+    /// of the set, or one per type for a category that holds several types of the set, so every type can be chosen
+    /// (whether or not any is on the map); and on a manned turret "load now" when it needs rounds
+    /// and "empty the magazine" when it holds some. Choosing an entry only records the selection: the swap happens at
     /// the next load. With several turrets of one ammo set selected, the commands merge and act on all of them, and each
-    /// entry starts with how many of them have that category loaded.
+    /// entry starts with how many of them have that category (or type) loaded.
     /// </summary>
     public class Command_ReloadTurret : Command
     {
@@ -199,23 +214,29 @@ namespace AbsolutelyMoreCannons.Standalone
         private IEnumerable<FloatMenuOption> MenuOptions()
         {
             List<Building_TurretGunCE> turrets = Turrets.ToList();
+            List<AmmoDef> types = (Comp.CurAmmoSet?.ammoTypes ?? Enumerable.Empty<AmmoLink>())
+                .Select(link => link?.ammo).Where(ammo => ammo != null).Distinct().ToList();
             var seen = new HashSet<Def>();
             bool any = false;
-            foreach (AmmoLink link in Comp.CurAmmoSet?.ammoTypes ?? Enumerable.Empty<AmmoLink>())
+            foreach (AmmoDef ammo in types)
             {
-                AmmoDef ammo = link?.ammo;
-                // One entry per category (an ammo without one stands for itself).
-                if (ammo == null || !seen.Add((Def)ammo.ammoClass ?? ammo))
+                AmmoCategoryDef category = ammo.ammoClass;
+                // One entry per category; a category that holds several types of the set lists each of them, so every
+                // type can be chosen. An ammo without a category stands for itself.
+                bool shared = category != null && types.Count(other => other.ammoClass == category) > 1;
+                Def key = shared || category == null ? (Def)ammo : category;
+                if (!seen.Add(key))
                 {
                     continue;
                 }
 
                 any = true;
-                AmmoCategoryDef category = ammo.ammoClass;
-                string label = category != null ? category.LabelCap.ToString() : ammo.LabelCap.ToString();
+                string label = category == null ? ammo.LabelCap.ToString()
+                    : shared ? "AMC_Standalone_AmmoMenuTypeEntry".Translate(category.LabelCap, ammo.LabelCap).ToString()
+                    : category.LabelCap.ToString();
                 if (turrets.Count > 1)
                 {
-                    int loaded = turrets.Count(t => t.CompAmmo.CurMagCount > 0 && LoadedCategory(t.CompAmmo) == ((Def)category ?? ammo));
+                    int loaded = turrets.Count(t => t.CompAmmo.CurMagCount > 0 && (shared ? t.CompAmmo.CurrentAmmo == ammo : LoadedCategory(t.CompAmmo) == key));
                     label = "AMC_Standalone_AmmoMenuCount".Translate(loaded, turrets.Count, label);
                 }
 

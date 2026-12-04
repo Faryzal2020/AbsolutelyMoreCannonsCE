@@ -330,6 +330,15 @@
           }
         },
         {
+          "as": "ammoCategoryWarnings",
+          "cmd": "log",
+          "args": {
+            "level": "warning",
+            "contains": "ammo types of category",
+            "limit": 100
+          }
+        },
+        {
           "as": "standInMote",
           "cmd": "def_dump",
           "args": {
@@ -404,6 +413,7 @@
             "contains": "|prefix|Verse.LoadedModManager::CombineIntoUnifiedXML("
           },
           "ammoSetErrors.entries.length": 0,
+          "ammoCategoryWarnings.entries.length": 0,
           "standInMote.defName": "Mote_BigExplode",
           "standInFleckBigShell.defName": "Fleck_BigShell",
           "standInFleckHighCal.defName": "Fleck_RifleAmmoCasings_HighCal",
@@ -415,7 +425,7 @@
           "parAmmoSets.count": 47
         }
       },
-      "comment": "First clean Standalone load. standIn* probes cover stand-ins found only by name at run time (no load error if missing). harmony* counts are pinned per owner (the owner filter is a substring match, so harmony.count includes the translator's one patch). harmonyBarrel is 52 since phase 2 Task 11: the shared PatchAll also applies the Standalone-only AvoidGridLongRange transpiler (51 + 1). dumpCasingOffset / dumpBarrelOffsets show UnityEngine.Vector2 fields of kernel extensions filled from XML. dumpShell, dumpBullet and the dumpCe*/dumpFrag*/dumpStat*/dumpDamage*/dumpAmmoCat* probes are the stand-in drift check: the same probes run in ce-right-order, where those names are Combat Extended's own defs, and def_parity.mjs compares the values (intended differences in parity.ignore.json). They add no def, so no pinned count changed."
+      "comment": "First clean Standalone load. standIn* probes cover stand-ins found only by name at run time (no load error if missing). harmony* counts are pinned per owner (the owner filter is a substring match, so harmony.count includes the translator's one patch). harmonyBarrel is 52 since phase 2 Task 11: the shared PatchAll also applies the Standalone-only AvoidGridLongRange transpiler (51 + 1). dumpCasingOffset / dumpBarrelOffsets show UnityEngine.Vector2 fields of kernel extensions filled from XML. dumpShell, dumpBullet and the dumpCe*/dumpFrag*/dumpStat*/dumpDamage*/dumpAmmoCat* probes are the stand-in drift check: the same probes run in ce-right-order, where those names are Combat Extended's own defs, and def_parity.mjs compares the values (intended differences in parity.ignore.json). They add no def, so no pinned count changed. ammoCategoryWarnings (phase 3 Task 5): no warning about ammo types sharing a category (the ammo menu lists such types one by one, so the startup check that warned about them was removed)."
     },
     {
       "name": "standalone-reload",

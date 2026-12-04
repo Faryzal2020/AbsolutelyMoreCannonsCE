@@ -15,12 +15,14 @@
   <AMC_Standalone_NoAmmoAvailable>no {0} that can be reached</AMC_Standalone_NoAmmoAvailable>
   <!-- Turret magazine readout and ammunition controls, AMC Standalone mode -->
   <AMC_Standalone_MagazineTooltip>Rounds in the magazine out of the rounds it holds.\n\nIn the magazine: {0}\nNext load: {1}</AMC_Standalone_MagazineTooltip>
+  <AMC_Standalone_MagazineTitleOf>{0}: {1}</AMC_Standalone_MagazineTitleOf>
   <AMC_Standalone_DevTitle>DEV: {0}</AMC_Standalone_DevTitle>
   <AMC_Standalone_ReloadLabel>Load rounds</AMC_Standalone_ReloadLabel>
   <AMC_Standalone_ReloadDesc>Pick the kind of round the crew loads next; the rounds in the magazine are swapped out at the next load. On a manned turret a click sends the gunner to load now (or opens the list when there is nothing to load) and a right-click opens the list.</AMC_Standalone_ReloadDesc>
   <AMC_Standalone_ReloadNow>Load now</AMC_Standalone_ReloadNow>
   <AMC_Standalone_UnloadMagazine>Empty the magazine</AMC_Standalone_UnloadMagazine>
   <AMC_Standalone_NoAmmoTypes>This gun takes no known ammunition</AMC_Standalone_NoAmmoTypes>
+  <AMC_Standalone_AmmoMenuTypeEntry>{0} - {1}</AMC_Standalone_AmmoMenuTypeEntry>
   <AMC_Standalone_AmmoMenuCount>({0}/{1}) {2}</AMC_Standalone_AmmoMenuCount>
   <AMC_Standalone_DevEmptyMagazine>DEV: Empty the magazine</AMC_Standalone_DevEmptyMagazine>
   <AMC_Standalone_DevFillMagazine>DEV: Fill the magazine</AMC_Standalone_DevFillMagazine>
