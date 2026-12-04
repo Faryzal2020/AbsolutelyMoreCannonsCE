@@ -156,10 +156,44 @@ namespace AbsolutelyMoreCannons.Standalone
         protected override void Tick()
         {
             base.Tick();
-            if (Spawned && !isReloading && this.IsHashIntervalTick(ReloadCheckIntervalTicks) && mannableComp?.MannedNow == true)
+            if (!Spawned || !this.IsHashIntervalTick(ReloadCheckIntervalTicks))
+            {
+                return;
+            }
+
+            if (isReloading)
+            {
+                // A flag nothing is behind any more (it should not happen: the reload job clears it however it ends)
+                // would keep the turret from firing for good.
+                if (!IsBeingReloaded())
+                {
+                    isReloading = false;
+                }
+            }
+            else if (mannableComp?.MannedNow == true)
             {
                 TryOrderReload();
             }
+        }
+
+        /// <summary>
+        /// True when something is reloading the turret now: a pawn holding a reservation on it is on the reload job
+        /// aimed at it. The turret's periodic check clears <see cref="isReloading"/> when this is false. Other reloaders
+        /// (an autoloader feeding the turret) add their own test here.
+        /// </summary>
+        protected virtual bool IsBeingReloaded()
+        {
+            JobDef reloadJob = ReloadUtility.ReloadJobDef;
+            foreach (ReservationManager.Reservation reservation in Map.reservationManager.ReservationsReadOnly)
+            {
+                Pawn pawn = reservation.Claimant;
+                if (reservation.Target.Thing == this && pawn?.CurJob?.def == reloadJob && pawn.CurJob.targetA.Thing == this)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         protected override void BeginBurst()
@@ -177,15 +211,17 @@ namespace AbsolutelyMoreCannons.Standalone
         }
 
         /// <summary>
-        /// Orders the gunner of a manned turret to reload it with its selected ammo, then to man it again. Nothing happens
-        /// when the magazine is full of the selected ammo, the turret is not manned now, or the gunner may not reload it
+        /// Orders the gunner of a manned player turret to reload it with its selected ammo, then to man it again. Nothing
+        /// happens for a turret that is not the player's, when the magazine is full of the selected ammo, the turret is
+        /// not manned now, or the gunner may not reload it
         /// (<see cref="ReloadUtility.CanReload"/>). Unless <paramref name="forced"/>, it also waits until the magazine is
         /// empty and 5 seconds have passed since the last shot.
         /// </summary>
         public void TryOrderReload(bool forced = false)
         {
             CompAmmoUser comp = CompAmmo;
-            if (!ReloadUtility.NeedsReload(this) || mannableComp?.MannedNow != true)
+            // Only the player's turrets order a reload (non-player turrets keep their free magazine).
+            if (Faction != Faction.OfPlayer || !ReloadUtility.NeedsReload(this) || mannableComp?.MannedNow != true)
             {
                 return;
             }

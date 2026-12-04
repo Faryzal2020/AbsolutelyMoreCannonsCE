@@ -54,6 +54,15 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - No in-game case for Combat Extended under a `_steam` id (unit-tested only).
 - The recorded baselines were taken on game 1.7.5026; the game is now 1.7.5028.
 
+### 27. Reload behaviour with no automated test (Standalone)
+
+- **Seen:** 2026-12-05, phase 3 Task 4 (implemented, no case in `reload_scenario.mjs`).
+- **Evidence:**
+  - The reasons a colonist refuses a reload, shown on right-click (`AMC_Standalone_TurretAlreadyReloading`, `_TurretBurning`, `_TurretForbidden`, `_TurretReserved`, `_NoManipulation`, `_NoAmmoAvailable`): the harness cannot open a pawn's float menu on a thing.
+  - A manned turret orders its gunner to reload at once when a burst empties the magazine (`Building_TurretGunCE.BurstComplete`).
+  - The 5-second wait after the last shot before an unforced reload (`TryOrderReload`).
+- **Idea:** a harness command listing a pawn's float-menu options on a thing; a case that fires a manned turret dry at a target and times the gunner's reload.
+
 ## Possible mod bugs
 
 ### 8. One hit reached the gunner from the front below the shield
@@ -141,12 +150,6 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Evidence:** `def_dump defName=MakeAmmo_155mmGCT_HE type=RecipeDef depth=6` prints each `ingredients[i].filter` as `{"$class":"Verse.ThingFilter","allowedHitPointsConfigurable":true,"allowedQualitiesConfigurable":true}`: the allowed defs live in private fields, and the dump lists public fields only. So `def_parity.mjs` cannot compare recipe ingredients between modes. The swap is proven only indirectly (a patch operation that matches nothing logs "Patch operation ... failed", and the Standalone load has 0 errors).
 - **Idea:** let `def_dump` print a `ThingFilter` as its `AllowedThingDefs` (sorted defNames).
 
-### 26. `def_dump` shows no point of a `SimpleCurve`
-
-- **Seen:** 2026-12-05, phase 3 Task 4, adding the `dumpStatReloadSpeed` parity probe.
-- **Evidence:** `def_dump defName=ReloadSpeed type=StatDef` prints `postProcessCurve` as five `{"$class":"Verse.CurvePoint"}` entries in both modes: a `CurvePoint`'s coordinates are private fields. So `def_parity.mjs` checks the stand-in's skill factors and capacity weight against Combat Extended's, but not its post-process curve (copied by hand from CE's `Stats_Pawns_Combat.xml`).
-- **Idea:** let `def_dump` print a `CurvePoint` as its `x`, `y` (public properties `X`, `Y`).
-
 ## Other
 
 ### 12. Combat Extended's "already has short hash" errors on reload
@@ -160,5 +163,11 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 ### 25. Combat Extended's turret reload breaks when a game is saved and loaded mid-reload
 
 - **Seen:** 2026-12-05, phase 3 Task 4, `reload_scenario.mjs --case=save-load-mid-reload` in a CE-mode game (failed in all 4 runs).
-- **Evidence:** after the load, `Exception in SetupToils for pawn … driver=JobDriver_ReloadTurret (toilIndex=3)`: a `NullReferenceException` in `GenGrid.Standable` from `ThingUtility.InteractionCellWhenAt`, called by `CombatExtended.JobDriver_ReloadTurret.MakeNewToils` while the map is not set yet; then `Dropped Ammo_… in a null map.` and "the pawn is now jobless". Right after the load the turret reports `isReloading` true; 3000 ticks later its magazine is still empty. Theirs, not ours: AMC's Standalone reload job passes the same case.
+- **Evidence:** after the load, `Exception in SetupToils for pawn … driver=JobDriver_ReloadTurret (toilIndex=3)`: a `NullReferenceException` in `GenGrid.Standable` from `ThingUtility.InteractionCellWhenAt`, called by `CombatExtended.JobDriver_ReloadTurret.MakeNewToils` while the map is not set yet (only for a turret without an interaction cell, where the game searches the map for a cell next to it: the same case on the manned `Turret_20mmFlak38_Base`, `gunner-save-load`, passes in CE); then `Dropped Ammo_… in a null map.` and "the pawn is now jobless". Right after the load the turret reports `isReloading` true; 3000 ticks later its magazine is still empty. Theirs, not ours: AMC's Standalone reload job passes the same case.
 - **Idea:** report it to the CE team.
+
+### 26. `def_dump` shows no point of a `SimpleCurve`
+
+- **Seen:** 2026-12-05, phase 3 Task 4, adding the `dumpStatReloadSpeed` parity probe.
+- **Evidence:** `def_dump defName=ReloadSpeed type=StatDef` prints `postProcessCurve` as five `{"$class":"Verse.CurvePoint"}` entries in both modes: a `CurvePoint`'s coordinates are private fields. So `def_parity.mjs` checks the stand-in's skill factors and capacity weight against Combat Extended's, but not its post-process curve (copied by hand from CE's `Stats_Pawns_Combat.xml`).
+- **Idea:** let `def_dump` print a `CurvePoint` as its `x`, `y` (public properties `X`, `Y`).

@@ -25,12 +25,24 @@
 //                         is as it was, and a second hauler spawned then loads it within 6000 ticks (nothing left
 //                         reserved by the downed pawn's job).
 //   save-load-mid-reload  as hauler-reloads; when the turret is first seen reloading the game is saved and loaded: the
-//                         hauler is still on the reload job after the load, the reload completes (more rounds, not
+//                         hauler is still on the reload job right after the load and the turret was still reloading
+//                         when the game went on (flagKeptAcrossLoad: telemetry), the
+//                         reload completes (more rounds, not
 //                         reloading) and no error is logged during the save, the load or after. (Combat Extended fails
 //                         this case: its reload driver throws while rebuilding its toils after the load.)
 //   two-colonists         two haulers, one turret, one stack: the magazine fills; every `reload` event adds rounds
 //                         (no load of nothing), never two at one tick, none more in the 600 ticks after it is full; the
 //                         two haulers are never both on a reload job at once (the turret's reservation); no errors.
+//   gunner-save-load      as gunner-reloads; when the turret is first seen reloading the game is saved and loaded: right
+//                         after the load the gunner is on the reload job and the turret was still reloading; then the magazine
+//                         fills, the gunner mans the turret again from the same cell, and no error is logged during the
+//                         save, the load or after. (Combat Extended passes this case: the manned turret has an
+//                         interaction cell, so its reload driver does not hit the error of save-load-mid-reload.)
+//   hostile-gunner        a hostile manned Turret_20mmFlak38_Base (gunner of the turret's own faction), magazine emptied,
+//                         a stack of its ammo 6 cells away: in 1500 ticks the gunner takes no reload job, the stack is
+//                         untouched, the magazine stays empty, no errors. Pawns of other factions do not reload turrets
+//                         in this phase. (Combat Extended fails this case: its non-player gunner reloads from the
+//                         stack.)
 // Prints one JSON line {case, turret, backend, pass, attempts, details}; exit 0 pass, 1 fail, 2 setup error. Setup
 // errors are retried by standalone_fire.mjs's withRetries. Each case is exported (CASES) for a gate script.
 
@@ -96,12 +108,12 @@ async function reloadEvents(h, turretId) {
   return (await h.call('events', { type: 'reload', limit: 1000 })).events.filter((e) => e.id === turretId);
 }
 
-// Fresh game, a player turret of `def` on a free cell, telemetry on. Returns {backend, turret, ammoDef, magSize}.
-async function world(h, def) {
+// Fresh game, a turret of `def` for `faction` on a free cell, telemetry on. Returns {backend, turret, ammoDef, magSize}.
+async function world(h, def, faction = 'player') {
   await freshGame(h);
   const status = await h.call('status');
   const c = await freeCell(h, []);
-  const t = await h.call('spawn_thing', { defName: def, x: c.x, z: c.z, faction: 'player', power: true });
+  const t = await h.call('spawn_thing', { defName: def, x: c.x, z: c.z, faction, power: true });
   const turret = { ...t, x: t.x ?? c.x, z: t.z ?? c.z };
   const tq = await turretOf(h, turret.id);
   if (!tq?.ammo) throw new SetupError(`${def} did not spawn as a turret with an ammo comp`);
@@ -358,15 +370,14 @@ export async function saveLoadMidReload({ port }) {
   const cursor = await logCursor(h);
   let saveCursor = null;
   let saved = null;
+  let ticks = null;
+  let tcursor = null;
   const s = await watch(h, w.turret.id, [hauler.id], 6000, {
     onReloading: async (st) => {
       saved = { mag: st.turret.ammo.magCount, tick: (await h.call('status')).ticksGame };
       saveCursor = await logCursor(h);
-      const name = `reload_scenario_${Date.now()}`;
-      await h.call('save_game', { name });
-      await h.call('load_save', { name });
-      await waitPlaying(h);
-      await h.call('pause').catch(() => {});
+      tcursor = await telemetryCursor(h);
+      ticks = await saveAndLoad(h);
       return true;
     },
   });
@@ -380,17 +391,160 @@ export async function saveLoadMidReload({ port }) {
   await h.tick(30);
   const t = await turretOf(h, w.turret.id);
   const events = (await reloadEvents(h, w.turret.id)).filter((e) => e.tick >= saved.tick);
+  const flag = await flagKeptAcrossLoad(h, w.turret.id, tcursor);
   const errors = await newErrors(h, saveCursor);
   const checks = {
     loadedGame: !!afterLoad,
-    jobResumed: isReloadJob(pawnAfterLoad?.curJob),
+    jobResumed: resumed(pawnAfterLoad?.curJob, flag, ticks),
+    reloadingAfterLoad: flag.kept,
     completesAfterLoad: t?.ammo?.magCount > saved.mag && t?.isReloading === false && events.length >= 1,
     noErrorsOnSaveLoad: errors.length === 0,
   };
   await h.call('telemetry_stop').catch(() => {});
   return result('save-load-mid-reload', UNMANNED, w.backend, checks, {
-    saved, afterLoad: { ammo: afterLoad?.ammo, isReloading: afterLoad?.isReloading, job: pawnAfterLoad?.curJob }, ammo: t?.ammo, jobsAfterLoad: s2.jobs[hauler.id], ticked2: s2.ticked, errors: errors.slice(0, 5),
+    saved, ticks, flag, afterLoad: { ammo: afterLoad?.ammo, isReloading: afterLoad?.isReloading, job: pawnAfterLoad?.curJob }, ammo: t?.ammo, jobsAfterLoad: s2.jobs[hauler.id], ticked2: s2.ticked, errors: errors.slice(0, 5),
   });
+}
+
+// Saves the game, loads that save and pauses it as soon as it is playing. A loaded game is not paused, and a short
+// reload (the 20 mm guns' take under 2 s) could finish before a slower check looked: the status is polled every 25 ms.
+// Returns {savedTick, loadedTick} (the game tick at the save and once paused after the load).
+async function saveAndLoad(h) {
+  const name = `reload_scenario_${Date.now()}`;
+  const savedTick = (await h.call('status')).ticksGame;
+  await h.call('save_game', { name });
+  await h.call('load_save', { name });
+  for (let i = 0; i < 4800; i++) {
+    await new Promise((r) => setTimeout(r, 25));
+    try {
+      const st = await h.call('status', {}, 5000);
+      if (st.programState === 'Playing' && !st.anyLongEvent) {
+        await h.call('pause');
+        return { savedTick, loadedTick: (await h.call('status')).ticksGame };
+      }
+    } catch { /* scene switching */ }
+  }
+  await waitPlaying(h); // throws the usual setup error
+  return { savedTick, loadedTick: null };
+}
+
+// Where the telemetry stands before a save: the last turret sample row and the last event.
+async function telemetryCursor(h) {
+  const q = async (sql) => (await h.call('telemetry_sql', { sql })).rows[0].r;
+  return { sample: await q('SELECT COALESCE(MAX(rowid), 0) AS r FROM turret_samples'), event: await q('SELECT COALESCE(MAX(seq), 0) AS r FROM events') };
+}
+
+/**
+ * Whether the turret was still reloading when the loaded game went on. The game is not paused by a load, so a short
+ * reload may be over before a query can look; the telemetry (open across the load) records the turret's reloading flag
+ * (8) on every change and a `reload` event per load. The flag was kept when the first sample after the save that shows
+ * it cleared comes with the first load after the save (same tick), not before it, as it would if the load had dropped it.
+ */
+async function flagKeptAcrossLoad(h, turretId, cursor) {
+  await new Promise((r) => setTimeout(r, 500)); // the telemetry writer drains every 200 ms
+  const rows = (await h.call('telemetry_sql', { sql: `SELECT tick, flags FROM turret_samples WHERE id = ${turretId} AND rowid > ${cursor.sample} ORDER BY rowid` })).rows;
+  const cleared = rows.find((r) => !(r.flags & 8)) ?? null;
+  const load = (await h.call('events', { since: cursor.event, type: 'reload', limit: 100 })).events.find((e) => e.id === turretId) ?? null;
+  return { kept: !!cleared && !!load && cleared.tick === load.tick, clearedTick: cleared?.tick ?? null, loadTick: load?.tick ?? null };
+}
+
+// The pawn's reload job went on after the load: it is on a reload job at the first look, or the turret had already
+// been loaded by then with the flag kept (flagKeptAcrossLoad) — only the resumed job's wait ends in a load that soon; a
+// new job would first walk to the ammo and back.
+const resumed = (jobAtFirstLook, flag, ticks) =>
+  isReloadJob(jobAtFirstLook) || (flag.kept && ticks?.loadedTick !== null && flag.loadTick <= ticks.loadedTick);
+
+// The gunner manning a turret: on the ManTurret job aimed at it and standing on `cell` (where it manned it from).
+const isManning = (p, turretId, cell) => p?.pawn?.curJob === 'ManTurret' && p?.pawn?.curJobTarget?.id === turretId && p.x === cell.x && p.z === cell.z;
+
+// A manned turret of `faction` with an empty magazine, its gunner (a colonist of that faction, given the ManTurret job
+// by man_turret) and a stack of its selected ammo 6 cells away. For the player, the quicktest's colonists are replaced by
+// the gunner. Returns {w, gunner, post (the cell it mans from), stack}.
+async function mannedEmpty(h, faction) {
+  const w = await world(h, MANNED, faction);
+  let gunnerId;
+  if (faction === 'player') {
+    const [g] = await colonists(h, { x: w.turret.x, z: w.turret.z - 3 }, 1, 0);
+    gunnerId = g.id;
+  } else {
+    // The turret's own faction by name: each 'hostile' request may pick another hostile faction.
+    const p = await h.call('spawn_pawn', { kindDef: 'Colonist', faction: w.turret.faction, x: w.turret.x, z: w.turret.z - 3 });
+    if (p.faction !== w.turret.faction) throw new SetupError(`gunner spawned for ${p.faction}, turret is ${w.turret.faction}`);
+    gunnerId = p.id;
+  }
+  const m = await h.call('man_turret', { id: w.turret.id, pawnId: gunnerId, timeoutTicks: 1500 });
+  if (!m.manned) throw new SetupError(`man_turret did not man ${MANNED}: ${JSON.stringify(m)}`);
+  const post = await h.thing(gunnerId);
+  await h.call('turret_ammo', { id: w.turret.id, count: 0 });
+  const stack = await stackNear(h, w.turret, w.ammoDef, 6);
+  return { w, gunner: { id: gunnerId }, post: { x: post.x, z: post.z }, stack };
+}
+
+export async function gunnerSaveLoad({ port }) {
+  const h = client(port);
+  const { w, gunner, post } = await mannedEmpty(h, 'player');
+  const cursor = await logCursor(h);
+  let saveCursor = null;
+  let ticks = null;
+  let tcursor = null;
+  const s = await watch(h, w.turret.id, [gunner.id], 3000, {
+    onReloading: async () => {
+      saveCursor = await logCursor(h);
+      tcursor = await telemetryCursor(h);
+      ticks = await saveAndLoad(h);
+      return true;
+    },
+  });
+  if (!s.reloadingSeen) {
+    const errors = await newErrors(h, cursor);
+    return result('gunner-save-load', MANNED, w.backend, { reloadingSeen: false }, { ticked: s.ticked, jobs: s.jobs[gunner.id], errors: errors.slice(0, 5) });
+  }
+  const afterLoad = await turretOf(h, w.turret.id);
+  const jobAfterLoad = (await pawnOf(h, gunner.id))?.curJob ?? null;
+  const expected = Math.min(STACK, w.magSize);
+  const s2 = await watch(h, w.turret.id, [gunner.id], 3000, {
+    done: (st) => st.turret?.ammo?.magCount === expected && !st.turret.isReloading && st.jobs[gunner.id][st.jobs[gunner.id].length - 1] === 'ManTurret',
+  });
+  let p = null;
+  for (let i = 0; i < 20; i++) {
+    p = await h.thing(gunner.id);
+    if (isManning(p, w.turret.id, post)) break;
+    await h.tick(30);
+  }
+  const t = await turretOf(h, w.turret.id);
+  const flag = await flagKeptAcrossLoad(h, w.turret.id, tcursor);
+  const errors = await newErrors(h, saveCursor);
+  const checks = {
+    jobResumed: resumed(jobAfterLoad, flag, ticks),
+    reloadingAfterLoad: flag.kept,
+    completesAfterLoad: t?.ammo?.magCount === expected && t?.isReloading === false,
+    mansAgain: isManning(p, w.turret.id, post),
+    noErrorsOnSaveLoad: errors.length === 0,
+  };
+  await h.call('telemetry_stop').catch(() => {});
+  return result('gunner-save-load', MANNED, w.backend, checks, {
+    ticks, flag, afterLoad: { ammo: afterLoad?.ammo, isReloading: afterLoad?.isReloading, job: jobAfterLoad }, ammo: t?.ammo, jobsAfterLoad: s2.jobs[gunner.id],
+    gunner: { x: p?.x, z: p?.z, job: p?.pawn?.curJob, target: p?.pawn?.curJobTarget?.id }, mannedFrom: post, ticked2: s2.ticked, errors: errors.slice(0, 5),
+  });
+}
+
+export async function hostileGunner({ port }) {
+  const h = client(port);
+  const { w, gunner, stack } = await mannedEmpty(h, 'hostile');
+  const cursor = await logCursor(h);
+  const s = await watch(h, w.turret.id, [gunner.id], 1500);
+  const t = await turretOf(h, w.turret.id);
+  const left = await stackCount(h, stack.id);
+  const errors = await newErrors(h, cursor);
+  const checks = {
+    mannedAtStart: s.jobs[gunner.id][0] === 'ManTurret',
+    noReloadJob: !s.jobs[gunner.id].some(isReloadJob),
+    stackUntouched: left === STACK,
+    magazineEmpty: t?.ammo?.magCount === 0,
+    noErrors: errors.length === 0,
+  };
+  await h.call('telemetry_stop').catch(() => {});
+  return result('hostile-gunner', MANNED, w.backend, checks, { jobs: s.jobs[gunner.id], ammo: t?.ammo, stackLeft: left, errors: errors.slice(0, 5) });
 }
 
 export async function twoColonists({ port }) {
@@ -430,6 +584,8 @@ export const CASES = {
   'interrupted-reload': interruptedReload,
   'save-load-mid-reload': saveLoadMidReload,
   'two-colonists': twoColonists,
+  'gunner-save-load': gunnerSaveLoad,
+  'hostile-gunner': hostileGunner,
 };
 
 async function main() {

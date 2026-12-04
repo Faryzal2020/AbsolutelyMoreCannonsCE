@@ -40,15 +40,17 @@ namespace AbsolutelyMoreCannons.Standalone
         }
 
         /// <summary>
-        /// True when <paramref name="pawn"/> may reload <paramref name="turret"/> now: the turret needs rounds, is the
-        /// pawn's faction's, is not being reloaded, burning or forbidden to the pawn, the pawn can reserve it and can
-        /// manipulate, and a usable stack of the selected ammo exists (<see cref="FindAmmo"/>). When it may not, the
-        /// reason is given to <see cref="JobFailReason"/> (shown on right-click), except for a turret that needs nothing
-        /// or is not the pawn's faction's.
+        /// True when <paramref name="pawn"/> may reload <paramref name="turret"/> now: the turret needs rounds, the pawn
+        /// and the turret are both the player's (pawns of other factions do not reload turrets: a non-player turret keeps
+        /// the one free magazine it spawned with), the turret is not being reloaded, burning or forbidden to the pawn, the
+        /// pawn can reserve it and can manipulate, and a usable stack of the selected ammo exists (<see cref="FindAmmo"/>).
+        /// When it may not, the reason is given to <see cref="JobFailReason"/> (shown on right-click), except for a turret
+        /// that needs nothing or that is not the player's.
         /// </summary>
         public static bool CanReload(Pawn pawn, Building_TurretGunCE turret, bool forced = false)
         {
-            if (pawn == null || turret == null || !turret.Spawned || turret.Map != pawn.Map || !NeedsReload(turret) || turret.Faction != pawn.Faction)
+            if (pawn == null || turret == null || !turret.Spawned || turret.Map != pawn.Map || !NeedsReload(turret)
+                || turret.Faction != Faction.OfPlayer || pawn.Faction != Faction.OfPlayer)
             {
                 return false;
             }
