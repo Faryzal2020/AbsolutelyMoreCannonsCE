@@ -12,7 +12,7 @@ namespace AmcBuildTools
     /// check-xml-fields: proves that every class AMC's XML names, and every field it sets on one, has somewhere to go in
     /// the Standalone payload.
     /// - Each element whose name or Class attribute names a Combat Extended class (translated to the kernel) or an AMC
-    ///   class (Class="AbsolutelyMoreCannons.X"): the type must exist in the payload and every direct child element must
+    ///   class (Class="AbsolutelyMoreCannons.X", or an element named &lt;AbsolutelyMoreCannons.X&gt; such as a def): the type must exist in the payload and every direct child element must
     ///   name one of its fields (or a base's), with the game's rules: an exact match; a match that differs only in case
     ///   is reported as a case mismatch (the game logs an error for it) unless the type carries CaseInsensitiveXMLParsing;
     ///   then a LoadAlias, compared ignoring case.
@@ -113,7 +113,9 @@ namespace AmcBuildTools
         private static void Walk(State state, XmlElement element, string file)
         {
             string cls = element.GetAttribute("Class");
-            string typed = Translate(element.Name) ?? Translate(cls) ?? (cls.StartsWith(AmcPrefix, StringComparison.Ordinal) ? cls : null);
+            string typed = Translate(element.Name) ?? Translate(cls)
+                ?? (cls.StartsWith(AmcPrefix, StringComparison.Ordinal) ? cls : null)
+                ?? (element.Name.StartsWith(AmcPrefix, StringComparison.Ordinal) ? element.Name : null);
             if (typed != null) CheckElement(state, element, typed, file);
 
             foreach (XmlNode child in element.ChildNodes)
