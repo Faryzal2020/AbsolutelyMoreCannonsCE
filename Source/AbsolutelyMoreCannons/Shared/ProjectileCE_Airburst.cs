@@ -1,8 +1,4 @@
 using System.Collections.Generic;
-using CombatExtended;
-using CombatExtended.Compatibility;
-using CombatExtended.Utilities;
-using ProjectileImpactFX;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -85,7 +81,7 @@ namespace AbsolutelyMoreCannons
                     // If intended target wasn't close enough or valid, check for non-downed hostile pawns in range
                     if (!shouldDetonate && Map != null)
                     {
-                        IEnumerable<Pawn> nearbyPawns = Position.PawnsInRange(Map, ext.proximityRadius);
+                        IEnumerable<Pawn> nearbyPawns = CEBackend.Utilities.GenClosest.PawnsInRange(Position, Map, ext.proximityRadius);
                         if (nearbyPawns != null)
                         {
                             foreach (Pawn p in nearbyPawns)

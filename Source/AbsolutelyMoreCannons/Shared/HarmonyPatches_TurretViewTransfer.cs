@@ -52,7 +52,7 @@ namespace AbsolutelyMoreCannons
             // 2. CE Building_TurretGunCE.TargSearcher (Method or Property)
             try
             {
-                var ceTurretType = AccessTools.TypeByName("CombatExtended.Building_TurretGunCE");
+                var ceTurretType = Backend.Type("Building_TurretGunCE");
                 if (ceTurretType != null)
                 {
                     var ceTargSearcher = AccessTools.Method(ceTurretType, "TargSearcher")
@@ -130,7 +130,7 @@ namespace AbsolutelyMoreCannons
             // 5. CE Verb_LaunchProjectileCE.CanHitTargetFrom (Patch overloads with root parameter)
             try
             {
-                var ceVerbType = AccessTools.TypeByName("CombatExtended.Verb_LaunchProjectileCE");
+                var ceVerbType = Backend.Type("Verb_LaunchProjectileCE");
                 if (ceVerbType != null)
                 {
                     var ceCanHitMethods = ceVerbType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)

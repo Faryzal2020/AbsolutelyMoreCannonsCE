@@ -46,7 +46,7 @@ namespace AbsolutelyMoreCannons
         {
             try
             {
-                var verbType = AccessTools.TypeByName("CombatExtended.Verb_LaunchProjectileCE");
+                var verbType = Backend.Type("Verb_LaunchProjectileCE");
                 if (verbType == null)
                 {
                     Log.Warning("[AMC] Could not find Verb_LaunchProjectileCE for sway patching");
@@ -73,7 +73,7 @@ namespace AbsolutelyMoreCannons
         {
             try
             {
-                var verbType = AccessTools.TypeByName("CombatExtended.Verb_LaunchProjectileCE");
+                var verbType = Backend.Type("Verb_LaunchProjectileCE");
                 if (verbType == null) return;
                 
                 var recoilMethod = AccessTools.Method(verbType, "GetRecoilVec");
@@ -96,7 +96,7 @@ namespace AbsolutelyMoreCannons
         {
             try
             {
-                var verbType = AccessTools.TypeByName("CombatExtended.Verb_LaunchProjectileCE");
+                var verbType = Backend.Type("Verb_LaunchProjectileCE");
                 if (verbType == null)
                 {
                     Log.Warning("[AMC] Could not find Verb_LaunchProjectileCE for spread patching");
@@ -131,7 +131,7 @@ namespace AbsolutelyMoreCannons
                     );
                 }
 
-                var ceTurretType = AccessTools.TypeByName("CombatExtended.Building_TurretGunCE");
+                var ceTurretType = Backend.Type("Building_TurretGunCE");
                 if (ceTurretType != null)
                 {
                     var ceTickMethod = AccessTools.Method(ceTurretType, "Tick");
@@ -173,7 +173,7 @@ namespace AbsolutelyMoreCannons
         {
             try
             {
-                var verbType = AccessTools.TypeByName("CombatExtended.Verb_LaunchProjectileCE");
+                var verbType = Backend.Type("Verb_LaunchProjectileCE");
                 if (verbType != null)
                 {
                     var tryCastMethod = AccessTools.Method(verbType, "TryCastShot");

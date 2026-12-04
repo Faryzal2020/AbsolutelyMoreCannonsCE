@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using CombatExtended;
 using RimWorld;
 using UnityEngine;
 using Verse;

@@ -1,4 +1,3 @@
-using CombatExtended;
 using UnityEngine;
 using Verse;
 
@@ -12,7 +11,7 @@ namespace AbsolutelyMoreCannons
     /// - homingAcceleration: Steering rate in radians per tick for guided/homing projectiles.
     /// - vlsLaunchAngle: Optional initial launch angle override (in degrees, e.g. 80-88°) for VLS rockets.
     /// </summary>
-    public class ProjectilePropertiesCE : CombatExtended.ProjectilePropertiesCE
+    public class ProjectilePropertiesCE : CEBackend.ProjectilePropertiesCE
     {
         public float damageRadius = 0f;
 

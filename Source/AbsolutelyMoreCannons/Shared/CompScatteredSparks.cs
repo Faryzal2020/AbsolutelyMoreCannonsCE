@@ -4,7 +4,6 @@ using UnityEngine;
 using Verse;
 using RimWorld;
 using HarmonyLib;
-using CombatExtended;
 
 namespace AbsolutelyMoreCannons
 {

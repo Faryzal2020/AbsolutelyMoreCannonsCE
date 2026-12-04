@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using CombatExtended;
-using CombatExtended.Compatibility;
 using HarmonyLib;
 using RimWorld;
 using UnityEngine;
@@ -106,8 +104,8 @@ namespace AbsolutelyMoreCannons
             // 4. CE projectile hooks: reach the seated gunner across the turret footprint; shield interception.
             try
             {
-                BlockerRegistry.RegisterCheckForCollisionCallback(OpenTopShield.CheckCell);
-                BlockerRegistry.RegisterBeforeCollideWithCallback(OpenTopShield.BeforeCollideWith);
+                CEBackend.Compatibility.BlockerRegistry.RegisterCheckForCollisionCallback(OpenTopShield.CheckCell);
+                CEBackend.Compatibility.BlockerRegistry.RegisterBeforeCollideWithCallback(OpenTopShield.BeforeCollideWith);
                 LogStartup("Registered CE BlockerRegistry callbacks.");
             }
             catch (Exception ex)

@@ -3,7 +3,6 @@ using System.Reflection;
 using UnityEngine;
 using Verse;
 using RimWorld;
-using CombatExtended;
 
 namespace AbsolutelyMoreCannons
 {
@@ -84,7 +83,7 @@ namespace AbsolutelyMoreCannons
         {
             if (parent == null) return lastFlightDirection;
 
-            // 1. Primary for CombatExtended Projectiles: Direct velocity vector transformed to 2D screen space
+            // 1. Primary for Combat Extended Projectiles: Direct velocity vector transformed to 2D screen space
             // dz_screen = vz + (vy * 0.84f) due to RimWorld 2D orthographic elevation factor
             if (parent is ProjectileCE projCE)
             {

@@ -200,7 +200,7 @@ namespace AbsolutelyMoreCannons
             // 6. CE Suppression Immunity (CompSuppressable)
             try
             {
-                var suppType = AccessTools.TypeByName("CombatExtended.CompSuppressable");
+                var suppType = Backend.Type("CompSuppressable");
                 if (suppType != null)
                 {
                     var canReactProp = AccessTools.PropertyGetter(suppType, "CanReactToSuppression");

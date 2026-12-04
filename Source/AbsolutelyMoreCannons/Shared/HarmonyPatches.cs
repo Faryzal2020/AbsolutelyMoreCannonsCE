@@ -12,7 +12,7 @@ using UnityEngine; // Add this using directive
 namespace AbsolutelyMoreCannons
 {
     /// <summary>
-    /// Harmony patches to integrate turret barrel animations with CombatExtended.
+    /// Harmony patches to integrate turret barrel animations with Combat Extended.
     /// </summary>
     [StaticConstructorOnStartup]
     public static partial class HarmonyPatches
@@ -31,10 +31,7 @@ namespace AbsolutelyMoreCannons
             }
             catch (Exception ex)
             {
-                if (TurretBarrelAnimationMod.settings?.logStartup ?? false)
-                {
-                    Log.Error($"Turret Barrel Animation: Error executing harmony.PatchAll(): {ex}");
-                }
+                Log.Error($"Turret Barrel Animation: Error executing harmony.PatchAll(): {ex}");
             }
 
             // Patch GenDraw.DrawRadiusRing to handle large turret ranges (>70 tiles)
@@ -257,13 +254,13 @@ namespace AbsolutelyMoreCannons
         private static void TryPatchCETurrets(Harmony harmony)
         {
             // Find CE turret class at runtime
-            var ceTurretType = AccessTools.TypeByName("CombatExtended.Building_TurretGunCE");
+            var ceTurretType = Backend.Type("Building_TurretGunCE");
 
             if (ceTurretType != null)
             {
                 if (TurretBarrelAnimationMod.settings?.logStartup ?? false)
                 {
-                    Log.Message("Turret Barrel Animation: Found CombatExtended turrets, applying patches.");
+                    Log.Message($"Turret Barrel Animation: Found {Backend.Namespace} turrets, applying patches.");
                 }
 
                 // Patch CE verb firing to trigger barrel animations
@@ -272,7 +269,7 @@ namespace AbsolutelyMoreCannons
                 TryPatchCEVerbFiring(harmony);
 
                 // Patch Verb_ShootCE.ShotsPerBurstFor for burst count override
-                var shootCEType = AccessTools.TypeByName("CombatExtended.Verb_ShootCE");
+                var shootCEType = Backend.Type("Verb_ShootCE");
                 if (shootCEType != null)
                 {
                     var shotsPerBurstForMethod = AccessTools.Method(shootCEType, "ShotsPerBurstFor");
@@ -322,7 +319,7 @@ namespace AbsolutelyMoreCannons
             {
                 if (TurretBarrelAnimationMod.settings?.logStartup ?? false)
                 {
-                    Log.Message("Turret Barrel Animation: CombatExtended not found. Barrel animations will only work with basic recoil.");
+                    Log.Message($"Turret Barrel Animation: {Backend.Namespace} not found. Barrel animations will only work with basic recoil.");
                 }
                 PatchTurretFCSOperability(harmony, null);
             }
@@ -400,13 +397,13 @@ namespace AbsolutelyMoreCannons
                 turretTypes.Add(ceTurretType);
             }
 
-            var ceMultiVerbsType = AccessTools.TypeByName("CombatExtended.Building_Turret_MultiVerbs");
+            var ceMultiVerbsType = Backend.Type("Building_Turret_MultiVerbs");
             if (ceMultiVerbsType != null && !turretTypes.Contains(ceMultiVerbsType))
             {
                 turretTypes.Add(ceMultiVerbsType);
             }
 
-            var ceCiwsType = AccessTools.TypeByName("CombatExtended.Building_CIWS_CE");
+            var ceCiwsType = Backend.Type("Building_CIWS_CE");
             if (ceCiwsType != null && !turretTypes.Contains(ceCiwsType))
             {
                 turretTypes.Add(ceCiwsType);
@@ -444,7 +441,7 @@ namespace AbsolutelyMoreCannons
             // Also attempt to patch CanHitTarget for diagnostic telemetry.
             // Only patch CE's own verb type - never fall back to patching vanilla Verb.CanHitTarget,
             // which would affect every weapon (pawns included) in the entire game.
-            var shootCEType = AccessTools.TypeByName("CombatExtended.Verb_ShootCE");
+            var shootCEType = Backend.Type("Verb_ShootCE");
             var canHitMethod = shootCEType != null ? GetImplementedMethod(shootCEType, "CanHitTarget") : null;
             if (canHitMethod != null)
             {
@@ -500,7 +497,7 @@ namespace AbsolutelyMoreCannons
                 string ammoInfo = "N/A";
                 if (turretGun.gun is ThingWithComps gunWithComps && gunWithComps.AllComps != null)
                 {
-                    var ammoComp = gunWithComps.AllComps.FirstOrDefault(c => c.GetType().FullName == "CombatExtended.CompAmmoUser");
+                    var ammoComp = gunWithComps.AllComps.FirstOrDefault(c => c.GetType().FullName == Backend.FullName("CompAmmoUser"));
                     if (ammoComp != null)
                     {
                         int curMag = (int)(AccessTools.PropertyGetter(ammoComp.GetType(), "CurMagCount")?.Invoke(ammoComp, null) ?? 0);
@@ -842,7 +839,7 @@ namespace AbsolutelyMoreCannons
         private static void TryPatchCETurretTop(Harmony harmony)
         {
             // Try to find CE turret top class
-            var ceTurretTopType = AccessTools.TypeByName("CombatExtended.TurretTop");
+            var ceTurretTopType = Backend.Type("TurretTop");
             
             if (ceTurretTopType != null)
             {
@@ -897,7 +894,7 @@ namespace AbsolutelyMoreCannons
         /// </summary>
         private static void TryPatchCEVerbFiring(Harmony harmony)
         {
-            var verbType = AccessTools.TypeByName("CombatExtended.Verb_LaunchProjectileCE");
+            var verbType = Backend.Type("Verb_LaunchProjectileCE");
             if (verbType == null)
             {
                 //Log.Warning("[Barrel Flash Debug] Verb_LaunchProjectileCE type not found");
@@ -1118,7 +1115,7 @@ namespace AbsolutelyMoreCannons
                 if (!isTurret)
                 {
                     // Try to check if it's a CE turret by type name
-                    var ceTurretType = AccessTools.TypeByName("CombatExtended.Building_TurretGunCE");
+                    var ceTurretType = Backend.Type("Building_TurretGunCE");
                     if (ceTurretType != null && ceTurretType.IsAssignableFrom(caster.GetType()))
                     {
                         isTurret = true;
@@ -1511,7 +1508,7 @@ namespace AbsolutelyMoreCannons
             }
 
             // Check for CE turret types
-            var ceTurretType = AccessTools.TypeByName("CombatExtended.Building_TurretGunCE");
+            var ceTurretType = Backend.Type("Building_TurretGunCE");
             if (ceTurretType != null && ceTurretType.IsAssignableFrom(thing.GetType()))
             {
                 return true;
@@ -1728,14 +1725,14 @@ namespace AbsolutelyMoreCannons
         }
 
         /// <summary>
-        /// Patches CombatExtended's ShotHeight property getters and CollisionVertical.CalculateHeightRange
+        /// Patches Combat Extended's ShotHeight property getters and CollisionVertical.CalculateHeightRange
         /// so turrets with a custom barrelHeight in TurretBarrelExtension launch projectiles and trace LoS from their configured barrel height.
         /// </summary>
         private static void TryPatchCEBarrelHeight(Harmony harmony)
         {
             try
             {
-                var launchVerbType = AccessTools.TypeByName("CombatExtended.Verb_LaunchProjectileCE");
+                var launchVerbType = Backend.Type("Verb_LaunchProjectileCE");
                 if (launchVerbType != null)
                 {
                     var launchShotHeightGetter = AccessTools.DeclaredPropertyGetter(launchVerbType, "ShotHeight");
@@ -1754,7 +1751,7 @@ namespace AbsolutelyMoreCannons
                     }
                 }
 
-                var shootVerbType = AccessTools.TypeByName("CombatExtended.Verb_ShootCE");
+                var shootVerbType = Backend.Type("Verb_ShootCE");
                 if (shootVerbType != null)
                 {
                     var shootShotHeightGetter = AccessTools.DeclaredPropertyGetter(shootVerbType, "ShotHeight");
@@ -1764,7 +1761,7 @@ namespace AbsolutelyMoreCannons
                     }
                 }
 
-                var collisionVertType = AccessTools.TypeByName("CombatExtended.CollisionVertical");
+                var collisionVertType = Backend.Type("CollisionVertical");
                 if (collisionVertType != null)
                 {
                     var calcHeightRangeMethod = AccessTools.DeclaredMethod(collisionVertType, "CalculateHeightRange");
@@ -1776,7 +1773,7 @@ namespace AbsolutelyMoreCannons
 
                 if (TurretBarrelAnimationMod.settings?.logStartup ?? false)
                 {
-                    Log.Message("[AMC] Patched CombatExtended ShotHeight and CollisionVertical.CalculateHeightRange for per-turret barrelHeight.");
+                    Log.Message($"[AMC] Patched {Backend.Namespace} ShotHeight and CollisionVertical.CalculateHeightRange for per-turret barrelHeight.");
                 }
             }
             catch (Exception ex)
@@ -1801,9 +1798,9 @@ namespace AbsolutelyMoreCannons
         public static void Prefix_Verb_CanHitCellFromCellIgnoringRange(ref Vector3 shotSource)
         {
             _inCanHitCellDepth++;
-            if (shotSource.y >= CombatExtended.CollisionVertical.WallCollisionHeight)
+            if (shotSource.y >= CEBackend.CollisionVertical.WallCollisionHeight)
             {
-                shotSource.y = CombatExtended.CollisionVertical.WallCollisionHeight - 0.01f;
+                shotSource.y = CEBackend.CollisionVertical.WallCollisionHeight - 0.01f;
             }
         }
 
@@ -1823,9 +1820,9 @@ namespace AbsolutelyMoreCannons
                 float customHeight = CompTurretBarrel.GetCustomBarrelHeight(__instance.caster, __instance.EquipmentSource);
                 if (customHeight > 0f)
                 {
-                    if (_inCanHitCellDepth > 0 && customHeight >= CombatExtended.CollisionVertical.WallCollisionHeight)
+                    if (_inCanHitCellDepth > 0 && customHeight >= CEBackend.CollisionVertical.WallCollisionHeight)
                     {
-                        __result = CombatExtended.CollisionVertical.WallCollisionHeight - 0.01f;
+                        __result = CEBackend.CollisionVertical.WallCollisionHeight - 0.01f;
                     }
                     else
                     {
@@ -1975,7 +1972,7 @@ namespace AbsolutelyMoreCannons
         {
             try
             {
-                var verbType = AccessTools.TypeByName("CombatExtended.Verb_LaunchProjectileCE");
+                var verbType = Backend.Type("Verb_LaunchProjectileCE");
                 if (verbType == null)
                 {
                     if (TurretBarrelAnimationMod.settings?.logStartup ?? false)
@@ -1997,7 +1994,7 @@ namespace AbsolutelyMoreCannons
                 // NOTE: ShiftTarget patch for perfect elevation is now in TryPatchCEVerbFiring()
                 
                 // Also patch ProjectileCE.Launch to log actual spawned projectile parameters
-                var projectileCEType = AccessTools.TypeByName("CombatExtended.ProjectileCE");
+                var projectileCEType = Backend.Type("ProjectileCE");
                 if (projectileCEType != null)
                 {
                     // Specify exact parameter types to avoid ambiguous match
@@ -2135,7 +2132,7 @@ namespace AbsolutelyMoreCannons
                     );
 
                     // 2. Postfix on Verb_LaunchProjectileCE.TryCastShot — positive gate (open only when projectile spawned)
-                    Type verbLaunchCEType = typeof(CombatExtended.Verb_LaunchProjectileCE);
+                    Type verbLaunchCEType = typeof(CEBackend.Verb_LaunchProjectileCE);
                     MethodInfo tryCastShot = AccessTools.Method(verbLaunchCEType, "TryCastShot");
                     if (tryCastShot != null)
                     {

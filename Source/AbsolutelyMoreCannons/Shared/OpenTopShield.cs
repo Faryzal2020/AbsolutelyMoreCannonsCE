@@ -1,4 +1,3 @@
-using CombatExtended;
 using HarmonyLib;
 using RimWorld;
 using UnityEngine;

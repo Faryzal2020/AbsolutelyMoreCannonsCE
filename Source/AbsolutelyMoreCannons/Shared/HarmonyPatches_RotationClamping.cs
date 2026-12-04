@@ -16,8 +16,8 @@ namespace AbsolutelyMoreCannons
         // Counter to track how many times the rotation clamping patch is called
         private static int rotationClampingPatchCallCount = 0;
         
-        private static readonly AccessTools.FieldRef<CombatExtended.Verb_LaunchProjectileCE, int> numShotsFiredRef =
-            AccessTools.FieldRefAccess<CombatExtended.Verb_LaunchProjectileCE, int>("numShotsFired");
+        private static readonly AccessTools.FieldRef<CEBackend.Verb_LaunchProjectileCE, int> numShotsFiredRef =
+            AccessTools.FieldRefAccess<CEBackend.Verb_LaunchProjectileCE, int>("numShotsFired");
 
         /// <summary>
         /// Retrieves the TurretClampingExtension for a given turret caster if defined.
@@ -203,7 +203,7 @@ namespace AbsolutelyMoreCannons
                 if (settings.logTurretClamping)
                 {
                     int shotNum = 1;
-                    if (__instance is CombatExtended.Verb_LaunchProjectileCE verbCE)
+                    if (__instance is CEBackend.Verb_LaunchProjectileCE verbCE)
                     {
                         try
                         {

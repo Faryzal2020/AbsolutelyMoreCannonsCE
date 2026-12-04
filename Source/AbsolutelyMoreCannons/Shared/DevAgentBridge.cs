@@ -9,7 +9,6 @@ using System.Net.Sockets;
 using System.Reflection;
 using System.Text;
 using System.Threading;
-using CombatExtended;
 using HarmonyLib;
 using RimWorld;
 using UnityEngine;

@@ -229,7 +229,7 @@ namespace AbsolutelyMoreCannons
 
 
         /// <summary>
-        /// Checks if CombatExtended is loaded and this is a CE turret.
+        /// Checks if Combat Extended is loaded and this is a CE turret.
         /// </summary>
         public bool IsCETurret 
         { 
@@ -237,7 +237,7 @@ namespace AbsolutelyMoreCannons
             { 
                 if (turret == null) return false;
                 var typeName = turret.GetType().Name;
-                return typeName.Contains("CE") || typeName.Contains("CombatExtended");
+                return typeName.Contains("CE") || typeName.Contains(Backend.Namespace);
             } 
         }
 
@@ -913,7 +913,7 @@ namespace AbsolutelyMoreCannons
 
             // 2. For NonSnap turrets, CE holds burstWarmupTicksLeft at 1 while slewing to the target.
             // Ensure remaining physical slewing time is also < maxStartSec so the barrel doesn't spin up early during long rotations.
-            if (Turret is CombatExtended.Building_TurretGunCE ceTurret && ceTurret.NonSnap && ceTurret.CurrentTarget.IsValid)
+            if (Turret is CEBackend.Building_TurretGunCE ceTurret && ceTurret.NonSnap && ceTurret.CurrentTarget.IsValid)
             {
                 float estTraverseSec = EstimateRemainingTraverseSeconds(ceTurret);
                 if (estTraverseSec >= maxStartSec)
@@ -923,7 +923,7 @@ namespace AbsolutelyMoreCannons
             return true;
         }
 
-        private float EstimateRemainingTraverseSeconds(CombatExtended.Building_TurretGunCE ceTurret)
+        private float EstimateRemainingTraverseSeconds(CEBackend.Building_TurretGunCE ceTurret)
         {
             float absAngle = Mathf.Abs(ceTurret.DeltaAngle);
             if (absAngle <= 0.1f)
@@ -1910,11 +1910,11 @@ namespace AbsolutelyMoreCannons
         }
 
         private static readonly System.Reflection.FieldInfo ceWarmupField =
-            HarmonyLib.AccessTools.Field(typeof(CombatExtended.Building_TurretGunCE), "burstWarmupTicksLeft");
+            HarmonyLib.AccessTools.Field(typeof(CEBackend.Building_TurretGunCE), "burstWarmupTicksLeft");
         private static readonly System.Reflection.FieldInfo vanillaWarmupField =
             HarmonyLib.AccessTools.Field(typeof(Building_TurretGun), "burstWarmupTicksLeft");
         private static readonly System.Reflection.FieldInfo ceHoldFireField =
-            HarmonyLib.AccessTools.Field(typeof(CombatExtended.Building_TurretGunCE), "holdFire");
+            HarmonyLib.AccessTools.Field(typeof(CEBackend.Building_TurretGunCE), "holdFire");
         private static readonly System.Reflection.FieldInfo vanillaHoldFireField =
             HarmonyLib.AccessTools.Field(typeof(Building_TurretGun), "holdFire");
 
@@ -1923,7 +1923,7 @@ namespace AbsolutelyMoreCannons
         /// </summary>
         private int GetTurretWarmupTicksLeft()
         {
-            if (Turret is CombatExtended.Building_TurretGunCE ceTurret)
+            if (Turret is CEBackend.Building_TurretGunCE ceTurret)
             {
                 return ceWarmupField != null ? (int)ceWarmupField.GetValue(ceTurret) : ceTurret.burstWarmupTicksLeft;
             }
@@ -1992,7 +1992,7 @@ namespace AbsolutelyMoreCannons
 
             try
             {
-                if (Turret is CombatExtended.Building_TurretGunCE ceTurret)
+                if (Turret is CEBackend.Building_TurretGunCE ceTurret)
                 {
                     if (!ceTurret.Active)
                         return false;

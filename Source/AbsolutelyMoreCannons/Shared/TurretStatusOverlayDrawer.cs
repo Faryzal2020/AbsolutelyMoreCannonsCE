@@ -1,4 +1,3 @@
-using CombatExtended;
 using RimWorld;
 using UnityEngine;
 using Verse;

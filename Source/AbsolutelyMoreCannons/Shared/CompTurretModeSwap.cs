@@ -518,7 +518,7 @@ namespace AbsolutelyMoreCannons
             
             try
             {
-                var compAmmoUserType = Type.GetType("CombatExtended.CompAmmoUser, CombatExtended");
+                var compAmmoUserType = Backend.Type("CompAmmoUser");
                 if (compAmmoUserType == null) return 0;
                 
                 var ammoComp = gun.AllComps.Find(c => c.GetType() == compAmmoUserType || compAmmoUserType.IsAssignableFrom(c.GetType()));
@@ -558,7 +558,7 @@ namespace AbsolutelyMoreCannons
                     return;
                 }
                 
-                var compAmmoUserType = Type.GetType("CombatExtended.CompAmmoUser, CombatExtended");
+                var compAmmoUserType = Backend.Type("CompAmmoUser");
                 if (compAmmoUserType == null) return;
                 
                 var ammoComp = gun.AllComps.Find(c => c.GetType() == compAmmoUserType || compAmmoUserType.IsAssignableFrom(c.GetType()));

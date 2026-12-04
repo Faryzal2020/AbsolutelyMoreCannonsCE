@@ -6,8 +6,6 @@ using Verse;
 using RimWorld;
 using Verse.Sound;
 using HarmonyLib;
-using CombatExtended;
-using CombatExtended.Compatibility;
 
 namespace AbsolutelyMoreCannons
 {
@@ -262,7 +260,7 @@ namespace AbsolutelyMoreCannons
                 if (count <= 0) continue;
 
                 var routine = FragRoutine(pos, map, instigator, shellRotation, fragSpec, Props, fragCounter);
-                if (!Multiplayer.InMultiplayer && _monoDummy != null)
+                if (!CEBackend.Compatibility.Multiplayer.InMultiplayer && _monoDummy != null)
                 {
                     _monoDummy.StartCoroutine(routine);
                 }

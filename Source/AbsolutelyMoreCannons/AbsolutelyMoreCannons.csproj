@@ -30,6 +30,8 @@
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <!-- Sources are chosen per backend below, not by the SDK's **/*.cs glob. -->
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- obj/ holds one folder per backend; neither build may pick up the other's intermediate files. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
@@ -56,8 +58,8 @@
   </PropertyGroup>
 
   <ItemGroup Condition="'$(Backend)' == 'CE'">
-    <Compile Include="Shared/**/*.cs" AmcSorted="true" />
-    <Compile Include="BackendCE/**/*.cs" AmcSorted="true" />
+    <Compile Include="Shared/**/*.cs" />
+    <Compile Include="BackendCE/**/*.cs" />
     <!-- Compile-time type forwarder bridging Unity's UnityEngine.CoreModule (referenced by the Workshop CombatExtended.dll) to 1.7 UnityStubs -->
     <ProjectReference Include="..\UnityCoreModuleShim\UnityCoreModuleShim.csproj">
       <Private>false</Private>
@@ -83,7 +85,8 @@
   <!--
     The compiler emits types in source-file order, and Harmony's PatchAll and the game's startup scans walk types in that
     order. Before the split, the SDK glob fed the files of one folder in file-name order; this keeps that order across
-    Shared/ and BackendCE/, so the CE payload is byte-identical to the one built from the single folder.
+    the backend's folders (Shared/ and BackendCE/ or Standalone/). Every source item of the build is sorted, so a new file
+    can never fall outside the sort; generated items (under obj/) are added later by the SDK and are left alone.
   -->
   <UsingTask TaskName="AmcSortByFileName" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
     <ParameterGroup>
@@ -102,7 +105,7 @@
 
   <Target Name="AmcSortCompileItems" BeforeTargets="PrepareForBuild">
     <ItemGroup>
-      <_AmcToSort Include="@(Compile)" Condition="'%(Compile.AmcSorted)' == 'true'" />
+      <_AmcToSort Include="@(Compile)" Condition="!$([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)/', '%(Compile.FullPath)').Replace('\', '/').StartsWith('obj/'))" />
     </ItemGroup>
     <AmcSortByFileName Items="@(_AmcToSort)" Condition="'@(_AmcToSort)' != ''">
       <Output TaskParameter="Sorted" ItemName="_AmcSorted" />
@@ -116,7 +119,8 @@
   </Target>
 
   <Target Name="AmcCheckBackend">
-    <Error Condition="'$(Backend)' != 'CE' and '$(Backend)' != 'Standalone'" Text="Unknown Backend '$(Backend)'. Use -p:Backend=CE or -p:Backend=Standalone." />
+    <!-- Case-sensitive: MSBuild's == is not, so -p:Backend=ce would otherwise slip through. -->
+    <Error Condition="$([System.String]::CompareOrdinal('$(Backend)', 'CE')) != 0 and $([System.String]::CompareOrdinal('$(Backend)', 'Standalone')) != 0" Text="Unknown Backend '$(Backend)'. Use -p:Backend=CE or -p:Backend=Standalone (case-sensitive)." />
   </Target>
 
   <Target Name="AmcCheckCombatExtended" Condition="'$(Backend)' == 'CE'" BeforeTargets="ResolveAssemblyReferences;CoreCompile">

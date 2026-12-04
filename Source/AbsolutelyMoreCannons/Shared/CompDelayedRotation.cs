@@ -96,7 +96,7 @@ namespace AbsolutelyMoreCannons
         {
             try
             {
-                if (parent is CombatExtended.Building_TurretGunCE ceTurret && ceTurret.NonSnap)
+                if (parent is CEBackend.Building_TurretGunCE ceTurret && ceTurret.NonSnap)
                 {
                     TurretTrackingUtility.SyncTurretRotationFields(ceTurret, rimWorldAngle);
                 }
