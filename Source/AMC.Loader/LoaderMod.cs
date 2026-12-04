@@ -25,6 +25,7 @@ namespace AbsolutelyMoreCannons.Loader
     {
         private const string PayloadFileName = ModeDecision.PayloadAssemblyName + ".dll";
         private const string LogPrefix = "[AMC] ";
+        private const string StandaloneFolderName = "Standalone";
 
         // Decided once, on the first pass; read by the hook handler on later passes.
         private static string packageId;
@@ -65,9 +66,11 @@ namespace AbsolutelyMoreCannons.Loader
             if (result.Mode == AmcModeKind.Refused) AmcMode.Set(result, null);
             SafeLog(() => Log.Message(LogPrefix + "mode=" + AmcMode.Summary));
 
+            // Load folders agree with the mode (Refused: cleared; CE: no Standalone; Standalone: Standalone first).
+            SafeLog(() => ApplyToPack(content));
+
             if (result.Mode == AmcModeKind.Refused)
             {
-                SafeLog(() => ApplyToPack(content));
                 if (staleAssembly != null) SafeLog(() => QuarantineStaleModClasses(staleAssembly));
                 Refuse(result.Reason, detail);
             }
@@ -195,12 +198,27 @@ namespace AbsolutelyMoreCannons.Loader
                     loaded.Add(payload);
                     GenTypes.ClearCache();
                 }
+                ReconcileFolders(pack);
                 return;
             }
 
             pack.foldersToLoadDescendingOrder?.Clear();
             if (loaded != null && loaded.RemoveAll(a => SafeAssemblyName(a) == ModeDecision.PayloadAssemblyName) > 0)
                 GenTypes.ClearCache();
+        }
+
+        /// <summary>
+        /// The Standalone folder is loaded exactly when the mode is Standalone. LoadFolders.xml already says so for the usual
+        /// case (IfModNotActive CE); this also covers CE detected only by its assembly (a CE build under another packageId).
+        /// </summary>
+        private static void ReconcileFolders(ModContentPack pack)
+        {
+            List<string> folders = pack.foldersToLoadDescendingOrder;
+            if (folders == null) return;
+            List<string> wanted = ModeDecision.ReconcileFolders(AmcMode.Current, folders, Path.Combine(pack.RootDir, StandaloneFolderName));
+            if (wanted.SequenceEqual(folders)) return;
+            folders.Clear();
+            folders.AddRange(wanted);
         }
 
         private static void SubscribeHook()

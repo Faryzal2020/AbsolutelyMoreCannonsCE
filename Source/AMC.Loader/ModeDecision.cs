@@ -72,6 +72,33 @@ namespace AbsolutelyMoreCannons.Loader
                 : new ModeResult(AmcModeKind.Refused, RefusalReason.CeRequiredInThisBuild);
         }
 
+        /// <summary>
+        /// Makes a pack's load folders (the game's <c>foldersToLoadDescendingOrder</c>: absolute paths, highest priority
+        /// first) agree with the mode. CE: every occurrence of <paramref name="standaloneFolder"/> is removed (LoadFolders.xml
+        /// cannot exclude it when CE was found only by assembly name). Standalone: it is present exactly once, first, as the
+        /// game itself places the last folder of LoadFolders.xml. Any other mode returns the folders unchanged. The order of
+        /// the other folders is kept; paths compare ordinally, ignoring trailing separators.
+        /// </summary>
+        public static List<string> ReconcileFolders(AmcModeKind mode, IReadOnlyList<string> folders, string standaloneFolder)
+        {
+            var result = new List<string>();
+            if (mode == AmcModeKind.Standalone) result.Add(standaloneFolder);
+            if (folders == null) return result;
+            string target = TrimSeparators(standaloneFolder);
+            foreach (string folder in folders)
+            {
+                bool isStandalone = string.Equals(TrimSeparators(folder), target, StringComparison.Ordinal);
+                if (isStandalone && mode != AmcModeKind.Refused) continue;
+                result.Add(folder);
+            }
+            return result;
+        }
+
+        private static string TrimSeparators(string path)
+        {
+            return path?.TrimEnd('/', '\\');
+        }
+
         public static string Summary(ModeResult r)
         {
             switch (r.Mode)

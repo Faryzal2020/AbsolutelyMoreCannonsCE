@@ -29,6 +29,9 @@ internal static class Program
     private static void Decide(int self, int ce, bool sw, string expected) =>
         Eq(ModeDecision.Summary(ModeDecision.Decide(self, ce, sw)), expected, "Decide(" + self + "," + ce + "," + sw + ")");
 
+    private static void Folders(AmcModeKind mode, string[] folders, string[] expected, string name) =>
+        Eq(string.Join("|", ModeDecision.ReconcileFolders(mode, folders, "/m/Standalone")), string.Join("|", expected), "ReconcileFolders " + name);
+
     private static int Main()
     {
         Decide(3, 2, false, "CE");
@@ -72,6 +75,22 @@ internal static class Program
         Eq(ModeDecision.HasPayloadAssembly(A("absolutelymorecannons", "AbsolutelyMoreCannons.Extra")).ToString(), "False", "stale exact name only");
         Eq(ModeDecision.HasPayloadAssembly(A()).ToString(), "False", "stale empty");
         Eq(ModeDecision.HasPayloadAssembly(null).ToString(), "False", "stale null");
+
+        // ReconcileFolders: folders are in the game's descending order (highest priority first).
+        const string sa = "/m/Standalone";
+        Folders(AmcModeKind.CE, A("/m/Common", "/m"), A("/m/Common", "/m"), "CE without Standalone");
+        Folders(AmcModeKind.CE, A(sa, "/m/Common", "/m"), A("/m/Common", "/m"), "CE with Standalone");
+        Folders(AmcModeKind.CE, A("/m/Common", sa, "/m", sa), A("/m/Common", "/m"), "CE with Standalone twice, order kept");
+        Folders(AmcModeKind.Standalone, A("/m/Common", "/m"), A(sa, "/m/Common", "/m"), "Standalone missing");
+        Folders(AmcModeKind.Standalone, A(sa, "/m/Common", "/m"), A(sa, "/m/Common", "/m"), "Standalone present once");
+        Folders(AmcModeKind.Standalone, A("/m/Common", sa, "/m"), A(sa, "/m/Common", "/m"), "Standalone present once, moved first");
+        Folders(AmcModeKind.Standalone, A(sa, "/m/Common", sa, "/m"), A(sa, "/m/Common", "/m"), "Standalone present twice");
+        Folders(AmcModeKind.Standalone, A("/m/Common", "/m/Z", "/m"), A(sa, "/m/Common", "/m/Z", "/m"), "Standalone order of others kept");
+        Folders(AmcModeKind.Standalone, A(), A(sa), "Standalone empty list");
+        Folders(AmcModeKind.CE, A(), A(), "CE empty list");
+        Folders(AmcModeKind.Standalone, A("/m/Standalone/", "/m"), A(sa, "/m"), "Standalone trailing separator matches");
+        Folders(AmcModeKind.CE, A("/m/StandaloneX", "/m"), A("/m/StandaloneX", "/m"), "CE other folder with same prefix kept");
+        Folders(AmcModeKind.Refused, A(sa, "/m"), A(sa, "/m"), "Refused leaves the list alone");
 
         if (failures == 0) { Console.WriteLine("ALL PASS"); return 0; }
         return 1;
