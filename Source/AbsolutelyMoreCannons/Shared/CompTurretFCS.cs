@@ -91,7 +91,7 @@ namespace AbsolutelyMoreCannons
             }
             else
             {
-                gizmoIcon = ContentFinder<Texture2D>.Get("UI/Commands/LoadFCS", false) ?? ContentFinder<Texture2D>.Get("UI/Buttons/Reload", true);
+                gizmoIcon = ContentFinder<Texture2D>.Get("UI/Commands/LoadFCS", false) ?? ContentFinder<Texture2D>.Get(Backend.IsCE ? "UI/Buttons/Reload" : "UI/Buttons/AMC_Reload", true);
                 label = "Load FCS";
                 desc = "No Fire Control System loaded! Turret is inoperable.\nClick to select an FCS module for colonists to install.";
             }

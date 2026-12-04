@@ -73,6 +73,14 @@ dotnet run --project "%~dp0..\Tools\AmcBuildTools" -- check-patches "%AMC_STANDA
 if errorlevel 1 goto failed
 
 echo.
+echo Checking texture paths (no texture only Combat Extended provides)...
+rem The base game's Core Defs: the RimWorld folder AMC sits in (Mods\<this mod>\..\..\Data\Core\Defs), or AMC_CORE_DEFS.
+set "AMC_CORE_DEFS_DIR=%AMC_CORE_DEFS%"
+if not defined AMC_CORE_DEFS_DIR set "AMC_CORE_DEFS_DIR=%~dp0..\..\..\..\Data\Core\Defs"
+dotnet run --project "%~dp0..\Tools\AmcBuildTools" -- check-textures "%~dp0..\.." "%AMC_CORE_DEFS_DIR%"
+if errorlevel 1 goto failed
+
+echo.
 echo Build successful! AMC.Loader.dll is in the Assemblies folder and AbsolutelyMoreCannons.dll is in Payload\CE and Payload\Standalone.
 goto done
 

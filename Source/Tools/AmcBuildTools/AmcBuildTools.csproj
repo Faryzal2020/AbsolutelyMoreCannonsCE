@@ -3,7 +3,8 @@
     Build helper: gen-forwards (UnityEngine.CoreModule shim sources), check-refs (assembly reference audit),
     check-xml-fields (every class and field AMC's XML names exists in the Standalone payload), check-types (every type of
     an assembly resolves and none is in a CombatExtended namespace) and check-patches (every attribute Harmony patch class
-    finds its target method and binds its parameters).
+    finds its target method and binds its parameters) and check-textures (every texture path AMC uses in Standalone mode is
+    an AMC texture or a base-game one, never one only Combat Extended provides).
     gen-forwards and check-refs use System.Reflection.Metadata from the shared framework; the other checks use
     System.Reflection.MetadataLoadContext to read the payload's types without loading them.
   -->

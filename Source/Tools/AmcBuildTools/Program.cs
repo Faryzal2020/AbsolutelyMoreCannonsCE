@@ -23,6 +23,8 @@ namespace AmcBuildTools
                 return CheckTypes.Run(args[1], args.Skip(2).ToList());
             if (args.Length >= 2 && args[0] == "check-patches")
                 return CheckPatches.Run(args[1], args.Skip(2).ToList());
+            if (args.Length == 3 && args[0] == "check-textures")
+                return CheckTextures.Run(args[1], args[2]);
 
             Console.Error.WriteLine("Usage:");
             Console.Error.WriteLine("  gen-forwards <UnityStubs.dll> <out.cs>");
@@ -30,6 +32,7 @@ namespace AmcBuildTools
             Console.Error.WriteLine("  check-xml-fields <defsDir> <payload.dll> <Assembly-CSharp reference dll>");
             Console.Error.WriteLine("  check-types <assembly.dll> <reference dll or folder> [...]");
             Console.Error.WriteLine("  check-patches <assembly.dll> <reference dll or folder> [...]");
+            Console.Error.WriteLine("  check-textures <modRoot> <coreDefsDir>");
             return 2;
         }
 

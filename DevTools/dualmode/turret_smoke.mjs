@@ -8,10 +8,11 @@
 // Lists AMC's turret building defs from the game (`defs` of AMC's pack, then `def_dump` -> the ThingDefs with
 // `building.turretGunDef`), sorted by name, and runs the `fire` case of standalone_fire.mjs for each in a fresh
 // quicktest game, with standalone_fire's retry rule (withRetries: up to 3 attempts while a setup error, or in CE mode
-// only while 0 launches; in Standalone mode 0 launches fails the turret at once).
+// while 0 launches; in Standalone mode an attempt with 0 launches gets exactly one retry).
 // Appends one JSON line per turret to --out: {turret, backend, pass, attempts, attemptOutcomes, stalled, launches,
-// impacts, newErrors, reason}; attemptOutcomes is every attempt's outcome (`pass`, `fail: <checks>`, `no-launch`,
-// `setup-error: <message>`); stalled is true when the turret failed because its last attempt fired nothing.
+// impacts, newErrors, reason, noLaunchSnapshots}; attemptOutcomes is every attempt's outcome (`pass`, `fail: <checks>`,
+// `no-launch`, `setup-error: <message>`); stalled is true when the turret failed because its last attempt fired nothing;
+// noLaunchSnapshots is [{attempt, snapshot}] for every attempt that fired nothing (standalone_fire's noLaunchSnapshot).
 // Then a final summary line {summary: true, backend, total, passed, failed: [{turret, reason, stalled}], missing,
 // attempts: {n: count}, outcomes: {kind: count over every attempt}, noLaunch: [turrets that fired nothing in some
 // attempt]}.
@@ -108,11 +109,11 @@ for (const turret of selected) {
   i++;
   if (done.has(turret)) { log(`${i}/${selected.length} ${turret}: already in ${out}, skipped`); continue; }
   const t0 = Date.now();
-  const { result: r, attempts, outcomes } = await withRetries(() => fire({ port, turret }));
+  const { result: r, attempts, outcomes, snapshots } = await withRetries(() => fire({ port, turret }));
   const stalled = outcomeKind(outcomes[outcomes.length - 1]) === 'no-launch';
   let line;
   if (r.setupError) {
-    line = { turret, backend, pass: false, attempts, attemptOutcomes: outcomes, stalled, launches: 0, impacts: 0, newErrors: [], reason: `setup error: ${r.setupError}` };
+    line = { turret, backend, pass: false, attempts, attemptOutcomes: outcomes, stalled, launches: 0, impacts: 0, newErrors: [], reason: `setup error: ${r.setupError}`, noLaunchSnapshots: snapshots };
   } else {
     const d = r.details;
     const failed = Object.entries(d.checks).filter(([, ok]) => !ok).map(([k]) => k);
@@ -130,6 +131,7 @@ for (const turret of selected) {
       ammo: d.ammo,
       mag: [d.mag0, d.magNow],
       hits: d.hits,
+      noLaunchSnapshots: snapshots,
     };
   }
   appendFileSync(out, JSON.stringify(line) + '\n');

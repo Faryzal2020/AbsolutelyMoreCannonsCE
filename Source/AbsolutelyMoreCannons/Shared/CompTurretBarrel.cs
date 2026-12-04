@@ -186,7 +186,7 @@ namespace AbsolutelyMoreCannons
                 {
                     defaultLabel = $"RPM: {GetMaxRPM()}",
                     defaultDesc = "Toggle fire rate (RPM). Higher RPM means faster firing but checks ammunition faster.",
-                    icon = ContentFinder<Texture2D>.Get($"UI/Buttons/AMC_maxRPM_{GetMaxRPM()}", true) ?? ContentFinder<Texture2D>.Get("UI/Buttons/Reload", true),
+                    icon = ContentFinder<Texture2D>.Get($"UI/Buttons/AMC_maxRPM_{GetMaxRPM()}", true) ?? ContentFinder<Texture2D>.Get(Backend.IsCE ? "UI/Buttons/Reload" : "UI/Buttons/AMC_Reload", true),
                     action = () =>
                     {
                         selectedRPMIndex = (selectedRPMIndex + 1) % Extension.maxRPMs.Count;
@@ -209,7 +209,7 @@ namespace AbsolutelyMoreCannons
                 {
                     defaultLabel = $"Burst: {GetCurrentBurstCount()}",
                     defaultDesc = "Select burst shot count.",
-                    icon = ContentFinder<Texture2D>.Get($"UI/Buttons/AMC_burstCount_{GetCurrentBurstCount()}", true) ?? ContentFinder<Texture2D>.Get("UI/Buttons/Reload", true),
+                    icon = ContentFinder<Texture2D>.Get($"UI/Buttons/AMC_burstCount_{GetCurrentBurstCount()}", true) ?? ContentFinder<Texture2D>.Get(Backend.IsCE ? "UI/Buttons/Reload" : "UI/Buttons/AMC_Reload", true),
                     action = () =>
                     {
                         if (sprayComp != null && sprayComp.sprayDisciplineEnabled)

@@ -1,8 +1,8 @@
 # AMC dual-mode (Combat Extended optional) — design
 
 Date: 2026-12-04
-Status: in progress. Phase 1 (restructure, loader) and phase 2 (Standalone foundation) are built and pass their
-gates (`DevTools/dualmode/run_phase1.sh`, `run_phase2.sh`); phases 3 to 7 are to do.
+Status: in progress. Phase 1 (restructure, loader), phase 2 (Standalone foundation) and phase 3 (ammo loop) are built
+and pass their gates (`DevTools/dualmode/run_phase1.sh`, `run_phase2.sh`, `run_phase3.sh`); phases 4 to 7 are to do.
 
 ## Intent
 
@@ -509,5 +509,37 @@ Each phase ends with its tests green; CE mode must pass its regression at every 
     their range; for a range beyond vanilla's radial table (about 80 cells) a Standalone-only
     transpiler makes the turret mark the whole table instead of logging an error on every
     regeneration.
+- 2026-12-05 (phase 3, the ammo loop; decisions of its plan, as built):
+  1. Ammo's "hidden" and "destroy on drop" flags stay at the game's defaults (`Standalone/Defs/StandIns/AmmoBases.xml`),
+     and the setup pass clears them again for every ammo a gun uses, as CE's code does; the effective state equals CE's.
+  2. The eight stand-in cartridges (M61 Vulcan and GAU-8 ammo) are made at the CNC machine and the machining table
+     (`Standalone/Defs/StandIns/Recipes_StandInAmmo.xml`, CE's values, Chemfuel for FSX and Prometheum). With CE they
+     are made at CE's own ammo bench.
+  3. Traders: the nine base-game trader kinds CE gives ammo stock get the same two stock entries for AMC's ammo tags
+     (`CE_MediumAmmo`, `CE_HeavyAmmo`) with CE's quantities (`Standalone/Patches/TraderStock.xml`, compared with CE's
+     file by `DevTools/dualmode/trader_values_check.mjs`). Without CE only AMC's ammo carries those tags, so a combat
+     supplier can list many heavy shells, the nuclear shell included; the stand-in cartridges carry `CE_MediumAmmo`
+     and are stocked too. The numbers are in that one file for the owner to tune.
+  4. Turrets of other factions get one full magazine the first time they spawn, as with CE. Built with one
+     difference: the "first spawn" mark is set on any first spawn, so a player turret first built at home and later
+     installed on another map gets no free magazine there (CE sets the mark only when it hands out the magazine).
+  5. Not built in phase 3: the draggable "reload when below" marker on the magazine readout (the gunner reloads when
+     empty, haulers top up, as CE's default); pawns of other factions reloading turrets (reloading is the player's
+     only: with CE a non-player gunner reloads from the player's ammo); ammo stacks cooking off when damaged (needs
+     phase 5's explosions); CE's calibre line on the info card. Also left out of the autoloader: a non-player
+     autoloader starting filled, the god-mode "+1" command, the extension's turret filter (no AMC def sets it).
+  6. Autoloaders reproduce CE's behaviour, the pause when power is lost mid-cycle included (the turret waits), but not
+     CE's quirk of overwriting the ammo selection of an adjacent turret of another calibre.
+  7. Gizmo icons are placeholders (copies of the base game's red X) under their final AMC file names, listed in
+     `DevTools/placeholders/placeholders.txt`; no CE icon is used. Shared code that fell back to CE's
+     `UI/Buttons/Reload` icon falls back to `UI/Buttons/AMC_Reload` in Standalone mode (`Backend.IsCE`; the CE payload
+     is unchanged), and the build's `check-textures` keeps CE-only texture paths out.
+  8. The reload job and work givers use AMC def names (`AMC_ReloadTurret`, `AMC_ReloadTurrets`,
+     `AMC_ReloadAutoLoader`); nothing in AMC's XML or shared code names CE's.
+- 2026-12-05 (phase 3, behaviour differences from CE kept on purpose; the owner is told): a save and load in the middle
+  of a reload resumes the reload (CE's job breaks there for a turret without an interaction cell); the ammo menu lists
+  each type separately where one category holds several types of the set (CE's single entry switches between them);
+  a click on the reload command of a manned turret with nothing to reload opens the ammo menu (CE's click does
+  nothing). The phase 3 plan's "Outcome" lists every difference.
 
 No questions are open.

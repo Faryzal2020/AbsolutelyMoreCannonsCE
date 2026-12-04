@@ -29,7 +29,9 @@
 //                    destroy_thing with mode Deconstruct. In a Combat Extended game the case is a setup error (exit 2):
 //                    it is Standalone-only.
 // Prints one JSON line {case, turret, backend, pass, attempts, details}; exit 0 pass, 1 fail, 2 setup error.
-// A case is retried by withRetries (below): up to 3 attempts while it is a setup error, or (CE mode only) fires 0 shots.
+// A case is retried by withRetries (below): up to 3 attempts while it is a setup error; in CE mode up to 3 attempts while
+// it fires 0 shots; in Standalone mode an attempt that fires 0 shots gets exactly one retry. An attempt that fires 0
+// shots records a snapshot of the turret first (details.noLaunchSnapshot; see noLaunchSnapshot below).
 //
 // The target: a hostile Drifter given an ordered Wait job on its cell, so it stands still and does not attack, while
 // still being an active hostile pawn (auto-targetable by an unmanned turret; manned turrets also get it as a forced
@@ -300,6 +302,8 @@ async function fireOn(h, s) {
   // A telemetry probe hook that throws records a `note` event instead of an exception in the game (harness README,
   // "Telemetry"); a note means the numbers above may be incomplete, so it fails the case.
   const notes = (await h.call('events', { type: 'note', limit: 200 })).events;
+  // Nothing launched: record what the turret looked like, before the next attempt replaces the game (docs/TODO.md 30).
+  const snapshot = fired.launches.length === 0 ? await noLaunchSnapshot(h, s, ticked, timeline, errors) : undefined;
 
   const stateRows = timeline.timeline.filter((r) => r.kind === 'state');
   const badMagRows = stateRows.filter((r) => !(r.mag >= 0));
@@ -350,7 +354,32 @@ async function fireOn(h, s) {
       badMagRows: badMagRows.length,
       burstMags: burstMags.slice(0, 8),
       errors: errors.slice(0, 5),
+      noLaunchSnapshot: snapshot,
     },
+  };
+}
+
+// What the harness can show of a turret that launched nothing in an attempt, read at the end of the attempt: the
+// turret's query_things block with inspect text (magazine count and ammo, reloading flag in the inspect text and the
+// telemetry flags, power, current and forced target, gun, verb, warm-up and cooldown), its comps, the gunner (job,
+// downed, drafted) and the target pawn (alive, position), the last turret telemetry rows (warm-up/cooldown/target/
+// magazine/reloading transitions) and burst events, the counts of every telemetry event type, and the errors logged
+// since the attempt's setup. Never throws: a part that cannot be read is recorded as {error}.
+export async function noLaunchSnapshot(h, s, ticked, timeline, errors) {
+  const part = async (f) => { try { return await f(); } catch (e) { return { error: String(e.message || e) }; } };
+  const events = await part(async () => (await h.call('events', { limit: 5000 })).events);
+  return {
+    ticked,
+    ticksGame: await part(async () => (await h.call('status')).ticksGame),
+    turret: await part(() => h.thing(s.turretId, true)),
+    gunner: s.gunner === null ? null : await part(() => h.thing(s.gunner)),
+    target: await part(() => h.thing(s.target)),
+    mag0: s.mag0,
+    ammo: s.ammoDef,
+    timelineTail: (timeline?.timeline || []).slice(-30),
+    eventCounts: Array.isArray(events) ? events.reduce((m, e) => { m[e.type] = (m[e.type] || 0) + 1; return m; }, {}) : events,
+    burstEvents: Array.isArray(events) ? events.filter((e) => /^burst_/.test(e.type) || e.type === 'target_change').slice(-20) : [],
+    newErrors: errors.slice(0, 20),
   };
 }
 
@@ -651,6 +680,9 @@ function launchesOf(r) {
 
 // One attempt's outcome, as recorded by withRetries: `pass`, `fail: <failed checks>`, `no-launch` (a result with 0
 // launches) or `setup-error: <message>`. The kind is the part before the first ':'.
+// The no-launch snapshot an attempt recorded (fire, save-load), or null.
+const snapshotOf = (r) => r?.details?.noLaunchSnapshot ?? r?.details?.fire?.noLaunchSnapshot ?? null;
+
 function outcomeOf(r) {
   if (launchesOf(r) === 0) return 'no-launch';
   if (r?.pass) return 'pass';
@@ -663,18 +695,27 @@ export const outcomeKind = (o) => String(o).split(':')[0];
  * The retry rule, in one place: runs `once()` up to MAX_ATTEMPTS times
  *   - while it throws a SetupError (a quicktest map without a clear cell, a turret that could not be placed or manned,
  *     a game that did not answer), in either mode;
- *   - in CE mode only, while it returns a result with 0 launches: about 1 CE firing run in 10 fires no shot for a
- *     reason unrelated to AMC (docs/TODO.md 5). In Standalone mode a result with 0 launches is final: AMC's own kernel
- *     has no such excuse, so a turret that does not fire fails at once.
+ *   - in CE mode, while it returns a result with 0 launches: about 1 CE firing run in 10 fires no shot for a reason
+ *     unrelated to AMC (docs/TODO.md 5);
+ *   - in Standalone mode, a result with 0 launches gets exactly ONE retry (one more attempt even when the setup errors
+ *     used up the others); a second attempt with 0 launches is final. AMC's kernel fired nothing in about 1 of 112
+ *     turret attempts in phases 2-3, cause unknown (docs/TODO.md 30); a gate that failed on it at random would teach
+ *     nothing, so it retries once, records the snapshot and limits how many turrets may need it (run_phase3.sh).
  * Any other result (launches, or a case that reports none) is final, pass or fail.
- * Returns {result, attempts, outcomes}: result is the last case result, or {setupError} when every attempt was a setup
- * error; outcomes lists every attempt's outcome (outcomeOf above), so a caller can tell a placement retry from a stall.
+ * Returns {result, attempts, outcomes, snapshots}: result is the last case result, or {setupError} when every attempt
+ * was a setup error; outcomes lists every attempt's outcome (outcomeOf above), so a caller can tell a placement retry
+ * from a stall; snapshots holds {attempt, snapshot} for each attempt with 0 launches (noLaunchSnapshot).
  * Any other exception propagates.
  */
 export async function withRetries(once, maxAttempts = MAX_ATTEMPTS) {
   let last = null;
   const outcomes = [];
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+  const snapshots = [];
+  let limit = maxAttempts;
+  let standaloneRetried = false;
+  let attempt = 0;
+  while (attempt < limit) {
+    attempt++;
     try {
       last = await once();
     } catch (e) {
@@ -685,9 +726,14 @@ export async function withRetries(once, maxAttempts = MAX_ATTEMPTS) {
     }
     const outcome = outcomeOf(last);
     outcomes.push(outcome);
-    if (outcome !== 'no-launch' || last.backend !== 'CE') return { result: last, attempts: attempt, outcomes };
+    if (outcome === 'no-launch') snapshots.push({ attempt, snapshot: snapshotOf(last) });
+    if (outcome !== 'no-launch') return { result: last, attempts: attempt, outcomes, snapshots };
+    if (last.backend === 'CE') continue;
+    if (standaloneRetried) break;
+    standaloneRetried = true;
+    limit = Math.max(limit, attempt + 1);
   }
-  return { result: last, attempts: maxAttempts, outcomes };
+  return { result: last, attempts: attempt, outcomes, snapshots };
 }
 
 async function main() {

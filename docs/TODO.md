@@ -1,8 +1,23 @@
 # To do after all phases
 
-Problems found during the dual-mode work that do not block it. They are parked here and will be investigated once all phases are done. Add new ones as they turn up; each entry says what was seen, the evidence, and when.
+Problems found during the dual-mode work that do not block it. They are parked here and will be investigated once all phases are done. Add new ones as they turn up; each entry says what was seen, the evidence, and when. An item's number is permanent (scripts, plans and other items cite it as "TODO n"), so items are grouped by subject, ascending within each group, and a new item takes the next free number.
 
 Not on this list: the checks only the owner can do (Windows `Build.bat`, the refusal dialog in a windowed game, the Options listing). Those are in the "Outcome" section of [the phase 1 plan](superpowers/plans/2026-12-04-dual-mode-phase1-loader.md).
+
+## Before release
+
+Items that must be settled before a public release, whatever else is parked.
+
+### 13. `TurretEditor/mcp-config-sample.json` holds an absolute path with an account name
+
+- Pre-existing. Replace with a placeholder before the release.
+
+### 22. Before release: `DevAgentBridge` lets any local program control the running game
+
+- **Seen:** 2026-12-04, phase 2 research (section 7.3); restated 2026-12-05 by the phase 3 Task 8 review, which found the scope below.
+- **Evidence:** `Shared/DevAgentBridge.cs` starts a `TcpListener` on 127.0.0.1:8765 from a static constructor on every game start, for every player, in both payloads: no Dev Mode check, no setting, no build flag and no token. Its endpoints change the running game: `/spawn`, `/load`, `/godmode`, `/tick`, `/screenshot`, `/reflect` (reads and writes members by name), among others. Any program on the same computer can call them, and so can a web page the player has open, through a browser request to localhost. It also patches `Root.Update`/`Root.OnGUI` (its two Harmony patches are in the pinned counts of `DevTools/dualmode/phase3.matrix.json`). Pre-existing; phase 3 did not change it.
+- **Why it is still on:** the test tooling depends on it being reachable in a headless game: `DevTools/dualmode/fabricator_scenario.mjs` drives the Ammo Fabricator through it, in both modes, in `run_phase3.sh`.
+- **Decision for the owner:** how to gate it so that players never get it and the tests still do (a build flag that leaves it out of release builds, a launch argument such as the `-AmcStandalone` switch, Dev Mode, or a token), and whether to change the fabricator scenario accordingly.
 
 ## Tests and the phase 1 gate
 
@@ -39,7 +54,8 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **What happens:** the turret is manned, loaded and given a forced target, then stays in warm-up and never fires.
 - **Effect:** the gate retries and compares only valid runs, so a change in this rate would not show.
 - **Also seen in phase 2** (2026-12-04, `DevTools/dualmode/turret_smoke.mjs`, CE mode, every AMC turret): in three full runs 5, 8 and 7 of 56 turrets needed more than one attempt (a setup error or no shot; the last two Standalone runs of the same script needed 0 and 1), and once `Turret_37mmFlakM42_Base` fired none in 3 attempts in a row; it then passed 4 of 4 runs on the same build and 3 of 3 on 3730f1e (before phase 2). With 3 attempts per turret, `run_phase2.sh` step 6 failed on this stall alone in 1 of 3 full CE runs; by arithmetic, with 10-15% of attempts firing no shot, about 5-17% of gate runs (56 turrets x p^3).
-- **How the gate handles it now** (whole-branch review of phase 2, 2026-12-04): `withRetries` (`DevTools/dualmode/standalone_fire.mjs`) retries "0 launches" in CE mode only; in Standalone mode a turret that fires nothing fails at once (AMC's own kernel has no such excuse), and setup errors are retried in both modes. Every attempt's outcome (`pass`, `fail: …`, `no-launch`, `setup-error: …`) is recorded in the turret's line of `turret_smoke.mjs` (`attemptOutcomes`) and counted in its summary. Step 6 gives turrets whose only failure after 3 attempts is "0 launches" one more round of 3 attempts in a fresh CE game (printed `stalled, passed on second round`); a turret that fires nothing again fails the step, so the stall alone now fails a gate run with odds of about 56 x p^6 (well under 1% for p = 0.15). A tripwire fails step 6 when more than 15 of the 56 turrets needed a retry for "0 launches" (today 5-8), so a rising stall rate still turns the gate red.
+- **How the gate handles it now** (whole-branch review of phase 2, 2026-12-04): `withRetries` (`DevTools/dualmode/standalone_fire.mjs`) retries "0 launches" in CE mode up to 3 attempts, and setup errors in both modes (for Standalone mode see item 30). Every attempt's outcome (`pass`, `fail: …`, `no-launch`, `setup-error: …`) is recorded in the turret's line of `turret_smoke.mjs` (`attemptOutcomes`) and counted in its summary. Step 6 gives turrets whose only failure after 3 attempts is "0 launches" one more round of 3 attempts in a fresh CE game (printed `stalled, passed on second round`); a turret that fires nothing again fails the step, so the stall alone now fails a gate run with odds of about 56 x p^6 (well under 1% for p = 0.15). A tripwire fails step 6 when more than 15 of the 56 turrets needed a retry for "0 launches" (today 5-8), so a rising stall rate still turns the gate red.
+- **Seen in phase 3** (2026-12-05, `run_phase3.sh` step 7): 6 of 56 CE turrets needed a retry for "0 launches" (8 such attempts), all passed within 3 attempts. The new no-launch snapshot (item 30) of one of them, `Turret_75mmPak40_Base` (manned, gunner on its ManTurret job, magazine 1 of 1, current and forced target the hostile pawn), shows 32 `burst_begin` events and no launch in about 3000 ticks: the turret keeps starting a burst and its warm-up restarts at 90 ticks each time, so a CE burst is begun again and again without a shot. The snapshots are in the run's output folder (`smoke.ce.jsonl`, `noLaunchSnapshots`).
 - **Not known:** whether this is a harness artefact or a real stall players can hit.
 
 ### 6. No committed test for the CE-mode reload path
@@ -82,6 +98,7 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 
 - **Seen:** 2026-12-05, phase 3 Task 6, `turret_smoke.mjs` in a Standalone game: `Turret_100mmT54_Base` fired nothing in its one attempt (`no-launch`, magazine 34 of 34 before and after, no errors), so the run was 55/56.
 - **Evidence:** the same turret then passed 5 of 5 single runs (`--only=Turret_100mmT54_Base`) in the same game, and a second full run on the same build was 56/56 (and so was a third, on the final build). The turret is not next to an autoloader, and the task's turret change only runs when the magazine needs rounds or an autoloader is adjacent. Phase 2 had seen one Standalone turret need a retry (item 5 above).
+- **How the gate handles it** (phase 3 Task 9, 2026-12-05): in Standalone mode an attempt that launches nothing first records a snapshot of the turret (`standalone_fire.mjs` `noLaunchSnapshot`: its `query_things` block with inspect text, comps' state, magazine and ammo, reloading flag, power, current and forced target, verb, warm-up and cooldown; the gunner and the target pawn; the last turret telemetry rows and burst/target events; the errors logged since the attempt began) and then gets ONE retry. `run_phase3.sh` step 5 fails if a retry also launches nothing or if more than 2 of the 56 turrets needed a retry in one run, prints every retry and keeps its snapshot in the run's output folder (`no-launch/<turret>.json`). CE mode keeps its own rule (item 5). In the phase 3 gate runs of 2026-12-05 no Standalone turret needed the retry (56 of 56 on the first attempt), so no Standalone snapshot exists yet.
 - **Not known:** the cause; whether it is the stall seen in CE mode.
 
 ## Possible mod bugs
@@ -129,12 +146,6 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Evidence:** `BackendCE/HarmonyPatches_SuppressionImmunity.cs` patches `CompSuppressable.CanReactToSuppression` (getter, postfix) and `CompSuppressable.AddSuppression` by attribute; `Shared/HarmonyPatches_EnclosedTurret.cs` (around lines 206-215) patches the same two members again by string. Both run in CE mode.
 - **Idea:** keep one of them (the attribute one lives in `BackendCE/`, where a CE-only patch belongs).
 
-### 22. `DevAgentBridge` opens a TCP listener on every game start
-
-- **Seen:** 2026-12-04, phase 2 research (section 7.3).
-- **Evidence:** `Shared/DevAgentBridge.cs` starts a `TcpListener` on 127.0.0.1:8765 from a static constructor on every start, with no setting, Dev Mode check or build flag around it, and patches `Root.Update`/`Root.OnGUI`. It is a development tool that ships in both payloads (its two Harmony patches are in the pinned counts of `DevTools/dualmode/phase2.matrix.json`).
-- **Idea:** start it only in Dev Mode or behind a setting, or leave it out of release builds.
-
 ### 23. Six by-name reflection lookups find nothing in the current Combat Extended
 
 - **Seen:** 2026-12-04, phase 2 research (section 7.3). Code reading against the CE build in use.
@@ -158,11 +169,12 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Evidence:** the debug action re-reads the XML and copies fresh values onto the existing def objects, and never calls `StaticConstructorOnStartupUtility.CallAll`, the call `Standalone/Setup/AmmoSetup.cs` hangs on (via `StandaloneBootstrap`). Afterwards AMC's ammo recipes are on no bench and its tradeability is `None` until the game restarts. Combat Extended's ammo injector has the same gap. Only a dev action reaches it; a full play data reload (language change) runs the pass again.
 - **Idea:** also hook the end of `HotReloadDefs`, if a player ever needs it.
 
-### 34. The Ammo Fabricator's recipe and module lists are cached for the whole process
+### 34. The Ammo Fabricator's recipe and module lists go stale after a play data reload
 
-- **Seen:** 2026-12-05, phase 3 Task 8 (code reading of `Shared/CompAmmoCapacitor.cs`, not run).
-- **Evidence:** `CompAmmoCapacitor.AllAmmoRecipes` and `AllModuleDefs` fill static lists (`cachedAmmoRecipes`, `cachedModuleDefs`) on first use and never clear them. A play data reload in the same process (language change) builds new def objects, so after one the fabricator's tab and its new tickets would offer the old `RecipeDef` objects, whose products are old `ThingDef`s no longer in the database. Both modes (shared code). `fabricator_scenario.mjs` passes in both modes on a fresh start; no case covers a reload.
-- **Idea:** clear both caches when play data loads (or compare against `DefDatabase` generation), then a scenario that changes language before opening the fabricator.
+- **Seen:** 2026-12-05, phase 3 Task 8 (code reading of `Shared/CompAmmoCapacitor.cs`, not run); confirmed by the Task 8 review.
+- **Evidence:** `Shared/CompAmmoCapacitor.cs` keeps two static lists, `cachedAmmoRecipes` and `cachedModuleDefs` (behind `AllAmmoRecipes` and `AllModuleDefs`), filled on first use and never cleared. A play data reload in the same process (changing the language does one) builds new def objects, so afterwards the fabricator's tabs and the tickets made from them use the old `RecipeDef` objects, whose products are old `ThingDef`s no longer in the game's database.
+- **Severity:** a real defect, in both modes (shared code), pre-existing and not changed by phase 3. A player who changes the language and then plays without restarting gets a fabricator that lists and crafts dead defs until the next restart. `fabricator_scenario.mjs` passes in both modes on a fresh start; no case covers a reload.
+- **Fix (small):** clear both lists whenever play data loads (for example from the same hook that runs after every load), and add a `reload` case to `fabricator_scenario.mjs` that reloads play data before using the fabricator. Parked by the owner's standing rule (non-blocking problems wait until all phases are done); the fix edits `Shared/`, so the CE payload changes with it.
 
 ## Loader and build
 
@@ -206,10 +218,6 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 
 - Theirs, not ours: happens with Combat Extended alone. Worth reporting to the CE team.
 
-### 13. `TurretEditor/mcp-config-sample.json` holds an absolute path with an account name
-
-- Pre-existing. Replace with a placeholder before the release.
-
 ### 25. Combat Extended's turret reload breaks when a game is saved and loaded mid-reload
 
 - **Seen:** 2026-12-05, phase 3 Task 4, `reload_scenario.mjs --case=save-load-mid-reload` in a CE-mode game (failed in all 4 runs).
@@ -221,3 +229,11 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Seen:** 2026-12-05, phase 3 Task 4, adding the `dumpStatReloadSpeed` parity probe.
 - **Evidence:** `def_dump defName=ReloadSpeed type=StatDef` prints `postProcessCurve` as five `{"$class":"Verse.CurvePoint"}` entries in both modes: a `CurvePoint`'s coordinates are private fields. So `def_parity.mjs` checks the stand-in's skill factors and capacity weight against Combat Extended's, but not its post-process curve (copied by hand from CE's `Stats_Pawns_Combat.xml`).
 - **Idea:** let `def_dump` print a `CurvePoint` as its `x`, `y` (public properties `X`, `Y`).
+
+### 35. Combat Extended: a shell's impact sometimes throws in CE's suppression code (CE mode)
+
+- **Seen:** 2026-12-05, phase 3 Task 9: the second full `run_phase3.sh` run failed step 7 on `Turret_106mmM40_Base` ("NEW CE-mode failure: failed checks: noErrors"; it launched 2 shells, 1 impact). Reproduced in a CE game with `standalone_fire.mjs --case=fire --turret=Turret_106mmM40_Base`: 1 of 8 runs.
+- **Evidence:** `Exception ticking Bullet_106mmM40_HEAT… : System.NullReferenceException` at `CombatExtended.SuppressionUtility.InterceptorZonesFor(Pawn)` <- `CompSuppressable.IgnoreSuppresion(IntVec3)` <- `ProjectileCE.ApplySuppression(Pawn, Single)` <- `ProjectileCE.Impact(Thing)` <- `ProjectileCE_Explosive.Impact` <- `ProjectileCE.TryCollideWith` <- `ProjectileCE.Tick`. Every frame is Combat Extended's; AMC's prefixes on `ProjectileCE.Impact` (airburst smoke, damage radius, ground decals, nuclear detonation) ran before it and are not in the throwing frames. Nothing CE mode loads changed in phase 3 (`Payload/CE`, `Assemblies/`, `Common/Defs`, `Patches/` are identical to the commit before phase 3; only new textures and language keys), so this is not new; earlier full CE runs (phase 2: 3 runs, phase 3: 1 run) did not happen to hit it.
+- **Not known:** whether CE alone does it (a pawn without a map, perhaps one the same explosion just killed, looks likely) or an AMC shared patch on the impact leaves the pawn in that state; whether it reaches players (an error in the log; the shell still exploded).
+- **Effect on the gate:** a full CE turret smoke fails on it in some runs (roughly 1 in 8 for this turret). It is not in `ce_smoke_known_failures.json`, which is reserved for failures shown on the commit before phase 2.
+- **Idea:** run the same case with CE alone (a vanilla turret firing CE HEAT shells next to a pawn) to see whose bug it is; then report it to the CE team or fix AMC's patch.
