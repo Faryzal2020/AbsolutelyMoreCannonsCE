@@ -24,12 +24,29 @@ dotnet build "Source/AbsolutelyMoreCannons/AbsolutelyMoreCannons.csproj" -c Rele
 dotnet build "Source/AbsolutelyMoreCannons/AbsolutelyMoreCannons.csproj" -c Release -p:Backend=Standalone
 ```
 
-The payload project builds one of two backends. `Backend=CE` (the default) compiles `Shared/` and `BackendCE/` against Combat Extended into `Payload/CE/`; `Backend=Standalone` compiles `Standalone/` without Combat Extended into `Payload/Standalone/`.
+The payload project builds one of two backends. `Backend=CE` (the default) compiles `Source/AbsolutelyMoreCannons/Shared/` and `BackendCE/` against Combat Extended into `Payload/CE/`; `Backend=Standalone` compiles `Shared/` and `Standalone/` (AMC's own "kernel" classes that stand in for the Combat Extended ones AMC uses) without Combat Extended into `Payload/Standalone/`. Only `Shared/Backend.cs` may differ between the two builds by `#if`.
 
-`Source/build.sh` (macOS/Linux) and `Source/AbsolutelyMoreCannons/Build.bat` (Windows) build all three and then check that the loader has no reference to Combat Extended, the payload or Harmony, and that the Standalone payload has no reference to Combat Extended or Unity's `UnityEngine.CoreModule`. If RimWorld or Combat Extended are not in their default locations, pass `-p:RimWorldPath=<path>` and/or `-p:CombatExtendedDll=<path to CombatExtended.dll>` to the build commands (the scripts forward extra arguments on macOS/Linux).
+`Source/build.sh` (macOS/Linux) and `Source/AbsolutelyMoreCannons/Build.bat` (Windows) build all three and then run the build checks of `Source/Tools/AmcBuildTools`:
+
+- `check-refs`: the loader has no reference to Combat Extended, the payload or Harmony; the Standalone payload has none to Combat Extended or Unity's `UnityEngine.CoreModule`.
+- `check-xml-fields`: every Combat Extended or AMC class that AMC's XML (`Common/Defs` and `Standalone/Defs`) names, and every field the XML sets on one, exists in the Standalone payload (Combat Extended class names translated to the kernel's, as Standalone mode reads them).
+- `check-types`: every type of the Standalone payload loads, and none is in a `CombatExtended` namespace.
+- `check-patches`: every Harmony attribute patch of the Standalone payload finds its target method.
+
+If RimWorld or Combat Extended are not in their default locations, pass `-p:RimWorldPath=<path>` and/or `-p:CombatExtendedDll=<path to CombatExtended.dll>` to the build commands (the scripts forward extra arguments on macOS/Linux). The built DLLs are committed, and builds are reproducible: a rebuild must leave `git status` clean.
+
+Tests (run each with `dotnet run` from its folder): `Source/AMC.Loader.Tests` (the loader's mode decision), `Source/AMC.Translator.Tests` (the Standalone XML translator), `Source/OpenTopGeometry.Tests` (open-top shield geometry). The in-game checks use [RimTestHarness](../RimTestHarness) next to this mod; `DevTools/dualmode/run_phase1.sh` and `DevTools/dualmode/run_phase2.sh` run every check of a phase and print `PHASE 1 GREEN` / `PHASE 2 GREEN`. `run_phase2.sh` builds, runs the tests above, the load matrices, the CE regression against its recorded baseline, fires every AMC turret in both modes (`DevTools/dualmode/turret_smoke.mjs`) and the CE scenario regression; it takes about half an hour and launches the game many times.
 
 ## Load modes
-`Assemblies/AMC.Loader.dll` is what the game loads; it then loads the real mod assembly from `Payload/CE/`. If Combat Extended loads before AMC, AMC runs in CE mode. If Combat Extended loads after AMC, or is not installed, the mod refuses to load and shows a message explaining why. It also refuses if an old `Assemblies/AbsolutelyMoreCannons.dll` from a previous version is still there, and names the file to delete. When the mod refuses to load, the game still reads its textures and sounds (the game scans them before any mod code runs); no defs, patches or code of AMC are loaded.
+`Assemblies/AMC.Loader.dll` is what the game loads; it then loads the real mod assembly from `Payload/CE/` or `Payload/Standalone/`. If Combat Extended loads before AMC, AMC runs in CE mode, as it always has. If Combat Extended loads after AMC, the mod refuses to load and shows a message explaining why. It also refuses if an old `Assemblies/AbsolutelyMoreCannons.dll` from a previous version is still there, and names the file to delete. When the mod refuses to load, the game still reads its textures and sounds (the game scans them before any mod code runs); no defs, patches or code of AMC are loaded.
+
+Without Combat Extended the mod refuses too ("this build requires Combat Extended"), unless the game is started with the developer switch `-AmcStandalone`. With the switch, AMC runs in Standalone mode: it loads `Payload/Standalone/` and the `Standalone/` folder (stand-in defs for the Combat Extended ammunition and parents AMC uses, and Standalone-only patches), and translates the Combat Extended class names in its own XML to its kernel classes as the game reads them. Standalone mode is a development state, not a playable one yet:
+
+- Every def loads with no errors, and every AMC turret fires: one projectile per shot, straight at the target, from a magazine. A turret with an empty magazine does not fire and says so in its inspect text.
+- Magazines are filled only with developer tools (RimTestHarness's `turret_ammo`); colonists do not reload yet.
+- Not there yet, to come in later phases: reloading and ammo switching, crafting and trading of ammo, accuracy and spread, penetration, explosions' fragments and secondary damage, airburst fuses, indirect fire (indirect turrets fire flat, and their shells land at once), cross-map shelling, CIWS, and the AMC features that ride on Combat Extended's turret and verb code (target tracking, prioritize closest, spray discipline, preserve ammo, recoil, light penalty).
+
+`About.xml` still lists Combat Extended as a dependency; it changes when Standalone mode is finished.
 
 **Wiki Page**
 https://faryzal2020.github.io/AbsolutelyMoreCannonsCE/

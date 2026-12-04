@@ -38,6 +38,7 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Seen:** phase 1, game 1.7.5026. 7 of 40 runs on the old layout, 5 of 35 on the new one.
 - **What happens:** the turret is manned, loaded and given a forced target, then stays in warm-up and never fires.
 - **Effect:** the gate retries and compares only valid runs, so a change in this rate would not show.
+- **Also seen in phase 2** (2026-12-04, `DevTools/dualmode/turret_smoke.mjs`, CE mode, every AMC turret): in two full runs 5 and 8 of 56 turrets needed more than one attempt (a setup error or no shot; the run of the same script in Standalone mode needed none), and once `Turret_37mmFlakM42_Base` fired none in 3 attempts in a row; it then passed 4 of 4 runs on the same build and 3 of 3 on 3730f1e (before phase 2). With 3 attempts per turret, `run_phase2.sh` step 6 can fail on this alone, a few runs in a hundred.
 - **Not known:** whether this is a harness artefact or a real stall players can hit.
 
 ### 6. No committed test for the CE-mode reload path
@@ -72,12 +73,6 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Evidence:** `Shared/CompTurretBarrel.cs` around line 240 tests `turret.GetType().Name` (a simple name) with `Contains(Backend.Namespace)`, which is never true; the `Contains("CE")` half makes it true for any turret class with "CE" in its name. Nothing reads the property.
 - **Idea:** delete it, or make it a type test (`turret is Building_TurretGunCE`) if something needs it later.
 
-### 17. Standalone: loading a map with a long-range colonist turret logs vanilla's "Not enough squares to get to radius"
-
-- **Seen:** 2026-12-04, phase 2 Task 10, `standalone_fire.mjs --case=save-load` on `Turret_152mmMsta_indirect_Base`.
-- **Evidence:** after `load_save`, one error `Not enough squares to get to radius 24704. Max is 79.81228`, stack `GenRadial.NumCellsInRadius` ← `AvoidGrid.PrintAvoidGridAroundTurret` ← `AvoidGrid.Regenerate` ← `Map.FinalizeInit` ← `Game.LoadGame`. Vanilla's avoid grid walks every colonist `Building_TurretGun` with `building.ai_combatDangerous` and asks for the radial cells of the primary verb's `range + 4`. Kernel turrets are `Building_TurretGun`s (CE's are not), and AMC's indirect guns have ranges far past vanilla's radial table (about 80 cells). Not on the firing path; the turret works after the load.
-- **Idea:** a Standalone patch or kernel behaviour that keeps long-range turrets out of the avoid grid (for example `ai_combatDangerous` false on indirect turrets in Standalone mode), when the turret work of phase 3/4 touches turret defs.
-
 ### 18. Standalone: indirect shells have speed 0, so their flat flight ends on the first flight step
 
 - **Seen:** 2026-12-04, phase 2 Task 10, firing `Turret_152mmMsta_indirect_Base` in Standalone mode.
@@ -90,6 +85,19 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Evidence:** `Languages/English/Keyed/AMC_Keys.xml` and `Common/Languages/English/Keyed/AMC_Keys.xml` are identical files with the same relative path. The game loads a language file of a given relative path once per mod, from the first load folder that has it (`Common` before the root), so keys added only to the root copy are missing in game (seen as a pseudo-translated key in the inspect string).
 - **Idea:** delete the root copy.
 
+### 20. `OpenTopShield.IsExplosive` tests AMC's own `ProjectilePropertiesCE`, probably not the class meant
+
+- **Seen:** 2026-12-04, phase 2 research (`docs/superpowers/research/2026-12-04-phase2-csharp-ce-surface.md`, section 7.3). Code reading, not a run.
+- **Evidence:** `Shared/OpenTopShield.cs` line 151, `p?.def?.projectile is ProjectilePropertiesCE props && props.explosionRadius > 0f`. Inside namespace `AbsolutelyMoreCannons` the simple name binds to `AbsolutelyMoreCannons.ProjectilePropertiesCE` (AMC's subclass, used by 4 `<projectile>` elements of AMC's XML), not to Combat Extended's class (128 in AMC's XML, plus every CE projectile). The helper then falls back to `TryGetComp<CompExplosiveCE>()`, so most explosive shells are still found that way.
+- **Not known:** whether CE's class was meant (it looks so from the surrounding helper).
+- **Idea:** test the backend's class by its qualified name (`CEBackend.ProjectilePropertiesCE`), or the explosion radius on whatever projectile properties the def has.
+
+### 21. Two files apply the same suppression patches
+
+- **Seen:** 2026-12-04, phase 2 research (section 7.3). Code reading.
+- **Evidence:** `BackendCE/HarmonyPatches_SuppressionImmunity.cs` patches `CompSuppressable.CanReactToSuppression` (getter, postfix) and `CompSuppressable.AddSuppression` by attribute; `Shared/HarmonyPatches_EnclosedTurret.cs` (around lines 206-215) patches the same two members again by string. Both run in CE mode.
+- **Idea:** keep one of them (the attribute one lives in `BackendCE/`, where a CE-only patch belongs).
+
 ## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds
@@ -99,6 +107,18 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 ### 10. The mode log line carries no build stamp
 
 - The commit hash was dropped from the DLL version to make builds reproducible, so a log no longer says which build produced it.
+
+### 22. `DevAgentBridge` opens a TCP listener on every game start
+
+- **Seen:** 2026-12-04, phase 2 research (section 7.3).
+- **Evidence:** `Shared/DevAgentBridge.cs` starts a `TcpListener` on 127.0.0.1:8765 from a static constructor on every start, with no setting, Dev Mode check or build flag around it, and patches `Root.Update`/`Root.OnGUI`. It is a development tool that ships in both payloads (its two Harmony patches are in the pinned counts of `DevTools/dualmode/phase2.matrix.json`).
+- **Idea:** start it only in Dev Mode or behind a setting, or leave it out of release builds.
+
+### 23. Six by-name reflection lookups find nothing in the current Combat Extended
+
+- **Seen:** 2026-12-04, phase 2 research (section 7.3). Code reading against the CE build in use.
+- **Evidence:** these already resolve to null and their code paths are dead: the type `CombatExtended.TurretTop` (so `TryPatchCETurretTop` and `Postfix_TurretTopDraw` never apply), `Building_TurretGunCE.resetTargetTicks`, `CompAmmoUser.IsReloading`, `ProjectileCE.exactRotation`, a `shotHeight` field on the verb, and `IsOperational`/`CanSetTarget` on the CE turret classes. Leftovers from older CE versions, it seems.
+- **Idea:** delete them, or point them at the members today's CE has.
 
 ## Harness (RimTestHarness)
 

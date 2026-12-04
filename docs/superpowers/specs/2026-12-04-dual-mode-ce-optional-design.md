@@ -1,7 +1,8 @@
 # AMC dual-mode (Combat Extended optional) — design
 
 Date: 2026-12-04
-Status: draft, awaiting approval
+Status: in progress. Phase 1 (restructure, loader) and phase 2 (Standalone foundation) are built and pass their
+gates (`DevTools/dualmode/run_phase1.sh`, `run_phase2.sh`); phases 3 to 7 are to do.
 
 ## Intent
 
@@ -179,6 +180,11 @@ Standalone mode is not playable until phase 6 is done. Until the release phase:
 
 So "shippable alone" for phase 1 means: safe for CE users, with a clean refusal in place of
 897 errors for a wrong load order.
+
+Since phase 2 the switch reaches a loadable Standalone mode: every def loads with 0 errors and
+every AMC turret fires from a magazine (one flat, straight shot per round; magazines are filled
+only by developer tools, since reloading by colonists is phase 3). Everything else listed for
+phases 3 to 7 is not there yet. It is still a developer-only state.
 
 ### Payload builds
 
@@ -488,5 +494,19 @@ Each phase ends with its tests green; CE mode must pass its regression at every 
 - 2026-12-04: stand-in defs reproduce CE's current values; owner notifies CE developers
   and credits CE.
 - 2026-12-04: cross-map shelling ships complete in one phase and plays like CE's.
+- 2026-12-04 (phase 2, builder's deviations the owner is told about):
+  - In Standalone mode the ammo fabricator's FSX and Prometheum material entries are removed
+    rather than renamed to Chemfuel: the fabricator already has a Chemfuel entry, and it reads
+    the first entry for a def, so renamed copies would list Chemfuel three times and FSX's
+    value would win. (AMC's recipes do take Chemfuel in place of FSX, `Standalone/Patches/Chemfuel.xml`.)
+  - 31 AMC projectiles that use Combat Extended's art are pointed at AMC's own sprites in
+    Standalone mode (`Standalone/Patches/ProjectileTextures.xml`), as no CE texture may be used.
+  - The kernel turret's "do not fire with an empty magazine" gate is the verb's `Available()`:
+    vanilla's turret asks it before taking a target and before every shot of a burst, so an
+    empty turret starts no burst and a burst that empties the magazine stops.
+  - Long-range kernel turrets are vanilla `Building_TurretGun`s, so vanilla's avoid grid reads
+    their range; for a range beyond vanilla's radial table (about 80 cells) a Standalone-only
+    transpiler makes the turret mark the whole table instead of logging an error on every
+    regeneration.
 
 No questions are open.

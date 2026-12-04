@@ -417,3 +417,71 @@ The CE-only code (R-CS 7.1 "Group C", 14 files today): `HarmonyPatches_TargetTra
 5. **`similarTo` is a string in the kernel**, so seven references to CE ammo sets need no stand-ins (R-XML finding 2).
 6. **Ammo hidden/destroy-on-drop flags** of CE's `AmmoBase` are not copied; phase 3 (bench and trader injector) decides.
 7. **The CE scenario comparison tolerates the two known flaky cases** recorded in `docs/TODO.md`; nothing else.
+
+---
+
+## Outcome (2026-12-04)
+
+All tasks done on `feature/dual-mode-phase2` (AMC, `a98e55f..` this commit) and `feature/dual-mode-standalone` (RimTestHarness, `a5e9b8f..8060e22`). Not pushed.
+
+### What was built
+
+- **Two payloads from one project.** `Source/AbsolutelyMoreCannons/` holds `Shared/` (both payloads), `BackendCE/` (CE only: the 14 files that patch CE's turret, verb and projectile internals, plus `GlobalUsings.cs`) and `Standalone/` (the kernel). `-p:Backend=CE` builds `Payload/CE/` (behaves as before phase 2: the CE regression equals the recorded baseline, 121 Harmony patches, 409 ThingDefs; this task's changes leave the CE DLL byte-identical); `-p:Backend=Standalone` builds `Payload/Standalone/` with no reference to Combat Extended. Shared code reaches the backend through `Shared/Backend.cs` (the only `#if` in `Shared/`) and the `CEBackend` alias.
+- **Build checks** (`Source/Tools/AmcBuildTools`, run by `Source/build.sh` and `Build.bat`): `check-refs`, `check-xml-fields` (every CE/AMC class AMC's XML names and every field set on it exists in the Standalone payload, with the game's case rules), `check-types` (every type loads, none in a `CombatExtended` namespace), `check-patches` (every attribute patch finds its target).
+- **XML translator** (`Standalone/XmlTranslator.cs`, `StandaloneBootstrap`): a prefix on `LoadedModManager.CombineIntoUnifiedXML` rewrites `CombatExtended.` / `ProjectileImpactFX.` class names in AMC's own XML documents only; runs again on an in-process reload; 13 unit tests (`Source/AMC.Translator.Tests`).
+- **Kernel** (`AbsolutelyMoreCannons.Standalone`, same simple names as CE's): data classes for everything AMC's XML fills; turret `Building_TurretGunCE : Building_TurretGun`; `CompAmmoUser` magazine (empty when built, filled by `ResetAmmoCount`, saved); `Verb_LaunchProjectileCE` (one straight projectile of the loaded ammo per shot, `Available()` false while the magazine cannot fill a shot); `ProjectileCE`/`BulletCE`/`ProjectileCE_Explosive` on vanilla flight (damage on hit; vanilla explosion with the XML radius); the rest neutral.
+- **Stand-in defs** (`Standalone/Defs`) for the CE defs AMC's XML uses (ammo parents, 20x102mm and 30x173mm ammo with their projectiles, stats, by-name lookups such as `Mote_BigExplode`, `Fragment_Large`), CE's values, AMC's text and textures; `Standalone/Patches` (`Chemfuel.xml`: recipes take Chemfuel for FSX, fabricator FSX/Prometheum entries removed; `ProjectileTextures.xml`: 31 projectiles that used CE art use AMC sprites). The loader keeps the `Standalone/` load folder in step with the mode (`ReconcileFolders`).
+- **Standalone-only fixes from the all-turret run:** `Standalone/Util/AvoidGridLongRange.cs`, a transpiler on vanilla `AvoidGrid.PrintAvoidGridAroundTurret` (applied by the shared `PatchAll`, so the pinned Standalone Harmony counts are now 52 `TurretBarrelAnimation` and 59 in all): a turret whose range or minimum range is past vanilla's radial table (about 80 cells) marks the whole table instead of logging "Not enough squares to get to radius" whenever the avoid grid is regenerated. Turrets whose range fits are unchanged. The verb no longer falls back to the default projectile for a gun that takes ammo but whose ammo set has no projectile for the loaded ammo: it refuses to fire and logs the def once.
+- **Harness** (RimTestHarness): `def_dump`, `find_types`, backend-neutral `turret_ammo`/`turret_fire_mode`/`man_turret`, telemetry for vanilla-based turrets and projectiles (the "vanilla probe"), `status.backend`.
+- **Tests and gate:** `DevTools/dualmode/phase2.matrix.json` (5 cases: Standalone load, Standalone reload, switch with CE, no CE no switch, CE right order), `def_parity.mjs` (+ `parity.ignore.json`), `standalone_fire.mjs` (`fire`, `empty-then-load`, `save-load`; `withRetries`, the one retry rule), `turret_smoke.mjs` (every AMC turret), `ce_smoke_known_failures.json`, `run_phase2.sh` (prints `PHASE 2 GREEN`).
+
+### `PHASE4:` / `PHASE5:` switches
+
+One, found by `grep -rn "PHASE[0-9]:" Source`:
+
+- `Shared/ProjectileCE_Airburst.cs`, `Tick()`: `// PHASE5: airburst.` `if (!Backend.IsCE) { base.Tick(); return; }`. The kernel flies flat, so the altitude fuse would fire right after arming; in Standalone mode an airburst shell is a plain explosive shell. The CE payload compiles the branch away.
+
+No shared feature had to be switched off for phase 4: the all-turret run (fire case) logged 0 errors with every shared patch active.
+
+### Turret smoke (every AMC turret, `fire` case, fresh quicktest game each)
+
+- **Standalone mode: 56/56.** Last full run before the gate: all 56 on the first attempt; in the gate run 55 on the first and 1 on the second. The first run found no kernel defect on the firing path; its 6 failures were all placement errors of the script (footprints up to 12x12 and a 105-cell minimum-range line), fixed in `standalone_fire.mjs`. Also passing in Standalone mode: `save-load` on `Turret_152mmMsta_indirect_Base`, `Turret_406mm2A3_indirect_Base`, `Turret_U20mmFlak38_Base`, `Turret_20mmFlak38_Base` (no error during save or load since the avoid-grid fix; before it, the Msta logged `Not enough squares to get to radius 24704. Max is 79.81228`), `empty-then-load` on `Turret_20mmFlak38_Base`.
+- **CE mode: 55/56, then 56/56 in the gate run, after the script fixes; no failure is known.** The first CE run failed 42 turrets on `magazineDrop`: the script counted CE's shell fragments (launched with the gunner as launcher) as shots; a shot is now a launch aimed at the target pawn. The one later failure, `Turret_37mmFlakM42_Base` firing no shot in 3 attempts, did not reproduce: 4 of 4 runs passed on this build and 3 of 3 on `3730f1e` (the commit before phase 2). It is the known CE no-shot stall (`docs/TODO.md` 5), so `ce_smoke_known_failures.json` is empty. With 3 attempts per turret, step 6 of the gate can still fail on that stall alone, a few runs in a hundred; rerun the gate when the only failure is a CE turret with 0 launches.
+
+### `run_phase2.sh`
+
+Run 2026-12-04 18:16-18:38 (22 minutes), `bash DevTools/dualmode/run_phase2.sh`, exit 0:
+
+```
+step 1: build OK, Assemblies/ and Payload/ clean
+step 2: unit tests and seam check OK            (loader ALL PASS; translator 13 tests ALL PASS; open-top geometry ALL PASS; check_shared_seam: PASS)
+step 3: phase 1 matrix, phase 2 matrix, def parity OK   (phase 1 matrix 6/6; phase 2 matrix 5/5; PARITY OK: 10 probe(s))
+step 4: CE regression, broken payload, stale assembly OK   (case 'ce-right-order': probes and unexpectedErrors equal; broken-payload-corrupt, broken-payload-typeload, stale-assembly PASS)
+step 5: Standalone turret smoke 56/56           (attempts {1:55, 2:1})
+step 6: CE turret smoke OK                      (CE turret smoke: 56/56 passed, 0 known failure(s), 0 new; attempts {1:49, 2:6, 3:1})
+step 7: checks: 6 ok, 0 failed, 0 inconclusive  (open_top seat/front/rear/enclosed as baseline; firing_accuracy meanAlong 0.120 vs 0.103, meanCross -0.083 vs 0.020, within tol 1.0)
+PHASE 2 GREEN
+```
+
+### Not working yet in Standalone mode (and the phase that owns it)
+
+- **Phase 3 (ammo loop):** reloading by colonists, ammo switching, autoloaders (`Building_AutoloaderCE` is a shell), ammo recipes (the 20x102mm and 30x173mm stand-in cartridges have none), the bench/trader injector, the fabricator; ammo "hidden"/"destroy on drop" flags (plan decision 6). Magazines are filled only by `turret_ammo`.
+- **Phase 4 (shared features on the kernel):** the gameplay of the 14 CE-only files (target tracking, prioritize closest, spray discipline, preserve ammo, recoil, light penalty) through kernel calls into the shared decision classes; check `Shared/HarmonyPatches.cs` `CanSetTarget` postfix (FCS operability) which now also applies to kernel turrets (CE turrets never got it); mode swap does not carry the burst cooldown over on `Building_TurretGun`s (`docs/TODO.md` 14); `TargSearcher not found` log line in Standalone mode is misleading.
+- **Phase 5 (combat model):** accuracy and spread (shots fly straight at the target; `AimingAccuracy`/`ReloadSpeed` stand-ins carry base values only); penetration; fragments and secondary damage (comps inert); airburst (the `PHASE5` switch above; `CompAirburstFragments` pre-ticks fragments through `Thing.Tick` while kernel projectiles move only in `TickInterval`; `FlightTicks` advances in steps off screen); indirect fire, charges and overhead flight (indirect shells have XML speed 0 and land at once, `docs/TODO.md` 18).
+- **Phase 6:** cross-map shelling.
+- **Phase 7:** CIWS (CIWS verbs are never selected), the `About.xml` flip, the packageId rename, removal of `-AmcStandalone`.
+- Also open: two copies of `AMC_Keys.xml` (`docs/TODO.md` 19).
+
+### Deferred minor findings (from the task reviews; none blocking)
+
+- **Harness:** `def_dump` emits a nested empty list inside a list as null; `NeutralName` of an array of a generic type can leak the backend namespace; collections are materialised before the 300-item cap and items with identical JSON have unspecified order; the def_commands test does not assert `CE~` names, cycle/depth/error markers or the `find_types` prefix boundary; `turret_ammo` `ResetAmmoCount` and the fire-mode setters are unguarded on a backend that lacks them; the wall test case hits "not a Building_Turret" rather than the no-`CompMannable` branch; `man_turret` timeout and explicit `pawnId` paths are untested; `man_turret` leaves the game paused and the README does not say so; duplicated `canForce` reflection; an unreachable gun fallback for vanilla turrets; CE probe tick hooks swallow exceptions after noting the first (a probe failure no longer shows in error counts); a partial CE probe install would also install the vanilla probe; vanilla impact detail records pawn state before damage for vanilla `Bullet`; `ProbeHooks.TopRot` reads `Reader` without a null check; a backend-type lookup miss is remembered for the whole telemetry run; `harmony_patches` cannot show per-target patch order.
+- **Build and tools:** the csproj comment claims the SDK glob gave file-name order; `check-xml-fields` compares `LoadAlias` exactly and over private base fields (the game: case-insensitive, declared-accessible fields) and detects custom loaders only as public instance methods; the reference path `ref/net10.0` is hard-coded in the build scripts; `check-patches` skips types that fail to load (safe only because `check-types` runs first); the forwarders left in `BackendCE/HarmonyPatches_TurretRecoil.cs` could be removed.
+- **Translator:** a padded text node loses its padding (the test hides it with `Trim()`); CDATA text is not translated and untested; a `Class` attribute with surrounding whitespace is not matched; a document whose translation throws midway is left half-translated, then skipped (the test only throws before any change); no tests for `Class` on a renamed element, a renamed root, a renamed element with text children.
+- **Shared code:** `HarmonyPatches.cs` (around line 500) uses `Backend.FullName(...)` in a predicate where the constant `Backend.Namespace + ".CompAmmoUser"` would do; `CompTurretBarrel.IsCETurret` (`docs/TODO.md` 15); the `GlobalUsings.cs` comment and unused usings in `Shared/TurretLightPenaltyExtension.cs`.
+- **Tests and matrices:** the `firing_accuracy` comparison tolerance (1.0) is too wide to catch a cross-error change of the size seen once (0.020 -> 0.053, judged noise); the payload-path expectation in `phase2.matrix.json` (`contains "Standalone"`) is looser than "ends with `Payload/Standalone/AbsolutelyMoreCannons.dll`"; the bootstrap could identify its pack by its own assembly instead of the packageId; `standalone_fire.mjs`: the `save-load` current-ammo check is weak with the default ammo, the `/ammo/i` inspect check is loose, scenarios leave debug flags and save files behind, the main-module check fails silently through a symlinked path, `ROUNDS_PER_SHOT` is the constant 1 (no AMC def sets `ammoConsumedPerShotCount`); a null damage def on a kernel projectile is passed on silently; the Task 10 report wrongly said `Verb.TryStartCastOn` checks `Available()` (behaviour still safe).
+
+### For the owner
+
+- Run `Source\AbsolutelyMoreCannons\Build.bat` on Windows (never run; written on macOS). It also runs the new build checks.
+- The deviations recorded in the design's decisions log: fabricator FSX/Prometheum entries removed in Standalone mode; 31 projectiles repointed to AMC sprites; the empty-magazine gate is the verb's `Available()`; long-range turrets in the avoid grid.
+- The phase 1 owner checks (refusal dialog in a windowed game, Options listing) are unchanged.
