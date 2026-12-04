@@ -5,10 +5,11 @@ using Verse;
 namespace AbsolutelyMoreCannons.Standalone
 {
     /// <summary>
-    /// The kernel's projectile: vanilla straight flight with the members shared code reads (flight direction, the
-    /// position of the previous tick, the shot line, damage). <see cref="Impact(Thing)"/> is the one impact point shared
-    /// code and its Harmony patches attach to; it ends through vanilla's <c>Impact(Thing, bool)</c>. Subclasses apply
-    /// their effect before calling this base.
+    /// The kernel's projectile: vanilla straight, flat flight at the def's speed with the members shared code reads
+    /// (flight direction, the position before the last flight step, the shot line, damage). <see cref="Impact(Thing)"/>
+    /// is the one impact point shared code and its Harmony patches attach to; vanilla's <c>Impact(Thing, bool)</c> calls
+    /// it once, and it ends through vanilla's impact (clamour, effecter, destroy). Subclasses apply their effect (damage,
+    /// explosion) before calling this base, so it has happened when vanilla's impact runs.
     /// </summary>
     public abstract class ProjectileCE : ProjectileKernelBase
     {
@@ -21,7 +22,7 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>Launch heading in degrees, counter-clockwise from north.</summary>
         public float shotRotation;
 
-        /// <summary>Ticks flown since launch.</summary>
+        /// <summary>Ticks flown since launch (counted as vanilla moves the projectile, so in steps off screen).</summary>
         public int FlightTicks;
 
         // Flight options shared code sets on fragments. The kernel's flat flight has no use for them yet; kept so the
@@ -73,10 +74,10 @@ namespace AbsolutelyMoreCannons.Standalone
             }
         }
 
-        /// <summary>Position at the end of the previous tick (the launch point on the first tick).</summary>
+        /// <summary>Position before the last flight step (the launch point until the projectile first moves).</summary>
         public Vector3 LastPos => lastPosition;
 
-        /// <summary>The line flown this tick: from <see cref="LastPos"/> along the flight direction.</summary>
+        /// <summary>The line of the last flight step: from <see cref="LastPos"/> along the flight direction.</summary>
         public Ray ShotLine
         {
             get
@@ -158,15 +159,13 @@ namespace AbsolutelyMoreCannons.Standalone
             this.shotRotation = shotRotation;
         }
 
-        /// <summary>The kernel's tick: vanilla flight, then the flight bookkeeping shared code reads.</summary>
+        /// <summary>
+        /// The kernel's per-tick work: vanilla's (impact-anticipation sound, ambient sound). The projectile moves in
+        /// vanilla's <c>TickInterval</c>, which the kernel follows with the flight bookkeeping shared code reads.
+        /// </summary>
         public new virtual void Tick()
         {
-            lastPosition = ExactPosition;
             VanillaTick();
-            if (!Destroyed)
-            {
-                FlightTicks++;
-            }
         }
 
         /// <summary>The impact point. The base ends the projectile through vanilla's impact.</summary>
@@ -178,6 +177,32 @@ namespace AbsolutelyMoreCannons.Standalone
         protected override void KernelTick()
         {
             Tick();
+        }
+
+        protected override void KernelTickInterval(int delta)
+        {
+            lastPosition = ExactPosition;
+            VanillaTickInterval(delta);
+            if (!Destroyed)
+            {
+                FlightTicks += delta;
+            }
+        }
+
+        /// <summary>
+        /// Applies this projectile's damage (<see cref="DamageInfo"/>: the def's damage def and amount) to
+        /// <paramref name="hitThing"/>, with a combat log entry as vanilla bullets make. Nothing when nothing was hit.
+        /// </summary>
+        protected void DamageHitThing(Thing hitThing)
+        {
+            if (hitThing == null || hitThing.Destroyed)
+            {
+                return;
+            }
+
+            var entry = new BattleLogEntry_RangedImpact(launcher, hitThing, intendedTargetThing, equipmentDef, def, targetCoverDef);
+            Find.BattleLog.Add(entry);
+            hitThing.TakeDamage(DamageInfo).AssociateWithLog(entry);
         }
 
         protected override void KernelImpact(Thing hitThing)

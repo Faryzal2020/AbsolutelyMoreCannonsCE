@@ -1,10 +1,12 @@
+using UnityEngine;
 using Verse;
 
 namespace AbsolutelyMoreCannons.Standalone
 {
     /// <summary>
-    /// A projectile that explodes where it lands. The explosion itself is applied from phase 2's firing task on; the
-    /// members here are the ones shared code reads or overrides.
+    /// A projectile that explodes where it lands: a vanilla explosion at the impact cell with the def's
+    /// <c>explosionRadius</c>, damage def and amount. With a radius of 0 it damages what it hits, as a bullet does.
+    /// Fragments and secondary damage come in a later phase.
     /// </summary>
     public class ProjectileCE_Explosive : ProjectileCE
     {
@@ -13,6 +15,50 @@ namespace AbsolutelyMoreCannons.Standalone
         /// The kernel has no delayed fuse yet, so this stays 0.
         /// </summary>
         public int ticksToDetonation;
+
+        public override void Impact(Thing hitThing)
+        {
+            if (def.projectile.explosionRadius > 0f)
+            {
+                Explode();
+            }
+            else
+            {
+                DamageHitThing(hitThing);
+            }
+
+            base.Impact(hitThing);
+        }
+
+        /// <summary>The vanilla explosion of this projectile at its impact cell.</summary>
+        private void Explode()
+        {
+            Map map = Map;
+            if (map == null)
+            {
+                return;
+            }
+
+            IntVec3 cell = Position.IsValid && Position.InBounds(map) ? Position : ExactPosition.ToIntVec3();
+            ProjectileProperties props = def.projectile;
+            GenExplosionCE.DoExplosion(cell, map, props.explosionRadius, DamageDef, launcher,
+                damAmount: Mathf.RoundToInt(DamageAmount),
+                armorPenetration: PenetrationAmount,
+                explosionSound: props.soundExplode,
+                weapon: equipmentDef,
+                projectile: def,
+                intendedTarget: intendedTargetThing,
+                postExplosionSpawnThingDef: props.postExplosionSpawnThingDef,
+                postExplosionSpawnChance: props.postExplosionSpawnChance,
+                postExplosionSpawnThingCount: props.postExplosionSpawnThingCount,
+                postExplosionGasType: props.postExplosionGasType,
+                applyDamageToExplosionCellsNeighbors: props.applyDamageToExplosionCellsNeighbors,
+                preExplosionSpawnThingDef: props.preExplosionSpawnThingDef,
+                preExplosionSpawnChance: props.preExplosionSpawnChance,
+                preExplosionSpawnThingCount: props.preExplosionSpawnThingCount,
+                chanceToStartFire: props.explosionChanceToStartFire,
+                damageFalloff: props.explosionDamageFalloff);
+        }
 
         public override void ExposeData()
         {

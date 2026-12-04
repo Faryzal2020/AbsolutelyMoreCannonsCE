@@ -9,6 +9,9 @@ namespace AbsolutelyMoreCannons.Standalone
         public float recoilAmount;
         public bool ignorePartialLoSBlocker;
 
+        /// <summary>Rounds taken from the magazine per shot (Combat Extended's default 1).</summary>
+        public int ammoConsumedPerShotCount = 1;
+
         // Indirect (mortar) fire.
         public float indirectFirePenalty;
         public float circularError;

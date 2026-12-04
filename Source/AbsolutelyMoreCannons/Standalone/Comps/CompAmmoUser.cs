@@ -4,8 +4,10 @@ using Verse;
 namespace AbsolutelyMoreCannons.Standalone
 {
     /// <summary>
-    /// A gun's ammunition: which ammo set it takes, which ammo is loaded and which is selected for the next reload, and
-    /// how many rounds the magazine holds. Reloading by colonists and consumption on firing come in later tasks.
+    /// A gun's ammunition: which ammo set it takes, which ammo is loaded and which is selected for the next reload, how
+    /// many rounds the magazine holds and which projectile the loaded ammo fires. The magazine is empty when the gun is
+    /// made; <see cref="ResetAmmoCount"/> fills it and the gun's verb takes rounds out with
+    /// <see cref="TryReduceAmmoCount"/>. Reloading by colonists comes in a later phase.
     /// </summary>
     public class CompAmmoUser : ThingComp
     {
@@ -52,6 +54,19 @@ namespace AbsolutelyMoreCannons.Standalone
             set => selectedAmmo = value;
         }
 
+        /// <summary>
+        /// The projectile the loaded ammo fires: the projectile its entry in <see cref="CurAmmoSet"/> names; null when
+        /// the gun takes no ammo or the set has no entry for it.
+        /// </summary>
+        public ThingDef CurAmmoProjectile
+        {
+            get
+            {
+                AmmoDef ammo = CurrentAmmo;
+                return ammo == null ? null : CurAmmoSet?.ammoTypes?.FirstOrDefault(link => link?.ammo == ammo)?.projectile;
+            }
+        }
+
         private AmmoDef FirstAmmoOfSet => CurAmmoSet?.ammoTypes?.FirstOrDefault(link => link?.ammo != null)?.ammo;
 
         public override void Initialize(CompProperties props)
@@ -73,6 +88,26 @@ namespace AbsolutelyMoreCannons.Standalone
             }
 
             curMagCount = MagSize;
+        }
+
+        /// <summary>
+        /// Takes <paramref name="ammoCount"/> rounds out of the magazine. Returns false, and leaves the magazine as it
+        /// is, when fewer rounds are left. A gun that takes no ammo always succeeds.
+        /// </summary>
+        public bool TryReduceAmmoCount(int ammoCount = 1)
+        {
+            if (!UseAmmo)
+            {
+                return true;
+            }
+
+            if (ammoCount < 0 || curMagCount < ammoCount)
+            {
+                return false;
+            }
+
+            curMagCount -= ammoCount;
+            return true;
         }
 
         public override void PostExposeData()

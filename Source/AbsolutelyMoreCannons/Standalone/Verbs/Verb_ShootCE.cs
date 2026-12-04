@@ -1,6 +1,9 @@
 namespace AbsolutelyMoreCannons.Standalone
 {
-    /// <summary>The kernel's gun verb: a burst whose size follows the gun's fire mode.</summary>
+    /// <summary>
+    /// The kernel's gun verb: a burst whose size follows the gun's fire mode; each shot fires one projectile of the
+    /// loaded ammo from the magazine (<see cref="Verb_LaunchProjectileCE"/>).
+    /// </summary>
     public class Verb_ShootCE : Verb_LaunchProjectileCE
     {
         protected override int ShotsPerBurst => ShotsPerBurstFor(CompFireModes?.CurrentFireMode ?? FireMode.AutoFire);

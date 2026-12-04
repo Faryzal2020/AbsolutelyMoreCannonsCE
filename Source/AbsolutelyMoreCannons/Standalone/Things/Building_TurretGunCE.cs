@@ -1,3 +1,4 @@
+using System.Text;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -7,8 +8,10 @@ namespace AbsolutelyMoreCannons.Standalone
     /// <summary>
     /// The kernel's turret: a vanilla <see cref="Building_TurretGun"/> (targeting, warm-up, burst, cooldown, manning,
     /// power) with the members shared code reads on a turret: the gun and its ammo and fire-mode comps, the non-snapping
-    /// traverse extension and rotation, the firing arc. Magazine use and the traverse speed come in later tasks; until
-    /// then the top turns as vanilla's does.
+    /// traverse extension and rotation, the firing arc. It fires from the gun's magazine: with too few rounds for a shot
+    /// its verb is not available, so vanilla's turret starts no burst (see <see cref="Verb_LaunchProjectileCE.Available"/>),
+    /// and its inspect string shows the magazine. The traverse speed comes in a later task; until then the top turns as
+    /// vanilla's does.
     /// </summary>
     public class Building_TurretGunCE : Building_TurretGun
     {
@@ -99,6 +102,34 @@ namespace AbsolutelyMoreCannons.Standalone
         protected override void DrawAt(Vector3 drawLoc, bool flip = false)
         {
             base.DrawAt(drawLoc, flip);
+        }
+
+        /// <summary>Vanilla's inspect string, then the magazine and, when it cannot fire a shot, that it has no ammo.</summary>
+        public override string GetInspectString()
+        {
+            string text = base.GetInspectString();
+            CompAmmoUser ammo = CompAmmo;
+            if (ammo == null || !ammo.UseAmmo)
+            {
+                return text;
+            }
+
+            var builder = new StringBuilder(text);
+            if (builder.Length > 0)
+            {
+                builder.AppendLine();
+            }
+
+            string ammoLabel = ammo.CurrentAmmo?.LabelCap.ToString() ?? "-";
+            builder.Append("AMC_Standalone_Magazine".Translate(ammo.CurMagCount, ammo.MagSize, ammoLabel));
+            bool canFire = AttackVerb is Verb_LaunchProjectileCE verb ? verb.HasAmmoForShot : ammo.HasAmmo;
+            if (!canFire)
+            {
+                builder.AppendLine();
+                builder.Append("AMC_Standalone_NoAmmo".Translate());
+            }
+
+            return builder.ToString();
         }
     }
 }

@@ -2,4 +2,7 @@
 <LanguageData>
   <AMC_TabAmmoCapacitor>Fab. Ammo</AMC_TabAmmoCapacitor>
   <AMC_TabAmmoCapacitorUpgrades>Upgrades</AMC_TabAmmoCapacitorUpgrades>
+  <!-- Turret inspect lines, AMC Standalone mode (without Combat Extended) -->
+  <AMC_Standalone_Magazine>Magazine: {0} / {1} ({2})</AMC_Standalone_Magazine>
+  <AMC_Standalone_NoAmmo>No ammo: load the magazine to fire.</AMC_Standalone_NoAmmo>
 </LanguageData>

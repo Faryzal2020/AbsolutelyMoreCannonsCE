@@ -72,6 +72,24 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Evidence:** `Shared/CompTurretBarrel.cs` around line 240 tests `turret.GetType().Name` (a simple name) with `Contains(Backend.Namespace)`, which is never true; the `Contains("CE")` half makes it true for any turret class with "CE" in its name. Nothing reads the property.
 - **Idea:** delete it, or make it a type test (`turret is Building_TurretGunCE`) if something needs it later.
 
+### 17. Standalone: loading a map with a long-range colonist turret logs vanilla's "Not enough squares to get to radius"
+
+- **Seen:** 2026-12-04, phase 2 Task 10, `standalone_fire.mjs --case=save-load` on `Turret_152mmMsta_indirect_Base`.
+- **Evidence:** after `load_save`, one error `Not enough squares to get to radius 24704. Max is 79.81228`, stack `GenRadial.NumCellsInRadius` ← `AvoidGrid.PrintAvoidGridAroundTurret` ← `AvoidGrid.Regenerate` ← `Map.FinalizeInit` ← `Game.LoadGame`. Vanilla's avoid grid walks every colonist `Building_TurretGun` with `building.ai_combatDangerous` and asks for the radial cells of the primary verb's `range + 4`. Kernel turrets are `Building_TurretGun`s (CE's are not), and AMC's indirect guns have ranges far past vanilla's radial table (about 80 cells). Not on the firing path; the turret works after the load.
+- **Idea:** a Standalone patch or kernel behaviour that keeps long-range turrets out of the avoid grid (for example `ai_combatDangerous` false on indirect turrets in Standalone mode), when the turret work of phase 3/4 touches turret defs.
+
+### 18. Standalone: indirect shells have speed 0, so their flat flight ends on the first flight step
+
+- **Seen:** 2026-12-04, phase 2 Task 10, firing `Turret_152mmMsta_indirect_Base` in Standalone mode.
+- **Evidence:** `Bullet_152mm2A65_indirect_HE`/`_AB` inherit `<speed>0</speed>` (`Common/Defs/Ammo/152mm2A65.xml`, `Base152mm2A65IndirectBullet`); under CE the speed comes from the gun's `CompProperties_Charges.chargeSpeeds`. Vanilla flight with speed 0 puts the shell on its destination at once (telemetry: launch event position = target cell, impact after one flight step). The shell still lands on the aimed cell and explodes.
+- **Idea:** comes with charges and overhead flight (later phase): the charge speed is the flight speed.
+
+### 19. Two copies of `AMC_Keys.xml`; the root one is never read
+
+- **Seen:** 2026-12-04, phase 2 Task 10.
+- **Evidence:** `Languages/English/Keyed/AMC_Keys.xml` and `Common/Languages/English/Keyed/AMC_Keys.xml` are identical files with the same relative path. The game loads a language file of a given relative path once per mod, from the first load folder that has it (`Common` before the root), so keys added only to the root copy are missing in game (seen as a pseudo-translated key in the inspect string).
+- **Idea:** delete the root copy.
+
 ## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds
