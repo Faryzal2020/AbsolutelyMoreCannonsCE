@@ -45,6 +45,7 @@
 		</graphicData>
 		<ammoClass>IncendiaryAP</ammoClass>
 		<generateAllowChance>0.65</generateAllowChance>
+		<cookOffProjectile>Bullet_20x102mmNATO_Incendiary</cookOffProjectile>
 	</ThingDef>
 
 	<ThingDef Class="CombatExtended.AmmoDef" ParentName="AMC_StandIn_Ammo20x102mmBase">
@@ -56,6 +57,7 @@
 		</graphicData>
 		<ammoClass>ExplosiveAP</ammoClass>
 		<generateAllowChance>0.65</generateAllowChance>
+		<cookOffProjectile>Bullet_20x102mmNATO_HE</cookOffProjectile>
 	</ThingDef>
 
 	<ThingDef Class="CombatExtended.AmmoDef" ParentName="AMC_StandIn_Ammo20x102mmBase">
@@ -70,6 +72,7 @@
 		</statBases>
 		<ammoClass>Sabot</ammoClass>
 		<generateAllowChance>0.65</generateAllowChance>
+		<cookOffProjectile>Bullet_20x102mmNATO_Sabot</cookOffProjectile>
 	</ThingDef>
 
 	<ThingDef Name="Base20x102mmNATOBullet" ParentName="BaseBulletCE" Abstract="true">
@@ -93,6 +96,49 @@
 			<damageAmountBase>44</damageAmountBase>
 			<armorPenetrationSharp>30</armorPenetrationSharp>
 			<armorPenetrationBlunt>1029.080</armorPenetrationBlunt>
+		</projectile>
+	</ThingDef>
+
+	<ThingDef ParentName="Base20x102mmNATOBullet">
+		<defName>Bullet_20x102mmNATO_Incendiary</defName>
+		<label>20x102mm incendiary round</label>
+		<projectile Class="CombatExtended.ProjectilePropertiesCE">
+			<damageAmountBase>44</damageAmountBase>
+			<armorPenetrationSharp>30</armorPenetrationSharp>
+			<armorPenetrationBlunt>1029.080</armorPenetrationBlunt>
+			<secondaryDamage>
+				<li>
+					<def>Flame_Secondary</def>
+					<amount>22</amount>
+				</li>
+			</secondaryDamage>
+		</projectile>
+	</ThingDef>
+
+	<ThingDef ParentName="Base20x102mmNATOBullet">
+		<defName>Bullet_20x102mmNATO_HE</defName>
+		<label>20x102mm explosive round</label>
+		<projectile Class="CombatExtended.ProjectilePropertiesCE">
+			<damageAmountBase>70</damageAmountBase>
+			<armorPenetrationSharp>15</armorPenetrationSharp>
+			<armorPenetrationBlunt>1029.080</armorPenetrationBlunt>
+			<secondaryDamage>
+				<li>
+					<def>Bomb_Secondary</def>
+					<amount>31</amount>
+				</li>
+			</secondaryDamage>
+		</projectile>
+	</ThingDef>
+
+	<ThingDef ParentName="Base20x102mmNATOBullet">
+		<defName>Bullet_20x102mmNATO_Sabot</defName>
+		<label>20x102mm sabot round</label>
+		<projectile Class="CombatExtended.ProjectilePropertiesCE">
+			<damageAmountBase>37</damageAmountBase>
+			<armorPenetrationSharp>53</armorPenetrationSharp>
+			<armorPenetrationBlunt>1320.02</armorPenetrationBlunt>
+			<speed>247</speed>
 		</projectile>
 	</ThingDef>
 

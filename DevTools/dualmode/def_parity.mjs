@@ -10,7 +10,10 @@
 //     (or is missing there) fails unless an ignore entry matches it. Paths present only in the CE dump are counted and
 //     printed, not failed: the kernel only carries the members AMC uses.
 // Ignore file: [{ "path": "...", "reason": "..." }]. `*` matches any run of characters (so a path may end with `*`
-// to cover everything below it). An entry without a reason is an error. Entries that matched nothing are reported.
+// to cover everything below it). An entry without a reason, or one that matches every path (only `*` and `.`), is an
+// error. Entries that matched nothing are reported.
+// Guards against a vacuous pass: --ce and --standalone must differ, a CE-side defs list must not be empty, and at
+// least one parity probe must be compared.
 // Exit 0 when parity holds, 1 when it does not, 2 on bad input.
 import { readFileSync } from 'node:fs';
 
@@ -22,6 +25,11 @@ const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith(
 const usage = 'usage: def_parity.mjs <report.json> --ce=<case> --standalone=<case> [--ignore=parity.ignore.json]';
 if (pos.length !== 1 || typeof opt.ce !== 'string' || typeof opt.standalone !== 'string') {
   console.error(usage);
+  process.exit(2);
+}
+
+if (opt.ce === opt.standalone) {
+  console.error(`--ce and --standalone name the same case ('${opt.ce}'): nothing would be compared`);
   process.exit(2);
 }
 
@@ -41,6 +49,11 @@ if (typeof opt.ignore === 'string') {
   for (const e of ignores) {
     if (!e || typeof e.path !== 'string' || typeof e.reason !== 'string' || !e.reason.trim()) {
       console.error(`ignore entry needs a path and a reason: ${JSON.stringify(e)}`);
+      process.exit(2);
+    }
+    // A path made only of wildcards and dots would hide every difference.
+    if (!/[^*.]/.test(e.path)) {
+      console.error(`ignore entry matches every path: ${JSON.stringify(e.path)}`);
       process.exit(2);
     }
   }
@@ -85,6 +98,11 @@ for (const name of names) {
     if (!isDefs(a) || !isDefs(b)) { failures++; console.log(`FAIL ${name}: not a defs list in both cases`); continue; }
     const want = new Set(a.defs.map((d) => d.defName));
     const have = new Set(b.defs.map((d) => d.defName));
+    if (!want.size) {
+      failures++;
+      console.log(`FAIL ${name}: the CE-mode list is empty, so it proves nothing`);
+      continue;
+    }
     const missing = [...want].filter((n) => !have.has(n)).sort();
     const extra = [...have].filter((n) => !want.has(n)).sort();
     if (missing.length) {

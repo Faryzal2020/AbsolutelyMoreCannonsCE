@@ -102,6 +102,27 @@
           }
         },
         {
+          "as": "harmonyBarrel",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.TurretBarrelAnimation"
+          }
+        },
+        {
+          "as": "harmonyAccuracy",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.AccuracyControl"
+          }
+        },
+        {
+          "as": "harmonyBridge",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.DevAgentBridge"
+          }
+        },
+        {
           "as": "parThingDefs",
           "cmd": "defs",
           "args": {
@@ -211,6 +232,51 @@
             "contains": "ammo set entry",
             "limit": 100
           }
+        },
+        {
+          "as": "standInMote",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Mote_BigExplode",
+            "type": "ThingDef",
+            "depth": 1
+          }
+        },
+        {
+          "as": "standInFleckBigShell",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Fleck_BigShell",
+            "type": "FleckDef",
+            "depth": 1
+          }
+        },
+        {
+          "as": "standInFleckHighCal",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Fleck_RifleAmmoCasings_HighCal",
+            "type": "FleckDef",
+            "depth": 1
+          }
+        },
+        {
+          "as": "standInFilthHighCal",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Filth_RifleAmmoCasings_HighCal",
+            "type": "ThingDef",
+            "depth": 1
+          }
+        },
+        {
+          "as": "standInFilthCannon",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Filth_CannonAmmoCasings",
+            "type": "ThingDef",
+            "depth": 1
+          }
         }
       ],
       "expect": {
@@ -233,17 +299,27 @@
           "dumpFlakBase.tree.thingClass": "CE~.Building_TurretGunCE",
           "translated.entries.length": 1,
           "patchAllErrors.entries.length": 0,
-          "harmony.count": {
-            "min": 1
-          },
+          "harmony.count": 58,
+          "harmonyBarrel.count": 51,
+          "harmonyAccuracy.count": 4,
+          "harmonyBridge.count": 2,
           "translatorPatch.count": 1,
           "translatorPatch.patches.0": {
             "contains": "|prefix|Verse.LoadedModManager::CombineIntoUnifiedXML("
           },
-          "ammoSetErrors.entries.length": 0
+          "ammoSetErrors.entries.length": 0,
+          "standInMote.defName": "Mote_BigExplode",
+          "standInFleckBigShell.defName": "Fleck_BigShell",
+          "standInFleckHighCal.defName": "Fleck_RifleAmmoCasings_HighCal",
+          "standInFilthHighCal.defName": "Filth_RifleAmmoCasings_HighCal",
+          "standInFilthCannon.defName": "Filth_CannonAmmoCasings",
+          "parThingDefs.count": 431,
+          "parRecipeDefs.count": 61,
+          "parResearchDefs.count": 59,
+          "parAmmoSets.count": 47
         }
       },
-      "comment": "First clean Standalone load. dumpCasingOffset / dumpBarrelOffsets show UnityEngine.Vector2 fields of kernel extensions filled from XML."
+      "comment": "First clean Standalone load. standIn* probes cover stand-ins found only by name at run time (no load error if missing). harmony* counts are pinned per owner (the owner filter is a substring match, so harmony.count includes the translator's one patch). dumpCasingOffset / dumpBarrelOffsets show UnityEngine.Vector2 fields of kernel extensions filled from XML."
     },
     {
       "name": "standalone-reload",
@@ -353,6 +429,27 @@
           "args": {
             "owner": "AbsolutelyMoreCannons.Standalone.XmlTranslator"
           }
+        },
+        {
+          "as": "harmonyBarrel",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.TurretBarrelAnimation"
+          }
+        },
+        {
+          "as": "harmonyAccuracy",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.AccuracyControl"
+          }
+        },
+        {
+          "as": "harmonyBridge",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.DevAgentBridge"
+          }
         }
       ],
       "expect": {
@@ -366,23 +463,24 @@
           "info.mods.0.loadFolders": {
             "contains": "Standalone\""
           },
-          "thingDefs.count": 428,
+          "thingDefs.count": 431,
           "ammoSets.count": 47,
           "patchAllErrors.entries.length": 0,
-          "harmony.count": {
-            "min": 1
-          },
+          "harmony.count": 58,
+          "harmonyBarrel.count": 51,
+          "harmonyAccuracy.count": 4,
+          "harmonyBridge.count": 2,
           "translatorPatch.count": 1,
           "translatorPatch.patches.0": {
             "contains": "|prefix|Verse.LoadedModManager::CombineIntoUnifiedXML("
           },
-          "thingDefsBefore.count": 428,
+          "thingDefsBefore.count": 431,
           "ammoSetsBefore.count": 47,
           "reload.reloaded": true,
           "translated.entries.length": 2
         }
       },
-      "comment": "In-process play data reload (what a language change does). The translator runs again on the new pack (a second '[AMC] Standalone: translated' line), its prefix stays applied once. Counts before and after are pinned to the same numbers: 428 ThingDefs = the 409 of CE mode + 19 stand-in ThingDefs; 47 ammo sets = AMC's 46 + the 30x173mm stand-in."
+      "comment": "In-process play data reload (what a language change does). The translator runs again on the new pack (a second '[AMC] Standalone: translated' line), its prefix stays applied once. Counts before and after are pinned to the same numbers: 431 ThingDefs = the 409 of CE mode + 22 stand-in ThingDefs; 47 ammo sets = AMC's 46 + the 30x173mm stand-in."
     },
     {
       "name": "standalone-switch-with-ce",
@@ -662,7 +760,11 @@
             "contains": "AbsolutelyMoreCannons.TurretBarrelAnimationMod"
           },
           "info.mods.0.assemblies.length": 2,
-          "info.mods.0.loadFolders.length": 2
+          "info.mods.0.loadFolders.length": 2,
+          "parThingDefs.count": 409,
+          "parRecipeDefs.count": 61,
+          "parResearchDefs.count": 58,
+          "parAmmoSets.count": 46
         }
       },
       "comment": "Copied from phase1.matrix.json, plus the parity probes (par*, dump*) that def_parity.mjs compares with standalone-load. loadFolders.length 2: '/' and 'Common', no 'Standalone'."
