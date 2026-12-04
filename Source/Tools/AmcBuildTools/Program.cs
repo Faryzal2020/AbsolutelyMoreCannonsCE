@@ -11,7 +11,22 @@ namespace AmcBuildTools
 {
     internal static class Program
     {
+        // An unhandled exception would end the process with a negative code on Windows, which `if errorlevel 1` in
+        // Build.bat does not see; every sub-command's crash is reported and returns 2 instead.
         private static int Main(string[] args)
+        {
+            try
+            {
+                return Run(args);
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine("AmcBuildTools: unhandled exception: " + e);
+                return 2;
+            }
+        }
+
+        private static int Run(string[] args)
         {
             if (args.Length >= 3 && args[0] == "gen-forwards")
                 return GenForwards(args[1], args[2]);

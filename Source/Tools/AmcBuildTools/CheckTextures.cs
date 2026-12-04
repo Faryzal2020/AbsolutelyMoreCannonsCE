@@ -17,14 +17,25 @@ namespace AmcBuildTools
     ///     multi graphic (`_north`/`_east`/`_south`/`_west`) or a lettered set (`_a`, `_b`, ...); or
     ///   - a path a base-game def uses (the same elements, scanned in the game's Core Defs folder), or one of the few
     ///     base-game textures only the game's code loads (BaseGameCodePaths); or
-    ///   - one of the paths Standalone/Patches/ProjectileTextures.xml replaces (CE's projectile art, Standalone only).
+    ///   - for an element inside a def that Standalone/Patches/ProjectileTextures.xml patches, the exact path that patch
+    ///     replaces in that def (CE's projectile art, Standalone only; keyed on defName and path from the xpath).
+    ///   Paths are compared case-exactly (the game's file lookup is case-sensitive on case-sensitive file systems). A
+    ///   path that differs from an existing texture only in case fails, unless it is listed in
+    ///   DevTools/check-textures.known-case.txt (known mismatches in files this work must not edit; see docs/TODO.md).
     /// - C#: the code the Standalone payload compiles (Source/AbsolutelyMoreCannons/Shared and Standalone) is scanned for
     ///   ContentFinder&lt;Texture2D&gt;.Get(...) and MaterialPool.MatFrom(...) calls. The path argument is resolved when
     ///   it is a string literal, an interpolated string (each hole matches anything; at least one texture must match), a
     ///   `Backend.IsCE ? "ce" : "standalone"` choice (the Standalone value is checked), the name of a `const string`
-    ///   declared in those files, `x ? a : b` of two of those (both checked) or `x ?? a` (a checked). A resolved path that the rule above does not find fails, unless the call passes false
-    ///   for "report failure" (then the call tolerates a missing texture and the path is listed as tolerated).
-    ///   Arguments that cannot be resolved statically are listed, not failed.
+    ///   declared in those files, `x ? a : b` of two of those (both checked) or `x ?? a` (a checked). A resolved path
+    ///   must be an AMC or base-game texture (never a ProjectileTextures.xml path); one that is not fails, unless the call
+    ///   passes false for "report failure" (then the call tolerates a missing texture and the path is listed as
+    ///   tolerated). Arguments that cannot be resolved statically are listed, not failed.
+    /// - Fails when it finds no XML path or no C# path to check (a scan that sees nothing proves nothing).
+    /// Known limits (not tightened): the texture rules are loose: a folder satisfies a path when it is any ancestor of a
+    /// texture file, and one single-letter suffix file (`_a`) or any one direction variant satisfies a path, so an
+    /// incomplete set passes. The C# scan sees only the forms above: it misses verbatim and raw string literals, names
+    /// declared `static readonly` (not `const`), and folder paths passed to ContentFinder.GetAllInFolder (two constants
+    /// in Shared/MapComponent_ImpactDecalManager.cs); non-constant arguments are only listed.
     /// Exit 0 when every path is found, 1 on any failure, 2 on bad input.
     /// </summary>
     internal static class CheckTextures
@@ -40,9 +51,11 @@ namespace AmcBuildTools
 
         private sealed class TextureIndex
         {
-            public readonly HashSet<string> Files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            public readonly HashSet<string> Folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            public readonly HashSet<string> VariantBases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            public readonly HashSet<string> Files = new HashSet<string>(StringComparer.Ordinal);
+            public readonly HashSet<string> Folders = new HashSet<string>(StringComparer.Ordinal);
+            public readonly HashSet<string> VariantBases = new HashSet<string>(StringComparer.Ordinal);
+            // Every path the three sets accept, by ignore-case key: to name the existing spelling of a case mismatch.
+            public readonly Dictionary<string, string> AnyCase = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         }
 
         internal static int Run(string modRoot, string coreDefsDir)
@@ -63,11 +76,13 @@ namespace AmcBuildTools
             }
 
             var index = IndexTextures(texRoot);
-            var baseGame = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (_, _, value) in PathsIn(coreDefsDir, patchValuesOnly: false)) baseGame.Add(value);
+            var baseGame = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (_, _, value, _) in PathsIn(coreDefsDir, patchValuesOnly: false)) baseGame.Add(value);
             int fromDefs = baseGame.Count;
             foreach (var p in BaseGameCodePaths) baseGame.Add(p);
             var replaced = ReplacedPaths(Path.Combine(standalonePatches, "ProjectileTextures.xml"));
+            var knownCase = KnownCaseMismatches(Path.Combine(modRoot, "DevTools", "check-textures.known-case.txt"));
+            var knownCaseSeen = new HashSet<string>(StringComparer.Ordinal);
             if (fromDefs == 0)
             {
                 Console.Error.WriteLine("check-textures: no texture path found in the base game's defs: " + coreDefsDir);
@@ -75,15 +90,20 @@ namespace AmcBuildTools
             }
 
             var failures = new List<string>();
-            int xmlChecked = 0, xmlTex = 0, xmlBase = 0, xmlReplaced = 0;
+            int xmlChecked = 0, xmlTex = 0, xmlBase = 0, xmlReplaced = 0, xmlKnownCase = 0;
             var xmlSources = PathsIn(commonDefs, false).Concat(PathsIn(standaloneDefs, false)).Concat(PathsIn(standalonePatches, true));
-            foreach (var (file, element, value) in xmlSources)
+            foreach (var (file, element, value, defName) in xmlSources)
             {
                 xmlChecked++;
                 if (Exists(index, value)) xmlTex++;
                 else if (baseGame.Contains(value)) xmlBase++;
-                else if (replaced.Contains(value)) xmlReplaced++;
-                else failures.Add($"{Rel(modRoot, file)}: <{element}>{value}</{element}>: not under Common/Textures, not used by a base-game def, not replaced by ProjectileTextures.xml");
+                else if (defName != null && replaced.Contains(defName + "|" + value)) xmlReplaced++;
+                else if (CaseOnly(index, value) is string actual)
+                {
+                    if (knownCase.Contains(value)) { xmlKnownCase++; knownCaseSeen.Add(value); }
+                    else failures.Add($"{Rel(modRoot, file)}: <{element}>{value}</{element}>: differs only in case from the texture {actual} (case-sensitive file systems will not find it)");
+                }
+                else failures.Add($"{Rel(modRoot, file)}: <{element}>{value}</{element}>{(defName != null ? $" in {defName}" : "")}: not under Common/Textures, not used by a base-game def, not replaced in this def by ProjectileTextures.xml");
             }
 
             var consts = Constants(source);
@@ -102,15 +122,24 @@ namespace AmcBuildTools
                 foreach (var (path, pattern) in paths)
                 {
                     csChecked++;
-                    bool found = pattern ? MatchesPattern(index, path) : Exists(index, path) || baseGame.Contains(path) || replaced.Contains(path);
+                    bool found = pattern ? MatchesPattern(index, path) : Exists(index, path) || baseGame.Contains(path);
                     if (found) continue;
+                    if (!pattern && CaseOnly(index, path) is string actual)
+                    {
+                        if (knownCase.Contains(path)) { knownCaseSeen.Add(path); continue; }
+                        failures.Add($"{where}: \"{path}\": differs only in case from the texture {actual} (case-sensitive file systems will not find it)");
+                        continue;
+                    }
                     string shown = pattern ? path + " (pattern)" : path;
                     if (!call.ReportFailure) tolerated.Add($"{where}: \"{shown}\"");
                     else failures.Add($"{where}: \"{shown}\": not under Common/Textures and not used by the base game; the call reports a missing texture (a path only Combat Extended provides?)");
                 }
             }
 
-            Console.WriteLine($"check-textures: {xmlChecked} XML path(s) ({xmlTex} AMC textures, {xmlBase} base-game, {xmlReplaced} replaced in Standalone mode); {csChecked} C# path(s) resolved");
+            Console.WriteLine($"check-textures: {xmlChecked} XML path(s) ({xmlTex} AMC textures, {xmlBase} base-game, {xmlReplaced} replaced in Standalone mode, {xmlKnownCase} known case mismatches); {csChecked} C# path(s) resolved");
+            if (xmlChecked == 0) failures.Add("no texture path found in AMC's XML (Common/Defs, Standalone/Defs, Standalone/Patches): the scan saw nothing");
+            if (csChecked == 0) failures.Add("no constant texture path found in AMC's Standalone code (Shared/, Standalone/): the scan saw nothing");
+            foreach (var k in knownCase) if (!knownCaseSeen.Contains(k)) Console.WriteLine("  known case mismatch no longer seen (remove it from the list): " + k);
             foreach (var t in tolerated) Console.WriteLine("  tolerated (the call passes false for report failure): " + t);
             foreach (var u in unresolved) Console.WriteLine("  not checked (path not a constant): " + u);
             foreach (var f in failures) Console.WriteLine("MISSING TEXTURE: " + f);
@@ -135,10 +164,14 @@ namespace AmcBuildTools
                 int dot = rel.LastIndexOf('.');
                 if (dot > rel.LastIndexOf('/')) rel = rel.Substring(0, dot);
                 index.Files.Add(rel);
+                index.AnyCase.TryAdd(rel, rel);
                 var m = Variant.Match(rel);
-                if (m.Success) index.VariantBases.Add(rel.Substring(0, m.Index));
+                if (m.Success) { index.VariantBases.Add(rel.Substring(0, m.Index)); index.AnyCase.TryAdd(rel.Substring(0, m.Index), rel.Substring(0, m.Index)); }
                 for (int slash = rel.LastIndexOf('/'); slash > 0; slash = rel.LastIndexOf('/', slash - 1))
+                {
                     index.Folders.Add(rel.Substring(0, slash));
+                    index.AnyCase.TryAdd(rel.Substring(0, slash), rel.Substring(0, slash));
+                }
             }
             return index;
         }
@@ -152,13 +185,14 @@ namespace AmcBuildTools
         // An interpolated path ("UI/Buttons/AMC_maxRPM_*"): at least one texture file matches.
         private static bool MatchesPattern(TextureIndex index, string pattern)
         {
-            var re = new Regex("^" + string.Join(".*", pattern.Split('*').Select(Regex.Escape)) + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            var re = new Regex("^" + string.Join(".*", pattern.Split('*').Select(Regex.Escape)) + "$", RegexOptions.CultureInvariant);
             return index.Files.Any(f => re.IsMatch(f));
         }
 
         // (file, element, value) of every path element in the XML files under dir. patchValuesOnly: only elements inside
         // an Operation's <value> (a patch file's xpath and other text are not texture paths).
-        private static IEnumerable<(string file, string element, string value)> PathsIn(string dir, bool patchValuesOnly)
+        // defName: the defName of the def the element is in (a child of the document's root element), or null.
+        private static IEnumerable<(string file, string element, string value, string defName)> PathsIn(string dir, bool patchValuesOnly)
         {
             foreach (var file in Directory.EnumerateFiles(dir, "*.xml", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal))
             {
@@ -171,9 +205,38 @@ namespace AmcBuildTools
                     if (patchValuesOnly && !Ancestors(el).Any(a => a.Name == "value")) continue;
                     string value = el.InnerText.Trim();
                     if (value.Length == 0) continue;
-                    yield return (file, el.Name, value);
+                    yield return (file, el.Name, value, DefNameOf(el));
                 }
             }
+        }
+
+        private static string DefNameOf(XmlElement el)
+        {
+            XmlNode def = el;
+            while (def.ParentNode is XmlElement parent && parent != el.OwnerDocument.DocumentElement) def = parent;
+            if (!(def is XmlElement d) || d == el) return null;
+            var name = d.SelectSingleNode("defName");
+            return name?.InnerText.Trim();
+        }
+
+        // The existing spelling of a path that differs from a texture only in case, or null.
+        private static string CaseOnly(TextureIndex index, string path)
+        {
+            path = path.Trim().TrimEnd('/');
+            return index.AnyCase.TryGetValue(path, out var actual) && actual != path ? actual : null;
+        }
+
+        // Paths (as written) whose case differs from the texture and that are known and parked; one per line, '#' comments.
+        private static HashSet<string> KnownCaseMismatches(string file)
+        {
+            var set = new HashSet<string>(StringComparer.Ordinal);
+            if (!File.Exists(file)) return set;
+            foreach (var line in File.ReadAllLines(file))
+            {
+                var t = line.Trim();
+                if (t.Length > 0 && !t.StartsWith("#", StringComparison.Ordinal)) set.Add(t);
+            }
+            return set;
         }
 
         private static IEnumerable<XmlNode> Ancestors(XmlNode node)
@@ -181,16 +244,20 @@ namespace AmcBuildTools
             for (var p = node.ParentNode; p != null; p = p.ParentNode) yield return p;
         }
 
-        // The old paths ProjectileTextures.xml replaces: the text() conditions of its xpaths.
+        // What ProjectileTextures.xml replaces, as "defName|old path": each xpath names its defs (defName="...") and the
+        // old path (text()="...").
         private static HashSet<string> ReplacedPaths(string file)
         {
-            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var set = new HashSet<string>(StringComparer.Ordinal);
             if (!File.Exists(file)) return set;
             var doc = new XmlDocument();
             doc.Load(file);
             foreach (XmlElement x in doc.GetElementsByTagName("xpath"))
+            {
+                var defs = Regex.Matches(x.InnerText, @"defName\s*=\s*""([^""]+)""").Select(m => m.Groups[1].Value).ToList();
                 foreach (Match m in Regex.Matches(x.InnerText, @"text\(\)\s*=\s*""([^""]+)"""))
-                    set.Add(m.Groups[1].Value);
+                    foreach (var d in defs) set.Add(d + "|" + m.Groups[1].Value);
+            }
             return set;
         }
 

@@ -12,10 +12,15 @@
 //                    left after that burst, no new error in the log, no `note` event in the telemetry run (a probe hook
 //                    error; the notes' text is reported in details.notes).
 //   empty-then-load  same setup with an empty magazine: 600 ticks with 0 launches, 0 new errors and an inspect string
-//                    that mentions ammo; then a full magazine and up to 1500 ticks: >= 1 launch.
+//                    that mentions ammo; then a full magazine and up to 1500 ticks: >= 1 launch. Standalone-only in the
+//                    gate: Combat Extended's inspect text of an empty turret names no ammo or magazine (CE shows the
+//                    magazine on its own gizmo), so `inspectMentionsAmmo` fails with CE; its other checks pass there.
 //   save-load        loads the second ammo of the turret's set (or --ammo), fire, then save and load: the loaded ammo
 //                    is that ammo after loading the magazine and after the load, the magazine count is what it was, and
-//                    no error was logged during the save or the load.
+//                    no error was logged during the save or the load. With Combat Extended it fails on a turret whose
+//                    second ammo is an airburst shell (Turret_152mmMsta_indirect_Base: Ammo_152mm2A65_AB): CE's airburst
+//                    shells burst in the air and record no impact, so the firing part fails `impacted`; the gate runs
+//                    it in CE mode on Turret_U20mmSPzMarder_Base (second ammo APDS), where it passes.
 //   magazine-rules   (Standalone mode; --turret is not used) the magazine's rules, on a quicktest home map: a player
 //                    turret (Turret_U20mmFlak38_Base) spawns with an empty magazine, one spawned for a hostile faction
 //                    spawns full; Turret_U20mmSPzMarder_Base (two ammo types) loads a stack of its loaded ammo into a
@@ -30,8 +35,9 @@
 //                    it is Standalone-only.
 // Prints one JSON line {case, turret, backend, pass, attempts, details}; exit 0 pass, 1 fail, 2 setup error.
 // A case is retried by withRetries (below): up to 3 attempts while it is a setup error; in CE mode up to 3 attempts while
-// it fires 0 shots; in Standalone mode an attempt that fires 0 shots gets exactly one retry. An attempt that fires 0
-// shots records a snapshot of the turret first (details.noLaunchSnapshot; see noLaunchSnapshot below).
+// it fires 0 shots; in Standalone mode an attempt that fires 0 shots, and fails no other check, gets one retry for that
+// (setup-error retries still apply before and after it). An attempt that fires 0 shots records a snapshot of the turret
+// first (details.noLaunchSnapshot; see noLaunchSnapshot below), printed with the case's line as noLaunchSnapshots.
 //
 // The target: a hostile Drifter given an ordered Wait job on its cell, so it stands still and does not attack, while
 // still being an active hostile pawn (auto-targetable by an unmanned turret; manned turrets also get it as a forced
@@ -299,6 +305,11 @@ async function fireOn(h, s) {
   const tq = await h.thing(s.turretId);
   const magNow = tq.turret.ammo?.magCount;
   const errors = await newErrors(h, s.cursor);
+  // The first error with its stack trace (newErrors keeps first lines only), so a failure can be told apart by where
+  // it was thrown.
+  const firstErrorTrace = errors.length
+    ? await h.call('log', { since: s.cursor, level: 'error', limit: 1 }).then((r) => String(r.entries[0]?.text || '').slice(0, 2000)).catch(() => null)
+    : null;
   // A telemetry probe hook that throws records a `note` event instead of an exception in the game (harness README,
   // "Telemetry"); a note means the numbers above may be incomplete, so it fails the case.
   const notes = (await h.call('events', { type: 'note', limit: 200 })).events;
@@ -354,6 +365,7 @@ async function fireOn(h, s) {
       badMagRows: badMagRows.length,
       burstMags: burstMags.slice(0, 8),
       errors: errors.slice(0, 5),
+      firstErrorTrace,
       noLaunchSnapshot: snapshot,
     },
   };
@@ -683,8 +695,30 @@ function launchesOf(r) {
 // The no-launch snapshot an attempt recorded (fire, save-load), or null.
 const snapshotOf = (r) => r?.details?.noLaunchSnapshot ?? r?.details?.fire?.noLaunchSnapshot ?? null;
 
+// The checks an attempt that launched nothing fails by itself (no shot, so no impact and no burst). telemetryMag fails
+// by itself too when the turret produced no telemetry row at all; it counts as another failure only when a row carried
+// a wrong magazine (badMagRows > 0).
+const LAUNCH_CHECKS = new Set(['launched', 'impacted', 'burstCompleteMag']);
+
+// Failed checks of an attempt's firing part (the `fire` result, or save-load's details.fire) other than those that
+// follow from launching nothing: new errors, probe notes, a magazine that dropped without launches, bad telemetry rows.
+function otherFiringFailures(r) {
+  const d = r?.details || {};
+  const firing = d.checks && 'launched' in d.checks ? d : d.fire;
+  if (!firing?.checks) return [];
+  return Object.entries(firing.checks)
+    .filter(([k, ok]) => !ok && !LAUNCH_CHECKS.has(k) && !(k === 'telemetryMag' && !(firing.badMagRows > 0)))
+    .map(([k]) => k);
+}
+
 function outcomeOf(r) {
-  if (launchesOf(r) === 0) return 'no-launch';
+  if (launchesOf(r) === 0) {
+    // In Standalone mode an attempt that launched nothing AND failed for another reason (an error logged, a probe note,
+    // rounds gone without launches) is a failure, not the unexplained no-shot that earns a retry. CE mode: unchanged.
+    const other = r?.backend === 'CE' ? [] : otherFiringFailures(r);
+    if (other.length) return `fail: ${other.join(', ')} (no launch)`;
+    return 'no-launch';
+  }
   if (r?.pass) return 'pass';
   const failed = Object.entries(r?.details?.checks || {}).filter(([, ok]) => !ok).map(([k]) => k);
   return `fail: ${failed.join(', ') || 'unknown'}`;
@@ -697,14 +731,17 @@ export const outcomeKind = (o) => String(o).split(':')[0];
  *     a game that did not answer), in either mode;
  *   - in CE mode, while it returns a result with 0 launches: about 1 CE firing run in 10 fires no shot for a reason
  *     unrelated to AMC (docs/TODO.md 5);
- *   - in Standalone mode, a result with 0 launches gets exactly ONE retry (one more attempt even when the setup errors
- *     used up the others); a second attempt with 0 launches is final. AMC's kernel fired nothing in about 1 of 112
+ *   - in Standalone mode, a result with 0 launches and no other failed check gets ONE retry for it (one more attempt
+ *     even when setup errors used up the others; setup errors after it are still retried within the attempt budget,
+ *     so `no-launch, setup-error, pass` is three attempts); a second attempt with 0 launches is final. A result with 0
+ *     launches that also logged an error, a probe note, lost rounds or wrote a bad telemetry row is a failure
+ *     (`fail: … (no launch)`), not retried. AMC's kernel fired nothing in about 1 of 112
  *     turret attempts in phases 2-3, cause unknown (docs/TODO.md 30); a gate that failed on it at random would teach
  *     nothing, so it retries once, records the snapshot and limits how many turrets may need it (run_phase3.sh).
  * Any other result (launches, or a case that reports none) is final, pass or fail.
  * Returns {result, attempts, outcomes, snapshots}: result is the last case result, or {setupError} when every attempt
  * was a setup error; outcomes lists every attempt's outcome (outcomeOf above), so a caller can tell a placement retry
- * from a stall; snapshots holds {attempt, snapshot} for each attempt with 0 launches (noLaunchSnapshot).
+ * from a stall; snapshots holds {attempt, snapshot} for each attempt with 0 launches (noLaunchSnapshot), retried or not.
  * Any other exception propagates.
  */
 export async function withRetries(once, maxAttempts = MAX_ATTEMPTS) {
@@ -726,7 +763,7 @@ export async function withRetries(once, maxAttempts = MAX_ATTEMPTS) {
     }
     const outcome = outcomeOf(last);
     outcomes.push(outcome);
-    if (outcome === 'no-launch') snapshots.push({ attempt, snapshot: snapshotOf(last) });
+    if (snapshotOf(last)) snapshots.push({ attempt, snapshot: snapshotOf(last) }); // every attempt that launched nothing
     if (outcome !== 'no-launch') return { result: last, attempts: attempt, outcomes, snapshots };
     if (last.backend === 'CE') continue;
     if (standaloneRetried) break;
@@ -749,14 +786,14 @@ async function main() {
     console.log(JSON.stringify({ case: caseName, turret, backend: null, pass: false, details: { error: `unknown case; one of ${Object.keys(CASES).join(', ')}` } }));
     process.exit(2);
   }
-  const { result: r, attempts, outcomes } = await withRetries(() => run({ port, turret, ammo: args.ammo || undefined }));
+  const { result: r, attempts, outcomes, snapshots } = await withRetries(() => run({ port, turret, ammo: args.ammo || undefined }));
   if (r.setupError) {
     let backend = null;
     try { backend = (await client(port).call('status', {}, 5000)).backend; } catch { /* no game */ }
-    console.log(JSON.stringify({ case: caseName, turret, backend, pass: false, attempts, attemptOutcomes: outcomes, details: { setupError: r.setupError } }));
+    console.log(JSON.stringify({ case: caseName, turret, backend, pass: false, attempts, attemptOutcomes: outcomes, noLaunchSnapshots: snapshots, details: { setupError: r.setupError } }));
     process.exit(2);
   }
-  console.log(JSON.stringify({ ...r, attempts, attemptOutcomes: outcomes }));
+  console.log(JSON.stringify({ ...r, attempts, attemptOutcomes: outcomes, noLaunchSnapshots: snapshots }));
   process.exit(r.pass ? 0 : 1);
 }
 

@@ -79,8 +79,9 @@ launch_game() {
 }
 
 # run_case <mode> <script> <case> [args...]: one scenario case against the running game; its JSON line is kept in
-# $OUT/cases/<mode>.<script>.<case>.json and summarised; anything but exit 0 fails the gate. An attempt that launched
-# nothing (standalone_fire's retry rule) is printed as a retry.
+# $OUT/cases/<mode>.<script>.<case>.json and summarised; anything but exit 0 fails the gate. Snapshots of attempts that
+# launched nothing (standalone_fire's noLaunchSnapshots) are written to $OUT/no-launch/<mode>.<script>.<case>.json and
+# printed, retried or not.
 run_case() {
   local mode="$1" script="$2" kase="$3"
   shift 3
@@ -90,14 +91,18 @@ run_case() {
   node "$HERE/$script" --port="$PORT" --case="$kase" "$@" >"$file" || ec=$?
   node -e '
     const fs = require("fs");
-    const [file, label, ec, secs] = process.argv.slice(1);
+    const [file, label, ec, secs, snapFile] = process.argv.slice(1);
     let r = null;
     try { r = JSON.parse(fs.readFileSync(file, "utf8").trim().split("\n").pop()); } catch { /* printed below */ }
     if (!r) { console.log(`${label}: exit ${ec}, no result line`); process.exit(0); }
     const outcomes = r.attemptOutcomes || [];
     console.log(`${label}: ${r.pass ? "pass" : "FAIL"} (exit ${ec}, backend ${r.backend}, attempts ${r.attempts ?? "?"}, ${secs}s)`);
-    if (outcomes.some((o) => String(o).startsWith("no-launch"))) console.log(`  retry after an attempt that launched nothing: outcomes ${JSON.stringify(outcomes)}; snapshot in ${file}`);
-  ' "$file" "$mode $script $kase" "$ec" "$(( $(date +%s) - t0 ))"
+    const snaps = r.noLaunchSnapshots || [];
+    if (snaps.length) {
+      fs.writeFileSync(snapFile, JSON.stringify(snaps, null, 1) + "\n");
+      console.log(`  ${snaps.length} attempt(s) launched nothing: outcomes ${JSON.stringify(outcomes)}; snapshot(s): ${snapFile}`);
+    }
+  ' "$file" "$mode $script $kase" "$ec" "$(( $(date +%s) - t0 ))" "$OUT/no-launch/$mode.${script%.mjs}.$kase.json"
   if [ "$ec" != 0 ]; then
     cat "$file"
     fail "$mode $script --case=$kase: exit $ec"
@@ -226,6 +231,10 @@ node -e '
   const s = lastLine(process.argv[1]);
   const known = new Map(JSON.parse(fs.readFileSync(process.argv[2], "utf8")).map((k) => [k.turret, k]));
   const r2 = lastLine(process.argv[3]);
+  // First new error of a turret, from its last line in the smoke files (second round first).
+  const rowsOf = (f) => { try { return fs.readFileSync(f, "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((x) => typeof x.turret === "string"); } catch { return []; } };
+  const rows = new Map([...rowsOf(process.argv[4]), ...rowsOf(process.argv[5])].map((x) => [x.turret, x]));
+  const TODO35 = /SuppressionUtility\.InterceptorZonesFor/;
   const TRIPWIRE = 15;
   if (s.backend !== "CE" || s.total !== 56) { console.error(`expected 56 turrets in CE mode, got ${s.backend} ${s.total}`); process.exit(1); }
   if (s.missing.length) { console.error(`no result for: ${s.missing.join(", ")}`); process.exit(1); }
@@ -252,18 +261,27 @@ node -e '
   for (const f of failures) {
     const k = known.get(f.turret);
     if (k) console.log(`known CE-mode failure: ${f.turret}: ${f.reason} (known: ${k.reason})`);
-    else { console.error(`NEW CE-mode failure: ${f.turret}: ${f.reason}`); unknown++; }
+    else {
+      console.error(`NEW CE-mode failure: ${f.turret}: ${f.reason}`);
+      const err = ((rows.get(f.turret) || {}).newErrors || [])[0];
+      if (err) console.error(`  first new error: ${err}`);
+      if (TODO35.test(String((rows.get(f.turret) || {}).firstErrorTrace || ""))) console.error("  this is the intermittent CE-mode error of docs/TODO.md item 35 (still a failure)");
+      unknown++;
+    }
   }
   console.log(`CE turret smoke: ${s.passed + stalledPassed}/${s.total} passed (${stalledPassed} on the second round), ${failures.length - unknown} known failure(s), ${unknown} new`);
   process.exit(unknown || bad ? 1 : 0);
-' "$OUT/smoke.ce.summary" "$HERE/ce_smoke_known_failures.json" "$OUT/smoke.ce.round2.summary" || fail "CE turret smoke: a new failure, a turret that stalled twice, or the stall tripwire (see above)"
+ ' "$OUT/smoke.ce.summary" "$HERE/ce_smoke_known_failures.json" "$OUT/smoke.ce.round2.summary" "$OUT/smoke.ce.jsonl" "$OUT/smoke.ce.round2.jsonl" || fail "CE turret smoke: a new failure, a turret that stalled twice, or the stall tripwire (see above)"
 echo "step 7: CE turret smoke OK"
 
 step "8. phase 3 scenarios, CE mode (the cases that pass with Combat Extended)"
 # Not run with CE, by design (each script's header): magazine-rules, gizmos-present, unload, gizmos, standin-bill and
 # standin-cycle are Standalone-only; CE breaks in save-load-mid-reload (docs/TODO.md 25); CE's non-player gunner reloads
-# from the player's stack (hostile-gunner); CE's autoloader overwrites another calibre's ammo selection (wrong-calibre).
+# from the player's stack (hostile-gunner); CE's autoloader overwrites another calibre's ammo selection (wrong-calibre);
+# CE's inspect text of an empty turret names no ammo (empty-then-load). save-load runs on the Marder turret here: on the
+# Msta of step 5 the second ammo is an airburst shell, which with CE bursts in the air and records no impact.
 launch_game "$MODS_CE"
+run_case ce standalone_fire.mjs save-load --turret=Turret_U20mmSPzMarder_Base
 for c in hauler-reloads gunner-reloads top-up forbidden-ammo interrupted-reload two-colonists gunner-save-load \
          switch-ammo switch-no-stock; do
   run_case ce reload_scenario.mjs "$c"
@@ -274,7 +292,7 @@ done
 for c in bench-bill trader; do run_case ce crafting_scenario.mjs "$c"; done
 for c in cycle recipe-list hauled-input; do run_case ce fabricator_scenario.mjs "$c"; done
 quit_game
-echo "step 8: CE scenarios pass (9 reload, 8 autoloader, 2 crafting, 3 fabricator)"
+echo "step 8: CE scenarios pass (1 save-load, 9 reload, 8 autoloader, 2 crafting, 3 fabricator)"
 
 step "9. CE scenario regression"
 wait_no_game

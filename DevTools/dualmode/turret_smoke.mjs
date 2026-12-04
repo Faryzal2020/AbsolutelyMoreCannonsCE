@@ -10,7 +10,7 @@
 // quicktest game, with standalone_fire's retry rule (withRetries: up to 3 attempts while a setup error, or in CE mode
 // while 0 launches; in Standalone mode an attempt with 0 launches gets exactly one retry).
 // Appends one JSON line per turret to --out: {turret, backend, pass, attempts, attemptOutcomes, stalled, launches,
-// impacts, newErrors, reason, noLaunchSnapshots}; attemptOutcomes is every attempt's outcome (`pass`, `fail: <checks>`,
+// impacts, newErrors, firstErrorTrace (the first new error with its stack), reason, noLaunchSnapshots}; attemptOutcomes is every attempt's outcome (`pass`, `fail: <checks>`,
 // `no-launch`, `setup-error: <message>`); stalled is true when the turret failed because its last attempt fired nothing;
 // noLaunchSnapshots is [{attempt, snapshot}] for every attempt that fired nothing (standalone_fire's noLaunchSnapshot).
 // Then a final summary line {summary: true, backend, total, passed, failed: [{turret, reason, stalled}], missing,
@@ -127,6 +127,7 @@ for (const turret of selected) {
       launches: d.launches,
       impacts: d.impacts,
       newErrors: d.errors,
+      firstErrorTrace: d.firstErrorTrace ?? null,
       reason: r.pass ? null : `${stalled ? 'no launch: ' : ''}failed checks: ${failed.join(', ')}`,
       ammo: d.ammo,
       mag: [d.mag0, d.magNow],
