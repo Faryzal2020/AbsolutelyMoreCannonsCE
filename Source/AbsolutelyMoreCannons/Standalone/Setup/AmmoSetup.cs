@@ -41,15 +41,25 @@ namespace AbsolutelyMoreCannons.Standalone
                 allRecipesCached ??= AccessTools.FieldRefAccess<ThingDef, List<RecipeDef>>("allRecipesCached");
                 var benchesChanged = new HashSet<ThingDef>();
                 var done = new HashSet<AmmoDef>();
-                foreach ((ThingDef gun, AmmoDef ammo) in GunsAndAmmo())
-                {
-                    if (ammo.modContentPack != own) continue;
-                    // The gun's info card links to each of its rounds, as the round's links to the guns that fire it.
-                    if (gun.modContentPack == own) AddHyperlink(gun, ammo);
-                    if (done.Add(ammo)) SetUp(ammo, benchesChanged);
-                }
-
-                foreach (ThingDef bench in benchesChanged) allRecipesCached(bench) = null;
+                var failed = new HashSet<AmmoDef>();
+                // One ammo def that fails (a broken def, a translation that throws) is logged once and skipped; the others
+                // are still set up, and every bench that got a recipe drops its recipe cache whatever happened.
+                AmmoSetupRules.ForEachGuarded(
+                    GunsAndAmmo().Where(pair => pair.ammo.modContentPack == own),
+                    pair =>
+                    {
+                        // The gun's info card links to each of its rounds, as the round's links to the guns that fire it.
+                        if (pair.gun.modContentPack == own) AddHyperlink(pair.gun, pair.ammo);
+                        if (done.Add(pair.ammo)) SetUp(pair.ammo, benchesChanged);
+                    },
+                    (pair, e) =>
+                    {
+                        if (failed.Add(pair.ammo)) Log.Error(LogPrefix + "could not set up " + pair.ammo.defName + ": " + e);
+                    },
+                    () =>
+                    {
+                        foreach (ThingDef bench in benchesChanged) allRecipesCached(bench) = null;
+                    });
             }
             catch (Exception e)
             {

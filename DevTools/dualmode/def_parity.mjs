@@ -14,6 +14,12 @@
 //     `MakeAmmo_*` name may appear twice on a bench in either case; the bench must offer the same AMC ammo recipes of the
 //     CE case in both modes (with Combat Extended its injector puts them there, in Standalone mode AMC's setup pass); and
 //     in the Standalone case it must offer every AMC ammo recipe of that case (the stand-in recipes included).
+//   - `def_dump` probes of a TraderKindDef: instead of the leaf comparison, the StockGenerator_Tag generators for the
+//     trade tags AMC's ammo carries (CE_MediumAmmo, CE_HeavyAmmo) are compared: exactly one per tag in each case, with
+//     equal dumps (public fields: countRange, price, ...; thingDefCountRange is private, see trader_values_check.mjs).
+//     The trader kinds' other generators differ by design (Combat Extended changes more than these two tags).
+//   - `trader_stock` probes (results with `things` and `generatedStacks`): over all of them, each case's stock must hold
+//     at least one AMC ammo def (an `Ammo_*` name of that case's `parThingDefs` probe; required).
 // Ignore file: [{ "path": "...", "reason": "..." }]. `*` matches any run of characters (so a path may end with `*`
 // to cover everything below it). An entry without a reason, or one that matches every path (only `*` and `.`), is an
 // error. Entries that matched nothing are reported.
@@ -84,6 +90,11 @@ const isBench = (x) => x && Array.isArray(x.recipes) && typeof x.def === 'string
 const ammoRecipes = (probes) => (isDefs(probes.parRecipeDefs) ? probes.parRecipeDefs.defs.map((d) => d.defName).filter((n) => n.startsWith('MakeAmmo_')) : null);
 const twice = (names) => [...new Set(names.filter((n, i) => names.indexOf(n) !== i))].sort();
 const isDefs = (x) => x && Array.isArray(x.defs);
+const isStock = (x) => x && Array.isArray(x.things) && typeof x.generatedStacks === 'number';
+const isTraderDump = (x) => x && x.tree && x.defType === 'TraderKindDef';
+const AMMO_TAGS = ['CE_MediumAmmo', 'CE_HeavyAmmo'];
+const ammoGenerators = (dump, tag) => (dump.tree.stockGenerators || [])
+  .filter((g) => g && typeof g === 'object' && String(g.$class).endsWith('StockGenerator_Tag') && g.tradeTag === tag);
 const isDump = (x) => x && x.tree && typeof x.tree === 'object';
 // Probes are compared by name; a probe that only one case ran is a case-specific check, not a parity probe.
 const oneSided = [...new Set([...Object.keys(ce), ...Object.keys(sa)])].filter((n) => !(n in ce) || !(n in sa)).sort();
@@ -93,6 +104,7 @@ let compared = 0;
 for (const name of names) {
   const a = ce[name];
   const b = sa[name];
+  if (isStock(a) || isStock(b)) continue; // checked over all stock probes below
   if (!(isDefs(a) || isDump(a) || isBench(a)) && !(isDefs(b) || isDump(b) || isBench(b)) && !(a.error || b.error)) continue; // not a parity probe
   if (a.error || b.error) {
     failures++;
@@ -101,6 +113,27 @@ for (const name of names) {
     continue;
   }
   compared++;
+
+  if (isTraderDump(a) || isTraderDump(b)) {
+    if (!isTraderDump(a) || !isTraderDump(b)) { failures++; console.log(`FAIL ${name}: not a TraderKindDef dump in both cases`); continue; }
+    const problems = [];
+    for (const tag of AMMO_TAGS) {
+      const ga = ammoGenerators(a, tag);
+      const gb = ammoGenerators(b, tag);
+      if (ga.length !== 1 || gb.length !== 1) { problems.push(`${tag}: ${ga.length} generator(s) in CE mode, ${gb.length} in Standalone mode (want 1 each)`); continue; }
+      const ja = JSON.stringify(ga[0]);
+      const jb = JSON.stringify(gb[0]);
+      if (ja !== jb) problems.push(`${tag}: CE ${ja} vs Standalone ${jb}`);
+    }
+    if (problems.length) {
+      failures++;
+      console.log(`FAIL ${name} (${b.defName}):`);
+      for (const l of problems) console.log(`       ${l}`);
+    } else {
+      console.log(`ok   ${name} (${b.defName}): the ${AMMO_TAGS.join(' and ')} generators agree`);
+    }
+    continue;
+  }
 
   if (isBench(a) || isBench(b)) {
     if (!isBench(a) || !isBench(b)) { failures++; console.log(`FAIL ${name}: not a bench_recipes result in both cases`); continue; }
@@ -184,6 +217,29 @@ for (const name of names) {
   if (ceOnly.length) {
     console.log(`     ${name}: ${ceOnly.length} path(s) only in the CE dump (not failed):`);
     for (const p of ceOnly) console.log(`       ${p} = ${fa.get(p)}`);
+  }
+}
+
+// Trader stock: each case's stock (all its trader_stock probes together) holds some AMC ammo.
+const stockNames = [...new Set([...Object.keys(ce), ...Object.keys(sa)])].filter((n) => isStock(ce[n]) || isStock(sa[n])).sort();
+if (stockNames.length) {
+  compared++;
+  const problems = [];
+  for (const [mode, probes] of [['CE', ce], ['Standalone', sa]]) {
+    if (!isDefs(probes.parThingDefs)) { problems.push(`${mode} mode has no parThingDefs probe to tell AMC's ammo`); continue; }
+    const amc = new Set(probes.parThingDefs.defs.map((d) => d.defName).filter((n) => n.startsWith('Ammo_')));
+    const stocks = stockNames.map((n) => probes[n]).filter(isStock);
+    if (!stocks.length) { problems.push(`${mode} mode ran no trader_stock probe`); continue; }
+    const found = [...new Set(stocks.flatMap((s) => s.things.map((t) => t.def)).filter((d) => amc.has(d)))].sort();
+    if (!found.length) problems.push(`${mode} mode: no AMC ammo in ${stocks.length} stock(s)`);
+    else console.log(`     ${mode} mode stock holds ${found.length} AMC ammo def(s): ${found.join(', ')}`);
+  }
+  if (problems.length) {
+    failures++;
+    console.log(`FAIL trader stock (${stockNames.join(', ')}):`);
+    for (const l of problems) console.log(`       ${l}`);
+  } else {
+    console.log(`ok   trader stock (${stockNames.join(', ')}): AMC ammo stocked in both modes`);
   }
 }
 

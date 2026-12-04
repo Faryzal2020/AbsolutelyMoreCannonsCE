@@ -152,6 +152,12 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Seen:** 2026-12-05, phase 3 Task 5 (ammo menu).
 - **Note:** both 600 mm Karl-Gerät sets (`AmmoSet_600mmKarlGerat_Shells`, `AmmoSet_600mmKarlGerat_indirect_Shells`) hold `Ammo_600mmKarlGerat_HE` and `Ammo_600mmKarlGeratLeichte_HE`, both of category `GrenadeHE`. With Combat Extended the one menu entry for that category switches between them; in Standalone the menu lists the two types as separate entries. No def change is needed.
 
+### 33. Standalone: the dev "Hot reload Defs" action undoes AMC's ammo setup until a restart
+
+- **Seen:** 2026-12-05, phase 3 Task 7 review (code reading of `Verse.PlayDataLoader.HotReloadDefs`, not run).
+- **Evidence:** the debug action re-reads the XML and copies fresh values onto the existing def objects, and never calls `StaticConstructorOnStartupUtility.CallAll`, the call `Standalone/Setup/AmmoSetup.cs` hangs on (via `StandaloneBootstrap`). Afterwards AMC's ammo recipes are on no bench and its tradeability is `None` until the game restarts. Combat Extended's ammo injector has the same gap. Only a dev action reaches it; a full play data reload (language change) runs the pass again.
+- **Idea:** also hook the end of `HotReloadDefs`, if a player ever needs it.
+
 ## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds
@@ -175,6 +181,18 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Seen:** 2026-12-04, Task 9 (phase 2), checking that `Standalone/Patches/Chemfuel.xml` turned the FSX ingredients of AMC's ammo recipes into Chemfuel.
 - **Evidence:** `def_dump defName=MakeAmmo_155mmGCT_HE type=RecipeDef depth=6` prints each `ingredients[i].filter` as `{"$class":"Verse.ThingFilter","allowedHitPointsConfigurable":true,"allowedQualitiesConfigurable":true}`: the allowed defs live in private fields, and the dump lists public fields only. So `def_parity.mjs` cannot compare recipe ingredients between modes. The swap is proven only indirectly (a patch operation that matches nothing logs "Patch operation ... failed", and the Standalone load has 0 errors).
 - **Idea:** let `def_dump` print a `ThingFilter` as its `AllowedThingDefs` (sorted defNames).
+
+### 31. Parity cannot compare recipe ingredient counts
+
+- **Seen:** 2026-12-05, phase 3 Task 7 (stand-in ammo recipes) and its review.
+- **Evidence:** `IngredientCount.count` is a private field, so `def_dump` prints each ingredient's filter but not its count; `def_parity.mjs` compares which defs a recipe takes (FSX/Prometheum versus Chemfuel is ignored by entry) but not how many. The counts of AMC's 46 FSX-to-Chemfuel recipes and of the eight stand-in recipes (`Standalone/Defs/StandIns/Recipes_StandInAmmo.xml`, copied by hand from CE's `20x102mmNATO.xml` and `30x173mmNATO.xml`) are checked by nothing automated. `crafting_scenario.mjs` spawns 300 of each ingredient because it cannot read them either.
+- **Idea:** let `def_dump` print an `IngredientCount` with its count (public `GetBaseCount()`), then the existing recipe dump probes compare them.
+
+### 32. The stand-in ammo's market value differs between modes and nothing compares it
+
+- **Seen:** 2026-12-05, phase 3 Task 7.
+- **Evidence:** the eight stand-in cartridges (`Ammo_20x102mmNATO_*`, `Ammo_30x173mmNATO_*`) set no `MarketValue`, in either mode; the game computes it from the recipe (`StatWorker_MarketValue.CalculatedBaseMarketValue`: ingredient values plus work). With Combat Extended the recipe takes FSX or Prometheum, in Standalone mode Chemfuel at the same count, so the computed values differ (trade prices of those cartridges included). The harness has no command that reads a computed stat, and `def_dump` skips cached fields, so the difference is neither measured nor checked.
+- **Idea:** a harness command for `GetStatValueAbstract`, then a parity probe; or give the stand-ins CE-mode's computed value in `statBases` once it can be read.
 
 ## Other
 

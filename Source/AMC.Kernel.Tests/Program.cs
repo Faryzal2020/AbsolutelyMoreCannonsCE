@@ -46,6 +46,12 @@ internal static class Program
         Eq(r.Unloaded, unloaded, name + " Unloaded");
     }
 
+    private static IEnumerable<string> Throwing()
+    {
+        yield return "a";
+        throw new InvalidOperationException("enumeration");
+    }
+
     private static int Main()
     {
         Test("missing_to_full", () =>
@@ -151,6 +157,38 @@ internal static class Program
             Eq(AmmoSetupRules.TradeabilityFor(new[] { "CE_AmmoInjector", "CE_AutoEnableTrade", "CE_AutoEnableTrade_Buyable" }), "All",
                 "TradeabilityFor(first trade tag wins)");
             Eq(AmmoSetupRules.TradeabilityFor(new[] { "CE_AutoEnableTradeX" }), null, "TradeabilityFor(CE_AutoEnableTradeX)");
+        });
+
+        Test("for_each_guarded_goes_on_after_a_failure", () =>
+        {
+            var done = new List<string>();
+            var errors = new List<string>();
+            int ends = 0;
+            AmmoSetupRules.ForEachGuarded(new[] { "a", "b", "c" },
+                item => { if (item == "b") throw new InvalidOperationException("boom"); done.Add(item); },
+                (item, e) => errors.Add(item + ":" + e.Message),
+                () => ends++);
+            Seq(done, new[] { "a", "c" }, "items done");
+            Seq(errors, new[] { "b:boom" }, "errors reported");
+            Eq(ends, 1, "atEnd runs once");
+        });
+
+        Test("for_each_guarded_ends_when_enumeration_throws", () =>
+        {
+            var done = new List<string>();
+            int ends = 0;
+            bool propagated = false;
+            try
+            {
+                AmmoSetupRules.ForEachGuarded(Throwing(), item => done.Add(item), (item, e) => { }, () => ends++);
+            }
+            catch (InvalidOperationException)
+            {
+                propagated = true;
+            }
+            Seq(done, new[] { "a" }, "items before the throw");
+            Eq(ends, 1, "atEnd runs once after the throw");
+            Eq(propagated ? 1 : 0, 1, "enumeration exception propagates");
         });
 
         if (failures > 0)

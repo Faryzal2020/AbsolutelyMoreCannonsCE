@@ -242,9 +242,5 @@
   {
     "path": "dumpRecipeStandIn30Inc.tree.recipeUsers.*",
     "reason": "Plan decision 2: Combat Extended puts its own cartridges' recipes on its AmmoBench (plain CE_AutoEnableCrafting tag), which does not exist without it; in Standalone mode that tag means AMC's CNCmachine and the base game's TableMachining."
-  },
-  {
-    "path": "traderKind.tree.stockGenerators.*",
-    "reason": "Not a parity probe: the matrix pins the number of stock generators of Orbital_CombatSupplier in each mode (Standalone: vanilla's 15 plus AMC's two CE_MediumAmmo/CE_HeavyAmmo generators from Standalone/Patches/TraderStock.xml; CE: Combat Extended's patched list, which AMC does not reproduce beyond those two tags)."
   }
 ]

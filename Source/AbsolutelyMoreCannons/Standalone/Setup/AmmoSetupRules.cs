@@ -73,6 +73,27 @@ namespace AbsolutelyMoreCannons.Standalone
             return null;
         }
 
+        /// <summary>
+        /// Runs <paramref name="body"/> on every item; an item whose body throws goes to <paramref name="onError"/> and the
+        /// next item still runs. <paramref name="atEnd"/> runs once afterwards, also when enumerating the items throws (that
+        /// exception then propagates).
+        /// </summary>
+        public static void ForEachGuarded<T>(IEnumerable<T> items, Action<T> body, Action<T, Exception> onError, Action atEnd)
+        {
+            try
+            {
+                foreach (T item in items)
+                {
+                    try { body(item); }
+                    catch (Exception e) { onError(item, e); }
+                }
+            }
+            finally
+            {
+                atEnd();
+            }
+        }
+
         // The part after "<prefix>_", or null when the tag is not of that form or nothing follows the underscore.
         private static string Suffix(string tag, string prefix)
         {

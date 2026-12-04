@@ -477,6 +477,87 @@
           "args": {
             "owner": "AbsolutelyMoreCannons.Standalone.AmmoSetup"
           }
+        },
+        {
+          "as": "trader_Base_Outlander_Standard",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Base_Outlander_Standard",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Caravan_Outlander_BulkGoods",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Caravan_Outlander_BulkGoods",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Caravan_Outlander_PirateMerchant",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Caravan_Outlander_PirateMerchant",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Caravan_Outlander_Exotic",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Caravan_Outlander_Exotic",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Caravan_Outlander_CombatSupplier",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Caravan_Outlander_CombatSupplier",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Orbital_BulkGoods",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_BulkGoods",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Orbital_PirateMerchant",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_PirateMerchant",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Orbital_Exotic",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_Exotic",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Orbital_CombatSupplier",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_CombatSupplier",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
         }
       ],
       "expect": {
@@ -535,7 +616,8 @@
           "setupPatch.count": 1,
           "setupPatch.patches.0": {
             "contains": "|postfix|Verse.StaticConstructorOnStartupUtility::CallAll("
-          }
+          },
+          "dumpAmmo152HE.tree.description": "Ammunitions for 152.4mm 2A65 weapon type\n\nHigh explosive: Bursts on impact and throws fragments over a wide area.\n\nFired by: 2S19 Msta Gun, Auto 2S19 Msta Gun"
         }
       },
       "comment": "First clean Standalone load. standIn* probes cover stand-ins found only by name at run time (no load error if missing). harmony* counts are pinned per owner (the owner filter is a substring match, so harmony.count includes the translator's one patch). harmonyBarrel is 52 since phase 2 Task 11: the shared PatchAll also applies the Standalone-only AvoidGridLongRange transpiler (51 + 1). dumpCasingOffset / dumpBarrelOffsets show UnityEngine.Vector2 fields of kernel extensions filled from XML. dumpShell, dumpBullet and the dumpCe*/dumpFrag*/dumpStat*/dumpDamage*/dumpAmmoCat* probes are the stand-in drift check: the same probes run in ce-right-order, where those names are Combat Extended's own defs, and def_parity.mjs compares the values (intended differences in parity.ignore.json). They add no def, so no pinned count changed. ammoCategoryWarnings (phase 3 Task 5): no warning about ammo types sharing a category (the ammo menu lists such types one by one, so the startup check that warned about them was removed)."
@@ -790,7 +872,8 @@
           "traderWillTrade152.willTrade": true,
           "traderKind.tree.stockGenerators.length": 17,
           "setupErrors.entries.length": 0,
-          "setupPatch.count": 1
+          "setupPatch.count": 1,
+          "dumpAmmo152HE.tree.description": "Ammunitions for 152.4mm 2A65 weapon type\n\nHigh explosive: Bursts on impact and throws fragments over a wide area.\n\nFired by: 2S19 Msta Gun, Auto 2S19 Msta Gun"
         }
       },
       "comment": "In-process play data reload (what a language change does). The translator runs again on the new pack (a second '[AMC] Standalone: translated' line), its prefix stays applied once. Counts before and after are pinned to the same numbers: 431 ThingDefs = the 409 of CE mode + 22 stand-in ThingDefs; 47 ammo sets = AMC's 46 + the 30x173mm stand-in."
@@ -853,6 +936,13 @@
             "type": "TraderKindDef",
             "depth": 2
           }
+        },
+        {
+          "as": "setupPatch",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.Standalone.AmmoSetup"
+          }
         }
       ],
       "expect": {
@@ -863,7 +953,8 @@
           "amcDefs.count": 409,
           "translatorPatch.count": 0,
           "benchCNC.count": 62,
-          "traderKind.tree.stockGenerators.length": 23
+          "traderKind.tree.stockGenerators.length": 23,
+          "setupPatch.count": 0
         }
       },
       "comment": "With CE the switch is ignored: CE mode, no Standalone load folder, no translator."
@@ -1256,6 +1347,94 @@
             "traderKind": "Orbital_CombatSupplier",
             "defName": "Ammo_152mm2A65_HE"
           }
+        },
+        {
+          "as": "trader_Base_Outlander_Standard",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Base_Outlander_Standard",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Caravan_Outlander_BulkGoods",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Caravan_Outlander_BulkGoods",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Caravan_Outlander_PirateMerchant",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Caravan_Outlander_PirateMerchant",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Caravan_Outlander_Exotic",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Caravan_Outlander_Exotic",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Caravan_Outlander_CombatSupplier",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Caravan_Outlander_CombatSupplier",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Orbital_BulkGoods",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_BulkGoods",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Orbital_PirateMerchant",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_PirateMerchant",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Orbital_Exotic",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_Exotic",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Orbital_CombatSupplier",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_CombatSupplier",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "setupPatch",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.Standalone.AmmoSetup"
+          }
         }
       ],
       "expect": {
@@ -1287,7 +1466,8 @@
           "dumpAmmo152HE.tree.tradeability": "All",
           "dumpAmmo406Nuclear.tree.tradeability": "All",
           "traderWillTrade152.willTrade": true,
-          "traderKind.tree.stockGenerators.length": 23
+          "traderKind.tree.stockGenerators.length": 23,
+          "setupPatch.count": 0
         }
       },
       "comment": "Copied from phase1.matrix.json, plus the parity probes (par*, dump*) that def_parity.mjs compares with standalone-load. loadFolders.length 2: '/' and 'Common', no 'Standalone'. The stand-in drift probes (dumpShell ... dumpAmmoCatGrenadeHE) dump Combat Extended's own defs here."
@@ -1335,6 +1515,15 @@
           "args": {
             "traderKind": "Orbital_CombatSupplier",
             "defName": "Ammo_152mm2A65_HE"
+          }
+        },
+        {
+          "as": "parThingDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
           }
         }
       ],
@@ -1400,6 +1589,15 @@
           "args": {
             "traderKind": "Orbital_CombatSupplier",
             "defName": "Ammo_152mm2A65_HE"
+          }
+        },
+        {
+          "as": "parThingDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
           }
         }
       ],

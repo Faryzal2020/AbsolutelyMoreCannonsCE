@@ -67,15 +67,23 @@ namespace AbsolutelyMoreCannons.Standalone
             }
         }
 
+        // Never throws: a failure here is logged as the ammo setup's, not the translator's.
         private static void HookAmmoSetup()
         {
-            MethodInfo target = AccessTools.Method(typeof(StaticConstructorOnStartupUtility), nameof(StaticConstructorOnStartupUtility.CallAll));
-            if (target == null)
+            try
             {
-                Log.Error(LogPrefix + "StaticConstructorOnStartupUtility.CallAll not found; AMC's ammo cannot be crafted or traded.");
-                return;
+                MethodInfo target = AccessTools.Method(typeof(StaticConstructorOnStartupUtility), nameof(StaticConstructorOnStartupUtility.CallAll));
+                if (target == null)
+                {
+                    Log.Error(LogPrefix + "StaticConstructorOnStartupUtility.CallAll not found; AMC's ammo cannot be crafted or traded.");
+                    return;
+                }
+                new Harmony(AmmoSetupHarmonyId).Patch(target, postfix: new HarmonyMethod(typeof(StandaloneBootstrap), nameof(Postfix_CallAll)));
             }
-            new Harmony(AmmoSetupHarmonyId).Patch(target, postfix: new HarmonyMethod(typeof(StandaloneBootstrap), nameof(Postfix_CallAll)));
+            catch (Exception e)
+            {
+                Log.Error(LogPrefix + "could not hook the ammo setup; AMC's ammo cannot be crafted or traded: " + e);
+            }
         }
 
         // Never throws (AmmoSetup.Run catches everything). The game calls CallAll on the main thread; should anything call
