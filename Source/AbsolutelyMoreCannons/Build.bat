@@ -1,4 +1,5 @@
 @echo off
+setlocal
 echo Building Absolutely More Cannons...
 
 echo.
@@ -27,12 +28,43 @@ dotnet run --project "%~dp0..\Tools\AmcBuildTools" -- check-refs "%~dp0..\..\Pay
 if errorlevel 1 goto failed
 
 echo.
-echo Checking the Standalone kernel against AMC's XML...
-rem The game's reference assembly comes from the Krafs.Rimworld.Ref package the payload build just restored.
+rem The game's reference assemblies and Harmony come from the packages the payload build just restored.
+set "AMC_NUGET_ROOT="
+set "AMC_KRAFS_VERSION="
+set "AMC_HARMONY_VERSION="
 for /f "usebackq delims=" %%i in (`dotnet msbuild "%~dp0AbsolutelyMoreCannons.csproj" -p:Backend=Standalone -getProperty:NuGetPackageRoot`) do set "AMC_NUGET_ROOT=%%i"
 for /f "usebackq delims=" %%i in (`dotnet msbuild "%~dp0AbsolutelyMoreCannons.csproj" -p:Backend=Standalone -getProperty:KrafsRefVersion`) do set "AMC_KRAFS_VERSION=%%i"
+for /f "usebackq delims=" %%i in (`dotnet msbuild "%~dp0AbsolutelyMoreCannons.csproj" -p:Backend=Standalone -getProperty:HarmonyRefVersion`) do set "AMC_HARMONY_VERSION=%%i"
+if not defined AMC_NUGET_ROOT (
+    echo Could not read MSBuild property NuGetPackageRoot from AbsolutelyMoreCannons.csproj
+    goto failed
+)
+if not defined AMC_KRAFS_VERSION (
+    echo Could not read MSBuild property KrafsRefVersion from AbsolutelyMoreCannons.csproj
+    goto failed
+)
+if not defined AMC_HARMONY_VERSION (
+    echo Could not read MSBuild property HarmonyRefVersion from AbsolutelyMoreCannons.csproj
+    goto failed
+)
 if "%AMC_NUGET_ROOT:~-1%"=="\" set "AMC_NUGET_ROOT=%AMC_NUGET_ROOT:~0,-1%"
-dotnet run --project "%~dp0..\Tools\AmcBuildTools" -- check-xml-fields "%~dp0..\..\Common\Defs" "%~dp0..\..\Payload\Standalone\AbsolutelyMoreCannons.dll" "%AMC_NUGET_ROOT%\krafs.rimworld.ref\%AMC_KRAFS_VERSION%\ref\net10.0\Assembly-CSharp.dll"
+set "AMC_GAME_REF_DIR=%AMC_NUGET_ROOT%\krafs.rimworld.ref\%AMC_KRAFS_VERSION%\ref\net10.0"
+set "AMC_HARMONY_REF=%AMC_NUGET_ROOT%\lib.harmony\%AMC_HARMONY_VERSION%\lib\net10.0\0Harmony.dll"
+set "AMC_STANDALONE_DLL=%~dp0..\..\Payload\Standalone\AbsolutelyMoreCannons.dll"
+
+echo.
+echo Checking the Standalone payload against AMC's XML...
+dotnet run --project "%~dp0..\Tools\AmcBuildTools" -- check-xml-fields "%~dp0..\..\Common\Defs" "%AMC_STANDALONE_DLL%" "%AMC_GAME_REF_DIR%\Assembly-CSharp.dll"
+if errorlevel 1 goto failed
+
+echo.
+echo Checking the Standalone payload's types...
+dotnet run --project "%~dp0..\Tools\AmcBuildTools" -- check-types "%AMC_STANDALONE_DLL%" "%AMC_GAME_REF_DIR%" "%AMC_HARMONY_REF%"
+if errorlevel 1 goto failed
+
+echo.
+echo Checking the Standalone payload's Harmony attribute patches...
+dotnet run --project "%~dp0..\Tools\AmcBuildTools" -- check-patches "%AMC_STANDALONE_DLL%" "%AMC_GAME_REF_DIR%" "%AMC_HARMONY_REF%"
 if errorlevel 1 goto failed
 
 echo.

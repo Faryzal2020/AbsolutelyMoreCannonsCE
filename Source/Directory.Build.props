@@ -2,6 +2,7 @@
   <!-- Shared build locations. Every property can be overridden with -p:Name=value. -->
   <PropertyGroup>
     <KrafsRefVersion Condition="'$(KrafsRefVersion)' == ''">1.7.4995-unstable</KrafsRefVersion>
+    <HarmonyRefVersion Condition="'$(HarmonyRefVersion)' == ''">3.0.0-rc.4</HarmonyRefVersion>
     <!-- Keep the DLLs byte-identical across commits: no +<sha> suffix in AssemblyInformationalVersion. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>

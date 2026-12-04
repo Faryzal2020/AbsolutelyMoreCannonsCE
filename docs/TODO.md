@@ -60,6 +60,18 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Evidence:** `gunnerYs: [0.985, 0.971, 1.042, 0.757]`, `belowShield: 1`, shield height 0.85 on `Turret_20mmFlak38_Base`.
 - **Not investigated.** May be a real gap in the open-top shield, or a shot from an angle the test counts as "front".
 
+### 14. Mode swap cannot carry the burst cooldown over on turrets built on vanilla's `Building_TurretGun`
+
+- **Seen:** 2026-12-04, while auditing the Standalone kernel (phase 2, Task 8). Code reading, not a run.
+- **Evidence:** `Shared/CompTurretModeSwap.cs` (around lines 485 and 503) asks for `GetField("burstCooldownTicksLeft")` with the default binding flags (public fields only). CE's turret declares that field public; vanilla's `Building_TurretGun` declares it protected, so the lookup returns null and the cooldown is silently not copied. This already happens for vanilla turrets with a mode swap, and will for Standalone kernel turrets.
+- **Idea:** add `BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic`, as line 73 does for the warm-up field.
+
+### 15. `CompTurretBarrel.IsCETurret` is unused, and its namespace test can never match
+
+- **Seen:** 2026-12-04, phase 2 Task 8 audit.
+- **Evidence:** `Shared/CompTurretBarrel.cs` around line 240 tests `turret.GetType().Name` (a simple name) with `Contains(Backend.Namespace)`, which is never true; the `Contains("CE")` half makes it true for any turret class with "CE" in its name. Nothing reads the property.
+- **Idea:** delete it, or make it a type test (`turret is Building_TurretGunCE`) if something needs it later.
+
 ## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds AMC.Loader, then the CE payload and the Standalone payload (all Release), then checks that the loader references
-# neither CE, the payload nor Harmony, that the Standalone payload references neither CE nor Unity's CoreModule, and that
-# every field AMC's XML sets on a Combat Extended class has a field in the Standalone kernel.
+# neither CE, the payload nor Harmony, that the Standalone payload references neither CE nor Unity's CoreModule, that every
+# class and field AMC's XML names exists in the Standalone payload, that every type of the Standalone payload resolves and
+# none is in a CombatExtended namespace, and that every Harmony attribute patch in it finds its target method.
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,11 +24,27 @@ dotnet run --project "$SRC/Tools/AmcBuildTools" -- check-refs "$ROOT/Assemblies/
 echo "Checking the Standalone payload references..."
 dotnet run --project "$SRC/Tools/AmcBuildTools" -- check-refs "$ROOT/Payload/Standalone/AbsolutelyMoreCannons.dll" --forbid CombatExtended --forbid UnityEngine.CoreModule
 
-echo "Checking the Standalone kernel against AMC's XML..."
-# The game's reference assembly comes from the Krafs.Rimworld.Ref package the payload build just restored.
-NUGET_ROOT="$(dotnet msbuild "$PAYLOAD_PROJ" -p:Backend=Standalone -getProperty:NuGetPackageRoot)"
-KRAFS_VERSION="$(dotnet msbuild "$PAYLOAD_PROJ" -p:Backend=Standalone -getProperty:KrafsRefVersion)"
-GAME_REF="${NUGET_ROOT%/}/krafs.rimworld.ref/$KRAFS_VERSION/ref/net10.0/Assembly-CSharp.dll"
-dotnet run --project "$SRC/Tools/AmcBuildTools" -- check-xml-fields "$ROOT/Common/Defs" "$ROOT/Payload/Standalone/AbsolutelyMoreCannons.dll" "$GAME_REF"
+# The game's reference assemblies and Harmony come from the packages the payload build just restored.
+prop() { # <name>: a property of the Standalone payload project; fails when empty
+  local value
+  value="$(dotnet msbuild "$PAYLOAD_PROJ" -p:Backend=Standalone -getProperty:"$1")"
+  if [ -z "$value" ]; then echo "Could not read MSBuild property $1 from $PAYLOAD_PROJ" >&2; exit 1; fi
+  printf '%s' "$value"
+}
+NUGET_ROOT="$(prop NuGetPackageRoot)"
+KRAFS_VERSION="$(prop KrafsRefVersion)"
+HARMONY_VERSION="$(prop HarmonyRefVersion)"
+GAME_REF_DIR="${NUGET_ROOT%/}/krafs.rimworld.ref/$KRAFS_VERSION/ref/net10.0"
+HARMONY_REF="${NUGET_ROOT%/}/lib.harmony/$HARMONY_VERSION/lib/net10.0/0Harmony.dll"
+STANDALONE_DLL="$ROOT/Payload/Standalone/AbsolutelyMoreCannons.dll"
+
+echo "Checking the Standalone payload against AMC's XML..."
+dotnet run --project "$SRC/Tools/AmcBuildTools" -- check-xml-fields "$ROOT/Common/Defs" "$STANDALONE_DLL" "$GAME_REF_DIR/Assembly-CSharp.dll"
+
+echo "Checking the Standalone payload's types..."
+dotnet run --project "$SRC/Tools/AmcBuildTools" -- check-types "$STANDALONE_DLL" "$GAME_REF_DIR" "$HARMONY_REF"
+
+echo "Checking the Standalone payload's Harmony attribute patches..."
+dotnet run --project "$SRC/Tools/AmcBuildTools" -- check-patches "$STANDALONE_DLL" "$GAME_REF_DIR" "$HARMONY_REF"
 
 echo "Build successful."

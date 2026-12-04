@@ -9,10 +9,16 @@ using System.Xml;
 namespace AmcBuildTools
 {
     /// <summary>
-    /// check-xml-fields: proves that every field AMC's XML sets on a Combat Extended class has somewhere to go in the
-    /// Standalone kernel. For each element of AMC's defs whose name or Class attribute names a CE class, the translated
-    /// kernel type must exist in the payload and every direct child element must name one of its fields (or a base's).
-    /// AMC's own classes are not covered here; the game load checks them.
+    /// check-xml-fields: proves that every class AMC's XML names, and every field it sets on one, has somewhere to go in
+    /// the Standalone payload.
+    /// - Each element whose name or Class attribute names a Combat Extended class (translated to the kernel) or an AMC
+    ///   class (Class="AbsolutelyMoreCannons.X"): the type must exist in the payload and every direct child element must
+    ///   name one of its fields (or a base's), with the game's rules: an exact match; a match that differs only in case
+    ///   is reported as a case mismatch (the game logs an error for it) unless the type carries CaseInsensitiveXMLParsing;
+    ///   then a LoadAlias, compared ignoring case.
+    /// - Each text value that names a class (thingClass, verbClass, compClass, workerClass, trajectoryWorker, ...):
+    ///   a value starting with CombatExtended. or ProjectileImpactFX. must translate to a type in the payload, and a value
+    ///   starting with AbsolutelyMoreCannons. must be a type in the payload (catching AMC classes only the CE payload has).
     /// </summary>
     internal static class CheckXmlFields
     {
@@ -36,6 +42,8 @@ namespace AmcBuildTools
             public string DefsDir;
             public readonly SortedDictionary<string, string> MissingTypes = new SortedDictionary<string, string>(StringComparer.Ordinal);
             public readonly SortedDictionary<string, string> MissingFields = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            public readonly SortedDictionary<string, string> CaseMismatches = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            public int TextNames;
             public readonly HashSet<string> CheckedTypes = new HashSet<string>(StringComparer.Ordinal);
             public int Elements;
         }
@@ -81,11 +89,14 @@ namespace AmcBuildTools
                     Console.WriteLine("missing type  " + kv.Key + "  (e.g. " + kv.Value + ")");
                 foreach (var kv in state.MissingFields)
                     Console.WriteLine("missing field " + kv.Key + "  (e.g. " + kv.Value + ")");
+                foreach (var kv in state.CaseMismatches)
+                    Console.WriteLine("case mismatch " + kv.Key + "  (e.g. " + kv.Value + ")");
 
-                int problems = state.MissingTypes.Count + state.MissingFields.Count;
-                Console.WriteLine("check-xml-fields: " + files.Count + " files, " + state.Elements + " CE-typed elements, "
-                    + state.CheckedTypes.Count + " kernel types; " + state.MissingTypes.Count + " missing types, "
-                    + state.MissingFields.Count + " missing fields.");
+                int problems = state.MissingTypes.Count + state.MissingFields.Count + state.CaseMismatches.Count;
+                Console.WriteLine("check-xml-fields: " + files.Count + " files, " + state.Elements + " typed elements, "
+                    + state.TextNames + " class names in text, " + state.CheckedTypes.Count + " types; "
+                    + state.MissingTypes.Count + " missing types, " + state.MissingFields.Count + " missing fields, "
+                    + state.CaseMismatches.Count + " case mismatches.");
                 return problems > 0 ? 1 : 0;
             }
         }
@@ -97,13 +108,33 @@ namespace AmcBuildTools
             return null;
         }
 
+        private const string AmcPrefix = "AbsolutelyMoreCannons.";
+
         private static void Walk(State state, XmlElement element, string file)
         {
-            string kernel = Translate(element.Name) ?? Translate(element.GetAttribute("Class"));
-            if (kernel != null) CheckElement(state, element, kernel, file);
+            string cls = element.GetAttribute("Class");
+            string typed = Translate(element.Name) ?? Translate(cls) ?? (cls.StartsWith(AmcPrefix, StringComparison.Ordinal) ? cls : null);
+            if (typed != null) CheckElement(state, element, typed, file);
 
             foreach (XmlNode child in element.ChildNodes)
+            {
                 if (child is XmlElement e) Walk(state, e, file);
+                else if (child is XmlText text) CheckTextName(state, text.Value, file);
+            }
+        }
+
+        /// <summary>A text value that names a CE or AMC class must name a type in the payload.</summary>
+        private static void CheckTextName(State state, string value, string file)
+        {
+            string trimmed = value.Trim();
+            if (trimmed.Length == 0 || trimmed.Any(char.IsWhiteSpace)) return;
+            string typeName = Translate(trimmed) ?? (trimmed.StartsWith(AmcPrefix, StringComparison.Ordinal) ? trimmed : null);
+            if (typeName == null) return;
+
+            state.TextNames++;
+            state.CheckedTypes.Add(typeName);
+            if (state.Payload.GetType(typeName, false) == null && !state.MissingTypes.ContainsKey(typeName))
+                state.MissingTypes[typeName] = Path.GetRelativePath(state.DefsDir, file) + ", as text";
         }
 
         private static void CheckElement(State state, XmlElement element, string kernelName, string file)
@@ -126,10 +157,18 @@ namespace AmcBuildTools
             {
                 if (!(node is XmlElement child) || child.Name == "li") continue;
 
-                if (type != null && !HasField(type, child.Name))
+                if (type != null)
                 {
                     string key = kernelName + "." + child.Name;
-                    if (!state.MissingFields.ContainsKey(key)) state.MissingFields[key] = where;
+                    switch (FindField(type, child.Name))
+                    {
+                        case FieldMatch.None:
+                            if (!state.MissingFields.ContainsKey(key)) state.MissingFields[key] = where;
+                            break;
+                        case FieldMatch.CaseOnly:
+                            if (!state.CaseMismatches.ContainsKey(key)) state.CaseMismatches[key] = where;
+                            break;
+                    }
                 }
 
                 // An element with its own Class attribute is checked by Walk under that class.
@@ -157,20 +196,39 @@ namespace AmcBuildTools
             return false;
         }
 
-        /// <summary>The game's lookup order: exact name, then case-insensitive, then a LoadAlias attribute.</summary>
-        private static bool HasField(Type type, string name)
+        private enum FieldMatch
+        {
+            None,
+            Found,
+            CaseOnly,
+        }
+
+        /// <summary>
+        /// The game's lookup order: exact name; then a name that differs only in case (the game uses it but logs an
+        /// error, unless the type carries CaseInsensitiveXMLParsing); then a LoadAlias attribute, compared ignoring case.
+        /// </summary>
+        private static FieldMatch FindField(Type type, string name)
         {
             var fields = new List<FieldInfo>();
             for (var t = type; t != null; t = SafeBase(t))
                 fields.AddRange(t.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly));
 
-            if (fields.Any(f => f.Name == name)) return true;
-            if (fields.Any(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase))) return true;
+            if (fields.Any(f => f.Name == name)) return FieldMatch.Found;
+            if (fields.Any(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase)))
+                return HasCaseInsensitiveParsing(type) ? FieldMatch.Found : FieldMatch.CaseOnly;
             foreach (var f in fields)
                 foreach (var a in f.GetCustomAttributesData())
                     if (a.AttributeType.Name == "LoadAliasAttribute" && a.ConstructorArguments.Count > 0
-                        && (a.ConstructorArguments[0].Value as string) == name)
-                        return true;
+                        && string.Equals(a.ConstructorArguments[0].Value as string, name, StringComparison.OrdinalIgnoreCase))
+                        return FieldMatch.Found;
+            return FieldMatch.None;
+        }
+
+        private static bool HasCaseInsensitiveParsing(Type type)
+        {
+            for (var t = type; t != null; t = SafeBase(t))
+                if (t.GetCustomAttributesData().Any(a => a.AttributeType.FullName == "Verse.CaseInsensitiveXMLParsing"))
+                    return true;
             return false;
         }
 

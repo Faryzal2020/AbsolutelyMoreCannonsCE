@@ -94,10 +94,10 @@ namespace AbsolutelyMoreCannons
         public static float GetAngularAcceleration(Building_TurretGunCE turret, out float actuatorStrength, out float headWeight)
         {
             Thing eq = turret.Gun;
-            TurretRecoilExtension recoilExt = HarmonyPatches_TurretRecoil.GetRecoilExtension(turret, eq);
-            TurretControlMode mode = HarmonyPatches_TurretRecoil.ResolveControlMode(turret, eq, recoilExt);
-            actuatorStrength = HarmonyPatches_TurretRecoil.ResolveActuatorStrength(turret, eq, recoilExt, mode);
-            headWeight = HarmonyPatches_TurretRecoil.ResolveTurretHeadWeight(turret, eq, recoilExt);
+            TurretRecoilExtension recoilExt = TurretRecoilResolver.GetRecoilExtension(turret, eq);
+            TurretControlMode mode = TurretRecoilResolver.ResolveControlMode(turret, eq, recoilExt);
+            actuatorStrength = TurretRecoilResolver.ResolveActuatorStrength(turret, eq, recoilExt, mode);
+            headWeight = TurretRecoilResolver.ResolveTurretHeadWeight(turret, eq, recoilExt);
 
             float ratio = actuatorStrength / Mathf.Max(0.1f, headWeight);
             return Mathf.Max(0.002f, BaseTraverseAccelPerTickSq * ratio);

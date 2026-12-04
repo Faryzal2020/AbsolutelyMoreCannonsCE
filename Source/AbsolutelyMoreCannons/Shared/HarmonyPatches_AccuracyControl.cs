@@ -194,8 +194,12 @@ namespace AbsolutelyMoreCannons
 
         private static readonly Dictionary<int, int> lastWarmupTicks = new Dictionary<int, int>();
 
-        public static void Postfix_TurretWarmupScale(Thing __instance)
+        public static void Postfix_TurretWarmupScale(Thing __instance, MethodBase __originalMethod)
         {
+            // A backend turret that is also a vanilla Building_TurretGun (Standalone kernel) runs both its own Tick and
+            // vanilla's; scale its warm-up from its own Tick only. Never true in the CE build (CE turrets do not run vanilla's Tick).
+            if (__instance is Building_TurretGunCE && __originalMethod?.DeclaringType == typeof(Building_TurretGun)) return;
+
             try
             {
                 if (__instance is Building_Turret turret && turret.Spawned)

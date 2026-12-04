@@ -57,7 +57,9 @@ namespace AbsolutelyMoreCannons
                 {
                     var ceTargSearcher = AccessTools.Method(ceTurretType, "TargSearcher")
                                       ?? AccessTools.PropertyGetter(ceTurretType, "TargSearcher");
-                    if (ceTargSearcher != null)
+                    // A backend turret built on vanilla's Building_TurretGun (Standalone kernel) inherits vanilla's
+                    // TargSearcher, already patched in step 1; do not patch it twice.
+                    if (ceTargSearcher != null && ceTargSearcher.DeclaringType != typeof(Building_TurretGun))
                     {
                         harmony.Patch(ceTargSearcher, postfix: new HarmonyMethod(typeof(HarmonyPatches_TurretViewTransfer), nameof(Postfix_TargSearcher)));
                         if (TurretBarrelAnimationMod.settings?.logStartup ?? false)
@@ -133,8 +135,10 @@ namespace AbsolutelyMoreCannons
                 var ceVerbType = Backend.Type("Verb_LaunchProjectileCE");
                 if (ceVerbType != null)
                 {
+                    // Overloads the backend verb inherits from vanilla's Verb (Standalone kernel) were patched in step 4.
                     var ceCanHitMethods = ceVerbType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
-                                                     .Where(m => m.Name == "CanHitTargetFrom" && m.GetParameters().Any(p => p.Name == "root")).ToList();
+                                                     .Where(m => m.Name == "CanHitTargetFrom" && m.GetParameters().Any(p => p.Name == "root")
+                                                                 && m.DeclaringType != typeof(Verb)).ToList();
                     int patchedCount = 0;
                     foreach (var method in ceCanHitMethods)
                     {

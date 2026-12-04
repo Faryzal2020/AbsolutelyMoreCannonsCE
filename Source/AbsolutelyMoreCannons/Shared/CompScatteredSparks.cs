@@ -135,6 +135,9 @@ namespace AbsolutelyMoreCannons
         public static void Postfix(Projectile __instance, Thing hitThing)
         {
             if (__instance == null) return;
+            // A backend projectile that is also a vanilla Projectile (Standalone kernel) gets its sparks from the
+            // ProjectileCE.Impact patch above. Never true in the CE build (CE projectiles are not vanilla Projectiles).
+            if ((object)__instance is ProjectileCE) return;
             var comp = __instance.GetComp<CompScatteredSparks>();
             comp?.OnImpact(hitThing);
         }

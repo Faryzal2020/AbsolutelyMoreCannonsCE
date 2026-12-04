@@ -1,8 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Build helper: gen-forwards (UnityEngine.CoreModule shim sources), check-refs (assembly reference audit) and
-    check-xml-fields (every field AMC's XML sets on a Combat Extended class has a field of that name in the Standalone kernel).
-    gen-forwards and check-refs use System.Reflection.Metadata from the shared framework; check-xml-fields uses
+    Build helper: gen-forwards (UnityEngine.CoreModule shim sources), check-refs (assembly reference audit),
+    check-xml-fields (every class and field AMC's XML names exists in the Standalone payload), check-types (every type of
+    an assembly resolves and none is in a CombatExtended namespace) and check-patches (every attribute Harmony patch class
+    finds its target method and binds its parameters).
+    gen-forwards and check-refs use System.Reflection.Metadata from the shared framework; the other checks use
     System.Reflection.MetadataLoadContext to read the payload's types without loading them.
   -->
   <PropertyGroup>

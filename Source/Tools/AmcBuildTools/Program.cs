@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
@@ -18,11 +19,17 @@ namespace AmcBuildTools
                 return CheckRefs(args);
             if (args.Length == 4 && args[0] == "check-xml-fields")
                 return CheckXmlFields.Run(args[1], args[2], args[3]);
+            if (args.Length >= 2 && args[0] == "check-types")
+                return CheckTypes.Run(args[1], args.Skip(2).ToList());
+            if (args.Length >= 2 && args[0] == "check-patches")
+                return CheckPatches.Run(args[1], args.Skip(2).ToList());
 
             Console.Error.WriteLine("Usage:");
             Console.Error.WriteLine("  gen-forwards <UnityStubs.dll> <out.cs>");
             Console.Error.WriteLine("  check-refs <assembly.dll> --forbid <AssemblyName> [--forbid <AssemblyName> ...]");
             Console.Error.WriteLine("  check-xml-fields <defsDir> <payload.dll> <Assembly-CSharp reference dll>");
+            Console.Error.WriteLine("  check-types <assembly.dll> <reference dll or folder> [...]");
+            Console.Error.WriteLine("  check-patches <assembly.dll> <reference dll or folder> [...]");
             return 2;
         }
 

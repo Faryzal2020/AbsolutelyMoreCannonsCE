@@ -5,7 +5,7 @@
 
     One project, two payloads, chosen with -p:Backend=<CE|Standalone> (default CE):
       CE          Shared/** + BackendCE/**  -> Payload/CE/AbsolutelyMoreCannons.dll          (references Combat Extended)
-      Standalone  Standalone/**             -> Payload/Standalone/AbsolutelyMoreCannons.dll  (no Combat Extended, no shim)
+      Standalone  Shared/** + Standalone/** -> Payload/Standalone/AbsolutelyMoreCannons.dll  (no Combat Extended, no shim)
     Intermediate output is per backend (obj/<Backend>/), so the two builds never share obj.
   -->
   <PropertyGroup>
@@ -49,7 +49,7 @@
   <ItemGroup>
     <!-- RimWorld 1.7 and Harmony 3.0 references via NuGet (matching CombatExtended 1.7) -->
     <PackageReference Include="Krafs.Rimworld.Ref" Version="$(KrafsRefVersion)" ExcludeAssets="runtime" />
-    <PackageReference Include="Lib.Harmony" Version="3.0.0-rc.4" ExcludeAssets="runtime" />
+    <PackageReference Include="Lib.Harmony" Version="$(HarmonyRefVersion)" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <!-- CE backend: today's payload. -->
@@ -79,6 +79,7 @@
   </PropertyGroup>
 
   <ItemGroup Condition="'$(Backend)' == 'Standalone'">
+    <Compile Include="Shared/**/*.cs" />
     <Compile Include="Standalone/**/*.cs" />
   </ItemGroup>
 
