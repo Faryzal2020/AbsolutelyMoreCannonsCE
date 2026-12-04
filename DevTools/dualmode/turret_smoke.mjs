@@ -7,9 +7,14 @@
 //
 // Lists AMC's turret building defs from the game (`defs` of AMC's pack, then `def_dump` -> the ThingDefs with
 // `building.turretGunDef`), sorted by name, and runs the `fire` case of standalone_fire.mjs for each in a fresh
-// quicktest game, with standalone_fire's retry rule (up to 3 attempts while a setup error or 0 launches).
-// Appends one JSON line per turret to --out: {turret, backend, pass, attempts, launches, impacts, newErrors, reason}
-// and a final summary line {summary: true, backend, total, passed, failed: [...], attempts: {n: count}}.
+// quicktest game, with standalone_fire's retry rule (withRetries: up to 3 attempts while a setup error, or in CE mode
+// only while 0 launches; in Standalone mode 0 launches fails the turret at once).
+// Appends one JSON line per turret to --out: {turret, backend, pass, attempts, attemptOutcomes, stalled, launches,
+// impacts, newErrors, reason}; attemptOutcomes is every attempt's outcome (`pass`, `fail: <checks>`, `no-launch`,
+// `setup-error: <message>`); stalled is true when the turret failed because its last attempt fired nothing.
+// Then a final summary line {summary: true, backend, total, passed, failed: [{turret, reason, stalled}], missing,
+// attempts: {n: count}, outcomes: {kind: count over every attempt}, noLaunch: [turrets that fired nothing in some
+// attempt]}.
 //   --only=<def>         just that turret (comma-separated list allowed)
 //   --from=<i> --count=<n>  a slice of the sorted list (0-based)
 //   --resume             skip turrets that already have a line in --out (the summary covers every selected turret
@@ -18,7 +23,7 @@
 // Progress goes to stderr. Exit 0 when every selected turret passed, 1 when any failed, 2 on bad input or no game.
 
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
-import { fire, withRetries } from './standalone_fire.mjs';
+import { fire, outcomeKind, withRetries } from './standalone_fire.mjs';
 
 const PACKAGE_ID = 'faryzal2020.amcce_copy';
 
@@ -103,10 +108,11 @@ for (const turret of selected) {
   i++;
   if (done.has(turret)) { log(`${i}/${selected.length} ${turret}: already in ${out}, skipped`); continue; }
   const t0 = Date.now();
-  const { result: r, attempts } = await withRetries(() => fire({ port, turret }));
+  const { result: r, attempts, outcomes } = await withRetries(() => fire({ port, turret }));
+  const stalled = outcomeKind(outcomes[outcomes.length - 1]) === 'no-launch';
   let line;
   if (r.setupError) {
-    line = { turret, backend, pass: false, attempts, launches: 0, impacts: 0, newErrors: [], reason: `setup error: ${r.setupError}` };
+    line = { turret, backend, pass: false, attempts, attemptOutcomes: outcomes, stalled, launches: 0, impacts: 0, newErrors: [], reason: `setup error: ${r.setupError}` };
   } else {
     const d = r.details;
     const failed = Object.entries(d.checks).filter(([, ok]) => !ok).map(([k]) => k);
@@ -115,10 +121,12 @@ for (const turret of selected) {
       backend: r.backend ?? backend,
       pass: r.pass,
       attempts,
+      attemptOutcomes: outcomes,
+      stalled: !r.pass && stalled,
       launches: d.launches,
       impacts: d.impacts,
       newErrors: d.errors,
-      reason: r.pass ? null : `failed checks: ${failed.join(', ')}`,
+      reason: r.pass ? null : `${stalled ? 'no launch: ' : ''}failed checks: ${failed.join(', ')}`,
       ammo: d.ammo,
       mag: [d.mag0, d.magNow],
       hits: d.hits,
@@ -133,10 +141,13 @@ const last = new Map();
 for (const x of readLines()) last.set(x.turret, x);
 const rows = selected.map((t) => last.get(t)).filter(Boolean);
 const missing = selected.filter((t) => !last.has(t));
-const failed = rows.filter((x) => !x.pass).map((x) => ({ turret: x.turret, reason: x.reason }));
+const failed = rows.filter((x) => !x.pass).map((x) => ({ turret: x.turret, reason: x.reason, stalled: !!x.stalled }));
 const attemptsDist = {};
 for (const x of rows) attemptsDist[x.attempts] = (attemptsDist[x.attempts] || 0) + 1;
-const summary = { summary: true, backend, total: selected.length, passed: rows.filter((x) => x.pass).length, failed, missing, attempts: attemptsDist };
+const outcomeCounts = {};
+for (const x of rows) for (const o of x.attemptOutcomes || []) outcomeCounts[outcomeKind(o)] = (outcomeCounts[outcomeKind(o)] || 0) + 1;
+const noLaunch = rows.filter((x) => (x.attemptOutcomes || []).some((o) => outcomeKind(o) === 'no-launch')).map((x) => x.turret);
+const summary = { summary: true, backend, total: selected.length, passed: rows.filter((x) => x.pass).length, failed, missing, attempts: attemptsDist, outcomes: outcomeCounts, noLaunch };
 appendFileSync(out, JSON.stringify(summary) + '\n');
 console.log(JSON.stringify(summary));
 process.exit(failed.length || missing.length ? 1 : 0);

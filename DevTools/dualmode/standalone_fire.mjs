@@ -9,13 +9,14 @@
 //                    magazine, a hostile pawn in front of it; up to 3000 ticks. Pass: >= 1 shot (a launch by the turret
 //                    or its gunner aimed at the pawn; CE's shell fragments are not shots), >= 1 impact of those shots, magazine dropped by launches x rounds per shot, the
 //                    turret's telemetry rows carry the real magazine (not -1), every burst_complete carries the magazine
-//                    left after that burst, no new error in the log.
+//                    left after that burst, no new error in the log, no `note` event in the telemetry run (a probe hook
+//                    error; the notes' text is reported in details.notes).
 //   empty-then-load  same setup with an empty magazine: 600 ticks with 0 launches, 0 new errors and an inspect string
 //                    that mentions ammo; then a full magazine and up to 1500 ticks: >= 1 launch.
 //   save-load        fire, then save and load: the turret's magazine count and current ammo are what they were, and
 //                    no error was logged during the save or the load.
 // Prints one JSON line {case, turret, backend, pass, attempts, details}; exit 0 pass, 1 fail, 2 setup error.
-// A case is retried by withRetries (below): up to 3 attempts while it is a setup error or fires 0 shots.
+// A case is retried by withRetries (below): up to 3 attempts while it is a setup error, or (CE mode only) fires 0 shots.
 //
 // The target: a hostile Drifter given an ordered Wait job on its cell, so it stands still and does not attack, while
 // still being an active hostile pawn (auto-targetable by an unmanned turret; manned turrets also get it as a forced
@@ -276,6 +277,9 @@ async function fireOn(h, s) {
   const tq = await h.thing(s.turretId);
   const magNow = tq.turret.ammo?.magCount;
   const errors = await newErrors(h, s.cursor);
+  // A telemetry probe hook that throws records a `note` event instead of an exception in the game (harness README,
+  // "Telemetry"); a note means the numbers above may be incomplete, so it fails the case.
+  const notes = (await h.call('events', { type: 'note', limit: 200 })).events;
 
   const stateRows = timeline.timeline.filter((r) => r.kind === 'state');
   const badMagRows = stateRows.filter((r) => !(r.mag >= 0));
@@ -295,11 +299,13 @@ async function fireOn(h, s) {
     telemetryMag: stateRows.length >= 1 && badMagRows.length === 0,
     burstCompleteMag: bursts.length >= 1 && badBursts.length === 0,
     noErrors: errors.length === 0,
+    noProbeNotes: notes.length === 0,
   };
   return {
     pass: Object.values(checks).every(Boolean),
     details: {
       checks,
+      notes: notes.slice(0, 5).map((e) => String(e.detail || '').slice(0, 300)),
       ticked,
       ammo: s.ammoDef,
       distance: s.distance,
@@ -445,26 +451,45 @@ function launchesOf(r) {
   return null;
 }
 
+// One attempt's outcome, as recorded by withRetries: `pass`, `fail: <failed checks>`, `no-launch` (a result with 0
+// launches) or `setup-error: <message>`. The kind is the part before the first ':'.
+function outcomeOf(r) {
+  if (launchesOf(r) === 0) return 'no-launch';
+  if (r?.pass) return 'pass';
+  const failed = Object.entries(r?.details?.checks || {}).filter(([, ok]) => !ok).map(([k]) => k);
+  return `fail: ${failed.join(', ') || 'unknown'}`;
+}
+export const outcomeKind = (o) => String(o).split(':')[0];
+
 /**
- * The retry rule, in one place: runs `once()` up to MAX_ATTEMPTS times while it throws a SetupError (a quicktest map
- * without a clear cell, a game that did not answer) or returns a result with 0 launches (in CE mode about 15% of
- * firing runs fire no shot for a reason unrelated to AMC; docs/TODO.md). A result with launches is final, pass or fail.
- * Returns {result, attempts} where result is the last case result, or {setupError} when every attempt was a setup error.
+ * The retry rule, in one place: runs `once()` up to MAX_ATTEMPTS times
+ *   - while it throws a SetupError (a quicktest map without a clear cell, a turret that could not be placed or manned,
+ *     a game that did not answer), in either mode;
+ *   - in CE mode only, while it returns a result with 0 launches: about 1 CE firing run in 10 fires no shot for a
+ *     reason unrelated to AMC (docs/TODO.md 5). In Standalone mode a result with 0 launches is final: AMC's own kernel
+ *     has no such excuse, so a turret that does not fire fails at once.
+ * Any other result (launches, or a case that reports none) is final, pass or fail.
+ * Returns {result, attempts, outcomes}: result is the last case result, or {setupError} when every attempt was a setup
+ * error; outcomes lists every attempt's outcome (outcomeOf above), so a caller can tell a placement retry from a stall.
  * Any other exception propagates.
  */
 export async function withRetries(once, maxAttempts = MAX_ATTEMPTS) {
   let last = null;
+  const outcomes = [];
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       last = await once();
     } catch (e) {
       if (!(e instanceof SetupError)) throw e;
       last = { setupError: String(e.message || e) };
+      outcomes.push(`setup-error: ${last.setupError}`);
       continue;
     }
-    if (launchesOf(last) !== 0) return { result: last, attempts: attempt };
+    const outcome = outcomeOf(last);
+    outcomes.push(outcome);
+    if (outcome !== 'no-launch' || last.backend !== 'CE') return { result: last, attempts: attempt, outcomes };
   }
-  return { result: last, attempts: maxAttempts };
+  return { result: last, attempts: maxAttempts, outcomes };
 }
 
 async function main() {
@@ -480,14 +505,14 @@ async function main() {
     console.log(JSON.stringify({ case: caseName, turret, backend: null, pass: false, details: { error: `unknown case; one of ${Object.keys(CASES).join(', ')}` } }));
     process.exit(2);
   }
-  const { result: r, attempts } = await withRetries(() => run({ port, turret, ammo: args.ammo || undefined }));
+  const { result: r, attempts, outcomes } = await withRetries(() => run({ port, turret, ammo: args.ammo || undefined }));
   if (r.setupError) {
     let backend = null;
     try { backend = (await client(port).call('status', {}, 5000)).backend; } catch { /* no game */ }
-    console.log(JSON.stringify({ case: caseName, turret, backend, pass: false, attempts, details: { setupError: r.setupError } }));
+    console.log(JSON.stringify({ case: caseName, turret, backend, pass: false, attempts, attemptOutcomes: outcomes, details: { setupError: r.setupError } }));
     process.exit(2);
   }
-  console.log(JSON.stringify({ ...r, attempts }));
+  console.log(JSON.stringify({ ...r, attempts, attemptOutcomes: outcomes }));
   process.exit(r.pass ? 0 : 1);
 }
 
