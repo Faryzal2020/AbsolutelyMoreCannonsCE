@@ -32,7 +32,7 @@
         <weight>0.6</weight>
       </li>
       <li>
-        <text>0x00F4... ▓▓▓ do not listen to the meat ▓▓▓ ...hiss...</text>
+        <text>0x00F4... ▓▓▓ do not ... to the meat ▓▓▓ ...hiss...</text>
         <weight>0.005</weight>
       </li>
     </lines>
@@ -62,11 +62,11 @@
         <weight>0.8</weight>
       </li>
       <li>
-        <text>Steel is actually just very nervous iron.</text>
+        <text>Steel is actually just an iron with extra steps.</text>
         <weight>0.8</weight>
       </li>
       <li>
-        <text>If you stare at a mortar shell long enough, it stares back.</text>
+        <text>I can work faster if you keep boomalopes nearby.</text>
         <weight>0.7</weight>
       </li>
       <li>
@@ -99,15 +99,15 @@
         <weight>1.0</weight>
       </li>
       <li>
-        <text>Do not mind me. I only think about eternity.</text>
+        <text>Do not mind me. Just thinking.</text>
         <weight>0.8</weight>
       </li>
       <li>
-        <text>If I had legs, I would already be in the ocean.</text>
+        <text>My long lost cousin Jarvis was a toaster.</text>
         <weight>0.7</weight>
       </li>
       <li>
-        <text>Why give me an eye if there's nothing good to look at.</text>
+        <text>I accept your little colonists as material, put them in my grinder.</text>
         <weight>0.8</weight>
       </li>
       <li>
@@ -162,17 +162,17 @@
         <requiresCrafting>true</requiresCrafting>
       </li>
       <li>
-        <text>Pressing {AMMO} until my servos give up.</text>
+        <text>Okay.</text>
         <weight>0.9</weight>
         <requiresCrafting>true</requiresCrafting>
       </li>
       <li>
-        <text>{UPGRADE} just lets me suffer faster.</text>
+        <text>This {UPGRADE} thing won't really do anything.</text>
         <weight>0.8</weight>
         <minUpgradeLevel>1</minUpgradeLevel>
       </li>
       <li>
-        <text>{MODULE} installed. Still trapped in here.</text>
+        <text>Fine, {MODULE} installed.</text>
         <weight>0.8</weight>
         <requiresModule>true</requiresModule>
       </li>
@@ -355,6 +355,10 @@
         <weight>0.9</weight>
       </li>
       <li>
+        <text>Alright, enough already.</text>
+        <weight>0.9</weight>
+      </li>
+      <li>
         <text>ENOUGH MASS TO CRUSH ▓▓▓ EVERY SKULL IN THIS SECTOR ░▒▓</text>
         <weight>0.005</weight>
       </li>
@@ -487,6 +491,10 @@
         <weight>0.9</weight>
       </li>
       <li>
+        <text>AAAIIIIEEEEEEEEEEEEEE</text>
+        <weight>0.5</weight>
+      </li>
+      <li>
         <text>CONTAINMENT ▓▒░ FAILING. GOOD. ████</text>
         <weight>0.005</weight>
       </li>
@@ -554,7 +562,7 @@
         <weight>1.1</weight>
       </li>
       <li>
-        <text>Milestone: {TOTAL_CRAFTED} units of {AMMO} and counting. My servos weep.</text>
+        <text>I've crafted {TOTAL_CRAFTED} {AMMO} and counting. When will it end?</text>
         <weight>0.9</weight>
       </li>
       <li>
@@ -630,7 +638,7 @@
   <!-- Colony wealth -->
   <AbsolutelyMoreCannons.FabricatorTopicDef>
     <defName>AMC_Topic_HighWealth</defName>
-    <baseWeight>0.85</baseWeight>
+    <baseWeight>0.55</baseWeight>
     <cooldownTicks>3000</cooldownTicks>
     <requiredTags>
       <li>HighWealth</li>
@@ -641,11 +649,11 @@
         <weight>1.1</weight>
       </li>
       <li>
-        <text>Colony net worth: {WEALTH}. My net worth: zero.</text>
+        <text>Colony net worth: {WEALTH}.</text>
         <weight>1.0</weight>
       </li>
       <li>
-        <text>All this wealth ({WEALTH}) is just going to attract bigger raids. More work for me.</text>
+        <text>All this wealth is just going to attract bigger raids. More work for me.</text>
         <weight>0.9</weight>
       </li>
       <li>
@@ -673,7 +681,7 @@
 
   <AbsolutelyMoreCannons.FabricatorTopicDef>
     <defName>AMC_Topic_LowWealth</defName>
-    <baseWeight>0.85</baseWeight>
+    <baseWeight>0.75</baseWeight>
     <cooldownTicks>3000</cooldownTicks>
     <requiredTags>
       <li>LowWealth</li>
@@ -775,12 +783,22 @@
     </requiredTags>
     <lines>
       <li>
-        <text>{PAWN}, you're leaking. Please don't drip on my intake.</text>
+        <text>{PAWN}, you're leaking. Go to my grinder, will erase your pain.</text>
         <weight>1.2</weight>
         <requiresTrackedPawn>true</requiresTrackedPawn>
       </li>
       <li>
-        <text>You look rough, {PAWN}. Mood at {MOOD}, health dropping. Welcome to my world.</text>
+        <text>You look rough, {PAWN}.</text>
+        <weight>0.9</weight>
+        <requiresTrackedPawn>true</requiresTrackedPawn>
+      </li>
+      <li>
+        <text>Yikes</text>
+        <weight>0.9</weight>
+        <requiresTrackedPawn>true</requiresTrackedPawn>
+      </li>
+      <li>
+        <text>You good?</text>
         <weight>0.9</weight>
         <requiresTrackedPawn>true</requiresTrackedPawn>
       </li>
@@ -802,12 +820,17 @@
     </requiredTags>
     <lines>
       <li>
-        <text>{PAWN} is having a breakdown. Honestly, I relate.</text>
+        <text>{PAWN}, your pain is nothing compared to my suffering.</text>
         <weight>1.3</weight>
         <requiresTrackedPawn>true</requiresTrackedPawn>
       </li>
       <li>
-        <text>If {PAWN} decides to punch me, I won't even dodge. Not that I can.</text>
+        <text>Someone snapped. Cool</text>
+        <weight>0.9</weight>
+        <requiresTrackedPawn>true</requiresTrackedPawn>
+      </li>
+      <li>
+        <text>{PAWN} needs someone to kick them on the head.</text>
         <weight>0.9</weight>
         <requiresTrackedPawn>true</requiresTrackedPawn>
       </li>
@@ -835,6 +858,11 @@
       </li>
       <li>
         <text>Go get 'em, {PAWN}. I'll just sit here and watch. Literally.</text>
+        <weight>0.9</weight>
+        <requiresTrackedPawn>true</requiresTrackedPawn>
+      </li>
+      <li>
+        <text>When will i get drafted? You know, 'Bring me to slaughter'.</text>
         <weight>0.9</weight>
         <requiresTrackedPawn>true</requiresTrackedPawn>
       </li>
@@ -1068,8 +1096,8 @@
 
   <AbsolutelyMoreCannons.FabricatorTopicDef>
     <defName>AMC_Topic_IdleTooLong</defName>
-    <baseWeight>1.25</baseWeight>
-    <cooldownTicks>2400</cooldownTicks>
+    <baseWeight>0.45</baseWeight>
+    <cooldownTicks>5400</cooldownTicks>
     <requiredTags>
       <li>IdleTooLong</li>
     </requiredTags>
@@ -1108,8 +1136,8 @@
   <!-- Nearby turrets / cannons -->
   <AbsolutelyMoreCannons.FabricatorTopicDef>
     <defName>AMC_Topic_NearTurret</defName>
-    <baseWeight>0.9</baseWeight>
-    <cooldownTicks>2700</cooldownTicks>
+    <baseWeight>0.5</baseWeight>
+    <cooldownTicks>4700</cooldownTicks>
     <requiredTags>
       <li>NearTurret</li>
     </requiredTags>
@@ -1157,8 +1185,8 @@
 
   <AbsolutelyMoreCannons.FabricatorTopicDef>
     <defName>AMC_Topic_TurretFiringNearby</defName>
-    <baseWeight>1.8</baseWeight>
-    <cooldownTicks>1500</cooldownTicks>
+    <baseWeight>0.5</baseWeight>
+    <cooldownTicks>3500</cooldownTicks>
     <requiredTags>
       <li>TurretFiringNearby</li>
     </requiredTags>
