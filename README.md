@@ -16,14 +16,17 @@ Automated Machine powered with ancient AI, forced to serve your needs of mass pr
  
 
 ## Building
-Requires the .NET SDK. From the mod root, build the loader and then the payload:
+Requires the .NET SDK. From the mod root, build the loader and then the two payloads:
 
 ```
 dotnet build "Source/AMC.Loader/AMC.Loader.csproj" -c Release
-dotnet build "Source/Absolutely More Cannons - CE Version/Absolutely More Cannons - CE Version.csproj" -c Release
+dotnet build "Source/AbsolutelyMoreCannons/AbsolutelyMoreCannons.csproj" -c Release -p:Backend=CE
+dotnet build "Source/AbsolutelyMoreCannons/AbsolutelyMoreCannons.csproj" -c Release -p:Backend=Standalone
 ```
 
-`Source/build.sh` (macOS/Linux) and `Source/Absolutely More Cannons - CE Version/Build.bat` (Windows) run both and then check that the loader has no reference to Combat Extended, the payload or Harmony. If RimWorld or Combat Extended are not in their default locations, pass `-p:RimWorldPath=<path>` and/or `-p:CombatExtendedDll=<path to CombatExtended.dll>` to the build commands (the scripts forward extra arguments on macOS/Linux).
+The payload project builds one of two backends. `Backend=CE` (the default) compiles `Shared/` and `BackendCE/` against Combat Extended into `Payload/CE/`; `Backend=Standalone` compiles `Standalone/` without Combat Extended into `Payload/Standalone/`.
+
+`Source/build.sh` (macOS/Linux) and `Source/AbsolutelyMoreCannons/Build.bat` (Windows) build all three and then check that the loader has no reference to Combat Extended, the payload or Harmony, and that the Standalone payload has no reference to Combat Extended or Unity's `UnityEngine.CoreModule`. If RimWorld or Combat Extended are not in their default locations, pass `-p:RimWorldPath=<path>` and/or `-p:CombatExtendedDll=<path to CombatExtended.dll>` to the build commands (the scripts forward extra arguments on macOS/Linux).
 
 ## Load modes
 `Assemblies/AMC.Loader.dll` is what the game loads; it then loads the real mod assembly from `Payload/CE/`. If Combat Extended loads before AMC, AMC runs in CE mode. If Combat Extended loads after AMC, or is not installed, the mod refuses to load and shows a message explaining why. It also refuses if an old `Assemblies/AbsolutelyMoreCannons.dll` from a previous version is still there, and names the file to delete. When the mod refuses to load, the game still reads its textures and sounds (the game scans them before any mod code runs); no defs, patches or code of AMC are loaded.

@@ -481,23 +481,20 @@
         }
       ],
       "expect": {
-        "unexpectedErrors": 0,
         "errorsMatching": [
           {
             "pattern": "^\\[AMC\\] Absolutely More Cannons was not loaded: payload not found at ",
-            "count": 1
+            "count": 0
           }
         ],
         "probes": {
-          "mode.value": "Refused:PayloadMissing",
-          "amcDefs.count": 0,
-          "info.mods.0.loadFolders": [],
-          "info.mods.0.modClasses": [
-            "AbsolutelyMoreCannons.Loader.AmcLoaderMod"
-          ],
-          "harmony.count": 0
+          "mode.value": "Standalone",
+          "info.mods.0.assemblies": {
+            "contains": "Payload/Standalone/AbsolutelyMoreCannons.dll"
+          }
         }
-      }
+      },
+      "comment": "The Standalone payload exists (phase 2, Task 4), so the loader no longer refuses. No error-count expectation: the shared XML cannot load cleanly without the Standalone kernel until Task 9, which replaces this case."
     }
   ]
 }

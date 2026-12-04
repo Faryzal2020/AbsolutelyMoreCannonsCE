@@ -36,7 +36,7 @@ Without a loaded FCS module, an unmanned turret is classified as **inoperable** 
 ```
 
 ### 1. `CompProperties_TurretFCS` & `CompTurretFCS`
-* **File**: `Source/Absolutely More Cannons - CE Version/CompTurretFCS.cs`
+* **File**: `Source/AbsolutelyMoreCannons/Shared/CompTurretFCS.cs`
 * **Function**: A `ThingComp` attached to unmanned turret `ThingDef`s.
 * **Storage**: Encapsulates an internal `ThingOwner` container (`innerContainer`) holding exactly one physical FCS item.
 * **Properties**:
@@ -46,7 +46,7 @@ Without a loaded FCS module, an unmanned turret is classified as **inoperable** 
   * `targetFCSDef`: Set when the player selects a module to load; used by hauling job drivers.
 
 ### 2. `FCSPropertiesDefExtension`
-* **File**: `Source/Absolutely More Cannons - CE Version/FCSPropertiesDefExtension.cs`
+* **File**: `Source/AbsolutelyMoreCannons/Shared/FCSPropertiesDefExtension.cs`
 * **Function**: `DefModExtension` added to FCS `ThingDef`s in XML (`Defs/ThingDefs_Items/Items_FCS.xml`).
 * **Stat Multipliers**:
   * `swayMultiplier` (float, default `1.0f`): Scales continuous weapon sway/wobble.
@@ -146,10 +146,10 @@ FCS stat alterations hook dynamically into RimWorld and Combat Extended (CE) cor
 
 | Component / Utility | File Path |
 | :--- | :--- |
-| **FCS Component & Gizmo UI** | `Source/Absolutely More Cannons - CE Version/CompTurretFCS.cs` |
-| **FCS DefModExtension** | `Source/Absolutely More Cannons - CE Version/FCSPropertiesDefExtension.cs` |
-| **Harmony Accuracy Patches** | `Source/Absolutely More Cannons - CE Version/HarmonyPatches_AccuracyControl.cs` |
-| **Hauling WorkGiver** | `Source/Absolutely More Cannons - CE Version/WorkGiver_LoadTurretFCS.cs` |
-| **Hauling JobDriver** | `Source/Absolutely More Cannons - CE Version/JobDriver_LoadTurretFCS.cs` |
-| **Mod Settings & Toggles** | `Source/Absolutely More Cannons - CE Version/AMCSettings.cs` |
+| **FCS Component & Gizmo UI** | `Source/AbsolutelyMoreCannons/Shared/CompTurretFCS.cs` |
+| **FCS DefModExtension** | `Source/AbsolutelyMoreCannons/Shared/FCSPropertiesDefExtension.cs` |
+| **Harmony Accuracy Patches** | `Source/AbsolutelyMoreCannons/Shared/HarmonyPatches_AccuracyControl.cs` |
+| **Hauling WorkGiver** | `Source/AbsolutelyMoreCannons/Shared/WorkGiver_LoadTurretFCS.cs` |
+| **Hauling JobDriver** | `Source/AbsolutelyMoreCannons/Shared/JobDriver_LoadTurretFCS.cs` |
+| **Mod Settings & Toggles** | `Source/AbsolutelyMoreCannons/Shared/AMCSettings.cs` |
 | **FCS Item Defs (XML)** | `Common/Defs/ThingDefs_Items/Items_FCS.xml` |
