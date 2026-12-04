@@ -126,6 +126,12 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Evidence:** the stand-in StatDefs `Bulk`, `AimingAccuracy` and `ReloadSpeed` (`Standalone/Defs/StandIns/Stats.xml`) have no hide flag (`showIfUndefined`, `alwaysHide`, `hideAtValue`), so in a Standalone game they would appear on every item and pawn of every mod. The design's mapping table says Bulk is "not shown".
 - **Idea:** hide them (for example `alwaysHide` on `Bulk`, `showIfUndefined false` where that fits), once the owner has looked at the info card in a windowed Standalone game.
 
+### 28. Two Karl-Gerät ammo types share a category, so only one can be chosen
+
+- **Seen:** 2026-12-05, phase 3 Task 5, the Standalone config check added with the turret's ammo menu.
+- **Evidence:** every Standalone load logs two warnings: `AmmoSet_600mmKarlGerat_Shells` and `AmmoSet_600mmKarlGerat_indirect_Shells` each hold `Ammo_600mmKarlGerat_HE` and `Ammo_600mmKarlGeratLeichte_HE`, both of category `GrenadeHE`. The menu (CE's and AMC's alike) has one entry per category, so the "Leichte" shell can never be selected on those turrets.
+- **Idea:** give the light shell its own category (an AMC `AmmoCategoryDef`), once the owner decides what it is.
+
 ## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 using RimWorld;
 using UnityEngine;
@@ -15,7 +16,8 @@ namespace AbsolutelyMoreCannons.Standalone
     /// one full magazine the first time it spawns; deconstructing a turret drops its magazine as an ammo stack (minifying
     /// keeps the rounds in the gun, destruction loses them). A manned turret orders its gunner to reload an empty magazine
     /// (<see cref="TryOrderReload"/>); colonists doing Hauling reload any turret whose magazine is not full
-    /// (<see cref="WorkGiver_ReloadTurrets"/>). The traverse speed comes in a later task; until then the top turns as
+    /// (<see cref="WorkGiver_ReloadTurrets"/>). The player sees the magazine and chooses the ammo through its gizmos
+    /// (<see cref="AmmoGizmos"/>). The traverse speed comes in a later task; until then the top turns as
     /// vanilla's does.
     /// </summary>
     public class Building_TurretGunCE : Building_TurretGun
@@ -237,6 +239,20 @@ namespace AbsolutelyMoreCannons.Standalone
             {
                 // The manning job goes back to the front of the gunner's queue and resumes when the reload ends.
                 gunner.jobs.StartJob(job, JobCondition.InterruptForced, resumeCurJobAfterwards: true);
+            }
+        }
+
+        /// <summary>Vanilla's gizmos, then the ammunition gizmos (<see cref="AmmoGizmos"/>).</summary>
+        public override IEnumerable<Gizmo> GetGizmos()
+        {
+            foreach (Gizmo gizmo in base.GetGizmos())
+            {
+                yield return gizmo;
+            }
+
+            foreach (Gizmo gizmo in AmmoGizmos.For(this))
+            {
+                yield return gizmo;
             }
         }
 

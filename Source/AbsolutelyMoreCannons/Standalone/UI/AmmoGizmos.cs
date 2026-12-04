@@ -1,0 +1,261 @@
+using System.Collections.Generic;
+using System.Linq;
+using RimWorld;
+using UnityEngine;
+using Verse;
+
+namespace AbsolutelyMoreCannons.Standalone
+{
+    /// <summary>
+    /// The ammunition gizmos of a kernel turret whose gun takes ammo: the magazine readout
+    /// (<see cref="Gizmo_MagazineStatus"/>), the reload command with its ammo menu (<see cref="Command_ReloadTurret"/>),
+    /// and in god mode two dev commands that empty or fill the magazine. A turret that is not the player's shows them in
+    /// dev mode only. Everything is read from the turret when the gizmos are made (every frame the turret is selected),
+    /// so nothing here outlives a turret replaced by a mode swap.
+    /// </summary>
+    public static class AmmoGizmos
+    {
+        public static IEnumerable<Gizmo> For(Building_TurretGunCE turret)
+        {
+            CompAmmoUser comp = turret?.CompAmmo;
+            if (comp == null || !comp.UseAmmo)
+            {
+                yield break;
+            }
+
+            bool player = turret.Faction == Faction.OfPlayer;
+            if (!player && !Prefs.DevMode)
+            {
+                yield break;
+            }
+
+            yield return new Gizmo_MagazineStatus(turret, devOnly: !player);
+            yield return new Command_ReloadTurret(turret);
+
+            if (DebugSettings.godMode)
+            {
+                yield return new Command_Action
+                {
+                    defaultLabel = "AMC_Standalone_DevEmptyMagazine".Translate(),
+                    action = () => comp.CurMagCount = 0,
+                };
+                yield return new Command_Action
+                {
+                    defaultLabel = "AMC_Standalone_DevFillMagazine".Translate(),
+                    action = () => comp.ResetAmmoCount(comp.SelectedAmmo),
+                };
+            }
+        }
+
+        /// <summary>True when a gunner mans the turret right now.</summary>
+        internal static bool MannedNow(Building_TurretGunCE turret) => turret.MannableComp?.MannedNow == true;
+    }
+
+    /// <summary>
+    /// The magazine readout: a bar of the rounds in the magazine out of the rounds it holds, with the text "N / M". The
+    /// title is the category of the loaded ammo, or the gun's label while the magazine is empty (prefixed for a turret
+    /// shown only in dev mode). The bar cannot be dragged.
+    /// </summary>
+    public class Gizmo_MagazineStatus : Gizmo_Slider
+    {
+        private readonly Building_TurretGunCE turret;
+        private readonly bool devOnly;
+
+        public Gizmo_MagazineStatus(Building_TurretGunCE turret, bool devOnly)
+        {
+            this.turret = turret;
+            this.devOnly = devOnly;
+        }
+
+        private CompAmmoUser Comp => turret.CompAmmo;
+
+        protected override float Width => 120f;
+
+        // Nothing to drag: the target is not used.
+        protected override float Target
+        {
+            get => 0f;
+            set { }
+        }
+
+        protected override bool DraggingBar
+        {
+            get => false;
+            set { }
+        }
+
+        protected override bool IsDraggable => false;
+
+        protected override float ValuePercent
+        {
+            get
+            {
+                CompAmmoUser comp = Comp;
+                return comp == null || comp.MagSize <= 0 ? 0f : Mathf.Clamp01((float)comp.CurMagCount / comp.MagSize);
+            }
+        }
+
+        protected override string BarLabel => Comp == null ? string.Empty : Comp.CurMagCount + " / " + Comp.MagSize;
+
+        protected override string Title
+        {
+            get
+            {
+                CompAmmoUser comp = Comp;
+                AmmoCategoryDef category = comp != null && comp.CurMagCount > 0 ? comp.CurrentAmmo?.ammoClass : null;
+                string title = category != null ? category.LabelCap.ToString() : turret.Gun?.LabelCap.ToString() ?? turret.LabelCap.ToString();
+                return devOnly ? "AMC_Standalone_DevTitle".Translate(title).ToString() : title;
+            }
+        }
+
+        protected override string GetTooltip()
+        {
+            CompAmmoUser comp = Comp;
+            string loaded = comp != null && comp.CurMagCount > 0 ? comp.CurrentAmmo?.LabelCap.ToString() ?? "-" : "-";
+            string next = comp?.SelectedAmmo?.LabelCap.ToString() ?? "-";
+            return "AMC_Standalone_MagazineTooltip".Translate(loaded, next);
+        }
+    }
+
+    /// <summary>
+    /// The reload command, showing the selected ammo's icon. On a turret manned right now a click orders the gunner to
+    /// reload (<see cref="Building_TurretGunCE.TryOrderReload"/>) and a right-click opens the ammo menu; when there is
+    /// nothing to reload, and on a turret nobody mans, a click opens the menu. The menu has one entry per ammo category
+    /// of the set (every type, whether or not any is on the map), and on a manned turret "load now" when it needs rounds
+    /// and "empty the magazine" when it holds some. Choosing a category only records the selection: the swap happens at
+    /// the next load. With several turrets of one ammo set selected, the commands merge and act on all of them, and each
+    /// entry starts with how many of them have that category loaded.
+    /// </summary>
+    public class Command_ReloadTurret : Command
+    {
+        /// <summary>Icon when the selected ammo has none (a placeholder until drawn).</summary>
+        public const string FallbackIconPath = "UI/Buttons/AMC_Reload";
+
+        private readonly Building_TurretGunCE turret;
+        private readonly List<Building_TurretGunCE> merged = new List<Building_TurretGunCE>();
+
+        public Command_ReloadTurret(Building_TurretGunCE turret)
+        {
+            this.turret = turret;
+            CompAmmoUser comp = turret.CompAmmo;
+            defaultLabel = comp.HasMagazine ? "AMC_Standalone_ReloadLabel".Translate().ToString() : string.Empty;
+            defaultDesc = "AMC_Standalone_ReloadDesc".Translate();
+            AmmoDef selected = comp.SelectedAmmo;
+            icon = selected?.uiIcon != null && selected.uiIcon != BaseContent.BadTex
+                ? selected.uiIcon
+                : ContentFinder<Texture2D>.Get(FallbackIconPath);
+            if (selected != null)
+            {
+                defaultIconColor = selected.uiIconColor;
+            }
+        }
+
+        private CompAmmoUser Comp => turret.CompAmmo;
+
+        // This turret first, then those whose commands merged into this one.
+        private IEnumerable<Building_TurretGunCE> Turrets => merged.Prepend(turret).Where(t => t.CompAmmo != null);
+
+        public override bool GroupsWith(Gizmo other) =>
+            other is Command_ReloadTurret command && command.Comp?.CurAmmoSet == Comp?.CurAmmoSet && command.Label == Label;
+
+        public override void MergeWith(Gizmo other)
+        {
+            base.MergeWith(other);
+            if (other is Command_ReloadTurret command && command.turret != turret && !merged.Contains(command.turret))
+            {
+                merged.Add(command.turret);
+            }
+        }
+
+        // The merged command acts for every turret itself; the others are not clicked as well.
+        public override bool InheritInteractionsFrom(Gizmo other) => false;
+
+        public override bool InheritFloatMenuInteractionsFrom(Gizmo other) => false;
+
+        public override void ProcessInput(Event ev)
+        {
+            base.ProcessInput(ev);
+            if (AmmoGizmos.MannedNow(turret) && ReloadUtility.NeedsReload(turret))
+            {
+                OrderReload();
+            }
+            else
+            {
+                Find.WindowStack.Add(new FloatMenu(MenuOptions().ToList()));
+            }
+        }
+
+        public override IEnumerable<FloatMenuOption> RightClickFloatMenuOptions =>
+            AmmoGizmos.MannedNow(turret) ? MenuOptions() : Enumerable.Empty<FloatMenuOption>();
+
+        private void OrderReload()
+        {
+            foreach (Building_TurretGunCE t in Turrets.Where(AmmoGizmos.MannedNow))
+            {
+                t.TryOrderReload(forced: true);
+            }
+        }
+
+        private IEnumerable<FloatMenuOption> MenuOptions()
+        {
+            List<Building_TurretGunCE> turrets = Turrets.ToList();
+            var seen = new HashSet<Def>();
+            bool any = false;
+            foreach (AmmoLink link in Comp.CurAmmoSet?.ammoTypes ?? Enumerable.Empty<AmmoLink>())
+            {
+                AmmoDef ammo = link?.ammo;
+                // One entry per category (an ammo without one stands for itself).
+                if (ammo == null || !seen.Add((Def)ammo.ammoClass ?? ammo))
+                {
+                    continue;
+                }
+
+                any = true;
+                AmmoCategoryDef category = ammo.ammoClass;
+                string label = category != null ? category.LabelCap.ToString() : ammo.LabelCap.ToString();
+                if (turrets.Count > 1)
+                {
+                    int loaded = turrets.Count(t => t.CompAmmo.CurMagCount > 0 && LoadedCategory(t.CompAmmo) == ((Def)category ?? ammo));
+                    label = "AMC_Standalone_AmmoMenuCount".Translate(loaded, turrets.Count, label);
+                }
+
+                yield return new FloatMenuOption(label, () =>
+                {
+                    foreach (Building_TurretGunCE t in turrets)
+                    {
+                        t.CompAmmo.SelectedAmmo = ammo;
+                    }
+                }, ammo);
+            }
+
+            if (!any)
+            {
+                yield return new FloatMenuOption("AMC_Standalone_NoAmmoTypes".Translate(), null);
+            }
+
+            if (!AmmoGizmos.MannedNow(turret))
+            {
+                yield break;
+            }
+
+            List<Building_TurretGunCE> manned = turrets.Where(AmmoGizmos.MannedNow).ToList();
+            if (manned.Any(t => t.CompAmmo.CurMagCount > 0))
+            {
+                yield return new FloatMenuOption("AMC_Standalone_UnloadMagazine".Translate(), () =>
+                {
+                    foreach (Building_TurretGunCE t in manned)
+                    {
+                        t.CompAmmo.TryUnload(out _);
+                    }
+                });
+            }
+
+            if (manned.Any(ReloadUtility.NeedsReload))
+            {
+                yield return new FloatMenuOption("AMC_Standalone_ReloadNow".Translate(), OrderReload);
+            }
+        }
+
+        private static Def LoadedCategory(CompAmmoUser comp) => (Def)comp.CurrentAmmo?.ammoClass ?? comp.CurrentAmmo;
+    }
+}

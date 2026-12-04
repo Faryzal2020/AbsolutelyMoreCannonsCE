@@ -43,6 +43,23 @@
 //                         untouched, the magazine stays empty, no errors. Pawns of other factions do not reload turrets
 //                         in this phase. (Combat Extended fails this case: its non-player gunner reloads from the
 //                         stack.)
+// Ammo selection (Turret_U20mmSPzMarder_Base and its manned sibling take two types, A = HE and B = APDS; labels are
+// AMC's, read from Common/Languages/English/Keyed/AMC_Keys.xml):
+//   gizmos-present        (Standalone only) a player turret shows the magazine readout (gizmo type
+//                         Gizmo_MagazineStatus) and the reload command (Command_ReloadTurret, AMC's label and
+//                         description); a click on the command of the unmanned turret opens a menu with one entry per
+//                         ammo category of its set, in set order; god mode adds the two dev commands (fill, empty) and
+//                         they work; a hostile turret shows neither gizmo without dev mode and both with it; no errors.
+//   switch-ammo           unmanned turret with 40 rounds of A, B selected (turret_select_ammo; in Standalone a second run
+//                         selects through the command's menu), a stack of 50 B 8 cells away and a hauler: selecting
+//                         changes only the selection; within 6000 ticks B is loaded, one stack of exactly 40 A lies
+//                         within 2 cells of the turret, and no round was destroyed (A on the map = 40, B in the magazine
+//                         + B on the map = 50); no errors.
+//   switch-no-stock       as switch-ammo without any B on the map: after 2000 ticks the turret still holds its 40 A, B is
+//                         selected, nothing was dropped, no reload job, no errors.
+//   unload                (Standalone only) manned turret, full magazine of A: a click on the reload command (nothing to
+//                         load, so it opens the menu) offers every category and "empty the magazine"; choosing it
+//                         empties the magazine and drops all its rounds within 2 cells; no errors.
 // Prints one JSON line {case, turret, backend, pass, attempts, details}; exit 0 pass, 1 fail, 2 setup error. Setup
 // errors are retried by standalone_fire.mjs's withRetries. Each case is exported (CASES) for a gate script.
 
@@ -576,6 +593,241 @@ export async function twoColonists({ port }) {
   return result('two-colonists', UNMANNED, w.backend, checks, { ticked: s.ticked, together, ammo: t?.ammo, reloads: events.map((e) => ({ tick: e.tick, f1: e.f1 })), jobs: s.jobs, errors: errors.slice(0, 5) });
 }
 
+// ---- Ammo selection and magazine status (two ammo types: the 20x139mm guns take HE and APDS) ----
+
+const SWITCH_UNMANNED = 'Turret_U20mmSPzMarder_Base';
+const SWITCH_MANNED = 'Turret_20mmSPzMarder_Base';
+// Rounds of type A in the magazine before a switch (less than a full magazine and than one stack).
+const SWITCH_ROUNDS = 40;
+// Rounds of type B on the map: fewer than one colonist carries, so one trip brings them all and the count is exact.
+const SWITCH_B_STACK = 50;
+// Gizmo type names of the kernel's magazine readout and reload command (the harness reports gizmo types by class name).
+const STATUS_GIZMO = 'Gizmo_MagazineStatus';
+const RELOAD_COMMAND = 'Command_ReloadTurret';
+
+// English text of AMC's translation keys, read from AMC_Keys.xml (labels are asserted through their keys).
+let keyTexts = null;
+async function keyText(key) {
+  if (!keyTexts) {
+    const { readFile } = await import('node:fs/promises');
+    const xml = await readFile(new URL('../../Common/Languages/English/Keyed/AMC_Keys.xml', import.meta.url), 'utf8');
+    keyTexts = Object.fromEntries([...xml.matchAll(/<(AMC_[A-Za-z0-9_]+)>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], m[2]]));
+  }
+  if (!(key in keyTexts)) throw new SetupError(`AMC_Keys.xml has no key ${key}`);
+  return keyTexts[key];
+}
+
+const defOf = (ref) => String(ref).split(':').pop();
+const capFirst = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+// The ammo of a turret's set in set order, each with its category's LabelCap: [{ammo, category, categoryLabel}].
+async function ammoTypesOf(h, turretId) {
+  const set = (await turretOf(h, turretId))?.ammo?.ammoSet;
+  if (!set) throw new SetupError(`turret ${turretId} has no ammo set`);
+  const dump = await h.call('def_dump', { defName: defOf(set), type: 'AmmoSetDef', depth: 3 });
+  const out = [];
+  for (const link of dump.tree.ammoTypes ?? []) {
+    const ammo = defOf(link.ammo);
+    const cls = (await h.call('def_dump', { defName: ammo, type: 'ThingDef', depth: 1 })).tree.ammoClass;
+    const cat = cls ? (await h.call('def_dump', { defName: defOf(cls), type: 'AmmoCategoryDef', depth: 1 })).tree : null;
+    out.push({ ammo, category: cat?.defName ?? null, categoryLabel: cat ? capFirst(cat.label) : null });
+  }
+  return out;
+}
+
+// The menu the reload command shows: one entry per ammo category of the set, in set order.
+function categoryEntries(types) {
+  const seen = new Set();
+  return types.filter((t) => t.category && !seen.has(t.category) && seen.add(t.category)).map((t) => t.categoryLabel);
+}
+
+// Item stacks of `ammoDef` on the map (spawned): [{id, x, z, count}].
+async function stacksOf(h, ammoDef) {
+  const r = await h.call('query_things', { defName: ammoDef, limit: 200 });
+  return r.things.filter((t) => t.spawned !== false && !t.destroyed).map((t) => ({ id: t.id, x: t.x, z: t.z, count: t.stackCount }));
+}
+const near = (s, at, radius) => Math.max(Math.abs(s.x - at.x), Math.abs(s.z - at.z)) <= radius;
+const sum = (stacks) => stacks.reduce((n, s) => n + s.count, 0);
+
+async function closeMenus(h) {
+  await h.call('windows', { close: 'all' }).catch(() => {});
+}
+
+// Fresh game, a turret of `def` whose magazine holds `rounds` of its first ammo type (A); B is its second type.
+async function twoTypeWorld(h, def, rounds = SWITCH_ROUNDS) {
+  const w = await world(h, def);
+  const types = await ammoTypesOf(h, w.turret.id);
+  if (types.length < 2) throw new SetupError(`${def} has fewer than two ammo types: ${JSON.stringify(types)}`);
+  const [a, b] = types;
+  await h.call('turret_ammo', { id: w.turret.id, ammoDef: a.ammo, count: rounds });
+  const t = await turretOf(h, w.turret.id);
+  if (t?.ammo?.currentAmmo !== a.ammo || t.ammo.magCount !== rounds) throw new SetupError(`could not load ${rounds} of ${a.ammo}: ${JSON.stringify(t?.ammo)}`);
+  return { ...w, types, a, b };
+}
+
+// Selects `ammo` on the turret through its reload command: left click (the turret is not manned, so it opens the menu)
+// then the menu entry of the ammo's category. Returns the menu's option labels.
+async function selectThroughMenu(h, turretId, ammo, types) {
+  const label = await keyText('AMC_Standalone_ReloadLabel');
+  const click = await h.call('gizmo_click', { id: turretId, label });
+  const entry = types.find((t) => t.ammo === ammo)?.categoryLabel;
+  if (!click.floatMenu?.includes(entry)) { await closeMenus(h); throw new SetupError(`menu ${JSON.stringify(click.floatMenu)} has no entry ${entry}`); }
+  await h.call('choose_option', { label: entry });
+  await closeMenus(h);
+  return click.floatMenu;
+}
+
+export async function gizmosPresent({ port }) {
+  const h = client(port);
+  const w = await world(h, SWITCH_UNMANNED);
+  const types = await ammoTypesOf(h, w.turret.id);
+  const reloadLabel = await keyText('AMC_Standalone_ReloadLabel');
+  const reloadDesc = await keyText('AMC_Standalone_ReloadDesc');
+  const cursor = await logCursor(h);
+  const g = (await h.call('gizmos', { id: w.turret.id })).gizmos;
+  const reload = g.find((x) => x.type === RELOAD_COMMAND);
+  // Without the command there is nothing to click: the checks below fail instead.
+  const click = reload ? await h.call('gizmo_click', { id: w.turret.id, label: reloadLabel }) : {};
+  await closeMenus(h);
+  const expectedMenu = categoryEntries(types);
+  // God mode adds the two dev commands; "fill" loads a full magazine of the selected ammo.
+  await h.call('set_debug', { field: 'godMode', value: true });
+  const gGod = (await h.call('gizmos', { id: w.turret.id })).gizmos;
+  const fillLabel = await keyText('AMC_Standalone_DevFillMagazine');
+  const emptyLabel = await keyText('AMC_Standalone_DevEmptyMagazine');
+  const devClick = (label) => (gGod.some((x) => x.label === label) ? h.call('gizmo_click', { id: w.turret.id, label }) : null);
+  await devClick(fillLabel);
+  const filled = await turretOf(h, w.turret.id);
+  await devClick(emptyLabel);
+  const emptied = await turretOf(h, w.turret.id);
+  await h.call('set_debug', { field: 'godMode', value: false });
+  const gNoGod = (await h.call('gizmos', { id: w.turret.id })).gizmos;
+  // A hostile turret: no ammo gizmos without dev mode, both with it.
+  const c = await freeCell(h, [w.turret]);
+  const hostile = await h.call('spawn_thing', { defName: SWITCH_UNMANNED, x: c.x, z: c.z, faction: 'hostile', power: true });
+  await h.call('dev_mode', { on: false });
+  let gHostile;
+  let gHostileDev;
+  try {
+    gHostile = (await h.call('gizmos', { id: hostile.id })).gizmos;
+  } finally {
+    await h.call('dev_mode', { on: true });
+  }
+  gHostileDev = (await h.call('gizmos', { id: hostile.id })).gizmos;
+  const errors = await newErrors(h, cursor);
+  const has = (list, type) => list.some((x) => x.type === type);
+  const checks = {
+    statusReadout: has(g, STATUS_GIZMO),
+    reloadCommand: reload?.label === reloadLabel && reload?.desc === reloadDesc,
+    menuPerCategory: JSON.stringify(click.floatMenu ?? null) === JSON.stringify(expectedMenu),
+    godModeCommands: gGod.some((x) => x.label === fillLabel) && gGod.some((x) => x.label === emptyLabel)
+      && !gNoGod.some((x) => x.label === fillLabel || x.label === emptyLabel),
+    devFillEmpty: filled?.ammo?.magCount === filled?.ammo?.magSize && emptied?.ammo?.magCount === 0,
+    hostileHidden: !has(gHostile, STATUS_GIZMO) && !has(gHostile, RELOAD_COMMAND),
+    hostileDevMode: has(gHostileDev, STATUS_GIZMO) && has(gHostileDev, RELOAD_COMMAND),
+    noErrors: errors.length === 0,
+  };
+  await h.call('telemetry_stop').catch(() => {});
+  return result('gizmos-present', SWITCH_UNMANNED, w.backend, checks, {
+    gizmos: g.map((x) => `${x.type}:${x.label}`), menu: click.floatMenu ?? null, expectedMenu, types,
+    hostileGizmos: gHostile.map((x) => x.type), filled: filled?.ammo, emptied: emptied?.ammo, errors: errors.slice(0, 5),
+  });
+}
+
+// One run of switch-ammo: `how` is 'command' (turret_select_ammo) or 'menu' (the reload command's menu).
+async function switchAmmoOnce(h, how) {
+  const w = await twoTypeWorld(h, SWITCH_UNMANNED);
+  const { a, b } = w;
+  const [hauler] = await colonists(h, { x: w.turret.x - 4, z: w.turret.z }, 1);
+  const stack = await stackNear(h, w.turret, b.ammo, 8, SWITCH_B_STACK);
+  const cursor = await logCursor(h);
+  let menu = null;
+  if (how === 'menu') menu = await selectThroughMenu(h, w.turret.id, b.ammo, w.types);
+  else await h.call('turret_select_ammo', { id: w.turret.id, ammoDef: b.ammo });
+  const selected = await turretOf(h, w.turret.id);
+  const s = await watch(h, w.turret.id, [hauler.id], 6000, {
+    done: (st) => st.turret?.ammo?.currentAmmo === b.ammo && st.turret.ammo.magCount > 0 && !st.turret.isReloading,
+  });
+  const t = await turretOf(h, w.turret.id);
+  const aStacks = await stacksOf(h, a.ammo);
+  const bStacks = await stacksOf(h, b.ammo);
+  const errors = await newErrors(h, cursor);
+  const checks = {
+    selectionOnly: selected?.ammo?.selectedAmmo === b.ammo && selected.ammo.currentAmmo === a.ammo && selected.ammo.magCount === SWITCH_ROUNDS,
+    loadedB: t?.ammo?.currentAmmo === b.ammo && t.ammo.magCount > 0,
+    oldRoundsDropped: aStacks.length === 1 && aStacks[0].count === SWITCH_ROUNDS && near(aStacks[0], w.turret, 2),
+    noRoundsDestroyed: sum(aStacks) === SWITCH_ROUNDS && t?.ammo?.magCount + sum(bStacks) === SWITCH_B_STACK,
+    noErrors: errors.length === 0,
+  };
+  return {
+    backend: w.backend, checks,
+    details: { how, a: a.ammo, b: b.ammo, menu, ticked: s.ticked, ammo: t?.ammo, aStacks, bStacks, stack: stack.id, jobs: s.jobs[hauler.id], errors: errors.slice(0, 5) },
+  };
+}
+
+export async function switchAmmo({ port }) {
+  const h = client(port);
+  const runs = [await switchAmmoOnce(h, 'command')];
+  // The player's own controls exist in Standalone mode only (CE's are CE's): a second run selects through the menu.
+  if (runs[0].backend !== 'CE') runs.push(await switchAmmoOnce(h, 'menu'));
+  const checks = Object.fromEntries(runs.flatMap((r) => Object.entries(r.checks).map(([k, v]) => [`${r.details.how}.${k}`, v])));
+  await h.call('telemetry_stop').catch(() => {});
+  return result('switch-ammo', SWITCH_UNMANNED, runs[0].backend, checks, { runs: runs.map((r) => r.details) });
+}
+
+export async function switchNoStock({ port }) {
+  const h = client(port);
+  const w = await twoTypeWorld(h, SWITCH_UNMANNED);
+  const { a, b } = w;
+  const [hauler] = await colonists(h, { x: w.turret.x - 4, z: w.turret.z }, 1);
+  const cursor = await logCursor(h);
+  await h.call('turret_select_ammo', { id: w.turret.id, ammoDef: b.ammo });
+  const s = await watch(h, w.turret.id, [hauler.id], 2000);
+  const t = await turretOf(h, w.turret.id);
+  const aStacks = await stacksOf(h, a.ammo);
+  const errors = await newErrors(h, cursor);
+  const checks = {
+    keepsOldRounds: t?.ammo?.currentAmmo === a.ammo && t.ammo.magCount === SWITCH_ROUNDS,
+    selectedB: t?.ammo?.selectedAmmo === b.ammo,
+    nothingDropped: aStacks.length === 0,
+    noReloadJob: !s.jobs[hauler.id].some(isReloadJob),
+    noErrors: errors.length === 0,
+  };
+  await h.call('telemetry_stop').catch(() => {});
+  return result('switch-no-stock', SWITCH_UNMANNED, w.backend, checks, { a: a.ammo, b: b.ammo, ammo: t?.ammo, aStacks, jobs: s.jobs[hauler.id], errors: errors.slice(0, 5) });
+}
+
+// A manned turret with a full magazine of A: its gunner has nothing to load, so a click on the reload command opens
+// the menu, which (manned, holding rounds) offers to empty the magazine. Standalone only (AMC's controls).
+export async function unload({ port }) {
+  const h = client(port);
+  const w = await world(h, SWITCH_MANNED);
+  const types = await ammoTypesOf(h, w.turret.id);
+  const a = types[0];
+  const [gunner] = await colonists(h, { x: w.turret.x, z: w.turret.z - 3 }, 1, 0);
+  const m = await h.call('man_turret', { id: w.turret.id, pawnId: gunner.id, timeoutTicks: 1500 });
+  if (!m.manned) throw new SetupError(`man_turret did not man ${SWITCH_MANNED}: ${JSON.stringify(m)}`);
+  await h.call('turret_ammo', { id: w.turret.id, ammoDef: a.ammo, count: w.magSize });
+  const reloadLabel = await keyText('AMC_Standalone_ReloadLabel');
+  const unloadLabel = await keyText('AMC_Standalone_UnloadMagazine');
+  const cursor = await logCursor(h);
+  const click = await h.call('gizmo_click', { id: w.turret.id, label: reloadLabel });
+  const offered = click.floatMenu?.includes(unloadLabel) === true;
+  if (offered) await h.call('choose_option', { label: unloadLabel });
+  await closeMenus(h);
+  const t = await turretOf(h, w.turret.id);
+  const aStacks = await stacksOf(h, a.ammo);
+  const errors = await newErrors(h, cursor);
+  const checks = {
+    menuOffersUnload: offered && categoryEntries(types).every((e) => click.floatMenu.includes(e)),
+    emptied: t?.ammo?.magCount === 0,
+    stackDropped: sum(aStacks) === w.magSize && aStacks.every((s) => near(s, w.turret, 2)),
+    noErrors: errors.length === 0,
+  };
+  await h.call('telemetry_stop').catch(() => {});
+  return result('unload', SWITCH_MANNED, w.backend, checks, { menu: click.floatMenu ?? null, ammo: t?.ammo, aStacks, magSize: w.magSize, errors: errors.slice(0, 5) });
+}
+
 export const CASES = {
   'hauler-reloads': haulerReloads,
   'gunner-reloads': gunnerReloads,
@@ -586,6 +838,10 @@ export const CASES = {
   'two-colonists': twoColonists,
   'gunner-save-load': gunnerSaveLoad,
   'hostile-gunner': hostileGunner,
+  'gizmos-present': gizmosPresent,
+  'switch-ammo': switchAmmo,
+  'switch-no-stock': switchNoStock,
+  unload,
 };
 
 async function main() {
