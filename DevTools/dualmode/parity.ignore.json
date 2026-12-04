@@ -6,5 +6,145 @@
   {
     "path": "dumpAmmo.tree.tradeability",
     "reason": "Combat Extended's AmmoInjector sets tradeability in code from the CE_AutoEnableTrade tag (All while its ammo system is on); the XML value, inherited from AmmoBase, is None in both modes. Trading in Standalone mode is a later phase."
+  },
+  {
+    "path": "dumpCeBullet30AP.mod",
+    "reason": "Stand-in: in CE mode Bullet_30x173mmNATO_AP is Combat Extended's own def, in Standalone mode AMC's stand-in (Standalone/Defs/StandIns/Ammo_30x173mm.xml)."
+  },
+  {
+    "path": "dumpCeBullet30AP.tree.label",
+    "reason": "Stand-in text is written fresh (no CE text is copied); values are compared, labels are not."
+  },
+  {
+    "path": "dumpCeAmmo20AP.mod",
+    "reason": "Stand-in: in CE mode Ammo_20x102mmNATO_AP is Combat Extended's own def, in Standalone mode AMC's stand-in (Standalone/Defs/StandIns/Ammo_20x102mm.xml)."
+  },
+  {
+    "path": "dumpCeAmmo20AP.tree.label",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
+    "path": "dumpCeAmmo20AP.tree.description",
+    "reason": "Stand-in text is written fresh; in CE mode Combat Extended's AmmoInjector also appends the category text and a 'Used by' list in code after loading."
+  },
+  {
+    "path": "dumpCeAmmo20AP.tree.tradeability",
+    "reason": "Combat Extended's AmmoInjector sets tradeability in code from the CE_AutoEnableTrade tag (All); the XML value is None in both modes. Trading in Standalone mode is a later phase."
+  },
+  {
+    "path": "dumpCeAmmo20AP.tree.graphicData.texPath",
+    "reason": "No CE textures: the stand-in uses an AMC texture (Things/Projectile/20x139mm/APDS) instead of Combat Extended's Things/Ammo/HighCaliber/AP."
+  },
+  {
+    "path": "dumpCeAmmo20AP.tree.graphic.data.texPath",
+    "reason": "The resolved graphic of the same texture path as graphicData.texPath (no CE textures)."
+  },
+  {
+    "path": "dumpCeAmmo20AP.tree.graphic.path",
+    "reason": "The resolved graphic of the same texture path as graphicData.texPath (no CE textures)."
+  },
+  {
+    "path": "dumpFragLarge.mod",
+    "reason": "Stand-in: in CE mode Fragment_Large is Combat Extended's own def, in Standalone mode AMC's stand-in (Standalone/Defs/StandIns/Fragments.xml)."
+  },
+  {
+    "path": "dumpFragLarge.tree.label",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
+    "path": "dumpFragLarge.tree.graphicData.texPath",
+    "reason": "No CE textures: the stand-in uses AMC's Things/Projectile/Fragments/Airburst_Fragment instead of Combat Extended's Fragment_Large."
+  },
+  {
+    "path": "dumpFragLarge.tree.graphic.data.texPath",
+    "reason": "The resolved graphic of the same texture path as graphicData.texPath (no CE textures)."
+  },
+  {
+    "path": "dumpFragLarge.tree.graphic.path",
+    "reason": "The resolved graphic of the same texture path as graphicData.texPath (no CE textures)."
+  },
+  {
+    "path": "dumpFragSmall.mod",
+    "reason": "Stand-in: in CE mode Fragment_Small is Combat Extended's own def, in Standalone mode AMC's stand-in (Standalone/Defs/StandIns/Fragments.xml)."
+  },
+  {
+    "path": "dumpFragSmall.tree.label",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
+    "path": "dumpFragSmall.tree.graphicData.texPath",
+    "reason": "No CE textures: the stand-in uses AMC's Things/Projectile/Fragments/Airburst_Fragment instead of Combat Extended's Fragment_Small."
+  },
+  {
+    "path": "dumpFragSmall.tree.graphic.data.texPath",
+    "reason": "The resolved graphic of the same texture path as graphicData.texPath (no CE textures)."
+  },
+  {
+    "path": "dumpFragSmall.tree.graphic.path",
+    "reason": "The resolved graphic of the same texture path as graphicData.texPath (no CE textures)."
+  },
+  {
+    "path": "dumpStatShotSpread.mod",
+    "reason": "Stand-in: in CE mode ShotSpread is Combat Extended's own StatDef, in Standalone mode AMC's stand-in (Standalone/Defs/StandIns/Stats.xml)."
+  },
+  {
+    "path": "dumpStatShotSpread.tree.label",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
+    "path": "dumpStatShotSpread.tree.description",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
+    "path": "dumpStatShotSpread.tree.parts.1.$class",
+    "reason": "Combat Extended's parts are Quality, StatPart_Attachments, Health; the stand-in keeps the two vanilla parts and leaves out Combat Extended's attachment part (its class does not exist without CE, and AMC has no weapon attachments), so Health is at index 1 in Standalone mode and index 2 in CE mode. The parts' factors and curves are private fields the dump does not show; they were copied from CE's Stats_Weapons_Ranged.xml."
+  },
+  {
+    "path": "dumpStatSightsEfficiency.mod",
+    "reason": "Stand-in: in CE mode SightsEfficiency is Combat Extended's own StatDef, in Standalone mode AMC's stand-in (Standalone/Defs/StandIns/Stats.xml)."
+  },
+  {
+    "path": "dumpStatSightsEfficiency.tree.label",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
+    "path": "dumpStatSightsEfficiency.tree.description",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
+    "path": "dumpStatSightsEfficiency.tree.parts.1.$class",
+    "reason": "Same as ShotSpread: Combat Extended's StatPart_Attachments (index 1 in CE mode) is left out, so Health is at index 1 in Standalone mode. Factors and curve copied from CE's Stats_Weapons_Ranged.xml (private fields, not in the dump)."
+  },
+  {
+    "path": "dumpDamageBombSecondary.mod",
+    "reason": "Stand-in: in CE mode Bomb_Secondary is Combat Extended's own DamageDef, in Standalone mode AMC's stand-in (Standalone/Defs/StandIns/Damages.xml)."
+  },
+  {
+    "path": "dumpDamageBombSecondary.tree.hediff",
+    "reason": "Combat Extended patches the vanilla Bomb parent's injury to its own Blast hediff, which does not exist without CE; the stand-in keeps the vanilla parent's Shredded. Injuries and damage in Standalone mode are phase 5."
+  },
+  {
+    "path": "dumpDamageFragment.mod",
+    "reason": "Stand-in: in CE mode Fragment is Combat Extended's own DamageDef, in Standalone mode AMC's stand-in (Standalone/Defs/StandIns/Damages.xml)."
+  },
+  {
+    "path": "dumpDamageFragment.tree.label",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
+    "path": "dumpDamageFragment.tree.deathMessage",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
+    "path": "dumpAmmoCatGrenadeHE.mod",
+    "reason": "Stand-in: in CE mode GrenadeHE is Combat Extended's own AmmoCategoryDef, in Standalone mode AMC's stand-in (Standalone/Defs/StandIns/AmmoCategories.xml)."
+  },
+  {
+    "path": "dumpAmmoCatGrenadeHE.tree.label",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
+    "path": "dumpAmmoCatGrenadeHE.tree.description",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
   }
 ]

@@ -2,9 +2,10 @@
 <!--
   Standalone mode only (loaded when Combat Extended is not active). Stand-ins for the StatDefs that Combat Extended
   defines and AMC's XML refers to. Numbers, categories and formats are Combat Extended's; label and help text are
-  AMC's own. Combat Extended's stat parts and workers are left out (their classes do not exist without it), and so
-  are the skill, capacity and curve factors of the two pawn stats: what those stats do in Standalone mode is decided
-  with the mechanics that read them.
+  AMC's own. Stat parts of vanilla classes (quality, health) are kept with Combat Extended's values; Combat Extended's
+  own stat parts and workers are left out (their classes do not exist without it), and so are the skill, capacity
+  and curve factors of the two pawn stats: what those stats do in Standalone mode is decided with the mechanics that
+  read them.
 -->
 <Defs>
 
@@ -28,6 +29,25 @@
 		<minValue>0.01</minValue>
 		<toStringStyle>PercentZero</toStringStyle>
 		<showIfUndefined>false</showIfUndefined>
+		<parts>
+			<li Class="StatPart_Quality">
+				<factorAwful>0.7</factorAwful>
+				<factorPoor>0.9</factorPoor>
+				<factorNormal>1</factorNormal>
+				<factorGood>1.05</factorGood>
+				<factorExcellent>1.15</factorExcellent>
+				<factorMasterwork>1.2</factorMasterwork>
+				<factorLegendary>1.25</factorLegendary>
+			</li>
+			<li Class="StatPart_Health">
+				<curve>
+					<points>
+						<li>(0,0.2)</li>
+						<li>(1,1)</li>
+					</points>
+				</curve>
+			</li>
+		</parts>
 		<displayPriorityInCategory>896</displayPriorityInCategory>
 	</StatDef>
 
@@ -41,6 +61,25 @@
 		<toStringStyle>FloatTwo</toStringStyle>
 		<formatString>{0}°</formatString>
 		<showIfUndefined>false</showIfUndefined>
+		<parts>
+			<li Class="StatPart_Quality">
+				<factorAwful>1.6</factorAwful>
+				<factorPoor>1.2</factorPoor>
+				<factorNormal>1</factorNormal>
+				<factorGood>0.9</factorGood>
+				<factorExcellent>0.7</factorExcellent>
+				<factorMasterwork>0.6</factorMasterwork>
+				<factorLegendary>0.5</factorLegendary>
+			</li>
+			<li Class="StatPart_Health">
+				<curve>
+					<points>
+						<li>(0,3)</li>
+						<li>(1,1)</li>
+					</points>
+				</curve>
+			</li>
+		</parts>
 		<displayPriorityInCategory>895</displayPriorityInCategory>
 	</StatDef>
 

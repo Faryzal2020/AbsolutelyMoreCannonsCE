@@ -245,7 +245,8 @@ Loaded only without CE. They carry the same names the shared XML already refers 
 reproduce CE's current values for every field that has a Standalone meaning, so stats AMC
 inherits from CE are identical in both modes. A dev script extracts those values from the
 installed CE and diffs them against `Standalone/Defs`, so drift after a CE update is
-visible. The def-parity test covers inherited stats.
+visible. The def-parity test covers inherited stats. (Built in phase 2 as the stand-in probes
+of `DevTools/dualmode/phase2.matrix.json`, compared by `def_parity.mjs`.)
 
 - **StatDefs:** `Bulk`, `SightsEfficiency`, `ShotSpread`, `SwayFactor`, `AimingAccuracy`,
   `NightVisionEfficiency_Weapon`, `ReloadSpeed`.

@@ -207,6 +207,94 @@
           }
         },
         {
+          "as": "dumpShell",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Bullet_155mmGCT_HE",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpBullet",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Bullet_20x138mm_AP",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpCeBullet30AP",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Bullet_30x173mmNATO_AP",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpCeAmmo20AP",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Ammo_20x102mmNATO_AP",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpFragLarge",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Fragment_Large",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpFragSmall",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Fragment_Small",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpStatShotSpread",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "ShotSpread",
+            "type": "StatDef"
+          }
+        },
+        {
+          "as": "dumpDamageBombSecondary",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Bomb_Secondary",
+            "type": "DamageDef"
+          }
+        },
+        {
+          "as": "dumpStatSightsEfficiency",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "SightsEfficiency",
+            "type": "StatDef"
+          }
+        },
+        {
+          "as": "dumpDamageFragment",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Fragment",
+            "type": "DamageDef"
+          }
+        },
+        {
+          "as": "dumpAmmoCatGrenadeHE",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "GrenadeHE",
+            "type": "AmmoCategoryDef"
+          }
+        },
+        {
           "as": "dumpCasingOffset",
           "cmd": "def_dump",
           "args": {
@@ -319,7 +407,7 @@
           "parAmmoSets.count": 47
         }
       },
-      "comment": "First clean Standalone load. standIn* probes cover stand-ins found only by name at run time (no load error if missing). harmony* counts are pinned per owner (the owner filter is a substring match, so harmony.count includes the translator's one patch). harmonyBarrel is 52 since phase 2 Task 11: the shared PatchAll also applies the Standalone-only AvoidGridLongRange transpiler (51 + 1). dumpCasingOffset / dumpBarrelOffsets show UnityEngine.Vector2 fields of kernel extensions filled from XML."
+      "comment": "First clean Standalone load. standIn* probes cover stand-ins found only by name at run time (no load error if missing). harmony* counts are pinned per owner (the owner filter is a substring match, so harmony.count includes the translator's one patch). harmonyBarrel is 52 since phase 2 Task 11: the shared PatchAll also applies the Standalone-only AvoidGridLongRange transpiler (51 + 1). dumpCasingOffset / dumpBarrelOffsets show UnityEngine.Vector2 fields of kernel extensions filled from XML. dumpShell, dumpBullet and the dumpCe*/dumpFrag*/dumpStat*/dumpDamage*/dumpAmmoCat* probes are the stand-in drift check: the same probes run in ce-right-order, where those names are Combat Extended's own defs, and def_parity.mjs compares the values (intended differences in parity.ignore.json). They add no def, so no pinned count changed."
     },
     {
       "name": "standalone-reload",
@@ -740,6 +828,94 @@
             "defName": "AmmoSet_155mmGCT_Shells",
             "type": "AmmoSetDef"
           }
+        },
+        {
+          "as": "dumpShell",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Bullet_155mmGCT_HE",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpBullet",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Bullet_20x138mm_AP",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpCeBullet30AP",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Bullet_30x173mmNATO_AP",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpCeAmmo20AP",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Ammo_20x102mmNATO_AP",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpFragLarge",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Fragment_Large",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpFragSmall",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Fragment_Small",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpStatShotSpread",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "ShotSpread",
+            "type": "StatDef"
+          }
+        },
+        {
+          "as": "dumpDamageBombSecondary",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Bomb_Secondary",
+            "type": "DamageDef"
+          }
+        },
+        {
+          "as": "dumpStatSightsEfficiency",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "SightsEfficiency",
+            "type": "StatDef"
+          }
+        },
+        {
+          "as": "dumpDamageFragment",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Fragment",
+            "type": "DamageDef"
+          }
+        },
+        {
+          "as": "dumpAmmoCatGrenadeHE",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "GrenadeHE",
+            "type": "AmmoCategoryDef"
+          }
         }
       ],
       "expect": {
@@ -767,7 +943,7 @@
           "parAmmoSets.count": 46
         }
       },
-      "comment": "Copied from phase1.matrix.json, plus the parity probes (par*, dump*) that def_parity.mjs compares with standalone-load. loadFolders.length 2: '/' and 'Common', no 'Standalone'."
+      "comment": "Copied from phase1.matrix.json, plus the parity probes (par*, dump*) that def_parity.mjs compares with standalone-load. loadFolders.length 2: '/' and 'Common', no 'Standalone'. The stand-in drift probes (dumpShell ... dumpAmmoCatGrenadeHE) dump Combat Extended's own defs here."
     }
   ]
 }
