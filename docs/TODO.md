@@ -141,6 +141,12 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 - **Evidence:** `def_dump defName=MakeAmmo_155mmGCT_HE type=RecipeDef depth=6` prints each `ingredients[i].filter` as `{"$class":"Verse.ThingFilter","allowedHitPointsConfigurable":true,"allowedQualitiesConfigurable":true}`: the allowed defs live in private fields, and the dump lists public fields only. So `def_parity.mjs` cannot compare recipe ingredients between modes. The swap is proven only indirectly (a patch operation that matches nothing logs "Patch operation ... failed", and the Standalone load has 0 errors).
 - **Idea:** let `def_dump` print a `ThingFilter` as its `AllowedThingDefs` (sorted defNames).
 
+### 26. `def_dump` shows no point of a `SimpleCurve`
+
+- **Seen:** 2026-12-05, phase 3 Task 4, adding the `dumpStatReloadSpeed` parity probe.
+- **Evidence:** `def_dump defName=ReloadSpeed type=StatDef` prints `postProcessCurve` as five `{"$class":"Verse.CurvePoint"}` entries in both modes: a `CurvePoint`'s coordinates are private fields. So `def_parity.mjs` checks the stand-in's skill factors and capacity weight against Combat Extended's, but not its post-process curve (copied by hand from CE's `Stats_Pawns_Combat.xml`).
+- **Idea:** let `def_dump` print a `CurvePoint` as its `x`, `y` (public properties `X`, `Y`).
+
 ## Other
 
 ### 12. Combat Extended's "already has short hash" errors on reload
@@ -150,3 +156,9 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 ### 13. `TurretEditor/mcp-config-sample.json` holds an absolute path with an account name
 
 - Pre-existing. Replace with a placeholder before the release.
+
+### 25. Combat Extended's turret reload breaks when a game is saved and loaded mid-reload
+
+- **Seen:** 2026-12-05, phase 3 Task 4, `reload_scenario.mjs --case=save-load-mid-reload` in a CE-mode game (failed in all 4 runs).
+- **Evidence:** after the load, `Exception in SetupToils for pawn … driver=JobDriver_ReloadTurret (toilIndex=3)`: a `NullReferenceException` in `GenGrid.Standable` from `ThingUtility.InteractionCellWhenAt`, called by `CombatExtended.JobDriver_ReloadTurret.MakeNewToils` while the map is not set yet; then `Dropped Ammo_… in a null map.` and "the pawn is now jobless". Right after the load the turret reports `isReloading` true; 3000 ticks later its magazine is still empty. Theirs, not ours: AMC's Standalone reload job passes the same case.
+- **Idea:** report it to the CE team.

@@ -3,9 +3,9 @@
   Standalone mode only (loaded when Combat Extended is not active). Stand-ins for the StatDefs that Combat Extended
   defines and AMC's XML refers to. Numbers, categories and formats are Combat Extended's; label and help text are
   AMC's own. Stat parts of vanilla classes (quality, health) are kept with Combat Extended's values; Combat Extended's
-  own stat parts and workers are left out (their classes do not exist without it), and so are the skill, capacity
-  and curve factors of the two pawn stats: what those stats do in Standalone mode is decided with the mechanics that
-  read them.
+  own stat parts and workers are left out (their classes do not exist without it). ReloadSpeed carries Combat
+  Extended's Shooting skill factors, Manipulation weight and post-process curve (the reload job divides its duration
+  by it); AimingAccuracy's skill and capacity factors are left out until a mechanic reads it.
 -->
 <Defs>
 
@@ -120,6 +120,49 @@
 		<neverDisabled>true</neverDisabled>
 		<showOnAnimals>false</showOnAnimals>
 		<showOnMechanoids>true</showOnMechanoids>
+		<skillNeedFactors>
+			<li Class="SkillNeed_Direct">
+				<skill>Shooting</skill>
+				<valuesPerLevel>
+					<li>0.75</li>
+					<li>0.8</li>
+					<li>0.85</li>
+					<li>0.9</li>
+					<li>0.95</li>
+					<li>0.975</li>
+					<li>1</li>
+					<li>1.025</li>
+					<li>1.05</li>
+					<li>1.075</li>
+					<li>1.1</li>
+					<li>1.13333</li>
+					<li>1.16667</li>
+					<li>1.2</li>
+					<li>1.23333</li>
+					<li>1.26667</li>
+					<li>1.3</li>
+					<li>1.35</li>
+					<li>1.4</li>
+					<li>1.45</li>
+					<li>1.5</li>
+				</valuesPerLevel>
+			</li>
+		</skillNeedFactors>
+		<capacityFactors>
+			<li>
+				<capacity>Manipulation</capacity>
+				<weight>1</weight>
+			</li>
+		</capacityFactors>
+		<postProcessCurve>
+			<points>
+				<li>(0, 0.25)</li>
+				<li>(0.125, 0.3125)</li>
+				<li>(0.25, 0.375)</li>
+				<li>(0.5, 0.5)</li>
+				<li>(999, 999)</li>
+			</points>
+		</postProcessCurve>
 	</StatDef>
 
 	<StatDef>

@@ -2,6 +2,7 @@ using System.Text;
 using RimWorld;
 using UnityEngine;
 using Verse;
+using Verse.AI;
 
 namespace AbsolutelyMoreCannons.Standalone
 {
@@ -12,13 +13,20 @@ namespace AbsolutelyMoreCannons.Standalone
     /// its verb is not available, so vanilla's turret starts no burst (see <see cref="Verb_LaunchProjectileCE.Available"/>),
     /// and its inspect string shows the magazine. A turret that is not the player's, or not on a player home map, gets
     /// one full magazine the first time it spawns; deconstructing a turret drops its magazine as an ammo stack (minifying
-    /// keeps the rounds in the gun, destruction loses them). The traverse speed comes in a later task; until then the top
-    /// turns as vanilla's does.
+    /// keeps the rounds in the gun, destruction loses them). A manned turret orders its gunner to reload an empty magazine
+    /// (<see cref="TryOrderReload"/>); colonists doing Hauling reload any turret whose magazine is not full
+    /// (<see cref="WorkGiver_ReloadTurrets"/>). The traverse speed comes in a later task; until then the top turns as
+    /// vanilla's does.
     /// </summary>
     public class Building_TurretGunCE : Building_TurretGun
     {
         /// <summary>True while a reload is in progress: the turret does not fire then. Read by name by test tools.</summary>
         public bool isReloading;
+
+        // How often a manned turret checks whether its gunner should reload, and how long after its last shot it waits
+        // before an unforced reload.
+        private const int ReloadCheckIntervalTicks = 300;
+        private const int ReloadAfterFightTicks = 5 * GenTicks.TicksPerRealSecond;
 
         // Set on the first spawn, so the free magazine of a non-player or away turret is given once (minifying and
         // reinstalling does not refill it).
@@ -148,6 +156,10 @@ namespace AbsolutelyMoreCannons.Standalone
         protected override void Tick()
         {
             base.Tick();
+            if (Spawned && !isReloading && this.IsHashIntervalTick(ReloadCheckIntervalTicks) && mannableComp?.MannedNow == true)
+            {
+                TryOrderReload();
+            }
         }
 
         protected override void BeginBurst()
@@ -158,6 +170,38 @@ namespace AbsolutelyMoreCannons.Standalone
         protected override void BurstComplete()
         {
             base.BurstComplete();
+            if (CompAmmo?.EmptyMagazine == true)
+            {
+                TryOrderReload(forced: true);
+            }
+        }
+
+        /// <summary>
+        /// Orders the gunner of a manned turret to reload it with its selected ammo, then to man it again. Nothing happens
+        /// when the magazine is full of the selected ammo, the turret is not manned now, or the gunner may not reload it
+        /// (<see cref="ReloadUtility.CanReload"/>). Unless <paramref name="forced"/>, it also waits until the magazine is
+        /// empty and 5 seconds have passed since the last shot.
+        /// </summary>
+        public void TryOrderReload(bool forced = false)
+        {
+            CompAmmoUser comp = CompAmmo;
+            if (!ReloadUtility.NeedsReload(this) || mannableComp?.MannedNow != true)
+            {
+                return;
+            }
+
+            if (!forced && (comp.CurMagCount > 0 || Find.TickManager.TicksGame - (AttackVerb?.LastShotTick ?? 0) < ReloadAfterFightTicks))
+            {
+                return;
+            }
+
+            Pawn gunner = mannableComp.ManningPawn;
+            Job job = gunner == null ? null : ReloadUtility.TryMakeReloadJob(gunner, this);
+            if (job != null)
+            {
+                // The manning job goes back to the front of the gunner's queue and resumes when the reload ends.
+                gunner.jobs.StartJob(job, JobCondition.InterruptForced, resumeCurJobAfterwards: true);
+            }
         }
 
         protected override void DrawAt(Vector3 drawLoc, bool flip = false)
@@ -165,7 +209,10 @@ namespace AbsolutelyMoreCannons.Standalone
             base.DrawAt(drawLoc, flip);
         }
 
-        /// <summary>Vanilla's inspect string, then the magazine and, when it cannot fire a shot, that it has no ammo.</summary>
+        /// <summary>
+        /// Vanilla's inspect string, then the magazine, that it is reloading, and, when it cannot fire a shot, that it has
+        /// no ammo.
+        /// </summary>
         public override string GetInspectString()
         {
             string text = base.GetInspectString();
@@ -183,6 +230,12 @@ namespace AbsolutelyMoreCannons.Standalone
 
             string ammoLabel = ammo.CurrentAmmo?.LabelCap.ToString() ?? "-";
             builder.Append("AMC_Standalone_Magazine".Translate(ammo.CurMagCount, ammo.MagSize, ammoLabel));
+            if (isReloading)
+            {
+                builder.AppendLine();
+                builder.Append("AMC_Standalone_TurretReloading".Translate());
+            }
+
             bool canFire = AttackVerb is Verb_LaunchProjectileCE verb ? verb.HasAmmoForShot : ammo.HasAmmo;
             if (!canFire)
             {

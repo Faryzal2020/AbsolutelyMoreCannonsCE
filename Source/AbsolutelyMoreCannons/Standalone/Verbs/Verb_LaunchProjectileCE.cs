@@ -7,8 +7,8 @@ namespace AbsolutelyMoreCannons.Standalone
     /// <summary>
     /// The kernel's projectile-launching verb, on vanilla's <see cref="Verb_LaunchProjectile"/>. A shot takes
     /// <see cref="AmmoPerShot"/> rounds from the gun's magazine and launches one projectile of the loaded ammo straight at
-    /// the target; the verb is not <see cref="Available"/> while the magazine holds fewer rounds than a shot takes, which
-    /// stops a turret from starting a burst and ends a burst that empties the magazine. The spread model comes in a later
+    /// the target; the verb is not <see cref="Available"/> while the magazine holds fewer rounds than a shot takes or its
+    /// turret is being reloaded, which stops a turret from starting a burst and ends a burst that empties the magazine. The spread model comes in a later
     /// phase. It declares its own <c>TryCastShot</c>, <c>WarmupComplete</c>, <c>Reset</c>, <c>TryStartCastOn</c> and
     /// <c>CanHitTarget</c> so that the patches shared code applies to "the backend verb's" methods land on kernel verbs
     /// only, as they land on CE's verbs only in the CE build, rather than on vanilla's methods, which every pawn's gun runs.
@@ -63,12 +63,13 @@ namespace AbsolutelyMoreCannons.Standalone
         }
 
         /// <summary>
-        /// Vanilla's check, and a loaded magazine. A turret asks before it looks for a target (an empty turret starts no
-        /// warm-up or burst) and the verb asks before every shot of a burst (the burst ends when the magazine runs dry).
+        /// Vanilla's check, a loaded magazine, and a turret that is not being reloaded. A turret asks before it looks for
+        /// a target (an empty or reloading turret starts no warm-up or burst) and the verb asks before every shot of a
+        /// burst (the burst ends when the magazine runs dry).
         /// </summary>
         public override bool Available()
         {
-            return base.Available() && HasAmmoForShot;
+            return base.Available() && HasAmmoForShot && !(caster is Building_TurretGunCE turret && turret.isReloading);
         }
 
         public override bool TryStartCastOn(LocalTargetInfo castTarg, LocalTargetInfo destTarg, bool surpriseAttack = false,

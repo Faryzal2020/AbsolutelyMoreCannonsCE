@@ -263,6 +263,14 @@
           }
         },
         {
+          "as": "dumpStatReloadSpeed",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "ReloadSpeed",
+            "type": "StatDef"
+          }
+        },
+        {
           "as": "dumpDamageBombSecondary",
           "cmd": "def_dump",
           "args": {
@@ -882,6 +890,14 @@
           "cmd": "def_dump",
           "args": {
             "defName": "ShotSpread",
+            "type": "StatDef"
+          }
+        },
+        {
+          "as": "dumpStatReloadSpeed",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "ReloadSpeed",
             "type": "StatDef"
           }
         },

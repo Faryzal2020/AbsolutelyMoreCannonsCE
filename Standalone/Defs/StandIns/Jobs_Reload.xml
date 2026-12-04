@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Standalone mode only (loaded when Combat Extended is not active). Colonists reload AMC's turrets: the reload job and
+  the Hauling work that gives it. AMC's own defs and classes; priority and required capacity are Combat Extended's.
+-->
+<Defs>
+
+	<JobDef>
+		<defName>AMC_ReloadTurret</defName>
+		<driverClass>AbsolutelyMoreCannons.Standalone.JobDriver_ReloadTurret</driverClass>
+		<reportString>loading TargetA with TargetB.</reportString>
+	</JobDef>
+
+	<WorkGiverDef>
+		<defName>AMC_ReloadTurrets</defName>
+		<label>load turret magazines</label>
+		<giverClass>AbsolutelyMoreCannons.Standalone.WorkGiver_ReloadTurrets</giverClass>
+		<workType>Hauling</workType>
+		<verb>reload</verb>
+		<gerund>reloading</gerund>
+		<priorityInType>105</priorityInType>
+		<requiredCapacities>
+			<li>Manipulation</li>
+		</requiredCapacities>
+	</WorkGiverDef>
+
+</Defs>

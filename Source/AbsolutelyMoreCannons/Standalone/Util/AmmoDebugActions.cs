@@ -6,9 +6,9 @@ using Verse;
 namespace AbsolutelyMoreCannons.Standalone
 {
     /// <summary>
-    /// Dev-mode actions (Debug actions menu, category "AMC Standalone") that run the magazine's real code paths on the
-    /// selected kernel turrets, for testing before colonists and autoloaders reload. The scenario scripts reach them
-    /// through the test harness's select and debug_action commands.
+    /// A dev-mode action (Debug actions menu, category "AMC Standalone") that runs the magazine's load on the selected
+    /// kernel turrets without a pawn, for testing a load no colonist could make (a walled-in turret). The scenario
+    /// scripts reach it through the test harness's select and debug_action commands.
     /// </summary>
     internal static class AmmoDebugActions
     {
@@ -38,16 +38,6 @@ namespace AbsolutelyMoreCannons.Standalone
                 }
 
                 comp.LoadAmmo(stack);
-            }
-        }
-
-        /// <summary>Deconstructs each selected turret at once (the Destroy(Deconstruct) a finished deconstruction runs).</summary>
-        [DebugAction(Category, "Deconstruct selected turrets", allowedGameStates = AllowedGameStates.PlayingOnMap)]
-        private static void DeconstructSelectedTurrets()
-        {
-            foreach (Building_TurretGunCE turret in SelectedTurrets())
-            {
-                turret.Destroy(DestroyMode.Deconstruct);
             }
         }
 

@@ -24,9 +24,10 @@
 //                    of 7 rounds lies as a stack of 7 of that ammo next to the turret after the turret is deconstructed;
 //                    a type change on a turret walled in so that its old rounds cannot be dropped changes nothing (the
 //                    magazine, its ammo and the new stack stay as they were).
-//                    The loading and the deconstruction run on the selected turret through the kernel's dev-mode debug
-//                    actions (category "AMC Standalone": "Load selected ammo from nearest stack", "Deconstruct selected
-//                    turrets").
+//                    The loading runs on the selected turret through the kernel's dev-mode debug action (category "AMC
+//                    Standalone": "Load selected ammo from nearest stack"); the deconstruction is the harness's
+//                    destroy_thing with mode Deconstruct. In a Combat Extended game the case is a setup error (exit 2):
+//                    it is Standalone-only.
 // Prints one JSON line {case, turret, backend, pass, attempts, details}; exit 0 pass, 1 fail, 2 setup error.
 // A case is retried by withRetries (below): up to 3 attempts while it is a setup error, or (CE mode only) fires 0 shots.
 //
@@ -49,7 +50,7 @@ const TARGET_KIND = 'Drifter';
 const PREFERRED_DISTANCE = 15;
 const LONG_LINE = 40;
 
-function client(port) {
+export function client(port) {
   async function call(cmd, body = {}, timeoutMs = 180000) {
     let res;
     try {
@@ -74,7 +75,7 @@ function client(port) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function waitPlaying(h) {
+export async function waitPlaying(h) {
   for (let i = 0; i < 240; i++) {
     await sleep(500);
     try {
@@ -85,7 +86,7 @@ async function waitPlaying(h) {
   throw new SetupError('game did not reach Playing');
 }
 
-async function freshGame(h) {
+export async function freshGame(h) {
   await h.call('new_quicktest_game');
   await waitPlaying(h);
   await h.call('dev_mode', { on: true });
@@ -95,8 +96,8 @@ async function freshGame(h) {
   await h.call('debug_action', { path: 'Actions\\Destroy non-colonists' }).catch(() => {});
 }
 
-const logCursor = async (h) => (await h.call('status')).logCount;
-async function newErrors(h, since) {
+export const logCursor = async (h) => (await h.call('status')).logCount;
+export async function newErrors(h, since) {
   const r = await h.call('log', { since, level: 'error', limit: 200 });
   return r.entries.map((e) => e.text.split('\n')[0].slice(0, 300));
 }
@@ -472,10 +473,9 @@ export async function saveLoad({ port, turret, ammo }) {
 const RULES_TURRET = 'Turret_U20mmFlak38_Base';
 const RULES_TWO_TYPES = 'Turret_U20mmSPzMarder_Base';
 const DEBUG_LOAD = 'Actions\\Load selected ammo from nearest stack';
-const DEBUG_DECONSTRUCT = 'Actions\\Deconstruct selected turrets';
 
 // A spawn cell near the map centre with room around it; `avoid` lists cells already used (kept 12 cells apart).
-async function freeCell(h, avoid) {
+export async function freeCell(h, avoid) {
   const st = await h.call('status');
   for (const [fx, fz] of [[0.5, 0.5], [0.35, 0.5], [0.65, 0.5], [0.5, 0.35], [0.5, 0.65], [0.35, 0.35], [0.65, 0.65]]) {
     const c = await h.call('find_cell', { x: Math.floor(st.mapSize.x * fx), z: Math.floor(st.mapSize.z * fz), radius: 20, clearRadius: 4 }).catch(() => null);
@@ -540,6 +540,8 @@ async function turretDebugAction(h, path, turret) {
 
 export async function magazineRules({ port }) {
   const h = client(port);
+  const backend = (await h.call('status')).backend;
+  if (backend !== 'Standalone') throw new SetupError(`magazine-rules is Standalone-only (it drives the kernel's debug actions); this game's backend is ${backend}`);
   await freshGame(h);
   const status = await h.call('status');
   const cursor = status.logCount;
@@ -598,7 +600,7 @@ export async function magazineRules({ port }) {
   const loadedAmmo = ownAmmo?.currentAmmo;
   await h.call('turret_ammo', { id: own.id, count: 7 });
   const before = await stacksNear(h, loadedAmmo, own, 6);
-  const deconstructErr = await turretDebugAction(h, DEBUG_DECONSTRUCT, own);
+  const deconstructErr = await h.call('destroy_thing', { id: own.id, mode: 'Deconstruct' }).then(() => null, (e) => String(e.message || e));
   const gone = !(await h.thing(own.id))?.spawned;
   const after = await stacksNear(h, loadedAmmo, own, 6);
   const newStacks = after.filter((a) => !before.some((b) => b.id === a.id));

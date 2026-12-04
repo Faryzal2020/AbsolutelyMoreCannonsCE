@@ -5,4 +5,12 @@
   <!-- Turret inspect lines, AMC Standalone mode (without Combat Extended) -->
   <AMC_Standalone_Magazine>Magazine: {0} / {1} ({2})</AMC_Standalone_Magazine>
   <AMC_Standalone_NoAmmo>No ammo: load the magazine to fire.</AMC_Standalone_NoAmmo>
+  <AMC_Standalone_TurretReloading>Loading new rounds...</AMC_Standalone_TurretReloading>
+  <!-- Why a colonist will not reload a turret (right-click), AMC Standalone mode -->
+  <AMC_Standalone_TurretAlreadyReloading>someone is loading it already</AMC_Standalone_TurretAlreadyReloading>
+  <AMC_Standalone_TurretBurning>it is on fire</AMC_Standalone_TurretBurning>
+  <AMC_Standalone_TurretForbidden>the turret is forbidden</AMC_Standalone_TurretForbidden>
+  <AMC_Standalone_TurretReserved>someone else is using the turret</AMC_Standalone_TurretReserved>
+  <AMC_Standalone_NoManipulation>cannot handle the rounds</AMC_Standalone_NoManipulation>
+  <AMC_Standalone_NoAmmoAvailable>no {0} that can be reached</AMC_Standalone_NoAmmoAvailable>
 </LanguageData>

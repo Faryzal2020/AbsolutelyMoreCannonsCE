@@ -116,6 +116,18 @@
     "reason": "Same as ShotSpread: Combat Extended's StatPart_Attachments (index 1 in CE mode) is left out, so Health is at index 1 in Standalone mode. Factors and curve copied from CE's Stats_Weapons_Ranged.xml (private fields, not in the dump)."
   },
   {
+    "path": "dumpStatReloadSpeed.mod",
+    "reason": "Stand-in: in CE mode ReloadSpeed is Combat Extended's own StatDef, in Standalone mode AMC's stand-in (Standalone/Defs/StandIns/Stats.xml)."
+  },
+  {
+    "path": "dumpStatReloadSpeed.tree.label",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
+    "path": "dumpStatReloadSpeed.tree.description",
+    "reason": "Stand-in text is written fresh (no CE text is copied)."
+  },
+  {
     "path": "dumpDamageBombSecondary.mod",
     "reason": "Stand-in: in CE mode Bomb_Secondary is Combat Extended's own DamageDef, in Standalone mode AMC's stand-in (Standalone/Defs/StandIns/Damages.xml)."
   },
