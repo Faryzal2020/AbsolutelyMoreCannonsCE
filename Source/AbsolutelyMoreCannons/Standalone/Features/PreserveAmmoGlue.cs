@@ -31,7 +31,8 @@ namespace AbsolutelyMoreCannons.Standalone
         /// otherwise false, which aborts the shot before any round is taken (the verb then ends the burst and the turret
         /// starts its cooldown). A burst that begins at a downed pawn (a forced target) is aborted at its first shot and
         /// never redirected, as with Combat Extended, whose retarget does not act on a target that was already down
-        /// when it was first shot at. A forced target is not changed.
+        /// when it was first shot at. A redirect leaves the turret's forced target (<c>ForcedTarget</c>) as it is; the
+        /// turret's current target (and the verb's) moves to the new pawn for the rest of the burst.
         /// </summary>
         public static bool BeforeShot(Verb_LaunchProjectileCE verb)
         {
