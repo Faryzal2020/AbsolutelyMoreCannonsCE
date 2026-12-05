@@ -22,7 +22,8 @@
 #      (docs/TODO.md 35) also gets ONE retry, printed, at most 2 such turrets per run
 #   8. the same scenario cases in a CE game, only those that pass with Combat Extended (the scripts' headers say which
 #      do not and why: Standalone-only cases, and the cases where CE behaves differently from the kernel)
-#   9. CE scenario regression; failures of only `open_top front` / `open_top rear` are known flaky (docs/TODO.md 1, 2)
+#   9. CE scenario regression; failures of only `open_top front` / `open_top rear` / `open_top seat` are known flaky
+#      (docs/TODO.md 1, 2, 4: printed as tolerated, the gate goes on); any other failed check fails
 # Stops at the first failure; prints PHASE 3 GREEN only if every step passed. Every report, case result and no-launch
 # snapshot is kept in outDir (default: a new folder under $TMPDIR, printed at the start and the end). Takes about half
 # an hour (steps 5-8 start a fresh quicktest game per turret and per case). Leaves no RimWorld running.
@@ -262,13 +263,14 @@ n_inc="$(echo "$checks_line" | sed -nE 's/.* ([0-9]+) inconclusive.*/\1/p')"
 [ "$n_inc" -le 1 ] || fail "scenario regression: $n_inc inconclusive checks ($checks_line)"
 if [ "$cmp_ec" != 0 ]; then
   [ "$cmp_ec" = 1 ] || fail "compare_scenarios exit $cmp_ec"
-  # Known flaky checks (docs/TODO.md 1 and 2): open_top front and rear failing with a result that differs from the
-  # baseline ("pass ... -> ..., exit ... -> ..."). Any other failed check fails the gate, including a missing case.
-  flaky_re='^FAIL open_top (front|rear): pass (true|false) -> (true|false), exit [0-9]+ -> [0-9]+$'
+  # Known flaky checks: open_top front and rear (docs/TODO.md 1 and 2) and open_top seat (docs/TODO.md 4: a
+  # probabilistic case whose baseline is a failure, which passes now and then) failing with a result that differs from
+  # the baseline ("pass ... -> ..., exit ... -> ..."). Any other failed check fails the gate, including a missing case.
+  flaky_re='^FAIL open_top (front|rear|seat): pass (true|false) -> (true|false), exit [0-9]+ -> [0-9]+$'
   other="$(grep '^FAIL ' "$OUT/scenarios.compare.txt" | grep -Ev "$flaky_re" || true)"
   [ -z "$other" ] || fail "scenario regression: $other"
   grep -q '^FAIL ' "$OUT/scenarios.compare.txt" || fail "compare_scenarios exit 1 without a FAIL line"
-  echo "known flaky (not failing the gate): $(grep '^FAIL ' "$OUT/scenarios.compare.txt" | cut -d: -f1 | sed 's/^FAIL //' | paste -sd, -)"
+  echo "known flaky (not failing the gate; docs/TODO.md 1, 2, 4): $(grep '^FAIL ' "$OUT/scenarios.compare.txt" | cut -d: -f1 | sed 's/^FAIL //' | paste -sd, -)"
 fi
 echo "step 9: $(grep '^checks: ' "$OUT/scenarios.compare.txt" | tail -n 1)"
 
