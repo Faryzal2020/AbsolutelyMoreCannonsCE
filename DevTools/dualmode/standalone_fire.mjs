@@ -49,6 +49,9 @@
 //
 // fire() is exported for scripts that run every turret, with the retry rule:
 //   import { fire, withRetries } from './standalone_fire.mjs'; await withRetries(() => fire({ port, turret }))
+// placeTurret() and setup() are exported for scenario scripts (feature_scenario.mjs) that need a placed, loaded and
+// manned turret with a target: setup's options `fcs: false` (no FCS item) and `holdTicks` (the target is held with the
+// harness's pawn_hold instead of an ordered Wait job) are theirs; this script's own cases use neither.
 
 import { pathToFileURL } from 'node:url';
 
@@ -185,8 +188,8 @@ class NeedLongerLine extends SetupError {}
 // directions: LONG_LINE (else PREFERRED_DISTANCE) cells, or the target distance its minimum range needs when that is
 // known (minRangeByDef). The line starts outside the turret's footprint. Then reads its minimum range and looks for the
 // target line from the same cell. (There is no harness command to remove a thing, so the turret is spawned once.)
-// Returns {turret, target cell, distance, dir}.
-async function placeTurret(h, def) {
+// `fcs: false` leaves a turret that takes an FCS without one. Returns {turret, target cell, distance, dir, half}.
+export async function placeTurret(h, def, { fcs = true } = {}) {
   const st = await h.call('status');
   const half = await halfSizeOf(h, def);
   const skip = half + 1; // first cell outside the footprint, whatever the rotation
@@ -211,7 +214,7 @@ async function placeTurret(h, def) {
       }
       if (!first) continue;
       const turret = await h.call('spawn_thing', { defName: def, x: c.x, z: c.z, faction: 'player', power: true });
-      await h.call('turret_fcs', { id: turret.id }).catch(() => {}); // only turrets that take an FCS
+      if (fcs) await h.call('turret_fcs', { id: turret.id }).catch(() => {}); // only turrets that take an FCS
       const minRange = await minRangeOf(h, turret.id);
       const firstTime = !minRangeByDef.has(def);
       minRangeByDef.set(def, minRange);
@@ -244,19 +247,21 @@ export async function spawnGunner(h, at, faction = 'player', tries = 12) {
   throw new SetupError(`no colonist capable of violence in ${tries} tries`);
 }
 
-// ammoIndex: load the ammo at that index of the turret's ammo set (used when `ammo` is not given).
-async function setup(h, def, { loadAmmo, ammo, ammoIndex }) {
+// ammoIndex: load the ammo at that index of the turret's ammo set (used when `ammo` is not given). fcs: false places a
+// turret that takes an FCS without one. holdTicks > 0: the target is held on its cell for that long by pawn_hold (no
+// ordered Wait job).
+export async function setup(h, def, { loadAmmo, ammo, ammoIndex, fcs = true, holdTicks = 0 }) {
   await freshGame(h);
   let status = await h.call('status');
   let p;
   try {
-    p = await placeTurret(h, def);
+    p = await placeTurret(h, def, { fcs });
   } catch (e) {
     if (!(e instanceof NeedLongerLine)) throw e;
     // The minimum range is known now: place the turret again on a fresh map with a line that long.
     await freshGame(h);
     status = await h.call('status');
-    p = await placeTurret(h, def);
+    p = await placeTurret(h, def, { fcs });
   }
   const cursor = status.logCount;
   const tq = await h.thing(p.turret.id);
@@ -285,7 +290,8 @@ async function setup(h, def, { loadAmmo, ammo, ammoIndex }) {
   await h.call('telemetry_stop').catch(() => {}); // a previous failed run may have left one open
   await h.call('telemetry_start', { runId: `standalone_fire-${def}-${Date.now()}` });
   const pawn = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction: 'hostile', x: p.target.x, z: p.target.z });
-  await h.call('order_job', { pawnId: pawn.id, jobDef: 'Wait', targetX: pawn.x, targetZ: pawn.z });
+  if (holdTicks > 0) await h.call('pawn_hold', { id: pawn.id, ticks: holdTicks });
+  else await h.call('order_job', { pawnId: pawn.id, jobDef: 'Wait', targetX: pawn.x, targetZ: pawn.z });
   if (gunner !== null) await h.call('turret_order_attack', { id: p.turret.id, targetId: pawn.id });
   return { backend: status.backend, cursor, turretId: p.turret.id, gunner, target: pawn.id, ammoDef, mag0, distance: p.distance, dir: p.dir };
 }
