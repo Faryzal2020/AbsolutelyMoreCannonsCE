@@ -85,6 +85,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **A reused output folder:** step 7 reads `smoke.ce.jsonl`, to which `turret_smoke.mjs` appends. If the gate is run again into the same output folder and the CE smoke crashes before writing its first row, `ce_smoke_check.mjs` reads the previous run's summary as the last line and may judge that one. The gate's default is a fresh folder (`mktemp`), so only a caller who passes an existing `outDir` is exposed. Idea: delete `smoke.*.jsonl` at the start of the step, or check that the summary's turret count matches rows written in this run.
 - **The game check matches only this install's game:** `game_running` (since 2026-12-05) matches the game executable next to this `Mods/` folder at the start of a command line. A game started from another copy of RimWorld is not seen; the gate's launch would then fail loudly on the port (the runner launches only this install's game). Idea: also look at the port, if it ever matters.
 - **Phase 4 (2026-12-05):** `run_phase3.sh` is superseded by `run_phase4.sh` and now only says so (its old body is in git history). `run_phase4.sh` keeps phase 3's step numbers 1-9 (so this file's references to `run_phase3.sh` steps 5, 7 and 9 apply to it), refuses an output folder that is not empty (the first limit above no longer arises), and fails at once, without waiting, when a game of this install is running when it starts. The second limit stands.
+- **The harness the gate runs against is not checked (2026-12-06, phase 4 final review):** the gate prints RimTestHarness's commit but, unlike AMC's payloads (step 1 rebuilds them and refuses a difference from the commit), does not check that the harness tree is clean or that its DLL (`Assemblies/RimTestHarness.dll`) is not older than its sources. A gate run against uncommitted or unbuilt harness changes would print GREEN for a harness no commit holds. Idea: print the harness's commit with its status in the header, and refuse a dirty harness tree or a harness DLL older than any file under its `Source/`.
 
 ### 27. Reload behaviour with no automated test (Standalone)
 
@@ -152,13 +153,37 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Evidence:** the smoke loads the gun's current ammo, `Ammo_406mm2A3_Nuclear`; its detonation throws more than the 5000 flecks a telemetry run records (RimTestHarness `fleck` events, added in this phase), and the cap writes a `note`, which `standalone_fire.mjs` counts as a probe failure. The phase 3 smoke (56/56) ran before fleck events existed.
 - **Idea:** treat the fleck-cap note as information, not a probe error, in `standalone_fire.mjs` (it is the harness saying it stopped recording flecks, not that a hook failed), or give the smoke a non-nuclear ammo for this gun. Phase 4's gate (Task 14) must decide before it runs the smoke.
 
-
 ### 81. Scenario placements on quicktest maps: a case can end on three setup errors in a row
 
 - **Seen:** 2026-12-05, phase 4 Task 14, the gate's second run: `modes_scenario.mjs aim-after-turn` (Standalone) ended as a setup error after its three attempts, each "no cell for Turret_U20mmFlak38_Base with open lines to" its four targets 30 cells out; and in one of three later `--case=all` runs `aim-distance` did the same ("no cell with a clear 65-cell line"). Across the gate's runs and the reruns, every other placement failure was cured by the retry (each attempt is a fresh quicktest map); the same case run alone placed its turret on the first map in 10 of 10 runs.
 - **What changed:** `aim-after-turn`'s search now accepts trees between the turret and its targets when no cell has four tree-free lines (a tree does not block line of sight, and the case measures the time to the launch, with damage off; the fact `treesAllowed` says when it was needed), and both searches' setup errors now say how many seed cells were found and whether `find_cell` failed, so the next such failure shows whether the map or the harness call was the cause.
 - **Not established:** why three fresh maps in a row had no such cell while 10 maps in a row alone all did (a probe over 10 fresh maps found a cell on every one).
 - **Idea:** if it recurs, read the new setup-error text; if the maps really lack the room, clear the line (remove trees and rock chunks) instead of searching for it.
+
+### 87. Small test-shape gaps in phase 4 Task 4's cases and matrix
+
+- **Seen:** 2026-12-05, phase 4 Task 4 review; listed again by the phase 4 final review (2026-12-06).
+- **Evidence:** `feature_scenario.mjs settings`: the check that the owner's own settings file is untouched (`ownerFileUntouched`) passes vacuously when that file is absent, and names its path for macOS only; `runWithChange` is used only nominally there. `phase4.matrix.json` repeats two Harmony probes (`harmony` and `harmonySpawn` read the same count) and holds about 230 lines of near-duplicate Muzzle Flash JSON (one block per mode).
+- **Idea:** make the settings check say "absent" instead of passing; build the two Muzzle Flash cases from one shared probe list when the matrix format allows it.
+
+### 88. Two small gaps in phase 4 Task 9's checks
+
+- **Seen:** 2026-12-05, phase 4 Task 9 review; listed again by the phase 4 final review (2026-12-06).
+- **Evidence:** the shared diagnostic postfix on `TryFindNewTarget` logs twice for another faction's kernel turret (it lands on the override and on vanilla's method, and the override calls the base method for a non-player turret; only with the target logging setting on). `targeting_scenario.mjs toggle-off` passes when the Standalone count of "A first" is within 6 of CE's in 20 trials (the plan's tolerance): a kernel that always took the closest target would sit close to that edge, so the case discriminates weakly.
+- **Idea:** log once per search in the postfix; more trials (or a tighter rule from the measured spread) for `toggle-off`.
+
+### 89. Two things phase 4 Task 10's cases cannot show
+
+- **Seen:** 2026-12-05, phase 4 Task 10 review; listed again by the phase 4 final review (2026-12-06).
+- **Evidence:** no scenario fires a close-in defence (CIWS) turret at a ground hostile, so TODO 56 rests on reading the code; `targeting_scenario.mjs fire-arc-default` passes on any kernel, because no firing arc acts in either mode at CE's default settings (the kernel's `CompFireArc` admits every target), so it cannot fail.
+- **Idea:** a CIWS-at-ground case when phase 7 builds the fallback; a limited-arc case once an arc can act in either mode.
+
+### 90. Three shortcuts in phase 4 Task 13's checks
+
+- **Seen:** 2026-12-05, phase 4 Task 13 review; listed again by the phase 4 final review (2026-12-06).
+- **Evidence:** the matrix case `standalone-reload` checks the unmanned Flak 38's building warm-up against 3 s copied from the gun's XML (the harness cannot show a def's verbs); `modes_scenario.mjs aim-interrupts` only sets the turret's reloading flag (no real reload starts during the aim); the scenario computes the expected aiming time with its own JavaScript copy of the C# formula (`Standalone/Modes/AimDelay.cs`), so a mistake made in both would pass.
+- **Idea:** let `def_dump` show a def's verbs and read the gun's `warmupTime`; start a real reload in `aim-interrupts`; check the aiming time against CE's measured numbers rather than the formula.
+
 ## Possible mod bugs
 
 ### 8. One hit reached the gunner from the front below the shield
@@ -223,6 +248,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 
 - **Seen:** 2026-12-05, phase 3 Task 7 review (code reading of `Verse.PlayDataLoader.HotReloadDefs`, not run).
 - **Evidence:** the debug action re-reads the XML and copies fresh values onto the existing def objects, and never calls `StaticConstructorOnStartupUtility.CallAll`, the call `Standalone/Setup/AmmoSetup.cs` hangs on (via `StandaloneBootstrap`). Afterwards AMC's ammo recipes are on no bench and its tradeability is `None` until the game restarts. Combat Extended's ammo injector has the same gap. Only a dev action reaches it; a full play data reload (language change) runs the pass again.
+- **The same holds for `WarmupSetup` (2026-12-06, phase 4 final review):** since phase 4 Task 13 the same hook also runs `Standalone/Setup/WarmupSetup.cs` (each kernel turret's building warm-up set to its gun's `warmupTime`), so after "Hot reload Defs" the turrets' warm-up is the XML's again until a restart (from the code, not run).
 - **Idea:** also hook the end of `HotReloadDefs`, if a player ever needs it.
 
 ### 34. The Ammo Fabricator's recipe and module lists go stale after a play data reload
@@ -455,6 +481,24 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Evidence (code; not run):** vanilla's projectile flight does not intercept anything within 5 cells of where the projectile started. Since Task 8 a kernel turret's shot starts at its barrel tip (`projectileSpawnOffset` along the barrel, up to 5.5 cells on `Turret_30mmGAU8Avenger_Base`), so cover and walls within 5 cells of the tip, about 10 cells from the turret's centre on the longest barrels, are not intercept candidates for its own shots (before Task 8, within 5 cells of the centre). Related: TODO 52 (a wall in the tip's cell). Whether CE's flight behaves alike near its origin is unverified.
 - **Owner:** phase 5 (the kernel's own flight and line of fire). A scenario with a wall 6-9 cells in front of a long-barrel turret, in both modes, would show it.
 
+### 82. With continuous firing on, a held burst leaves the forced target and ignores a new force-attack order (both modes)
+
+- **Seen:** 2026-12-06, phase 4 final review (I2), measured with `targeting_scenario.mjs forced-target` runs 3 and 4, CE first.
+- **Evidence:** the manned Vulcan with continuous firing (spray discipline) on, A (0, 25) forced and a held hostile C at (1, 20), inside the 10-degree cone: in 600 ticks the held burst alternated between A and C, 10 shots each (`ShotsPerTarget`), 150 shots at each, never ending while both stood; the forced target stayed A. Then, during that hold, B (5, 9) was forced: the forced target became B at once, but in the next 600 ticks the hold kept walking A and C (150 shots each), with no shot at B and no `burst_complete`. CE and Standalone gave the same numbers. The cause, by reading: continuous firing's after-shot step (`BackendCE/HarmonyPatches_SprayDiscipline.cs` with CE, `Standalone/Features/SprayDisciplineGlue.cs` without) moves the burst to the next cone target after the quota whatever the forced target is (`CompTurretSprayDiscipline.TryGetNextConeTarget` has no forced-target test; only the ineffective-target rule exempts a forced target), and a force-attack order does not end a burst under way (vanilla's `OrderAttack`), which the hold keeps topping up while the cone holds a standing hostile (it ends when the cone empties or the magazine does). Without continuous firing a forced target is kept (runs 1 and 2).
+- **Question for the owner** (phase 4 Outcome): should a forced target win over continuous firing (stay on it; end the hold on a new order), or is the walk across the cone intended? Changing it changes the CE payload (shared comp and CE-mode patch) and, to keep the modes equal, the kernel too; the phase 4 final review recommends settling it for both modes at once.
+
+### 83. Mode swap resets the fire mode, the aim mode and the continuous-firing toggle (both modes)
+
+- **Seen:** 2026-12-06, phase 4 final review ("declined to judge", recorded here).
+- **Evidence (code, not run):** `Shared/CompTurretModeSwap.cs` carries prioritize closest (`prioritizeClosestEnabled`) and preserve ammo (`preserveAmmo`) onto the replacement turret (lines 176-177, 256-269), and nothing else of the turret's toggles: the replacement starts with its def's fire mode and aim mode and its def's continuous-firing default. This is shared code from before phase 4, so CE mode does the same.
+- **Idea:** carry the three over as the two are; it changes the shared code, so the CE payload (needs the CE-invariance evidence of R-TEST section 5, or the owner's decision to change CE mode).
+
+### 84. The FCS aim-time bonus does not shorten Aimed Shot's aiming time (both modes)
+
+- **Seen:** 2026-12-06, phase 4 final review ("declined to judge", recorded here).
+- **Evidence (code, not run):** the shared postfix `HarmonyPatches_AccuracyControl.Postfix_TurretWarmupScale` scales the turret's `burstWarmupTicksLeft` only on the tick it is newly set from 0 or less to more than 3 (the warm-up's start). With CE, Aimed Shot's extra aiming time is CE's own and comes after that warm-up; without CE the kernel's aim (`Standalone/Modes/AimDelay.cs`, Task 13) likewise runs after it. So the FCS item's `aimTimeMultiplier` shortens the warm-up only, not the aim, in either mode; the modes match (the kernel follows CE mode's existing behaviour).
+- **Idea:** decide whether the FCS should shorten the aim too; doing it with CE changes the CE payload.
+
 ## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds
@@ -502,6 +546,12 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Seen:** 2026-12-05, phase 4 Task 4 review (reading, not run).
 - **Evidence:** `InCurrentGame` (`Source/RimTestHarness/ActionCommands.cs`) reads `p.Map` of a pawn held in an earlier game of the same process; a stale pawn's map index can be at or beyond the new game's map count, and the getter could then throw. With one map per game (every test today) it does not arise.
 - **Idea:** compare the pawn's map with the current game's maps without going through its `Map` getter, before multi-map tests (phase 6, cross-map shelling).
+
+### 86. Harness polish left from phase 4 Tasks 1, 2 and 11
+
+- **Seen:** 2026-12-05, the reviews of phase 4 Tasks 1, 2 and 11; listed again by the phase 4 final review (2026-12-06).
+- **Evidence:** `read_object` given both a root and a call ignores the root without saying so; `things_near` accepts a negative radius; `set_member`'s conversions are tested for a few kinds only (bool, target, list), and nothing tests the fleck cap or a setter that throws; `damage_thing`'s `absorbed` flag can be reset by nested damage; a damage-worker patch that failed is remembered as done (not retried); `ignite_thing`'s `attached` path is unverified; a `launch_projectile` that fails leaves its projectile spawned; in `ActionCommands.cs` the doc comment of `PawnHold` sits above `PawnKeptDown`.
+- **Idea:** one small harness tidy-up pass with a test per item.
 
 ## Other
 
@@ -552,3 +602,9 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Seen:** 2026-12-05, phase 4 Task 4 (fix round 1), hiding the settings window's CE-only rows (`Shared/AMCSettings.cs`).
 - **Evidence:** the sway, recoil and spread reduction sliders and per-turret overrides act only through `HarmonyPatches_AccuracyControl`'s patches on Combat Extended's `GetSwayVec`, `GetRecoilVec` and `ShiftVecReportFor`, which the kernel verb does not have (the Standalone payload's `harmony_patches` lists none of them; the CE payload's does). Without CE they change no shot, so the three sliders, "Show Accuracy Override Info" and `Comp_AccuracyOverride`'s inspect line ("AMC Accuracy Overrides") are hidden there behind `Backend.IsCE` (the `overlay` scenario checks the inspect line: shown with CE, absent without).
 - **Idea:** when a later phase (phase 5: sway, recoil, spread on the kernel) gives these settings an effect without CE, show the rows and the inspect line again in the no-CE mode.
+
+### 85. With CE, a third-party XML patch that still sets the FCS's `rangeMultiplier` now logs a load error
+
+- **Seen:** 2026-12-06, phase 4 final review ("declined to judge", recorded here).
+- **Evidence (code, not run):** phase 4 Task 6 (the owner's decision A) removed the FCS range bonus, and with it the field `rangeMultiplier` of `FCSPropertiesDefExtension`, in both payloads. AMC's own `Items_FCS.xml` no longer sets it; another mod's patch that still does makes the game log an XML error for an unknown field at load (with CE as without). It follows from the owner's decision; no such mod is known.
+- **Idea:** if one turns up, keep a dead `rangeMultiplier` field that is read by nothing (changes the CE payload), or tell its author.
