@@ -29,9 +29,9 @@ namespace AbsolutelyMoreCannons
         public float aimTimeMultiplier = 1.0f;
 
         /// <summary>
-        /// Range multiplier (1.0 = normal, 1.1 = 10% extra range)
+        /// Burst cooldown multiplier: the pause between bursts (1.0 = normal, 0.75 = 25% shorter)
         /// </summary>
-        public float rangeMultiplier = 1.0f;
+        public float cooldownMultiplier = 1.0f;
 
         /// <summary>
         /// Whether this FCS module enables continuous mid-burst target tracking.

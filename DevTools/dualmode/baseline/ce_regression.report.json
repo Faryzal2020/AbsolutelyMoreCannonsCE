@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-03T19:31:44.243Z",
+  "startedAt": "2026-12-05T07:48:27.751Z",
   "controls": {
     "ce": {
       "errors": [
@@ -441,7 +441,7 @@
       "unexpectedErrors": [],
       "probes": {
         "harmony": {
-          "count": 121,
+          "count": 120,
           "patches": [
             "AbsolutelyMoreCannons.AccuracyControl|postfix|CombatExtended.Building_TurretGunCE::Tick()|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_TurretWarmupScale",
             "AbsolutelyMoreCannons.AccuracyControl|postfix|CombatExtended.Verb_LaunchProjectileCE::GetRecoilVec(Single&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_GetRecoilVec",
@@ -449,7 +449,6 @@
             "AbsolutelyMoreCannons.AccuracyControl|postfix|CombatExtended.Verb_LaunchProjectileCE::ShiftVecReportFor(LocalTargetInfo)|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_ShiftVecReportFor",
             "AbsolutelyMoreCannons.AccuracyControl|postfix|CombatExtended.Verb_LaunchProjectileCE::TryCastShot()|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_CEVerbShotFired",
             "AbsolutelyMoreCannons.AccuracyControl|postfix|RimWorld.Building_TurretGun::Tick()|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_TurretWarmupScale",
-            "AbsolutelyMoreCannons.AccuracyControl|postfix|Verse.Verb::CanHitTargetFrom(IntVec3,LocalTargetInfo)|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_CanHitTargetFrom",
             "AbsolutelyMoreCannons.AccuracyControl|prefix|CombatExtended.Verb_LaunchProjectileCE::GetRecoilVec(Single&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Prefix_GetRecoilVec",
             "AbsolutelyMoreCannons.AccuracyControl|prefix|CombatExtended.Verb_LaunchProjectileCE::GetSwayVec(Single&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Prefix_GetSwayVec",
             "AbsolutelyMoreCannons.BallisticsTelemetry|postfix|CombatExtended.ProjectileCE::Launch(Thing,Vector2,Single,Single,Single,Single,Thing,Single)|AbsolutelyMoreCannons.HarmonyPatches_BallisticsTelemetry::Postfix_ProjectileLaunch",

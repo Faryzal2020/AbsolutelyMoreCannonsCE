@@ -1524,7 +1524,7 @@ namespace AbsolutelyMoreCannons
 
         /// <summary>
         /// Called after a turret completes a burst.
-        /// Triggers burst complete events for spinning animation.
+        /// Triggers burst complete events for spinning animation, and applies the FCS burst-cooldown bonus.
         /// </summary>
         public static void Postfix_BurstComplete(object __instance)
         {
@@ -1536,7 +1536,40 @@ namespace AbsolutelyMoreCannons
                     // Trigger burst complete for spinning animation
                     barrelComp.OnBurstComplete();
                 }
+
+                if (turret is Building_TurretGunCE gunTurret)
+                {
+                    ApplyFCSBurstCooldown(gunTurret);
+                }
             }
+        }
+
+        /// <summary>
+        /// The FCS's shorter pause between bursts: the cooldown the turret has just set at the end of its burst is
+        /// multiplied by the active FCS's <see cref="FCSPropertiesDefExtension.cooldownMultiplier"/>. The cooldown is
+        /// CE's public field, or the kernel turret's member of the same name over vanilla's protected field.
+        /// </summary>
+        private static void ApplyFCSBurstCooldown(Building_TurretGunCE turret)
+        {
+            var stats = HarmonyPatches_AccuracyControl.GetFCSCompFromCaster(turret)?.ActiveStats;
+            if (stats != null)
+            {
+                turret.burstCooldownTicksLeft = ScaleBurstCooldown(turret.burstCooldownTicksLeft, stats.cooldownMultiplier);
+            }
+        }
+
+        /// <summary>
+        /// A burst cooldown times an FCS multiplier, rounded to the nearest tick (half away from zero) and at least 1
+        /// tick. A multiplier of 1, or a cooldown of 0 or less, leaves the cooldown as it is.
+        /// </summary>
+        public static int ScaleBurstCooldown(int ticks, float multiplier)
+        {
+            if (ticks <= 0 || multiplier == 1f)
+            {
+                return ticks;
+            }
+
+            return Math.Max(1, (int)Math.Round(ticks * (double)multiplier, MidpointRounding.AwayFromZero));
         }
 
         /// <summary>

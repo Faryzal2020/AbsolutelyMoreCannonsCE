@@ -101,6 +101,13 @@ namespace AbsolutelyMoreCannons.Standalone
             set => base.burstWarmupTicksLeft = value;
         }
 
+        /// <summary>Ticks of the pause left after a burst (vanilla's protected field), readable and writable.</summary>
+        public new int burstCooldownTicksLeft
+        {
+            get => base.burstCooldownTicksLeft;
+            set => base.burstCooldownTicksLeft = value;
+        }
+
         public override void PostMake()
         {
             base.PostMake();

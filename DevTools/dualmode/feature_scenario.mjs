@@ -45,6 +45,22 @@
 //   fcs-gate       Turret_U20mmFlak38_Base (CompTurretFCS) with a full magazine and no FCS item, a held hostile in
 //                  range: no target and no launch in 600 ticks; after turret_fcs it launches at the hostile within 1500
 //                  ticks. No new errors.
+//   fcs-cooldown   Turret_U127mmMark16_Base (unmanned, needs an FCS; one shot per burst, a 198-tick cooldown), a held
+//                  hostile 15 cells away (replaced at its cell whenever a shell kills or downs it). With AMC_FCS_Basic,
+//                  then AMC_FCS_Spacer, then AMC_FCS_Advanced installed (turret_fcs replace), 5 intervals each from a
+//                  burst_complete of the turret to its next burst_begin (event ticks), and burstCooldownTicksLeft read
+//                  straight after each burst_complete. The median interval with Spacer over the median with Basic is
+//                  0.75 +- 0.08; the median cooldown read with Spacer over Basic's is 0.75 +- 0.02, Advanced's 0.90 +-
+//                  0.02 (rounding only). (The interval also holds the warm-up, which the FCS's aimTimeMultiplier
+//                  shortens too, and without CE up to 14 ticks of target scan.) No new errors.
+//   fcs-no-range   Turret_U20mmFlak38_Base with AMC_FCS_Spacer (whose range bonus was 1.25), ammo, on a clear line;
+//                  a held hostile at 1.15 x the gun's range is forced as the turret's current target (an unmanned
+//                  turret cannot hold a forced target: every 15 ticks currentTargetInt is set to it and the warm-up to
+//                  1 tick, so the next tick begins a burst at it) for 600 ticks: no burst at it begins (no
+//                  burst_complete) and nothing is launched at it. Control: a held hostile at 0.9 x range on the same
+//                  line is fired at within 1500 ticks. No new errors.
+//   fcs-text       Turret_U127mmMark16_Base with AMC_FCS_Spacer: its inspect string shows the FCS block with the line
+//                  "Burst cooldown: -25%" and no line containing "Range". No new errors.
 //   cook-off       Turret_U20mmFlak38_Base (CompTurretAmmoCookOff), full magazine, no FCS (it does not fire), a held
 //                  colonist next to it. The cook-off chance is made certain: the def's comp properties get
 //                  cookOffChanceMultiplier 1e6 (the chance of any damage kind is clamped to 1), put back afterwards through a second, empty
@@ -94,7 +110,8 @@
 //                  Turret_U127mmMark16_Base with an FCS item and 23 rounds of the same (no mode-swap turret is both
 //                  manned and takes an FCS item). Both are swapped: the replacement is the comp's alternateDef at the
 //                  same cell and the old one is destroyed; on the tick of the swap the magazine count, the current
-//                  ammo, the forced target (manned) and the same FCS item (unmanned) are on the replacements; within
+//                  ammo, the forced target (manned) and the same FCS item (unmanned) are on the replacements (both
+//                  magazines checked part-full before the swap: above 0, below the magazine size); within
 //                  600 ticks the gunner mans the new turret (ManTurret on it); a mode_swap event names each
 //                  replacement. No new errors.
 //   swap-rotation  Turret_U127mmMark16_Base, powered, idle; its top set to 123 degrees (NonSnapTurretRot and the
@@ -106,7 +123,8 @@
 //   swap-empty-away
 //                  Turret_U127mmMark16_Base with an empty magazine is swapped while its map is not the player's home
 //                  (Map.IsPlayerHome, the test both turrets use for the free first magazine, is made false through
-//                  the map parent's def flag canBePlayerHome for the swap only; no tick passes; put back and checked):
+//                  the map parent's def flag canBePlayerHome for the swap only, reached through Find.CurrentMap, not
+//                  through either turret; no tick passes; put back and checked):
 //                  without CE the replacement's magazine is 0; with CE recorded (CE gives a free magazine). No new
 //                  errors.
 //
@@ -129,7 +147,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
-import { SetupError, client, freshGame, newErrors, logCursor, spawnGunner, setup, placeTurret, noLaunchSnapshot, withRetries } from './standalone_fire.mjs';
+import { SetupError, client, freshGame, newErrors, logCursor, spawnGunner, setup, placeTurret, noLaunchSnapshot, withRetries, clearLine } from './standalone_fire.mjs';
 import { runWithChange } from './swap_check_lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -585,6 +603,225 @@ async function fcsGate({ port }) {
     noErrors: errors.length === 0,
   };
   return caseResult('fcs-gate', s.backend, checks, facts, errors, { launches: launchesWithout + after.length });
+}
+
+// ------------------------------------------------------------------ FCS bonuses: burst cooldown, no range bonus
+
+const FCS_BASIC = 'AMC_FCS_Basic';
+const FCS_ADVANCED = 'AMC_FCS_Advanced';
+const FCS_SPACER = 'AMC_FCS_Spacer';
+// One shot per burst and a 3.3 s (198-tick) cooldown: the pause between bursts is long against the parts of it the
+// FCS does not touch (vanilla's 15-tick target scan without CE, any warm-up).
+const COOLDOWN_TURRET = 'Turret_U127mmMark16_Base';
+const COOLDOWN_INTERVALS = 5;
+const COOLDOWN_LIMIT = 6000;
+// Checked every few ticks between bursts: a target the last shell killed or downed is replaced long before the
+// cooldown ends.
+const TARGET_CHECK_EVERY = 3;
+const median = (xs) => {
+  const v = [...xs].sort((a, b) => a - b);
+  return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : null;
+};
+
+// Replaces the held hostile when it is dead, downed or gone (the 127 mm shell kills a Drifter): fires near its cell
+// are put out first (a pawn spawned into one burns), then a new one is spawned and held at the cell, or next to it
+// when that fails.
+const COOLDOWN_AMMO = 'Ammo_127mmMark16_APHE'; // a 1-cell blast: fewer fires than the HE shell's 3.5
+async function keepTarget(h, s, cell) {
+  const t = await h.thing(s.target).catch(() => null);
+  if (t && t.spawned !== false && !t.pawn?.dead && !t.pawn?.downed) return false;
+  if (t && t.spawned !== false) await h.call('destroy_thing', { id: s.target }).catch(() => {});
+  for (const f of (await h.call('things_near', { x: cell.x, z: cell.z, radius: 4, def: 'Fire' })).things) await h.call('destroy_thing', { id: f.id }).catch(() => {});
+  let last = null;
+  for (const at of [cell, { x: cell.x + 1, z: cell.z }, { x: cell.x - 1, z: cell.z }, { x: cell.x, z: cell.z + 1 }, { x: cell.x, z: cell.z - 1 }]) {
+    try {
+      s.target = (await spawnHeldHostile(h, at)).id;
+      return true;
+    } catch (e) { last = e; }
+  }
+  throw new SetupError(`no replacement target could be held near (${cell.x},${cell.z}): ${last?.message ?? last}`);
+}
+
+/**
+ * With `fcsDef` installed (replacing the one before), ticks one tick a step until COOLDOWN_INTERVALS intervals from a
+ * burst_complete of the turret to its next burst_begin have been seen (event ticks), reading burstCooldownTicksLeft
+ * straight after each burst_complete (after the tick it happened in). Returns {fcs, intervals, cooldowns, ticked,
+ * targetsReplaced}.
+ */
+async function cooldownRun(h, s, fcsDef, cell) {
+  const root = `thing:${s.turretId}`;
+  const installed = await h.call('turret_fcs', { id: s.turretId, defName: fcsDef, replace: true });
+  if (installed.fcs !== fcsDef) throw new SetupError(`turret_fcs did not install ${fcsDef}: ${JSON.stringify(installed)}`);
+  let lastSeq = Math.max(0, ...(await h.call('events', { id: s.turretId, limit: 5000 })).events.map((e) => e.seq));
+  // A one-shot burst begins and completes on one tick, and its burst_begin is logged after its burst_complete (the
+  // burst completes inside BeginBurst). So the next burst after a burst_complete on tick t is the first burst_begin on a
+  // tick after t.
+  const begins = [];
+  const cooldowns = [];
+  const intervalsNow = () => cooldowns.map((c) => begins.find((b) => b > c.tick)).map((b, i) => (b === undefined ? null : b - cooldowns[i].tick)).filter((x) => x !== null);
+  let ticked = 0;
+  let targetsReplaced = 0;
+  while (intervalsNow().length < COOLDOWN_INTERVALS && ticked < COOLDOWN_LIMIT) {
+    await h.tick(1);
+    ticked += 1;
+    const ev = (await h.call('events', { since: lastSeq, id: s.turretId, limit: 500 })).events.sort((x, y) => x.seq - y.seq);
+    for (const e of ev) {
+      lastSeq = Math.max(lastSeq, e.seq);
+      if (e.type === 'burst_begin') begins.push(e.tick);
+      else if (e.type === 'burst_complete') cooldowns.push({ tick: e.tick, cooldown: await read(h, root, 'burstCooldownTicksLeft') });
+    }
+    if (ticked % TARGET_CHECK_EVERY === 0 && (await keepTarget(h, s, cell))) targetsReplaced += 1;
+  }
+  const intervals = intervalsNow().slice(0, COOLDOWN_INTERVALS);
+  return { fcs: fcsDef, intervals, cooldowns: cooldowns.slice(0, COOLDOWN_INTERVALS), ticked, targetsReplaced };
+}
+
+async function fcsCooldown({ port }) {
+  const h = client(port);
+  const s = await setup(h, COOLDOWN_TURRET, { loadAmmo: true, ammo: COOLDOWN_AMMO, fcs: false, holdTicks: HOLD_TICKS });
+  const t0 = await h.thing(s.target);
+  const cell = { x: t0.x, z: t0.z };
+  const defCooldown = (await h.call('def_dump', { defName: COOLDOWN_TURRET, type: 'ThingDef', depth: 2 })).tree?.building?.turretBurstCooldownTime ?? null;
+  const runs = {};
+  for (const fcs of [FCS_BASIC, FCS_SPACER, FCS_ADVANCED]) runs[fcs] = await cooldownRun(h, s, fcs, cell);
+  const launches = (await h.call('events', { type: 'launch', limit: 5000 })).events.filter((e) => e.other_id === s.turretId).length;
+  const facts = { turret: COOLDOWN_TURRET, defCooldownSeconds: defCooldown, runs };
+  if (launches === 0) return noLaunchResult(h, 'fcs-cooldown', s.backend, s, Object.values(runs).reduce((n, r) => n + r.ticked, 0), facts);
+  const errors = await newErrors(h, s.cursor);
+  await h.call('telemetry_stop').catch(() => {});
+  const interval = (fcs) => median(runs[fcs].intervals);
+  const cooldown = (fcs) => median(runs[fcs].cooldowns.map((c) => c.cooldown));
+  const intervalRatio = interval(FCS_SPACER) / interval(FCS_BASIC);
+  facts.medianInterval = { basic: interval(FCS_BASIC), spacer: interval(FCS_SPACER), advanced: interval(FCS_ADVANCED) };
+  facts.medianCooldownAtComplete = { basic: cooldown(FCS_BASIC), spacer: cooldown(FCS_SPACER), advanced: cooldown(FCS_ADVANCED) };
+  facts.intervalRatioSpacerToBasic = intervalRatio;
+  facts.cooldownRatio = { spacer: cooldown(FCS_SPACER) / cooldown(FCS_BASIC), advanced: cooldown(FCS_ADVANCED) / cooldown(FCS_BASIC) };
+  const checks = {
+    intervalsMeasured: Object.values(runs).every((r) => r.intervals.length === COOLDOWN_INTERVALS),
+    intervalRatioSpacer: Math.abs(intervalRatio - 0.75) <= 0.08,
+    // The cooldown the turret set at burst completion, against the Basic FCS's (1.00): only rounding apart.
+    cooldownRatioSpacer: Math.abs(facts.cooldownRatio.spacer - 0.75) <= 0.02,
+    cooldownRatioAdvanced: Math.abs(facts.cooldownRatio.advanced - 0.9) <= 0.02,
+    noErrors: errors.length === 0,
+  };
+  return caseResult('fcs-cooldown', s.backend, checks, facts, errors, { launches });
+}
+
+// The FCS gives no range bonus: the Spacer FCS (whose range bonus was 1.25) and a held hostile at 1.15 x the gun's
+// range. An unmanned turret cannot hold a forced target (CanSetForcedTarget needs a CompMannable in either backend;
+// OrderAttack also refuses a target beyond range), so the hostile is forced as the turret's current target directly:
+// every 15 ticks its currentTargetInt is set to the hostile and its warm-up to 1 tick, so the next tick begins a burst
+// at it (BeginBurst -> the verb's TryStartCastOn, which asks CanHitTarget).
+const NO_RANGE_TURRET = UNMANNED_FLAK;
+const NO_RANGE_FACTOR = 1.15;
+const NO_RANGE_TICKS = 600;
+const NO_RANGE_FORCE_EVERY = 15;
+// The control: a held hostile within range on the same line (the turret, its FCS, ammo and line are fine).
+const NO_RANGE_CONTROL_FACTOR = 0.9;
+const NO_RANGE_CONTROL_LIMIT = 1500;
+const LINE_DIRS = [{ x: 0, z: 1 }, { x: 1, z: 0 }, { x: 0, z: -1 }, { x: -1, z: 0 }];
+
+async function fcsNoRange({ port }) {
+  const h = client(port);
+  await freshGame(h);
+  const status = await h.call('status');
+  const cursor = status.logCount;
+  // The gun's range, from a turret spawned once and removed (no def command shows a gun's verbs).
+  const probeCell = await clearCell(h, { clearRadius: 3 });
+  const probe = await h.call('spawn_thing', { defName: NO_RANGE_TURRET, x: probeCell.x, z: probeCell.z, faction: 'player', power: true });
+  const range = Number(await read(h, `thing:${probe.id}`, 'AttackVerb.verbProps.range'));
+  await h.call('destroy_thing', { id: probe.id });
+  if (!(range > 0)) throw new SetupError(`${NO_RANGE_TURRET}: no range read (${range})`);
+  const distance = Math.round(range * NO_RANGE_FACTOR);
+  // A cell with a clear straight line one cell longer than that (sight passes over every cell of it).
+  let at = null;
+  // Seeds over a 9x9 grid of the map, centre first (a quicktest map often has rock or water across most lines this long).
+  const fractions = [5, 4, 6, 3, 7, 2, 8, 1, 9].map((f) => f / 10);
+  for (const fx of fractions) {
+    for (const fz of fractions) {
+      const c = await h.call('find_cell', { x: Math.floor(status.mapSize.x * fx), z: Math.floor(status.mapSize.z * fz), radius: 12, clearRadius: 3 }).catch(() => null);
+      if (!c) continue;
+      for (const d of LINE_DIRS) {
+        if (await clearLine(h, status.mapSize, c, d, distance, false, 2)) { at = { c, d }; break; }
+      }
+      if (at) break;
+    }
+    if (at) break;
+  }
+  if (!at) throw new SetupError(`no cell with a clear ${distance}-cell line for ${NO_RANGE_TURRET}`);
+  const { c, d } = at;
+  const turret = await h.call('spawn_thing', { defName: NO_RANGE_TURRET, x: c.x, z: c.z, faction: 'player', power: true });
+  await h.call('turret_ammo', { id: turret.id });
+  const installed = await h.call('turret_fcs', { id: turret.id, defName: FCS_SPACER });
+  if (installed.fcs !== FCS_SPACER) throw new SetupError(`turret_fcs did not install ${FCS_SPACER}: ${JSON.stringify(installed)}`);
+  await startTelemetry(h, 'fcs-no-range');
+  const far = await spawnHeldHostile(h, { x: c.x + d.x * distance, z: c.z + d.z * distance });
+  const root = `thing:${turret.id}`;
+  const launchesBy = async (since, targetId) => (await h.call('events', { type: 'launch', limit: 5000 })).events
+    .filter((e) => e.other_id === turret.id && e.tick >= since && (targetId === undefined || e.target_id === targetId));
+  const start = (await h.call('status')).ticksGame;
+  const completesBefore = (await turretEvents(h, 'burst_complete', turret.id)).length;
+  let forced = 0;
+  let forcedReadBack = 0;
+  let ticked = 0;
+  while (ticked < NO_RANGE_TICKS) {
+    await h.call('set_member', { root, path: 'currentTargetInt', value: `thing:${far.id}` });
+    await h.call('set_member', { root, path: 'burstWarmupTicksLeft', value: 1 });
+    forced += 1;
+    if ((await read(h, root, 'CurrentTarget.Thing.thingIDNumber').catch(() => null)) === far.id) forcedReadBack += 1;
+    await h.tick(NO_RANGE_FORCE_EVERY);
+    ticked += NO_RANGE_FORCE_EVERY;
+  }
+  const farLaunches = (await launchesBy(start)).length;
+  // A burst at the hostile that began (the verb accepted the target: CanHitTarget) completes even when no shot left
+  // the barrel, so burst_complete counts the bursts the turret began at it.
+  const farBursts = (await turretEvents(h, 'burst_complete', turret.id)).length - completesBefore;
+  const farAlive = (await h.thing(far.id).catch(() => null))?.pawn?.dead === false;
+  // Control: the same turret fires at a held hostile within range.
+  const controlDistance = Math.round(range * NO_RANGE_CONTROL_FACTOR);
+  const near0 = (await h.call('status')).ticksGame;
+  const nearPawn = await spawnHeldHostile(h, { x: c.x + d.x * controlDistance, z: c.z + d.z * controlDistance });
+  let controlLaunches = [];
+  let controlTicks = 0;
+  while (controlTicks < NO_RANGE_CONTROL_LIMIT && controlLaunches.length === 0) {
+    await h.tick(15);
+    controlTicks += 15;
+    controlLaunches = await launchesBy(near0, nearPawn.id);
+  }
+  const errors = await newErrors(h, cursor);
+  await h.call('telemetry_stop').catch(() => {});
+  const facts = { turret: NO_RANGE_TURRET, fcs: FCS_SPACER, range, distance, ratio: distance / range, forced, forcedReadBack, farBursts, farLaunches, farAlive, controlDistance, controlTicksToLaunch: controlLaunches.length ? controlLaunches[0].tick - near0 : null };
+  const checks = {
+    forcedEachTime: forcedReadBack === forced,
+    noBurstBeyondRange: farBursts === 0,
+    noLaunchBeyondRange: farLaunches === 0,
+    controlLaunches: controlLaunches.length >= 1,
+    noErrors: errors.length === 0,
+  };
+  return caseResult('fcs-no-range', status.backend, checks, facts, errors, { launches: farLaunches + controlLaunches.length });
+}
+
+// The FCS lines of the turret's inspect string with the Spacer FCS: the burst-cooldown line, no line with "Range".
+const FCS_TEXT_LINE = 'Burst cooldown: -25%';
+
+async function fcsText({ port }) {
+  const h = client(port);
+  await freshGame(h);
+  const status = await h.call('status');
+  const cursor = status.logCount;
+  const c = await clearCell(h, { clearRadius: 5 });
+  const turret = await h.call('spawn_thing', { defName: COOLDOWN_TURRET, x: c.x, z: c.z, faction: 'player', power: true });
+  const installed = await h.call('turret_fcs', { id: turret.id, defName: FCS_SPACER });
+  if (installed.fcs !== FCS_SPACER) throw new SetupError(`turret_fcs did not install ${FCS_SPACER}: ${JSON.stringify(installed)}`);
+  const lines = ((await h.thing(turret.id, true)).inspect || '').split('\n').map((l) => l.trim());
+  const errors = await newErrors(h, cursor);
+  const checks = {
+    fcsShown: lines.some((l) => l.startsWith('FCS Loaded')),
+    cooldownLine: lines.includes(FCS_TEXT_LINE),
+    noRangeLine: !lines.some((l) => l.includes('Range')),
+    noErrors: errors.length === 0,
+  };
+  return caseResult('fcs-text', status.backend, checks, { turret: COOLDOWN_TURRET, fcs: FCS_SPACER, inspect: lines }, errors);
 }
 
 // ------------------------------------------------------------------ cook-off
@@ -1156,8 +1393,8 @@ async function swapCarry({ port }) {
   const tb = await turretOf(h, s.turretId);
   const ub = await turretOf(h, twin.id);
   const before = {
-    manned: { id: s.turretId, def: SWAP_MANNED, cell: { x: cell.x, z: cell.z }, magCount: tb.ammo?.magCount, currentAmmo: tb.ammo?.currentAmmo, forcedTarget: tb.forcedTarget?.id ?? null, gunner: s.gunner, defaultAmmo },
-    unmanned: { id: twin.id, def: SWAP_UNMANNED, cell: { x: u0.x, z: u0.z }, magCount: ub.ammo?.magCount, currentAmmo: ub.ammo?.currentAmmo, fcsItem: await fcsItemId(h, twin.id) },
+    manned: { id: s.turretId, def: SWAP_MANNED, cell: { x: cell.x, z: cell.z }, magCount: tb.ammo?.magCount, magSize: tb.ammo?.magSize, currentAmmo: tb.ammo?.currentAmmo, forcedTarget: tb.forcedTarget?.id ?? null, gunner: s.gunner, defaultAmmo },
+    unmanned: { id: twin.id, def: SWAP_UNMANNED, cell: { x: u0.x, z: u0.z }, magCount: ub.ammo?.magCount, magSize: ub.ammo?.magSize, currentAmmo: ub.ammo?.currentAmmo, fcsItem: await fcsItemId(h, twin.id) },
   };
   const m = await swapTurret(h, s.turretId);
   const u = await swapTurret(h, twin.id);
@@ -1185,6 +1422,8 @@ async function swapCarry({ port }) {
   const swapped = (b, a) => a.oldDestroyed === true && a.newDef === a.alternate && a.newCell.x === b.cell.x && a.newCell.z === b.cell.z;
   const checks = {
     setupMagazine: before.manned.magCount === SWAP_MAG && before.manned.currentAmmo === SWAP_AMMO && before.unmanned.magCount === SWAP_MAG_UNMANNED && before.unmanned.currentAmmo === SWAP_AMMO,
+    // Part-full: a carried count cannot be a fresh turret's empty or full magazine.
+    setupPartFull: [before.manned, before.unmanned].every((t) => t.magCount > 0 && t.magCount < t.magSize),
     setupForcedTarget: before.manned.forcedTarget === s.target,
     setupFcs: Number.isInteger(before.unmanned.fcsItem),
     mannedSwapped: swapped(before.manned, after.manned),
@@ -1277,8 +1516,13 @@ async function swapEmptyAway({ port }) {
   // "Home" is Map.IsPlayerHome (both turrets give the free magazine when it is false on a first spawn): true while the
   // map's parent is the player's and its def canBePlayerHome. The quicktest map is the only map; for the swap it is
   // made not a home by that def flag, put back right after it (no tick passes in between).
-  const flag = 'Map.info.parent.def.canBePlayerHome';
-  const flagBefore = await read(h, root, flag);
+  // The flag is reached through the current map (Find.CurrentMap), not through either turret: the old one is gone
+  // after the swap, and a failed swap may leave no new one.
+  const mapRoot = 'static:Verse.Find';
+  const flag = 'CurrentMap.info.parent.def.canBePlayerHome';
+  const sameMap = (await read(h, root, 'Map.uniqueID')) === (await read(h, mapRoot, 'CurrentMap.uniqueID'));
+  if (!sameMap) throw new SetupError('the turret is not on the current map');
+  const flagBefore = await read(h, mapRoot, flag);
   const homeBefore = await read(h, root, 'Map.IsPlayerHome');
   const magBefore = (await turretOf(h, turret.id))?.ammo?.magCount;
   let sw;
@@ -1287,15 +1531,13 @@ async function swapEmptyAway({ port }) {
   let flagRestored;
   let homeRestored;
   try {
-    await h.call('set_member', { root, path: flag, value: false });
+    await h.call('set_member', { root: mapRoot, path: flag, value: false });
     homeDuring = await read(h, root, 'Map.IsPlayerHome');
     sw = await swapTurret(h, turret.id);
     magAfter = (await turretOf(h, sw.newId))?.ammo?.magCount;
   } finally {
-    // The old turret may be gone: the flag is reached through any thing on the map (the colonists' map is this one).
-    const anchor = sw ? `thing:${sw.newId}` : root;
-    flagRestored = (await h.call('set_member', { root: anchor, path: flag, value: flagBefore })).new === flagBefore;
-    homeRestored = (await read(h, anchor, 'Map.IsPlayerHome')) === homeBefore;
+    flagRestored = (await h.call('set_member', { root: mapRoot, path: flag, value: flagBefore })).new === flagBefore;
+    homeRestored = (await read(h, mapRoot, 'CurrentMap.IsPlayerHome')) === homeBefore;
   }
   const magSize = (await turretOf(h, sw.newId))?.ammo?.magSize;
   const event = await swapEvent(h, turret.id, sw.newId);
@@ -1323,6 +1565,9 @@ export const CASES = {
   enclosed: { run: enclosed, modes: BOTH },
   'view-transfer': { run: viewTransfer, modes: BOTH },
   'fcs-gate': { run: fcsGate, modes: BOTH },
+  'fcs-cooldown': { run: fcsCooldown, modes: BOTH },
+  'fcs-no-range': { run: fcsNoRange, modes: BOTH },
+  'fcs-text': { run: fcsText, modes: BOTH },
   'cook-off': { run: cookOff, modes: BOTH },
   decals: { run: decals, modes: BOTH },
   nuclear: { run: nuclear, modes: BOTH },

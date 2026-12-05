@@ -149,7 +149,7 @@ const DIRS = [{ x: 0, z: 1 }, { x: 1, z: 0 }, { x: 0, z: -1 }, { x: -1, z: 0 }];
 // allowed; 'ends' = only the first cells out of the turret and the cells around the target are checked (used only
 // for lines longer than LONG_LINE, i.e. for indirect-fire guns with a large minimum range, whose shells do not fly
 // along the ground line).
-async function clearLine(h, mapSize, c, d, distance, strict, skip) {
+export async function clearLine(h, mapSize, c, d, distance, strict, skip) {
   const target = { x: c.x + d.x * distance, z: c.z + d.z * distance };
   if (target.x < 5 || target.z < 5 || target.x > mapSize.x - 6 || target.z > mapSize.z - 6) return null;
   // Start the line clear of the turret's own footprint; end one cell past the target.

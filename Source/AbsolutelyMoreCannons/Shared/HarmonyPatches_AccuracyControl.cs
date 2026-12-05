@@ -24,12 +24,11 @@ namespace AbsolutelyMoreCannons
                 Log.Message("[AMC] Initializing FCS Accuracy & Target Control Harmony Patches...");
             }
 
-            // Patch CE's sway, recoil, spread, warmup, and range methods
+            // Patch CE's sway, recoil, spread and warmup methods
             TryPatchSwayMethod(harmony);
             TryPatchRecoilMethod(harmony);
             TryPatchSpreadMethod(harmony);
             TryPatchWarmupMethod(harmony);
-            TryPatchRangeMethod(harmony);
             TryPatchShotFiredMethod(harmony);
         }
         
@@ -150,25 +149,6 @@ namespace AbsolutelyMoreCannons
             }
         }
 
-        private static void TryPatchRangeMethod(Harmony harmony)
-        {
-            try
-            {
-                var canHitMethod = AccessTools.Method(typeof(Verb), nameof(Verb.CanHitTargetFrom), new Type[] { typeof(IntVec3), typeof(LocalTargetInfo) });
-                if (canHitMethod != null)
-                {
-                    harmony.Patch(
-                        original: canHitMethod,
-                        postfix: new HarmonyMethod(typeof(HarmonyPatches_AccuracyControl), nameof(Postfix_CanHitTargetFrom))
-                    );
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Error($"[AMC] Error patching Verb.CanHitTargetFrom: {ex}");
-            }
-        }
-
         private static void TryPatchShotFiredMethod(Harmony harmony)
         {
             try
@@ -239,44 +219,6 @@ namespace AbsolutelyMoreCannons
             catch (Exception ex)
             {
                 Log.Error($"[AMC] Error in Postfix_TurretWarmupScale: {ex}");
-            }
-        }
-
-        public static void Postfix_CanHitTargetFrom(Verb __instance, IntVec3 root, LocalTargetInfo targ, ref bool __result)
-        {
-            try
-            {
-                if (__instance == null || __instance.caster == null || !targ.IsValid || __instance.caster.Map == null) return;
-
-                var fcsComp = GetFCSCompFromCaster(__instance.caster);
-                if (fcsComp != null && fcsComp.ActiveStats != null)
-                {
-                    float rangeMult = fcsComp.ActiveStats.rangeMultiplier;
-                    if (rangeMult > 1.0f)
-                    {
-                        float baseRange = __instance.verbProps.range;
-                        float extendedRange = baseRange * rangeMult;
-                        float minRange = __instance.verbProps.minRange;
-                        float dist = (targ.Cell - root).LengthHorizontal;
-
-                        if (dist >= minRange && dist <= extendedRange)
-                        {
-                            if (dist > baseRange && !__result)
-                            {
-                                if (GenSight.LineOfSight(root, targ.Cell, __instance.caster.Map))
-                                {
-                                    __result = true;
-                                    string fcsLabel = fcsComp.LoadedFCSItem?.def?.label ?? "Unknown FCS";
-                                    AMCLogger.LogFCS($"EXTENDED RANGE TARGETING | Shooter: {__instance.caster.LabelCap} | FCS Installed: '{fcsLabel}' | Target Dist: {dist:F1} (Base Max Range: {baseRange:F1} -> Extended Max Range: {extendedRange:F1})");
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Error($"[AMC] Error in Postfix_CanHitTargetFrom: {ex}");
             }
         }
 

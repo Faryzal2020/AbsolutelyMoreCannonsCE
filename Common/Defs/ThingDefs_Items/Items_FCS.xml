@@ -46,7 +46,7 @@
         <recoilMultiplier>0.90</recoilMultiplier>
         <spreadMultiplier>0.85</spreadMultiplier>
         <aimTimeMultiplier>0.95</aimTimeMultiplier>
-        <rangeMultiplier>1.00</rangeMultiplier>
+        <cooldownMultiplier>1.00</cooldownMultiplier>
       </li>
     </modExtensions>
   </ThingDef>
@@ -121,7 +121,7 @@
         <recoilMultiplier>0.60</recoilMultiplier>
         <spreadMultiplier>0.50</spreadMultiplier>
         <aimTimeMultiplier>0.75</aimTimeMultiplier>
-        <rangeMultiplier>1.10</rangeMultiplier>
+        <cooldownMultiplier>0.90</cooldownMultiplier>
         <trackingAbility>true</trackingAbility>
       </li>
     </modExtensions>
@@ -214,7 +214,7 @@
         <recoilMultiplier>0.25</recoilMultiplier>
         <spreadMultiplier>0.15</spreadMultiplier>
         <aimTimeMultiplier>0.50</aimTimeMultiplier>
-        <rangeMultiplier>1.25</rangeMultiplier>
+        <cooldownMultiplier>0.75</cooldownMultiplier>
         <trackingAbility>true</trackingAbility>
       </li>
     </modExtensions>

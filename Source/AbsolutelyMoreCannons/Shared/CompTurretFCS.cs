@@ -193,9 +193,9 @@ namespace AbsolutelyMoreCannons
                 {
                     result += $"\n  Aim Time: {(1f - stats.aimTimeMultiplier) * 100f:F0}% faster";
                 }
-                if (stats.rangeMultiplier != 1.0f)
+                if (stats.cooldownMultiplier != 1.0f)
                 {
-                    result += $"\n  Range: +{(stats.rangeMultiplier - 1f) * 100f:F0}% bonus";
+                    result += $"\n  Burst cooldown: -{(1f - stats.cooldownMultiplier) * 100f:F0}%";
                 }
                 if (stats.trackingAbility)
                 {
