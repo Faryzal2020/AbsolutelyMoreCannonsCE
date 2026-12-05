@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -17,6 +18,13 @@ namespace AbsolutelyMoreCannons.Standalone
     {
         /// <summary>Shots fired so far in the current burst (0 before the first shot).</summary>
         protected int numShotsFired;
+
+        /// <summary>
+        /// Counts the gun's shots for its barrels: <see cref="IncrementBarrelCount"/> adds one per shot. Shared code reads
+        /// it by name (the shared postfix on <c>IncrementBarrelCount</c> picks the firing barrel of a multi-barrel turret
+        /// from it). Not saved, as with Combat Extended.
+        /// </summary>
+        protected int multiBarrelIndex;
 
         /// <summary>The gun's ammo comp, or null when the gun has none.</summary>
         public CompAmmoUser CompAmmo => EquipmentSource?.TryGetComp<CompAmmoUser>();
@@ -90,9 +98,28 @@ namespace AbsolutelyMoreCannons.Standalone
         }
 
         /// <summary>
-        /// One shot: takes the rounds from the magazine and launches one projectile of the loaded ammo from the
-        /// caster's draw position straight at the target. The projectile may hit the target and anything in its way. The
-        /// launcher is the gunner of a manned turret (the turret then counts as the weapon), else the caster, as vanilla.
+        /// The next shot's barrel: counts the shot (<see cref="multiBarrelIndex"/>) and returns where it leaves relative
+        /// to the caster's centre, in map x and z. Zero by itself; AMC's shared postfix adds the barrel tip
+        /// (<c>projectileSpawnOffset</c> along the barrel) and, for a multi-barrel turret, the firing barrel's side
+        /// (<c>barrelSpacing</c>), both turned with the turret top's rotation. Called once per shot by
+        /// <see cref="TryCastShot"/>. Never inlined, so the postfix always runs.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        protected Vector2 IncrementBarrelCount()
+        {
+            multiBarrelIndex++;
+            return Vector2.zero;
+        }
+
+        /// <summary>
+        /// One shot: takes the rounds from the magazine and launches one projectile of the loaded ammo straight at the
+        /// target, from the caster's draw position moved by <see cref="IncrementBarrelCount"/> (the barrel tip). An
+        /// extra shot that AMC's shared code fires in the same tick above 3600 RPM is then moved forward along its
+        /// heading by the pending sub-tick distance, through the shared postfix of the 8-argument
+        /// <see cref="ProjectileCE.Launch(Thing, Vector2, float, float, float, float, Thing, float)"/> (the kernel
+        /// launches through vanilla's <c>Launch</c>, which keeps a thing target as the thing). The projectile may hit the
+        /// target and anything in its way. The launcher is the gunner of a manned turret (the turret then counts as the
+        /// weapon), else the caster, as vanilla.
         /// </summary>
         protected override bool TryCastShot()
         {
@@ -128,8 +155,19 @@ namespace AbsolutelyMoreCannons.Standalone
                 equipment = caster;
             }
 
+            Vector3 origin = caster.DrawPos;
+            Vector2 muzzle = IncrementBarrelCount();
+            origin.x += muzzle.x;
+            origin.z += muzzle.y;
             var projectile = (Projectile)GenSpawn.Spawn(projectileDef, caster.Position, caster.Map);
-            projectile.Launch(launcher, caster.DrawPos, currentTarget, currentTarget, ProjectileHitFlags.All, preventFriendlyFire, equipment);
+            projectile.Launch(launcher, origin, currentTarget, currentTarget, ProjectileHitFlags.All, preventFriendlyFire, equipment);
+            if (projectile is ProjectileCE kernelProjectile)
+            {
+                HarmonyPatches.Postfix_ProjectileCE_Launch_V2(kernelProjectile, launcher, new Vector2(origin.x, origin.z),
+                    kernelProjectile.shotAngle, kernelProjectile.shotRotation, 0f, projectileDef.projectile.speed, equipment,
+                    (currentTarget.CenterVector3 - origin).Yto0().magnitude);
+            }
+
             numShotsFired++;
             return true;
         }

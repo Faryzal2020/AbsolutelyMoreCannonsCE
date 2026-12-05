@@ -123,6 +123,12 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Evidence:** the case calls `damage_thing` Bullet 20 on the gunner and on a colonist standing outside, then `ignite_thing` on each. The id is one of the two colonists; the likeliest reading (not confirmed: the attempt keeps no snapshot) is that CE's Bullet 20 killed the unprotected colonist outside (a head or heart hit), so he was a corpse and no longer spawned. Not seen in Standalone mode.
 - **Idea:** record which pawn was gone and its state, and if it is the outside colonist, aim the hit at a limb or use a smaller amount that still shows the difference.
 
+### 49. `feature_scenario.mjs` `nuclear` can see no fire when the quicktest map's target area is bare sand (Standalone)
+
+- **Seen:** 2026-12-05, phase 4 Task 8, the final `--case=all` run in Standalone mode: `nuclear` failed `fireNearTarget` alone (peak fire 0 over 600 ticks) while the shell landed on its cell (185,125), the event started and ended, and Filth_Ash peaked at 7356 within 55 cells. The target cell's terrain was Sand. The earlier run of the same build passed (target on Soil: fire 110), and a rerun of the case alone passed (Sandstone_Rough: fire 74).
+- **Evidence:** run output under the task's scratch folder (`final-standalone/standalone.nuclear.json`, `nuke-sa/standalone.nuclear.json`). The fire count depends on what burns within the thermal radius, which differs per random quicktest map; the shell's flight and the detonation are the same in all three runs. Not related to Task 8's launch-origin change (the shell is fired from 109-116 cells away; its impact cell is unchanged).
+- **Idea:** make the case place flammable things (or pick a target area with plants) before the shot, or assert fire only when the area held something flammable before. Not fixed now.
+
 ## Possible mod bugs
 
 ### 8. One hit reached the gunner from the front below the shield
@@ -230,6 +236,12 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Seen:** 2026-12-05, phase 4 Task 5 review (recorded in Task 6).
 - **Evidence:** `Shared/CompTurretModeSwap.cs` marks the new turret as already spawned with `newTurret.GetType().GetField("everSpawned", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)`. `everSpawned` is a private field of the kernel turret (`Standalone/Things/Building_TurretGunCE.cs`), and `Type.GetField` does not return private fields of a base class, so for a turret whose class is a subclass of the kernel turret (for example the multi-verb turret) the lookup returns null, the `?.SetValue` does nothing, and the swap silently gives the free magazine again away from the home map. Latent today: all 13 turrets with an alternate def use the base class.
 - **Idea:** look the field up on the kernel turret's type (`typeof(Building_TurretGunCE)` in the Standalone build, inside the existing `Backend.IsCE` branch) or walk the base types; `swap-empty-away` on a subclass turret would catch it. Not fixed now.
+
+### 48. The high-RPM sub-tick spacing pushes extra shots along a mirrored heading, and is 0 for every AMC gun
+
+- **Seen:** 2026-12-05, phase 4 Task 8 (muzzle origin), CE reference run of `feature_scenario.mjs --case=high-rpm-spacing`.
+- **Evidence:** above 3600 RPM `Postfix_Verb_LaunchProjectileCE_TryCastShot` (`Shared/HarmonyPatches.cs`) fires the extra shots of a tick, the i-th of n with `pendingSubTickOffset = (n - 1 - i) x 60 x speed / RPM`, and `Postfix_ProjectileCE_Launch_V2` moves the projectile by that distance along `(sin r, cos r)`, r = `shotRotation`. Both Combat Extended (`BaseTrajectoryWorker.ShotRotation`: `-90 + atan2(dz, dx)`) and the kernel (`ProjectileCE.HeadingOf`) measure `shotRotation` counter-clockwise from north, where the heading is `(-sin r, cos r)`: the push is mirrored in x (backwards for a shot due east or west). Latent: only `Turret_30mmGAU8Avenger_Base` goes above 3600 RPM (3900), where a tick holds at most n = 2 shots and the extra shot (i = 1) gets `(2 - 1 - 1) x d = 0`; with CE the GAU-8's two shots of a tick leave from the same muzzle point (4 pairs per 50-round burst, gap 0.000), and the kernel now does the same (it calls the same postfix after its launch).
+- **Idea:** decide what the spacing should be (the extra shots of a tick spread over the tick's flight, so i = 1 of 2 should be about half a tick ahead), use the heading the projectile flies, and change both modes together (a CE-mode change). `high-rpm-spacing` asserts today's rule (gap 0); update it with the fix.
 
 ## Loader and build
 

@@ -147,15 +147,37 @@
 //                  launch is seen; without CE: the one launched) gets its comp instance's props set to null; each still
 //                  impacts and is gone afterwards, and the only error logged in that run is the comp's own "[AMC] Error
 //                  throwing scattered sparks on impact", at most once (Log.ErrorOnce).
+//   muzzle-origin  Each shot's launch origin (the launch event's position: the origin handed to the projectile's
+//                  launch, in both modes) against the turret's centre (DrawPos), split along and across the line from
+//                  the centre to the shot's intended target cell. Turret_U20mmFlak38_Base (unmanned;
+//                  projectileSpawnOffset 3, one barrel) fires at a held hostile, replaced at its cell when it dies
+//                  (once no shot is in flight), 2 shots: 3 +- 0.1 along, 0 +- 0.1 across. The two manned guns are
+//                  ordered onto the hostile's ground cell instead (the hostile removed; preserve ammo and spray
+//                  discipline off meanwhile, put back and checked): Turret_25mmSIDAM_Base (projectileSpawnOffset 1.5,
+//                  barrelAmount 2, barrelSpacing 1.35, sequentialFiring; all read from the loaded def), 4 shots: 1.5
+//                  +- 0.1 along, half the spacing +- 0.1 to the side, the side alternating shot by shot (steps of the
+//                  spacing). Control: Turret_106mmM40_Base, whose def has no CompTurretBarrel (the shared offset
+//                  postfix needs it), 2 shots: at the centre (+- 0.1). No new errors. With CE, an attempt whose only
+//                  errors are Combat Extended's suppression error (docs/TODO.md 35; a 20 mm shell that kills the held
+//                  hostile) gets one recorded retry (standalone_fire.mjs withRetries, ceSuppressionRetry).
+//   high-rpm-spacing
+//                  Turret_30mmGAU8Avenger_Base at its highest RPM (3900: the shared TryCastShot postfix fires a second
+//                  shot in some ticks) and burst size 50, ordered onto the ground cell of a removed hostile, preserve
+//                  ammo and spray discipline off for the burst (put back and checked): same-tick pairs occur, never
+//                  more than 2 shots a tick, every shot leaves from the barrel tip (5.5 +- 0.1 along, 0 +- 0.1
+//                  across), the two shots of a tick leave 0 +- 0.1 apart (the shared rule's pending distance for the
+//                  last of n shots is 0, and n is at most 2 here: Combat Extended does the same), each is its own
+//                  projectile, ends after its launch tick and not on the other shot. No new errors.
 //
 // Prints one JSON line per case: {case, mode, backend, pass, checks, facts, errors, attempts, attemptOutcomes,
 // noLaunchSnapshots}; with --out also writes it to <out>/<mode>.<case>.json. Exit 0 when every case passed, 1 when one
 // failed, 2 on a setup error (no game, a case unknown or not for this mode, no placement found after the retries).
 // Retries are standalone_fire.mjs's withRetries: a setup error is retried (3 attempts); a case whose firing part
 // launched nothing reports only that (checks {launched:false}, launches 0, a snapshot of the turret) and gets ONE more
-// attempt for it, as in the phase 3 gate.
+// attempt for it, as in the phase 3 gate. A case with ceSuppressionRetry (muzzle-origin) also gets one retry for a CE-mode
+// attempt whose only failure is Combat Extended's suppression error (docs/TODO.md 35), as turret_smoke.mjs does.
 //
-// Exports runCase(name, {port, mode, workDir}) and CASES ({run, modes, ownGame}) for a gate script; later tasks add
+// Exports runCase(name, {port, mode, workDir}) and CASES ({run, modes, ownGame, ceSuppressionRetry}) for a gate script; later tasks add
 // cases here. Without --port the cases that share a game run first in one game, then the ownGame cases (settings),
 // each launching its own games once the shared game has quit. With --port, `all` leaves the ownGame cases out (with a
 // notice on stderr), and an ownGame case named explicitly is a setup error.
@@ -1885,6 +1907,260 @@ async function sparks({ port }) {
   return caseResult('sparks', status.backend, checks, facts, errors, ce ? { launches: runs.control.shells + runs.sparks.shells } : {});
 }
 
+// ------------------------------------------------------------------ muzzle origin, high-RPM spacing
+
+const MUZZLE_MULTI = 'Turret_25mmSIDAM_Base';
+const MUZZLE_CONTROL = 'Turret_106mmM40_Base';
+const HIGH_RPM = 'Turret_30mmGAU8Avenger_Base';
+const MUZZLE_TOLERANCE = 0.1;
+// Shots read per turret: 2 of the single-barrel flak (without CE two 20 mm shells may kill the held hostile, which ends
+// the turret's firing), 4 of the twin-barrel gun (two of each barrel, in one burst of 10).
+const MUZZLE_SINGLE_SHOTS = 2;
+const MUZZLE_MULTI_SHOTS = 4;
+const MUZZLE_LIMIT = 1500;
+// Errors of a muzzle-origin run read with their traces (enough for withRetries' suppression-error rule).
+const MUZZLE_TRACES = 5;
+
+// A Vector3 read through read_object: an {x, y, z} object or the string "(x, y, z)".
+function vec(v) {
+  if (v && typeof v === 'object' && 'x' in v) return { x: Number(v.x), y: Number(v.y), z: Number(v.z) };
+  const m = /\(\s*([-\d.eE]+)\s*,\s*([-\d.eE]+)\s*,\s*([-\d.eE]+)\s*\)/.exec(String(v));
+  if (!m) throw new SetupError(`not a vector: ${JSON.stringify(v)}`);
+  return { x: Number(m[1]), y: Number(m[2]), z: Number(m[3]) };
+}
+const round3 = (x) => Math.round(x * 1000) / 1000;
+
+// The muzzle numbers of a turret def's TurretBarrelExtension, as loaded (def_dump), and whether the def carries
+// CompTurretBarrel (the shared offset postfix needs the comp).
+async function muzzleDefOf(h, def) {
+  const d = (await h.call('def_dump', { defName: def, type: 'ThingDef', depth: 4 })).tree;
+  const ext = listOf(d?.modExtensions).find((e) => /TurretBarrelExtension$/.test(String(e?.$class ?? '')));
+  const comp = listOf(d?.comps).some((c) => /CompProperties_TurretBarrel$/.test(String(c?.$class ?? '')));
+  if (!ext) throw new SetupError(`${def}: no TurretBarrelExtension in def_dump`);
+  return {
+    offset: Number(ext.firingAnimation?.projectileSpawnOffset ?? 0),
+    barrelAmount: Number(ext.barrelAmount ?? 1),
+    barrelSpacing: Number(ext.barrelSpacing ?? 0),
+    sequentialFiring: ext.sequentialFiring === true || ext.sequentialFiring === 'True',
+    barrelComp: comp,
+  };
+}
+
+/**
+ * Switches a turret's preserve ammo and spray discipline off (those of the two comps it has), plus any `extra` member
+ * settings ({root, path, value}),
+ * removes the held hostile and orders the (manned) turret onto the hostile's ground cell; runs `fn(cell)`; then puts
+ * every setting back and reads it again. With CE, preserve ammo ends a burst at a bare cell after one shot; a shell
+ * fired at a pawn may kill it and throw Combat Extended's suppression error (docs/TODO.md 35). Returns
+ * {result, cell, restored}.
+ */
+async function atGroundCell(h, s, extra, fn) {
+  const comps = (await h.thing(s.turretId)).comps;
+  const settings = [
+    ...[['CompTurretPreserveAmmo', 'preserveAmmo'], ['CompTurretSprayDiscipline', 'sprayDisciplineEnabled']]
+      .filter(([type]) => comps.includes(type))
+      .map(([type, path]) => ({ root: compRoot(s.turretId, type), path, value: false })),
+    ...extra,
+  ];
+  for (const t of settings) t.before = await read(h, t.root, t.path);
+  const t = await h.thing(s.target);
+  const cell = { x: t.x, z: t.z };
+  let result;
+  try {
+    for (const x of settings) await h.call('set_member', { root: x.root, path: x.path, value: x.value });
+    await h.call('destroy_thing', { id: s.target });
+    await h.call('turret_order_attack', { id: s.turretId, x: cell.x, z: cell.z });
+    result = await fn(cell);
+  } finally {
+    for (const x of settings) await h.call('set_member', { root: x.root, path: x.path, value: x.before }).catch(() => {});
+  }
+  let restored = true;
+  for (const x of settings) restored = restored && (await read(h, x.root, x.path).catch(() => null)) === x.before;
+  return { result, cell, restored };
+}
+
+// A launch event's origin against the turret's centre, split along the line from the centre to the centre of the
+// shot's intended target cell (tx, tz) and to the right of it.
+function muzzleSplit(e, centre) {
+  const aim = { x: e.tx + 0.5 - centre.x, z: e.tz + 0.5 - centre.z };
+  const len = Math.hypot(aim.x, aim.z);
+  const u = { x: aim.x / len, z: aim.z / len };
+  const dx = e.x - centre.x;
+  const dz = e.z - centre.z;
+  return { along: round3(dx * u.x + dz * u.z), lateral: round3(dx * u.z - dz * u.x) };
+}
+
+/**
+ * Sets up `def` (standalone_fire setup: loaded, a held hostile on a clear line) and ticks 5 at a time until it has
+ * launched `want` shots. Each shot's launch origin (the `launch` event's position: the origin handed to the
+ * projectile's launch, before any flight step, in both modes) is split into its part along the line from the turret's
+ * centre (DrawPos) to the centre of the shot's intended target cell ("along") and its part to the right of that line
+ * ("lateral"). A manned turret is ordered onto the hostile's ground cell (atGroundCell). An unmanned one (it cannot
+ * take a forced target) fires at the hostile, which is replaced at (or next to) its cell when it is killed or downed
+ * (keepTarget), once every shot so far has ended.
+ */
+async function muzzleShots(h, def, want) {
+  const s = await setup(h, def, { loadAmmo: true, holdTicks: HOLD_TICKS });
+  const centre = vec(await read(h, `thing:${s.turretId}`, 'DrawPos'));
+  const ours = (e) => e.other_id === s.turretId || (s.gunner != null && e.other_id === s.gunner);
+  const fire = async (pick, between) => {
+    let ticked = 0;
+    let launches = [];
+    while (ticked < MUZZLE_LIMIT && launches.length < want) {
+      await h.tick(5);
+      ticked += 5;
+      launches = (await h.call('events', { type: 'launch', limit: 5000 })).events.filter((e) => ours(e) && pick(e));
+      if (launches.length < want) await between(launches);
+    }
+    return { ticked, launches };
+  };
+  let run;
+  let restored = null;
+  let cell;
+  let targets = 1;
+  if (s.gunner != null) {
+    const g = await atGroundCell(h, s, [], (c) => fire((e) => e.target_id === 0 && e.tx === c.x && e.tz === c.z, async () => {}));
+    ({ result: run, cell, restored } = g);
+  } else {
+    const t = await h.thing(s.target);
+    cell = { x: t.x, z: t.z };
+    const ids = new Set([s.target]);
+    run = await fire((e) => ids.has(e.target_id), async (launches) => {
+      const ended = new Set();
+      for (const type of ['impact', 'destroy']) for (const e of (await h.call('events', { type, limit: 5000 })).events) ended.add(e.id);
+      if (launches.every((e) => ended.has(e.id)) && (await keepTarget(h, s, cell))) ids.add(s.target);
+    });
+    targets = ids.size;
+  }
+  const shots = run.launches.sort((x, y) => x.seq - y.seq).slice(0, want).map((e) => ({
+    tick: e.tick, id: e.id, x: round3(e.x), z: round3(e.z), targetCell: { x: e.tx, z: e.tz }, ...muzzleSplit(e, centre), shotRotation: round3(e.f2),
+  }));
+  return { s, ticked: run.ticked, centre: { x: round3(centre.x), z: round3(centre.z) }, targetCell: cell, targets, groundFire: s.gunner != null, restored, shots };
+}
+
+async function muzzleOrigin({ port }) {
+  const h = client(port);
+  const runs = {};
+  const errors = [];
+  const traces = [];
+  for (const [key, def, want] of [['single', UNMANNED_FLAK, MUZZLE_SINGLE_SHOTS], ['multi', MUZZLE_MULTI, MUZZLE_MULTI_SHOTS], ['control', MUZZLE_CONTROL, 2]]) {
+    const props = await muzzleDefOf(h, def);
+    const r = await muzzleShots(h, def, want);
+    if (r.shots.length === 0) {
+      return noLaunchResult(h, 'muzzle-origin', r.s.backend, r.s, r.ticked, { turret: def, ...Object.fromEntries(Object.entries(runs).map(([k, v]) => [k, v.facts])) });
+    }
+    const errs = await newErrors(h, r.s.cursor);
+    if (errs.length) traces.push(...(await h.call('log', { since: r.s.cursor, level: 'error', limit: MUZZLE_TRACES })).entries.map((e) => String(e.text || '').slice(0, 2000)));
+    await h.call('telemetry_stop').catch(() => {});
+    errors.push(...errs);
+    runs[key] = { s: r.s, facts: { turret: def, def: props, centre: r.centre, targetCell: r.targetCell, groundFire: r.groundFire, settingsRestored: r.restored, targets: r.targets, ticked: r.ticked, shots: r.shots, errors: errs.length } };
+  }
+  const single = runs.single.facts;
+  const multi = runs.multi.facts;
+  const control = runs.control.facts;
+  const half = multi.def.barrelSpacing / 2;
+  const signs = multi.shots.map((x) => Math.sign(x.lateral));
+  const checks = {
+    singleShots: single.shots.length >= MUZZLE_SINGLE_SHOTS,
+    singleAlongBarrel: single.shots.every((x) => Math.abs(x.along - single.def.offset) <= MUZZLE_TOLERANCE),
+    singleOnAxis: single.shots.every((x) => Math.abs(x.lateral) <= MUZZLE_TOLERANCE),
+    multiDefAlternates: multi.def.barrelComp && multi.def.barrelAmount === 2 && multi.def.barrelSpacing > 0 && multi.def.sequentialFiring,
+    multiShots: multi.shots.length >= MUZZLE_MULTI_SHOTS,
+    multiAlongBarrel: multi.shots.every((x) => Math.abs(x.along - multi.def.offset) <= MUZZLE_TOLERANCE),
+    multiHalfSpacingAside: multi.shots.every((x) => Math.abs(Math.abs(x.lateral) - half) <= MUZZLE_TOLERANCE),
+    multiAlternates: signs.every((g, i) => i === 0 || g === -signs[i - 1]),
+    multiStepIsSpacing: multi.shots.every((x, i) => i === 0 || Math.abs(Math.abs(x.lateral - multi.shots[i - 1].lateral) - multi.def.barrelSpacing) <= MUZZLE_TOLERANCE),
+    controlHasNoBarrelComp: !control.def.barrelComp,
+    controlShots: control.shots.length >= 1,
+    controlAtCentre: control.shots.every((x) => Math.hypot(x.along, x.lateral) <= MUZZLE_TOLERANCE),
+    settingsRestored: [single, multi, control].every((x) => x.settingsRestored !== false),
+    noErrors: errors.length === 0,
+  };
+  // errorTraces and errorCount let withRetries tell Combat Extended's suppression error apart (ceSuppressionRetry).
+  return caseResult('muzzle-origin', runs.single.s.backend, checks, { single, multi, control }, errors, {
+    launches: single.shots.length + multi.shots.length + control.shots.length,
+    errorCount: errors.length,
+    errorTraces: errors.length <= MUZZLE_TRACES ? traces : null,
+  });
+}
+
+/**
+ * GAU-8 at its highest RPM (CompTurretBarrel.selectedRPMIndex set to the last maxRPMs entry, 3900) and its middle burst
+ * size (50), ordered onto the ground cell where a held hostile stood (the hostile is removed: 30 mm shells kill it within
+ * a few shots and end the burst). Preserve ammo and spray discipline are switched off on the turret for the burst
+ * (with CE, preserve ammo ends a burst at a bare cell after one shot); both are put back and checked. The launches of
+ * its first burst are grouped by tick. Above 3600 RPM the shared TryCastShot postfix fires the extra shots of a tick by
+ * calling TryCastShot again, the i-th of n with a pending forward distance (n - 1 - i) x (60 x speed / RPM) that the
+ * shared postfix of the 8-argument ProjectileCE.Launch adds along the shot's heading. At 3900 RPM a tick holds at most
+ * n = 2 shots, so the extra shot's distance is 0: with CE both shots of a tick leave from the same muzzle point (the
+ * reference run of Task 8; the brief's "distinct origins" does not hold with CE). Asserted: same-tick pairs occur, no
+ * tick holds more than 2, every shot leaves from the barrel tip (projectileSpawnOffset along the line to the cell,
+ * +-0.1), the two shots of a tick are 0 +- 0.1 apart (the rule's distance), each is its own projectile that flies on
+ * (its impact or destroy comes after its launch tick) and none ends on another shot of its tick.
+ */
+async function highRpmSpacing({ port }) {
+  const h = client(port);
+  const s = await setup(h, HIGH_RPM, { loadAmmo: true, holdTicks: HOLD_TICKS });
+  const props = await muzzleDefOf(h, HIGH_RPM);
+  const centre = vec(await read(h, `thing:${s.turretId}`, 'DrawPos'));
+  const root = compRoot(s.turretId, 'CompTurretBarrel');
+  const rpms = listOf(await read(h, root, 'Extension.maxRPMs')).map(Number);
+  const bursts = listOf(await read(h, root, 'Extension.selectableBurstCounts')).map(Number);
+  const burstIndex = Math.floor(bursts.length / 2);
+  let rpm;
+  let launches = [];
+  const ends = [];
+  const g = await atGroundCell(h, s, [{ root, path: 'selectedRPMIndex', value: rpms.length - 1 }, { root, path: 'selectedBurstCountIndex', value: burstIndex }], async (c) => {
+    rpm = await read(h, root, 'GetMaxRPM()');
+    const burst = await oneBurst(h, s, async () => {});
+    burst.launches = (await gunShotsAt(h, s, c)).length;
+    if (burst.launches > 0) {
+      await h.tick(120);
+      launches = (await gunShotsAt(h, s, c)).filter((e) => e.tick <= burst.completeTick);
+      const ids = new Set(launches.map((e) => e.id));
+      for (const type of ['impact', 'destroy']) ends.push(...(await h.call('events', { type, limit: 5000 })).events.filter((e) => ids.has(e.id)));
+    }
+    return burst;
+  });
+  const { result: b, cell, restored } = g;
+  const facts = { turret: HIGH_RPM, def: props, rpm, rpms, burstSize: bursts[burstIndex], burst: b };
+  if (b.launches === 0) return noLaunchResult(h, 'high-rpm-spacing', s.backend, s, b.ticked, facts);
+  const errors = await newErrors(h, s.cursor);
+  await h.call('telemetry_stop').catch(() => {});
+  const shot = (e) => {
+    const end = ends.filter((x) => x.id === e.id).sort((x, y) => x.tick - y.tick)[0] ?? null;
+    return { id: e.id, x: round3(e.x), z: round3(e.z), ...muzzleSplit(e, centre), endTick: end?.tick ?? null, endType: end?.type ?? null, hit: end?.other_id ?? null };
+  };
+  const byTick = new Map();
+  for (const e of launches.sort((x, y) => x.seq - y.seq)) byTick.set(e.tick, [...(byTick.get(e.tick) ?? []), e]);
+  const groups = [...byTick.entries()].filter(([, es]) => es.length > 1).map(([tick, es]) => ({ tick, shots: es.map(shot) }));
+  const all = launches.map(shot);
+  const grouped = new Set(groups.flatMap((g) => g.shots.map((x) => x.id)));
+  const gap = (g) => round3(Math.hypot(g.shots[1].x - g.shots[0].x, g.shots[1].z - g.shots[0].z));
+  Object.assign(facts, { centre: { x: round3(centre.x), z: round3(centre.z) }, targetCell: { x: cell.x, z: cell.z }, burstLaunches: launches.length, groupCount: groups.length, groups: groups.slice(0, 8), originGaps: groups.map(gap), alongRange: [Math.min(...all.map((x) => x.along)), Math.max(...all.map((x) => x.along))] });
+  const pairShots = groups.flatMap((g) => g.shots.map((x) => ({ ...x, launchTick: g.tick })));
+  const checks = {
+    highestRpm: rpm === Math.max(...rpms) && rpm > 3600,
+    burstCompleted: b.completeTick !== null,
+    sameTickShots: groups.length >= 1,
+    atMostTwoPerTick: groups.every((g) => g.shots.length === 2),
+    fromBarrelTip: all.every((x) => Math.abs(x.along - props.offset) <= MUZZLE_TOLERANCE && Math.abs(x.lateral) <= MUZZLE_TOLERANCE),
+    sameTickGapIsRule: groups.every((g) => gap(g) <= MUZZLE_TOLERANCE),
+    distinctProjectiles: groups.every((g) => new Set(g.shots.map((x) => x.id)).size === g.shots.length),
+    eachFlies: pairShots.every((x) => x.endTick !== null && x.endTick > x.launchTick),
+    notOnEachOther: pairShots.every((x) => !grouped.has(x.hit)),
+    restored,
+    noErrors: errors.length === 0,
+  };
+  return caseResult('high-rpm-spacing', s.backend, checks, facts, errors, { launches: b.launches });
+}
+
+// Launches by the turret or its gunner at a cell (the launch event's intended target cell; target_id 0).
+async function gunShotsAt(h, s, cell) {
+  const ev = (await h.call('events', { type: 'launch', limit: 5000 })).events;
+  return ev.filter((e) => (e.other_id === s.turretId || (s.gunner != null && e.other_id === s.gunner)) && e.target_id === 0 && e.tx === cell.x && e.tz === cell.z);
+}
+
 // ------------------------------------------------------------------ cases, retries, CLI
 
 const BOTH = ['ce', 'standalone'];
@@ -1909,6 +2185,9 @@ export const CASES = {
   'swap-cooldown': { run: swapCooldown, modes: BOTH },
   'swap-empty-away': { run: swapEmptyAway, modes: BOTH },
   sparks: { run: sparks, modes: BOTH },
+  // A shell that kills its held hostile may throw Combat Extended's suppression error (docs/TODO.md 35): one retry.
+  'muzzle-origin': { run: muzzleOrigin, modes: BOTH, ceSuppressionRetry: true },
+  'high-rpm-spacing': { run: highRpmSpacing, modes: BOTH },
 };
 
 /**
@@ -1921,7 +2200,7 @@ export async function runCase(name, { port, mode, workDir }) {
   const c = CASES[name];
   if (!c) throw new SetupError(`unknown case ${name}; one of ${Object.keys(CASES).join(', ')}`);
   if (c.ownGame && !workDir) throw new SetupError(`case ${name} launches its own games and needs a work folder`);
-  const { result: r, attempts, outcomes, snapshots } = await withRetries(() => c.run({ port, mode, workDir }));
+  const { result: r, attempts, outcomes, snapshots } = await withRetries(() => c.run({ port, mode, workDir }), { ceSuppressionRetry: c.ceSuppressionRetry === true });
   const line = { case: name, mode, backend: r.backend ?? null, pass: !r.setupError && r.pass === true };
   if (r.setupError) return { ...line, setupError: r.setupError, attempts, attemptOutcomes: outcomes };
   const d = r.details || {};
