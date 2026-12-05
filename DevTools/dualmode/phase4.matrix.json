@@ -14,6 +14,36 @@
         "brrainz.harmony",
         "rimtestharness.harness"
       ]
+    },
+    "plain-muzzleflash": {
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "issaczhuang.muzzleflash",
+        "rimtestharness.harness"
+      ],
+      "wait": "playing",
+      "quicktest": true
+    },
+    "ce-muzzleflash": {
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "ceteam.combatextended",
+        "issaczhuang.muzzleflash",
+        "rimtestharness.harness"
+      ],
+      "wait": "playing",
+      "quicktest": true
+    },
+    "plain-sos2": {
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "smashphil.vehicleframework",
+        "kentington.saveourship2",
+        "rimtestharness.harness"
+      ]
     }
   },
   "cases": [
@@ -1606,6 +1636,531 @@
           "traderStock3.leaked": 0,
           "traderStock3.count": {
             "min": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "muzzleflash-standalone",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "issaczhuang.muzzleflash",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "extra": "-AmcStandalone",
+      "wait": "playing",
+      "quicktest": true,
+      "baseline": "plain-muzzleflash",
+      "skipUnlessInstalled": [
+        "issaczhuang.muzzleflash"
+      ],
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "mfActive",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.AMCSettings",
+            "member": "IsMuzzleFlashModActive"
+          }
+        },
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "harmonySpawn",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "gunProps",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_U20mmFlak38_Weapon",
+            "depth": 3
+          }
+        },
+        {
+          "as": "devMode",
+          "cmd": "dev_mode",
+          "args": {
+            "on": true
+          }
+        },
+        {
+          "as": "power",
+          "cmd": "set_debug",
+          "args": {
+            "field": "unlimitedPower",
+            "value": true
+          }
+        },
+        {
+          "as": "storyteller",
+          "cmd": "set_debug",
+          "args": {
+            "field": "enableStoryteller",
+            "value": false
+          }
+        },
+        {
+          "as": "clear",
+          "cmd": "debug_action",
+          "args": {
+            "path": "Actions\\Destroy non-colonists"
+          }
+        },
+        {
+          "as": "logOn",
+          "cmd": "set_member",
+          "args": {
+            "root": "static:AbsolutelyMoreCannons.TurretBarrelAnimationMod",
+            "path": "settings.enableLogging",
+            "value": true
+          }
+        },
+        {
+          "as": "logMf",
+          "cmd": "set_member",
+          "args": {
+            "root": "static:AbsolutelyMoreCannons.TurretBarrelAnimationMod",
+            "path": "settings._logMuzzleFlashMod",
+            "value": true
+          }
+        },
+        {
+          "as": "cell",
+          "cmd": "find_cell",
+          "args": {
+            "x": 125,
+            "z": 125,
+            "radius": 50,
+            "clearRadius": 5
+          }
+        },
+        {
+          "as": "turret",
+          "cmd": "spawn_thing",
+          "args": {
+            "defName": "Turret_U20mmFlak38_Base",
+            "x": "${cell.x}",
+            "z": "${cell.z}",
+            "faction": "player",
+            "power": true
+          }
+        },
+        {
+          "as": "fcs",
+          "cmd": "turret_fcs",
+          "args": {
+            "id": "${turret.id}"
+          }
+        },
+        {
+          "as": "load",
+          "cmd": "turret_ammo",
+          "args": {
+            "id": "${turret.id}",
+            "ammoDef": "Ammo_20x138mm_AP",
+            "count": 1
+          }
+        },
+        {
+          "as": "telemetry",
+          "cmd": "telemetry_start",
+          "args": {
+            "runId": "muzzleflash"
+          }
+        },
+        {
+          "as": "hostile",
+          "cmd": "spawn_pawn",
+          "args": {
+            "kindDef": "Drifter",
+            "faction": "hostile",
+            "x": "${cell.x}+4",
+            "z": "${cell.z}"
+          }
+        },
+        {
+          "as": "hold",
+          "cmd": "pawn_hold",
+          "args": {
+            "id": "${hostile.id}",
+            "ticks": 3000
+          }
+        },
+        {
+          "as": "fire",
+          "cmd": "tick",
+          "args": {
+            "n": 900
+          }
+        },
+        {
+          "as": "launches",
+          "cmd": "events",
+          "args": {
+            "type": "launch",
+            "limit": 500
+          }
+        },
+        {
+          "as": "spawned",
+          "cmd": "log",
+          "args": {
+            "contains": "[SPAWNED]",
+            "limit": 200
+          }
+        },
+        {
+          "as": "prevented",
+          "cmd": "log",
+          "args": {
+            "contains": "[PREVENTED]",
+            "limit": 200
+          }
+        },
+        {
+          "as": "turretAfter",
+          "cmd": "query_things",
+          "args": {
+            "id": "${turret.id}"
+          }
+        },
+        {
+          "as": "telemetryStop",
+          "cmd": "telemetry_stop",
+          "args": {}
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "mode.value": "Standalone",
+          "mfActive.value": "True",
+          "harmony": {
+            "contains": "Postfix_TryCastShot_MuzzleFlashGate"
+          },
+          "harmonySpawn": {
+            "contains": "Prefix_MuzzleFlashUtility_SpawnMuzzleFlash"
+          },
+          "gunProps.tree": {
+            "contains": "MuzzleFlashProps"
+          },
+          "load.ammo.magCount": 1,
+          "hold.held": true,
+          "launches.events.length": 1,
+          "spawned.entries.length": 1,
+          "turretAfter.things.0.turret.ammo.magCount": 0
+        }
+      }
+    },
+    {
+      "name": "muzzleflash-ce",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "ceteam.combatextended",
+        "issaczhuang.muzzleflash",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "wait": "playing",
+      "quicktest": true,
+      "baseline": "ce-muzzleflash",
+      "skipUnlessInstalled": [
+        "issaczhuang.muzzleflash"
+      ],
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "mfActive",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.AMCSettings",
+            "member": "IsMuzzleFlashModActive"
+          }
+        },
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "harmonySpawn",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "gunProps",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_U20mmFlak38_Weapon",
+            "depth": 3
+          }
+        },
+        {
+          "as": "devMode",
+          "cmd": "dev_mode",
+          "args": {
+            "on": true
+          }
+        },
+        {
+          "as": "power",
+          "cmd": "set_debug",
+          "args": {
+            "field": "unlimitedPower",
+            "value": true
+          }
+        },
+        {
+          "as": "storyteller",
+          "cmd": "set_debug",
+          "args": {
+            "field": "enableStoryteller",
+            "value": false
+          }
+        },
+        {
+          "as": "clear",
+          "cmd": "debug_action",
+          "args": {
+            "path": "Actions\\Destroy non-colonists"
+          }
+        },
+        {
+          "as": "logOn",
+          "cmd": "set_member",
+          "args": {
+            "root": "static:AbsolutelyMoreCannons.TurretBarrelAnimationMod",
+            "path": "settings.enableLogging",
+            "value": true
+          }
+        },
+        {
+          "as": "logMf",
+          "cmd": "set_member",
+          "args": {
+            "root": "static:AbsolutelyMoreCannons.TurretBarrelAnimationMod",
+            "path": "settings._logMuzzleFlashMod",
+            "value": true
+          }
+        },
+        {
+          "as": "cell",
+          "cmd": "find_cell",
+          "args": {
+            "x": 125,
+            "z": 125,
+            "radius": 50,
+            "clearRadius": 5
+          }
+        },
+        {
+          "as": "turret",
+          "cmd": "spawn_thing",
+          "args": {
+            "defName": "Turret_U20mmFlak38_Base",
+            "x": "${cell.x}",
+            "z": "${cell.z}",
+            "faction": "player",
+            "power": true
+          }
+        },
+        {
+          "as": "fcs",
+          "cmd": "turret_fcs",
+          "args": {
+            "id": "${turret.id}"
+          }
+        },
+        {
+          "as": "load",
+          "cmd": "turret_ammo",
+          "args": {
+            "id": "${turret.id}",
+            "ammoDef": "Ammo_20x138mm_AP",
+            "count": 1
+          }
+        },
+        {
+          "as": "telemetry",
+          "cmd": "telemetry_start",
+          "args": {
+            "runId": "muzzleflash"
+          }
+        },
+        {
+          "as": "hostile",
+          "cmd": "spawn_pawn",
+          "args": {
+            "kindDef": "Drifter",
+            "faction": "hostile",
+            "x": "${cell.x}+4",
+            "z": "${cell.z}"
+          }
+        },
+        {
+          "as": "hold",
+          "cmd": "pawn_hold",
+          "args": {
+            "id": "${hostile.id}",
+            "ticks": 3000
+          }
+        },
+        {
+          "as": "fire",
+          "cmd": "tick",
+          "args": {
+            "n": 900
+          }
+        },
+        {
+          "as": "launches",
+          "cmd": "events",
+          "args": {
+            "type": "launch",
+            "limit": 500
+          }
+        },
+        {
+          "as": "spawned",
+          "cmd": "log",
+          "args": {
+            "contains": "[SPAWNED]",
+            "limit": 200
+          }
+        },
+        {
+          "as": "prevented",
+          "cmd": "log",
+          "args": {
+            "contains": "[PREVENTED]",
+            "limit": 200
+          }
+        },
+        {
+          "as": "turretAfter",
+          "cmd": "query_things",
+          "args": {
+            "id": "${turret.id}"
+          }
+        },
+        {
+          "as": "telemetryStop",
+          "cmd": "telemetry_stop",
+          "args": {}
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "mode.value": "CE",
+          "mfActive.value": "True",
+          "harmony": {
+            "contains": "Postfix_TryCastShot_MuzzleFlashGate"
+          },
+          "harmonySpawn": {
+            "contains": "Prefix_MuzzleFlashUtility_SpawnMuzzleFlash"
+          },
+          "gunProps.tree": {
+            "contains": "MuzzleFlashProps"
+          },
+          "load.ammo.magCount": 1,
+          "hold.held": true,
+          "launches.events.length": 1,
+          "spawned.entries.length": 1,
+          "turretAfter.things.0.turret.ammo.magCount": 0
+        }
+      }
+    },
+    {
+      "name": "sos2-patch-standalone",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "smashphil.vehicleframework",
+        "kentington.saveourship2",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "extra": "-AmcStandalone",
+      "baseline": "plain-sos2",
+      "skipUnlessInstalled": [
+        "smashphil.vehicleframework",
+        "kentington.saveourship2"
+      ],
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "sos2",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "kentington.saveourship2"
+          }
+        },
+        {
+          "as": "turretBase",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_20mmFlak38_Base",
+            "depth": 2
+          }
+        },
+        {
+          "as": "artilleryBase",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_150mmSIG33_indirect_Base",
+            "depth": 2
+          }
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "mode.value": "Standalone",
+          "sos2.mods.length": 1,
+          "turretBase.tree.placeWorkers": {
+            "contains": "SaveOurShip2.PlaceWorker_OnShipHull"
+          },
+          "artilleryBase.tree.placeWorkers": {
+            "contains": "SaveOurShip2.PlaceWorker_OnShipHull"
           }
         }
       }

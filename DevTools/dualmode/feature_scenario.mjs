@@ -18,8 +18,9 @@
 //                  sampled every tick from the burst's start to its burst_complete, CompTurretBarrel's firing counter
 //                  (firingTicksRemaining) was above 0 and some entry of barrelRecoilTicksRemaining was above 0; the
 //                  target is then removed and 120 ticks later the firing counter and every recoil entry are 0.
-//                  Turret_20mmM61Vulcan_Base (manned, a rotary gun) fires one burst the same way: currentRPM was above 0
-//                  during the burst and is 0 again within 900 ticks of burst_complete. No new errors.
+//                  Turret_20mmM61Vulcan_Base (manned, a rotary gun) fires one burst the same way: currentRPM, read once
+//                  before the burst, rose above that value during the burst and is 0 again within 900 ticks of
+//                  burst_complete. No new errors.
 //   smoke          Turret_U20mmFlak38_Base fires one burst (as barrel): things_near the muzzle (3 cells from the turret's
 //                  centre towards the target, the def's muzzleOffset; radius 8, the puffs drift) finds at least one
 //                  Mote_AMC_MuzzleSmoke during the burst or the 30 ticks after it, and CompTurretSmoker's
@@ -52,7 +53,38 @@
 //                  a second Bomb hit takes it to just under the threshold (never a lethal hit): the comp's own
 //                  PostPostApplyDamage cooks off: the colonist is hurt (or killed), no round of the magazine is left
 //                  (in the turret if it still stands, as a stack nearby if it does not) and the turret is destroyed
-//                  exactly when the def's destroyTurretOnCookOff says so. No new errors.
+//                  exactly when the def's destroyTurretOnCookOff says so. Then the same again in a fresh game with
+//                  destroyTurretOnCookOff set to false as well (put back the same way): the turret stays standing, its
+//                  magazine is 0 and the comp's cookedOff flag is true. No new errors in either run.
+//   decals         Turret_75mmPak40_Base (manned) shells the open ground cell at the end of its clear 15-cell line
+//                  (not water or marsh, where the decal patch makes none) with Ammo_75mmPAK40_HE, whose shell carries
+//                  ImpactGroundDecalExtension; its one-round magazine is refilled after each impact. For each of 3
+//                  shell impacts MapComponent_ImpactDecalManager's activeDecals grew by exactly one and its newest
+//                  entry lies in the impact's cell. No new errors.
+//   nuclear        Turret_406mm2A3_indirect_Base (manned) fires Ammo_406mm2A3_Nuclear at a cell 60 cells east of the
+//                  map's centre, from a clear spot about 108 cells west of it or north or south of there (beyond the
+//                  minimum range of 100): MapComponent_NuclearDetonationManager holds 1 active event; within its first
+//                  600 ticks Filth_Ash is seen within 55 cells of the cell and Fire within 95 (the thermal radius; the
+//                  largest count over samples 10 ticks apart; the counts differ between the modes, so only their
+//                  presence is asserted); the event list is empty again within 19500 ticks (the def's fallout lasts
+//                  120 + 18000). No new errors.
+//   overlay        Turret_U20mmFlak38_Base, powered, empty magazine, no FCS item: TurretStatusOverlayDrawer's private
+//                  ShouldShowNoFcs and ShouldShowNoAmmo (called through read_object) are true; after turret_fcs
+//                  ShouldShowNoFcs is false; with a full magazine ShouldShowNoAmmo is false. No new errors.
+//   fabricator-bubbles
+//                  AMC_AmmoFabricator, powered: 310 ticks after it spawns (its first-tick "power restored" bubble and
+//                  the 300-tick cooldown after it are over) its thought timer (CompFabricatorThoughts.nextThoughtTicks)
+//                  is set to 5; 60 ticks later MapComponent_FabricatorBubbles holds a bubble anchored to it created
+//                  after the cut. The same for one spawned without power (unlimited power off while it spawns, so it
+//                  never sees a power change): no bubble. No new errors.
+//   settings       (launches its own games; never through --port) game A, in its own savedata folder: the mod's
+//                  settings file is written through ModSettings.Write(), then swayReductionPercent 37, the field of
+//                  logTurretBarrel true and enableFabricatorBubbles false are set and written again; the file is the
+//                  one Config/Mod_*_TurretBarrelAnimationMod.xml inside that folder and holds the three values. A
+//                  relaunch (a one-case matrix through swap_check_lib.mjs's runWithChange, whose savedata holds the
+//                  file game A wrote) reads the three values as set, puts the defaults back and writes them; the undo
+//                  puts game A's file back to its defaults. The settings file of a game run without a savedata
+//                  folder (the owner's) has the same hash before and after. No new errors in game A.
 //
 // Prints one JSON line per case: {case, mode, backend, pass, checks, facts, errors, attempts, attemptOutcomes,
 // noLaunchSnapshots}; with --out also writes it to <out>/<mode>.<case>.json. Exit 0 when every case passed, 1 when one
@@ -61,7 +93,9 @@
 // launched nothing reports only that (checks {launched:false}, launches 0, a snapshot of the turret) and gets ONE more
 // attempt for it, as in the phase 3 gate.
 //
-// Exports runCase(name, {port}) and CASES ({run, modes}) for a gate script; later tasks add cases here.
+// Exports runCase(name, {port, mode, workDir}) and CASES ({run, modes, ownGame}) for a gate script; later tasks add
+// cases here. Without --port the cases that share a game run first in one game, then the ownGame cases (settings),
+// each launching its own games once the shared game has quit; with --port an ownGame case is a setup error.
 
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -69,7 +103,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { SetupError, client, freshGame, newErrors, logCursor, spawnGunner, setup, noLaunchSnapshot, withRetries } from './standalone_fire.mjs';
+import { createHash } from 'node:crypto';
+import { SetupError, client, freshGame, newErrors, logCursor, spawnGunner, setup, placeTurret, noLaunchSnapshot, withRetries } from './standalone_fire.mjs';
+import { runWithChange } from './swap_check_lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const RUNNER = path.resolve(HERE, '../../../RimTestHarness/runner/runner.js');
@@ -222,6 +258,7 @@ async function barrelFlak(h) {
 async function barrelVulcan(h) {
   const s = await setup(h, VULCAN, { loadAmmo: true, holdTicks: HOLD_TICKS });
   const root = compRoot(s.turretId, 'CompTurretBarrel');
+  const rpm0 = await read(h, root, 'currentRPM');
   const rpm = [];
   const b = await oneBurst(h, s, async () => { rpm.push(await read(h, root, 'currentRPM')); });
   if (b.launches === 0) return { s, noLaunch: b };
@@ -240,6 +277,7 @@ async function barrelVulcan(h) {
       launches: b.launches,
       burstCompleteTick: b.completeTick,
       samples: rpm.length,
+      rpmBefore: rpm0,
       rpmMax: maxOf(rpm),
       rpmSeries: rpm.filter((_, i) => i % 5 === 0).slice(0, 40).map((x) => Math.round(x)),
       rpmAfter,
@@ -266,7 +304,7 @@ async function barrel({ port }) {
     flakFiringZeroAfter120: f.after120.firing === 0,
     flakRecoilZeroAfter120: f.after120.recoil.length > 0 && f.after120.recoil.every((x) => x === 0),
     vulcanBurstCompleted: v.burstCompleteTick !== null,
-    vulcanRpmDuringBurst: v.rpmMax > 0,
+    vulcanRpmRose: v.rpmMax > v.rpmBefore,
     vulcanRpmBackToZero: v.ticksToZeroAfterBurst !== null,
     noErrors: flakErrors.length === 0 && vulcanErrors.length === 0,
   };
@@ -532,8 +570,12 @@ async function fcsGate({ port }) {
 const CHANCE_MULTIPLIER = 1e6;
 const FIRST_HIT = 10;
 
-async function cookOff({ port }) {
-  const h = client(port);
+/**
+ * One cook-off run in a fresh game (see the case's header). `keepTurret`: the def's comp property
+ * destroyTurretOnCookOff is set to false for the run (put back with the chance multiplier), so the turret stays standing
+ * and its emptied magazine and the comp's cookedOff flag can be read in either mode.
+ */
+async function cookOffRun(h, { keepTurret }) {
   await freshGame(h);
   const status = await h.call('status');
   const c = await clearCell(h, { clearRadius: 5 });
@@ -550,6 +592,7 @@ async function cookOff({ port }) {
   const health0 = (await h.thing(colonist.id)).pawn.health;
   const cursor = await logCursor(h);
   const root = compRoot(turret.id, 'CompTurretAmmoCookOff');
+  const handleRoot = compRoot(handle.id, 'CompTurretAmmoCookOff');
   const props = {
     hitPointsPercentThreshold: await read(h, root, 'props.hitPointsPercentThreshold'),
     destroyTurretOnCookOff: await read(h, root, 'props.destroyTurretOnCookOff'),
@@ -562,9 +605,10 @@ async function cookOff({ port }) {
   let first;
   let afterFirst;
   let second;
-  let restored;
-  await h.call('set_member', { root, path: 'props.cookOffChanceMultiplier', value: CHANCE_MULTIPLIER });
+  const restored = {};
   try {
+    await h.call('set_member', { root, path: 'props.cookOffChanceMultiplier', value: CHANCE_MULTIPLIER });
+    if (keepTurret) await h.call('set_member', { root, path: 'props.destroyTurretOnCookOff', value: false });
     // Above the threshold: nothing happens.
     first = await h.call('damage_thing', { id: turret.id, def: 'Bomb', amount: FIRST_HIT });
     await h.tick(30);
@@ -580,7 +624,8 @@ async function cookOff({ port }) {
     const amount = Math.ceil((first.hpAfter - goal) / perPoint);
     second = await h.call('damage_thing', { id: turret.id, def: 'Bomb', amount });
   } finally {
-    restored = await h.call('set_member', { root: compRoot(handle.id, 'CompTurretAmmoCookOff'), path: 'props.cookOffChanceMultiplier', value: props.cookOffChanceMultiplier });
+    restored.cookOffChanceMultiplier = (await h.call('set_member', { root: handleRoot, path: 'props.cookOffChanceMultiplier', value: props.cookOffChanceMultiplier })).new;
+    if (keepTurret) restored.destroyTurretOnCookOff = (await h.call('set_member', { root: handleRoot, path: 'props.destroyTurretOnCookOff', value: props.destroyTurretOnCookOff })).new;
   }
   // The explosion spreads over a few ticks.
   await h.tick(60);
@@ -594,24 +639,420 @@ async function cookOff({ port }) {
   const roundCount = await Promise.all(rounds.map(async (r) => (await h.thing(r.id))?.stackCount ?? 0)).then((xs) => xs.reduce((a, b) => a + b, 0));
   const errors = await newErrors(h, cursor);
   const colonistHurt = cAfter ? (cAfter.pawn?.dead || cAfter.pawn?.health < afterFirst.colonistHealth) : corpses.length > 0;
+  return {
+    backend: status.backend, errors, props, maxHp, ammo0, health0, first, afterFirst, second, restored,
+    after: { standing, cookedOff: cookedOffAfter, magCount: magAfter, roundsNearby: roundCount, colonistHurt: !!colonistHurt, colonist: cAfter ? { health: cAfter.pawn?.health, dead: cAfter.pawn?.dead, downed: cAfter.pawn?.downed } : { gone: true, corpsesNearby: corpses.length } },
+    bombArmorCategory,
+  };
+}
+
+const runFacts = (r) => ({
+  firstHit: { amount: FIRST_HIT, hpBefore: r.first.hpBefore, hpAfter: r.first.hpAfter, destroyed: r.first.destroyed }, afterFirst: r.afterFirst,
+  secondHit: { amount: r.second.amount, hpBefore: r.second.hpBefore, hpAfter: r.second.hpAfter, destroyed: r.second.destroyed, absorbed: r.second.absorbed },
+  afterCookOff: { ...r.after, healthAtStart: r.health0 }, restored: r.restored,
+});
+
+async function cookOff({ port }) {
+  const h = client(port);
+  const a = await cookOffRun(h, { keepTurret: false });
+  const k = await cookOffRun(h, { keepTurret: true });
+  const p = a.props;
+  // Checks every run makes: the setup, the hit under the threshold cooking the magazine off, the colonist hurt.
+  const runChecks = (r) => ({
+    fullMagazineAtStart: r.ammo0.magCount > 0 && r.ammo0.magCount === r.ammo0.magSize,
+    firstHitAboveThreshold: r.first.hpAfter / r.maxHp > p.hitPointsPercentThreshold,
+    nothingAboveThreshold: r.afterFirst.cookedOff === false && r.afterFirst.magCount === r.ammo0.magCount && r.afterFirst.colonistHealth === r.health0,
+    secondHitUnderThreshold: r.second.hpAfter / r.maxHp <= p.hitPointsPercentThreshold,
+    secondHitNotLethal: r.second.hpAfter > 0,
+    colonistHurt: r.after.colonistHurt,
+    chanceRestored: r.restored.cookOffChanceMultiplier === p.cookOffChanceMultiplier,
+    noErrors: r.errors.length === 0,
+  });
   const checks = {
-    fullMagazineAtStart: ammo0.magCount > 0 && ammo0.magCount === ammo0.magSize,
-    firstHitAboveThreshold: first.hpAfter / maxHp > props.hitPointsPercentThreshold,
-    nothingAboveThreshold: afterFirst.cookedOff === false && afterFirst.magCount === ammo0.magCount && afterFirst.colonistHealth === health0,
-    secondHitUnderThreshold: second.hpAfter / maxHp <= props.hitPointsPercentThreshold && second.hpAfter > 0,
-    secondHitNotLethal: second.hpAfter > 0,
-    colonistHurt: !!colonistHurt,
-    magazineEmptied: standing ? magAfter === 0 && cookedOffAfter === true : roundCount === 0,
-    destroyedAsDefSays: standing === !props.destroyTurretOnCookOff,
-    chanceRestored: restored?.new === props.cookOffChanceMultiplier,
+    ...runChecks(a),
+    // No round of the magazine left: in the turret if it still stands, as a stack nearby if it does not.
+    magazineEmptied: a.after.standing ? a.after.magCount === 0 && a.after.cookedOff === true : a.after.roundsNearby === 0,
+    destroyedAsDefSays: a.after.standing === !p.destroyTurretOnCookOff,
+    ...Object.fromEntries(Object.entries(runChecks(k)).map(([key, v]) => [`kept_${key}`, v])),
+    kept_turretStanding: k.after.standing === true,
+    kept_magazineZero: k.after.magCount === 0,
+    kept_cookedOffFlag: k.after.cookedOff === true,
+    kept_destroyRestored: k.restored.destroyTurretOnCookOff === p.destroyTurretOnCookOff,
+  };
+  return caseResult('cook-off', a.backend, checks, {
+    turret: UNMANNED_FLAK, props: p, maxHp: a.maxHp, bombArmorCategory: a.bombArmorCategory,
+    magazine: { magCount: a.ammo0.magCount, magSize: a.ammo0.magSize, ammo: a.ammo0.currentAmmo },
+    ...runFacts(a),
+    keptTurret: runFacts(k),
+  }, [...a.errors, ...k.errors]);
+}
+
+// ------------------------------------------------------------------ shared by decals and nuclear
+
+// The launch event's detail starts with the projectile's def name.
+const launchDef = (e) => String(e.detail || '').split('|')[0];
+
+/**
+ * A manned turret of `def` loaded with `ammoDef`, placed by standalone_fire.mjs's placeTurret (its target cell has a
+ * clear straight line from the turret); the gunner, a colonist capable of violence, stands behind it. Returns
+ * {turretId, gunner, cell, target}.
+ */
+async function mannedTurret(h, def, ammoDef) {
+  const p = await placeTurret(h, def, { fcs: true });
+  const t = p.turret;
+  const behind = p.dir.z === 0 ? { x: t.x - p.dir.x * (p.half + 2), z: t.z } : { x: t.x, z: t.z - p.dir.z * (p.half + 2) };
+  const gunner = await spawnGunner(h, behind);
+  const m = await h.call('man_turret', { id: t.id, pawnId: gunner.id, timeoutTicks: 1500 });
+  if (!m.manned) throw new SetupError(`man_turret did not man ${def}: ${JSON.stringify(m)}`);
+  await h.call('turret_ammo', { id: t.id, ammoDef });
+  return { turretId: t.id, gunner: gunner.id, cell: { x: t.x, z: t.z }, target: p.target };
+}
+
+// Launches of `projectileDef` by the turret or its gunner, and their impacts.
+async function shellEvents(h, s, projectileDef) {
+  const ev = (await h.call('events', { limit: 5000 })).events;
+  const launches = ev.filter((e) => e.type === 'launch' && (e.other_id === s.turretId || e.other_id === s.gunner) && launchDef(e) === projectileDef);
+  const ids = new Set(launches.map((e) => e.id));
+  return { launches, impacts: ev.filter((e) => e.type === 'impact' && ids.has(e.id)) };
+}
+
+// ------------------------------------------------------------------ decals
+
+// Turret_75mmPak40_Base, manned, one shot per burst; its HE shell carries ImpactGroundDecalExtension (soot, no crater).
+const DECAL_TURRET = 'Turret_75mmPak40_Base';
+const DECAL_AMMO = 'Ammo_75mmPAK40_HE';
+const DECAL_SHELL = 'Bullet_75mmPAK40_HE';
+const DECAL_IMPACTS = 3;
+const DECAL_LIMIT = 3000;
+
+const decalList = async (h) => listOf(await read(h, 'mapComponent:MapComponent_ImpactDecalManager', 'activeDecals', 3));
+const cellOf = (v) => (v && typeof v === 'object' ? { x: Math.floor(Number(v.x)), z: Math.floor(Number(v.z)) } : null);
+
+async function decals({ port }) {
+  const h = client(port);
+  await freshGame(h);
+  const status = await h.call('status');
+  const s = await mannedTurret(h, DECAL_TURRET, DECAL_AMMO);
+  const ground = await h.call('cell_info', s.target);
+  // The decal patch leaves water and splash terrain (marsh) bare by design: the impact must be on solid ground.
+  const terrain = (await h.call('def_dump', { defName: ground.terrain, type: 'TerrainDef', depth: 1 })).tree ?? {};
+  if (terrain.takeSplashes || (terrain.tags ?? []).includes('Water')) throw new SetupError(`decals: target cell (${s.target.x},${s.target.z}) is on ${ground.terrain}, where no decal is made`);
+  await startTelemetry(h, 'decals');
+  const cursor = await logCursor(h);
+  const decals0 = (await decalList(h)).length;
+  // The gunner shells the open ground cell at the end of the clear line.
+  await h.call('turret_order_attack', { id: s.turretId, x: s.target.x, z: s.target.z });
+  // After every new impact: the decal list's length and its newest entry.
+  const steps = [];
+  let seen = 0;
+  let ticked = 0;
+  let ev = { launches: [], impacts: [] };
+  while (ticked < DECAL_LIMIT && seen < DECAL_IMPACTS) {
+    await h.tick(5);
+    ticked += 5;
+    ev = await shellEvents(h, s, DECAL_SHELL);
+    if (ev.impacts.length === seen) continue;
+    const list = await decalList(h);
+    for (const imp of ev.impacts.slice(seen)) steps.push({ tick: imp.tick, impactCell: { x: Math.floor(imp.x), z: Math.floor(imp.z) }, decals: list.length, newest: list.length ? cellOf(list[list.length - 1].position) : null });
+    seen = ev.impacts.length;
+    // The gun holds one round: a full magazine again for the next shot (no ammo lies on the map to reload from).
+    await h.call('turret_ammo', { id: s.turretId, ammoDef: DECAL_AMMO });
+  }
+  const facts = { turret: DECAL_TURRET, ammo: DECAL_AMMO, shell: DECAL_SHELL, targetCell: s.target, terrain: ground.terrain, decals0, launches: ev.launches.length, impacts: ev.impacts.length, ticked, steps };
+  if (ev.launches.length === 0) return noLaunchResult(h, 'decals', status.backend, { ...s, target: null, cursor }, ticked, facts);
+  const decalsEnd = (await decalList(h)).length;
+  const errors = await newErrors(h, cursor);
+  await h.call('telemetry_stop').catch(() => {});
+  const checks = {
+    allImpacts: ev.impacts.length === DECAL_IMPACTS,
+    // One decal per impact, each step one more than the one before it.
+    onePerImpact: steps.every((x, i) => x.decals === decals0 + i + 1) && decalsEnd === decals0 + ev.impacts.length,
+    atImpactCell: steps.length > 0 && steps.every((x) => x.newest && x.newest.x === x.impactCell.x && x.newest.z === x.impactCell.z),
     noErrors: errors.length === 0,
   };
-  return caseResult('cook-off', status.backend, checks, {
-    turret: UNMANNED_FLAK, props, maxHp, bombArmorCategory, magazine: { magCount: ammo0.magCount, magSize: ammo0.magSize, ammo: ammo0.currentAmmo },
-    firstHit: { amount: FIRST_HIT, hpBefore: first.hpBefore, hpAfter: first.hpAfter, destroyed: first.destroyed }, afterFirst,
-    secondHit: { amount: second.amount, hpBefore: second.hpBefore, hpAfter: second.hpAfter, destroyed: second.destroyed, absorbed: second.absorbed },
-    afterCookOff: { standing, cookedOff: cookedOffAfter, magCount: magAfter, roundsNearby: roundCount, colonist: cAfter ? { health: cAfter.pawn?.health, dead: cAfter.pawn?.dead, downed: cAfter.pawn?.downed } : { gone: true, corpsesNearby: corpses.length }, healthAtStart: health0 },
-  }, errors);
+  return caseResult('decals', status.backend, checks, { ...facts, decalsEnd }, errors, { launches: ev.launches.length });
+}
+
+// ------------------------------------------------------------------ nuclear
+
+// Turret_406mm2A3_indirect_Base (12x12, manned, minimum range 100) fires its nuclear shell at a cell 60 cells east of
+// the map's centre from about 108 cells west of that cell, or north or south of there (never within the minimum range).
+const NUKE_TURRET = 'Turret_406mm2A3_indirect_Base';
+const NUKE_AMMO = 'Ammo_406mm2A3_Nuclear';
+const NUKE_SHELL = 'Bullet_406mm2A3_indirect_Nuclear';
+const NUKE_OFFSET = 60;
+const NUKE_DISTANCE = 108;
+const NUKE_MIN_RANGE = 100;
+const NUKE_LAUNCH_LIMIT = 3000;
+// The event ends after its fallout: zone4StartDelayTicks + zone4DurationTicks (the def's 120 + 18000), plus margin.
+const NUKE_EVENT_LIMIT = 19500;
+// Ash is counted within things_near's largest radius; fires within the def's thermal radius (zone3ThermalRadius 95),
+// from the map's list of fires: they start in the thermal pulse and burn out within a few dozen ticks where little is
+// flammable (sand, rock), so they are sampled every NUKE_SAMPLE ticks for NUKE_EFFECT_TICKS ticks.
+const NUKE_RADIUS = 55;
+const NUKE_FIRE_RADIUS = 95;
+const NUKE_SAMPLE = 10;
+const NUKE_EFFECT_TICKS = 600;
+const nukeEvents = async (h) => listOf(await read(h, 'mapComponent:MapComponent_NuclearDetonationManager', 'activeEvents', 1)).length;
+const countNear = async (h, at, def) => (await h.call('things_near', { x: at.x, z: at.z, radius: NUKE_RADIUS, def })).things.length;
+const firesNear = async (h, at) => (await h.call('query_things', { defName: 'Fire', limit: 5000 })).things.filter((f) => Math.hypot(f.x - at.x, f.z - at.z) <= NUKE_FIRE_RADIUS).length;
+
+async function nuclear({ port }) {
+  const h = client(port);
+  await freshGame(h);
+  const status = await h.call('status');
+  const centre = { x: Math.floor(status.mapSize.x / 2), z: Math.floor(status.mapSize.z / 2) };
+  const target = await h.call('find_cell', { x: centre.x + NUKE_OFFSET, z: centre.z, radius: 6, clearRadius: 1 }).catch(() => null);
+  if (!target) throw new SetupError(`no standable cell near (${centre.x + NUKE_OFFSET},${centre.z})`);
+  if ((await h.call('cell_info', target)).roofed) throw new SetupError(`target cell (${target.x},${target.z}) is roofed`);
+  // A clear 15x15 area for the 12x12 gun, NUKE_DISTANCE west of the target, or north or south of that spot.
+  let site = null;
+  for (const dz of [0, -30, 30, -60, 60]) {
+    const c = await h.call('find_cell', { x: target.x - NUKE_DISTANCE, z: target.z + dz, radius: 15, clearRadius: 7 }).catch(() => null);
+    if (c && Math.hypot(target.x - c.x, target.z - c.z) > NUKE_MIN_RANGE) { site = c; break; }
+  }
+  if (!site) throw new SetupError(`no clear cell for ${NUKE_TURRET} about ${NUKE_DISTANCE} cells west of (${target.x},${target.z})`);
+  const turret = await h.call('spawn_thing', { defName: NUKE_TURRET, x: site.x, z: site.z, faction: 'player', power: true });
+  const gunner = await spawnGunner(h, { x: site.x - 8, z: site.z });
+  const m = await h.call('man_turret', { id: turret.id, pawnId: gunner.id, timeoutTicks: 2000 });
+  if (!m.manned) throw new SetupError(`man_turret did not man ${NUKE_TURRET}: ${JSON.stringify(m)}`);
+  await h.call('turret_ammo', { id: turret.id, ammoDef: NUKE_AMMO });
+  await startTelemetry(h, 'nuclear');
+  const cursor = await logCursor(h);
+  const s = { turretId: turret.id, gunner: gunner.id, target: null, cursor };
+  const before = { events: await nukeEvents(h), ash: await countNear(h, target, 'Filth_Ash'), fire: await firesNear(h, target) };
+  await h.call('turret_order_attack', { id: turret.id, x: target.x, z: target.z });
+  let ticked = 0;
+  let ev = { launches: [], impacts: [] };
+  let eventsAtStart = 0;
+  while (ticked < NUKE_LAUNCH_LIMIT) {
+    await h.tick(15);
+    ticked += 15;
+    eventsAtStart = await nukeEvents(h);
+    if (eventsAtStart > 0) break;
+  }
+  ev = await shellEvents(h, s, NUKE_SHELL);
+  const facts = { turret: NUKE_TURRET, ammo: NUKE_AMMO, mapCentre: centre, target, turretCell: site, distance: +Math.hypot(target.x - site.x, target.z - site.z).toFixed(1), before, ticksToEvent: eventsAtStart > 0 ? ticked : null, eventsAtStart, launches: ev.launches.length, impacts: ev.impacts.length };
+  if (ev.launches.length === 0) return noLaunchResult(h, 'nuclear', status.backend, s, ticked, facts);
+  // The blast's first effects (ash, fires) land while its waves spread; then the event runs to its end.
+  const effects = [];
+  for (let t = NUKE_SAMPLE; t <= NUKE_EFFECT_TICKS; t += NUKE_SAMPLE) {
+    await h.tick(NUKE_SAMPLE);
+    effects.push({ t, ash: await countNear(h, target, 'Filth_Ash'), fire: await firesNear(h, target) });
+  }
+  const peak = { ash: maxOf(effects.map((e) => e.ash)), fire: maxOf(effects.map((e) => e.fire)) };
+  let eventTicks = NUKE_EFFECT_TICKS;
+  let eventsLeft = await nukeEvents(h);
+  const t0 = Date.now();
+  while (eventsLeft > 0 && eventTicks < NUKE_EVENT_LIMIT) {
+    await h.tick(500);
+    eventTicks += 500;
+    eventsLeft = await nukeEvents(h);
+  }
+  const errors = await newErrors(h, cursor);
+  await h.call('telemetry_stop').catch(() => {});
+  const impact = ev.impacts[0] ? { x: Math.floor(ev.impacts[0].x), z: Math.floor(ev.impacts[0].z) } : null;
+  const checks = {
+    eventStarted: eventsAtStart === 1,
+    ashNearTarget: peak.ash > 0,
+    fireNearTarget: peak.fire > 0,
+    eventCompleted: eventsLeft === 0,
+    noErrors: errors.length === 0,
+  };
+  return caseResult('nuclear', status.backend, checks, { ...facts, impact, peak, effects: effects.filter((_, i) => i % 6 === 0), ticksToEventEnd: eventsLeft === 0 ? eventTicks : null, eventsLeft, eventWallSeconds: Math.round((Date.now() - t0) / 1000) }, errors, { launches: ev.launches.length });
+}
+
+// ------------------------------------------------------------------ overlay
+
+const OVERLAY = 'AbsolutelyMoreCannons.TurretStatusOverlayDrawer';
+const overlayCall = async (h, method, id) => (await h.call('read_object', { call: `${OVERLAY}.${method}`, arg: `thing:${id}` })).value;
+
+async function overlay({ port }) {
+  const h = client(port);
+  await freshGame(h);
+  const status = await h.call('status');
+  const c = await clearCell(h, { clearRadius: 4 });
+  const cursor = await logCursor(h);
+  const turret = await h.call('spawn_thing', { defName: UNMANNED_FLAK, x: c.x, z: c.z, faction: 'player', power: true });
+  const fcsRoot = compRoot(turret.id, 'CompTurretFCS');
+  await h.call('turret_ammo', { id: turret.id, count: 0 });
+  const empty = { hasFcs: await read(h, fcsRoot, 'HasFCS'), magCount: (await h.thing(turret.id)).turret.ammo.magCount, noFcs: await overlayCall(h, 'ShouldShowNoFcs', turret.id), noAmmo: await overlayCall(h, 'ShouldShowNoAmmo', turret.id) };
+  await h.call('turret_fcs', { id: turret.id });
+  const withFcs = { hasFcs: await read(h, fcsRoot, 'HasFCS'), noFcs: await overlayCall(h, 'ShouldShowNoFcs', turret.id) };
+  await h.call('turret_ammo', { id: turret.id });
+  const loaded = { magCount: (await h.thing(turret.id)).turret.ammo.magCount, noAmmo: await overlayCall(h, 'ShouldShowNoAmmo', turret.id) };
+  const errors = await newErrors(h, cursor);
+  const checks = {
+    noFcsWithoutFcs: empty.hasFcs === false && empty.noFcs === true,
+    noFcsGoneWithFcs: withFcs.hasFcs === true && withFcs.noFcs === false,
+    noAmmoWhenEmpty: empty.magCount === 0 && empty.noAmmo === true,
+    noAmmoGoneWhenLoaded: loaded.magCount > 0 && loaded.noAmmo === false,
+    noErrors: errors.length === 0,
+  };
+  return caseResult('overlay', status.backend, checks, { turret: UNMANNED_FLAK, empty, withFcs, loaded }, errors);
+}
+
+// ------------------------------------------------------------------ fabricator bubbles
+
+const FABRICATOR = 'AMC_AmmoFabricator';
+// The wait after the thought timer is cut to a few ticks: the comp thinks when it reaches 0.
+const THOUGHT_SOON = 5;
+const BUBBLE_WAIT = 60;
+// A powered fabricator spawned by the harness sees its power come on in its first tick and says so (an event bubble,
+// "PowerRestored"); every bubble then holds the next one back for the def's eventCooldownTicks (300). The run waits
+// that out before cutting the timer, so the bubble it looks for is the timed thought's.
+const SETTLE_TICKS = 310;
+const bubbles = async (h) => listOf(await read(h, 'mapComponent:MapComponent_FabricatorBubbles', 'activeBubbles', 3));
+// A bubble's anchorThing prints as the building's public fields, thingIDNumber among them.
+const bubblesOf = (list, id) => list.filter((b) => b?.anchorThing?.thingIDNumber === id);
+
+/** Spawns a fabricator, cuts its thought timer and waits; returns the bubbles the list then holds for it. */
+async function fabricatorRun(h, at, powered) {
+  const fab = await h.call('spawn_thing', { defName: FABRICATOR, x: at.x, z: at.z, faction: 'player', power: powered });
+  const root = compRoot(fab.id, 'CompFabricatorThoughts');
+  await h.tick(SETTLE_TICKS);
+  const powerOn = await read(h, compRoot(fab.id, 'CompPowerTrader'), 'PowerOn');
+  const nextBefore = await read(h, root, 'nextThoughtTicks');
+  const cutTick = (await h.call('status')).ticksGame;
+  await h.call('set_member', { root, path: 'nextThoughtTicks', value: THOUGHT_SOON });
+  await h.tick(BUBBLE_WAIT);
+  const mine = bubblesOf(await bubbles(h), fab.id);
+  const timed = mine.filter((b) => b.createdTick > cutTick);
+  return {
+    id: fab.id, powered, powerOn, cutTick, nextThoughtTicksBefore: nextBefore, nextThoughtTicksAfter: await read(h, root, 'nextThoughtTicks'),
+    bubbles: mine.length, timedBubbles: timed.length, sample: mine.slice(0, 2).map((b) => ({ text: b.text, createdTick: b.createdTick, durationTicks: b.durationTicks })),
+  };
+}
+
+async function fabricatorBubbles({ port }) {
+  const h = client(port);
+  await freshGame(h);
+  const status = await h.call('status');
+  const c = await clearCell(h, { clearRadius: 4 });
+  const cursor = await logCursor(h);
+  const enabled = await read(h, `static:${SETTINGS_TYPE}`, 'settings.enableFabricatorBubbles');
+  const on = await fabricatorRun(h, c, true);
+  await h.call('destroy_thing', { id: on.id });
+  // Unpowered from the start (unlimited power off while it spawns), so it never sees a power transition either.
+  let off;
+  let unlimitedRestored;
+  try {
+    await h.call('set_debug', { field: 'unlimitedPower', value: false });
+    off = await fabricatorRun(h, c, false);
+  } finally {
+    await h.call('set_debug', { field: 'unlimitedPower', value: true });
+    unlimitedRestored = (await read(h, 'static:Verse.DebugSettings', 'unlimitedPower')) === true;
+  }
+  const errors = await newErrors(h, cursor);
+  const checks = {
+    bubblesEnabled: enabled === true,
+    poweredIsOn: on.powerOn === true,
+    poweredBubble: on.timedBubbles >= 1,
+    unpoweredIsOff: off.powerOn === false,
+    unpoweredNoBubble: off.bubbles === 0,
+    unlimitedPowerRestored: unlimitedRestored,
+    noErrors: errors.length === 0,
+  };
+  return caseResult('fabricator-bubbles', status.backend, checks, { fabricator: FABRICATOR, enabled, powered: on, unpowered: off }, errors);
+}
+
+// ------------------------------------------------------------------ settings
+
+const SETTINGS_TYPE = 'AbsolutelyMoreCannons.TurretBarrelAnimationMod';
+const SETTINGS_ROOT = `static:${SETTINGS_TYPE}`;
+// The game writes Config/Mod_<mod folder name>_<Mod class name>.xml; found by its ending, so the folder name is not assumed.
+const SETTINGS_FILE = /^Mod_.+_TurretBarrelAnimationMod\.xml$/;
+// One reduction percent, one logging flag (the field behind logTurretBarrel; the property reads false while the master
+// logging switch is off) and the fabricator bubbles switch. `tag`: the element ExposeData writes it as.
+const SETTINGS_CHANGES = [
+  { member: 'swayReductionPercent', value: 37, tag: 'swayReductionPercent', xml: '37' },
+  { member: '_logTurretBarrel', value: true, tag: 'logTurretBarrel', xml: 'True' },
+  { member: 'enableFabricatorBubbles', value: false, tag: 'enableFabricatorBubbles', xml: 'False' },
+];
+const settingsPath = (m) => `settings.${m}`;
+// The settings folder of a game run without -savedatafolder on this platform (macOS), to show the run left it alone.
+const OWNER_CONFIG = process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support', 'RimWorld', 'Config') : null;
+const sha256 = (file) => (fs.existsSync(file) ? createHash('sha256').update(fs.readFileSync(file)).digest('hex') : null);
+
+/**
+ * Runs in games of its own (never through --port): game A, in a fresh savedata folder, reads the three settings,
+ * writes them through the mod's own ModSettings.Write(), sets them, writes again and quits; then runWithChange
+ * (swap_check_lib.mjs) runs a one-case matrix: a new game whose savedata holds the file game A wrote, which reads the
+ * three values, puts the defaults back and writes them. runWithChange's undo puts game A's settings file back to the
+ * defaults it wrote first, also when the run is interrupted. The owner's own settings file (OWNER_CONFIG) must have
+ * the same hash before and after.
+ */
+async function settings({ port, mode, workDir }) {
+  const savedata = path.join(workDir, `settings-${mode}`);
+  const ownerFile = OWNER_CONFIG ? path.join(OWNER_CONFIG, 'Mod_AbsolutelyMoreCannonsCE_TurretBarrelAnimationMod.xml') : null;
+  const ownerBefore = ownerFile ? sha256(ownerFile) : null;
+  await launchGame(mode, savedata, port);
+  const h = client(port);
+  let a;
+  try {
+    const status = await h.call('status');
+    const cursor = await logCursor(h);
+    const config = path.join(status.saveDataFolder, 'Config');
+    const defaults = {};
+    for (const c of SETTINGS_CHANGES) defaults[c.member] = await read(h, SETTINGS_ROOT, settingsPath(c.member));
+    await read(h, SETTINGS_ROOT, 'settings.Write()');
+    const files = fs.existsSync(config) ? fs.readdirSync(config).filter((f) => SETTINGS_FILE.test(f)) : [];
+    if (files.length !== 1) throw new SetupError(`settings: expected one settings file in ${config}, found ${JSON.stringify(files)}`);
+    const file = path.join(config, files[0]);
+    const defaultsXml = fs.readFileSync(file, 'utf8');
+    for (const c of SETTINGS_CHANGES) await h.call('set_member', { root: SETTINGS_ROOT, path: settingsPath(c.member), value: c.value });
+    await read(h, SETTINGS_ROOT, 'settings.Write()');
+    const changedXml = fs.readFileSync(file, 'utf8');
+    a = { backend: status.backend, saveDataFolder: status.saveDataFolder, file, fileName: files[0], defaults, defaultsXml, changedXml, errors: await newErrors(h, cursor) };
+  } finally {
+    await quitGame(savedata);
+  }
+  const probes = [
+    ...SETTINGS_CHANGES.map((c) => ({ as: `set_${c.member}`, cmd: 'read_object', args: { root: SETTINGS_ROOT, path: settingsPath(c.member) } })),
+    ...SETTINGS_CHANGES.map((c) => ({ as: `restore_${c.member}`, cmd: 'set_member', args: { root: SETTINGS_ROOT, path: settingsPath(c.member), value: a.defaults[c.member] } })),
+    { as: 'write', cmd: 'read_object', args: { root: SETTINGS_ROOT, path: 'settings.Write()' } },
+    ...SETTINGS_CHANGES.map((c) => ({ as: `default_${c.member}`, cmd: 'read_object', args: { root: SETTINGS_ROOT, path: settingsPath(c.member) } })),
+  ];
+  const expect = { probes: {} };
+  for (const c of SETTINGS_CHANGES) {
+    expect.probes[`set_${c.member}.value`] = c.value;
+    expect.probes[`default_${c.member}.value`] = a.defaults[c.member];
+  }
+  const m = MODES[mode];
+  const spec = {
+    controls: {},
+    cases: [{ name: `settings-${mode}`, mods: m.mods.split(','), extra: m.extra, wait: 'menu', files: [{ path: `Config/${a.fileName}`, content: a.changedXml }], probes, expect }],
+  };
+  let report = null;
+  const status = await runWithChange({
+    name: 'feature_scenario settings',
+    leftovers: [],
+    recover: `nothing to recover outside ${savedata} (a test folder)`,
+    // The change is the settings file game A wrote; the relaunch reads it from the matrix case's own savedata.
+    apply: () => {},
+    undo: () => fs.writeFileSync(a.file, a.defaultsXml),
+    spec,
+    onReport: (r) => { report = r; },
+  });
+  const r = report?.cases?.[0] ?? null;
+  const pr = r?.probes ?? {};
+  const ownerAfter = ownerFile ? sha256(ownerFile) : null;
+  const checks = {
+    fileInTestSavedata: a.file.startsWith(path.resolve(savedata) + path.sep),
+    writtenAsSet: SETTINGS_CHANGES.every((c) => a.changedXml.includes(`<${c.tag}>${c.xml}</${c.tag}>`)),
+    relaunchReadsThem: SETTINGS_CHANGES.every((c) => pr[`set_${c.member}`]?.value === c.value),
+    defaultsRestored: SETTINGS_CHANGES.every((c) => pr[`default_${c.member}`]?.value === a.defaults[c.member]),
+    relaunchMatrixPassed: status === 0 && r?.pass === true,
+    testFileRestored: fs.readFileSync(a.file, 'utf8') === a.defaultsXml,
+    ownerFileUntouched: ownerAfter === ownerBefore,
+    noErrors: a.errors.length === 0,
+  };
+  return caseResult('settings', a.backend, checks, {
+    fileName: a.fileName, inTestSavedata: checks.fileInTestSavedata, changes: SETTINGS_CHANGES.map(({ member, value }) => ({ member, value })), defaults: a.defaults,
+    changedElements: SETTINGS_CHANGES.map((c) => (a.changedXml.match(new RegExp(`<${c.tag}>[^<]*</${c.tag}>`)) || [null])[0]),
+    relaunch: SETTINGS_CHANGES.map((c) => ({ member: c.member, read: pr[`set_${c.member}`]?.value, afterRestore: pr[`default_${c.member}`]?.value })),
+    matrixStatus: status, matrixFailures: r?.failures ?? null, ownerFile: ownerFile ? { existed: ownerBefore !== null, unchanged: ownerAfter === ownerBefore } : null,
+  }, a.errors);
 }
 
 // ------------------------------------------------------------------ cases, retries, CLI
@@ -624,16 +1065,25 @@ export const CASES = {
   'view-transfer': { run: viewTransfer, modes: BOTH },
   'fcs-gate': { run: fcsGate, modes: BOTH },
   'cook-off': { run: cookOff, modes: BOTH },
+  decals: { run: decals, modes: BOTH },
+  nuclear: { run: nuclear, modes: BOTH },
+  overlay: { run: overlay, modes: BOTH },
+  'fabricator-bubbles': { run: fabricatorBubbles, modes: BOTH },
+  // Launches and quits games of its own: run while no game of this install is running (never through --port).
+  settings: { run: settings, modes: BOTH, ownGame: true },
 };
 
 /**
  * Runs one case against the game on `port` with standalone_fire.mjs's retry rule. Returns the printed line:
  * {case, mode, backend, pass, checks, facts, errors, attempts, attemptOutcomes, noLaunchSnapshots, setupError?}.
+ * A case with `ownGame` (settings) launches its own games on `port`, with save data under `workDir`; no game of this
+ * install may be running then.
  */
-export async function runCase(name, { port, mode }) {
+export async function runCase(name, { port, mode, workDir }) {
   const c = CASES[name];
   if (!c) throw new SetupError(`unknown case ${name}; one of ${Object.keys(CASES).join(', ')}`);
-  const { result: r, attempts, outcomes, snapshots } = await withRetries(() => c.run({ port }));
+  if (c.ownGame && !workDir) throw new SetupError(`case ${name} launches its own games and needs a work folder`);
+  const { result: r, attempts, outcomes, snapshots } = await withRetries(() => c.run({ port, mode, workDir }));
   const line = { case: name, mode, backend: r.backend ?? null, pass: !r.setupError && r.pass === true };
   if (r.setupError) return { ...line, setupError: r.setupError, attempts, attemptOutcomes: outcomes };
   const d = r.details || {};
@@ -692,25 +1142,41 @@ async function main() {
   const attach = args.port !== undefined;
   const port = attach ? Number(args.port) : DEFAULT_PORT;
   const tmp = out ? null : fs.mkdtempSync(path.join(os.tmpdir(), 'amc-feature-'));
-  const savedata = path.join(out ?? tmp, `savedata-${mode}`);
+  const workDir = out ?? tmp;
+  const savedata = path.join(workDir, `savedata-${mode}`);
+  // Cases that share one game first, then the cases that launch their own (after the shared game has quit).
+  const shared = names.filter((n) => !CASES[n].ownGame);
+  const own = names.filter((n) => CASES[n].ownGame);
   let exitCode = 0;
-  try {
-    if (!attach) await launchGame(mode, savedata, port);
-    const backend = (await client(port).call('status', {}, 10000)).backend;
-    if (backend !== MODES[mode].backend) throw new SetupError(`the game on port ${port} runs backend ${backend}, not ${MODES[mode].backend}`);
-    for (const n of names) {
-      const line = await runCase(n, { port, mode });
-      console.log(JSON.stringify(line));
-      if (out) fs.writeFileSync(path.join(out, `${mode}.${n}.json`), `${JSON.stringify(line)}\n`);
-      if (line.setupError) exitCode = Math.max(exitCode, 2);
-      else if (!line.pass) exitCode = Math.max(exitCode, 1);
-    }
-  } catch (e) {
+  const report = (n, line) => {
+    console.log(JSON.stringify(line));
+    if (out) fs.writeFileSync(path.join(out, `${mode}.${n}.json`), `${JSON.stringify(line)}\n`);
+    if (line.setupError) exitCode = Math.max(exitCode, 2);
+    else if (!line.pass) exitCode = Math.max(exitCode, 1);
+  };
+  const setupFailed = (cases, e) => {
     if (!(e instanceof SetupError)) throw e;
-    console.log(JSON.stringify({ case: names.join(','), mode, pass: false, setupError: String(e.message) }));
+    console.log(JSON.stringify({ case: cases.join(','), mode, pass: false, setupError: String(e.message) }));
     exitCode = 2;
+  };
+  try {
+    if (own.length && attach) throw new SetupError(`case ${own.join(',')} launches its own games: run it without --port`);
+    if (shared.length) {
+      try {
+        if (!attach) await launchGame(mode, savedata, port);
+        const backend = (await client(port).call('status', {}, 10000)).backend;
+        if (backend !== MODES[mode].backend) throw new SetupError(`the game on port ${port} runs backend ${backend}, not ${MODES[mode].backend}`);
+        for (const n of shared) report(n, await runCase(n, { port, mode }));
+      } catch (e) {
+        setupFailed(shared, e);
+      } finally {
+        if (!attach) await quitGame(savedata);
+      }
+    }
+    for (const n of own) report(n, await runCase(n, { port, mode, workDir }));
+  } catch (e) {
+    setupFailed(own.length ? own : names, e);
   } finally {
-    if (!attach) await quitGame(savedata);
     if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
   }
   process.exit(exitCode);

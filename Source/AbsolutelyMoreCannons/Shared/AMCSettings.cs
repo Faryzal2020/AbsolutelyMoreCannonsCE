@@ -273,21 +273,26 @@ namespace AbsolutelyMoreCannons
                 "Display per-turret accuracy override values when selecting turrets"
             );
 
-            listing.Gap(6);
+            // The two on-screen viewers exist only with Combat Extended (their only readers are in BackendCE/); the
+            // owner left both out of the no-CE mode (2026-12-05). Backend.IsCE is a constant: the CE build is unchanged.
+            if (Backend.IsCE)
+            {
+                listing.Gap(6);
 
-            listing.CheckboxLabeled(
-                "Show Live Turret Ballistics Viewer (on-screen)",
-                ref showBallisticsOverlay,
-                "Display a live HUD breakdown of barrel height, pitch, yaw, 100% accuracy vector, and deviation contributors whenever a turret fires"
-            );
+                listing.CheckboxLabeled(
+                    "Show Live Turret Ballistics Viewer (on-screen)",
+                    ref showBallisticsOverlay,
+                    "Display a live HUD breakdown of barrel height, pitch, yaw, 100% accuracy vector, and deviation contributors whenever a turret fires"
+                );
 
-            listing.Gap(6);
+                listing.Gap(6);
 
-            listing.CheckboxLabeled(
-                "Show Live Turret Targeting Viewer (on-screen)",
-                ref showTargetingOverlay,
-                "Display a live HUD below Ballistics HUD monitoring the selected turret's firing stage, timers, targets, burst counts, ammo, and continuous firing"
-            );
+                listing.CheckboxLabeled(
+                    "Show Live Turret Targeting Viewer (on-screen)",
+                    ref showTargetingOverlay,
+                    "Display a live HUD below Ballistics HUD monitoring the selected turret's firing stage, timers, targets, burst counts, ammo, and continuous firing"
+                );
+            }
 
             listing.Gap(12);
 
@@ -349,10 +354,14 @@ namespace AbsolutelyMoreCannons
                     ref _logRotationLaunch
                 );
 
-                listing.CheckboxLabeled(
-                    "  Log Turret Clamping & Elevation Deviation",
-                    ref _logTurretClamping
-                );
+                // Read only by the rotation-clamping patch on Combat Extended's ShiftTarget, which the kernel verb lacks.
+                if (Backend.IsCE)
+                {
+                    listing.CheckboxLabeled(
+                        "  Log Turret Clamping & Elevation Deviation",
+                        ref _logTurretClamping
+                    );
+                }
 
                 listing.Gap();
 
@@ -391,7 +400,8 @@ namespace AbsolutelyMoreCannons
                     ref _logTemporaryDebug
                 );
                 
-                if (_logTemporaryDebug)
+                // Fragment tracking is read only in BackendCE/ (HarmonyPatches_ProjectileTracking).
+                if (Backend.IsCE && _logTemporaryDebug)
                 {
                     listing.Gap(4);
                     listing.CheckboxLabeled(
@@ -412,18 +422,22 @@ namespace AbsolutelyMoreCannons
 
                 listing.Gap(8);
                 
-                listing.CheckboxLabeled(
-                    "  Enable Detailed Vertical Angle Logging",
-                    ref _logVerticalAngleDetailed
-                );
-                
-                listing.Gap(4);
-                Text.Font = GameFont.Tiny;
-                Rect vertAngleHelpRect = listing.GetRect(Text.LineHeight);
-                Widgets.Label(vertAngleHelpRect, "    (Shows breakdown: ballistic + sway + recoil + spread for each shot)");
-                Text.Font = GameFont.Small;
+                // Read only by the detailed-logging patch on Combat Extended's ShiftTarget, which the kernel verb lacks.
+                if (Backend.IsCE)
+                {
+                    listing.CheckboxLabeled(
+                        "  Enable Detailed Vertical Angle Logging",
+                        ref _logVerticalAngleDetailed
+                    );
 
-                listing.Gap(8);
+                    listing.Gap(4);
+                    Text.Font = GameFont.Tiny;
+                    Rect vertAngleHelpRect = listing.GetRect(Text.LineHeight);
+                    Widgets.Label(vertAngleHelpRect, "    (Shows breakdown: ballistic + sway + recoil + spread for each shot)");
+                    Text.Font = GameFont.Small;
+
+                    listing.Gap(8);
+                }
 
                 listing.CheckboxLabeled(
                     "  Enable Turret View Transfer & LoS Bypass Logging",
