@@ -74,7 +74,7 @@
 //                  shot to its burst_complete (by tick).
 //   preserve-abort (both) AMC_FCS_Spacer installed: at most one launch after the downing; the burst ends early (fewer
 //                  launches than the burst size); exactly one burst_complete for it; right after it the verb is idle
-//                  with 0 shots left; no launch at A afterwards. Then a held hostile F of A's faction at (-8, 20): the
+//                  with 0 shots left; no launch at A afterwards, and 300 ticks later the turret is not warming up. Then a held hostile F of A's faction at (-8, 20): the
 //                  turret fires a full burst at it, and the pause set after the aborted burst equals the pause after
 //                  F's full burst and is 0.75 +- 0.02 of the def's turretBurstCooldownTime (the FCS bonus applied once).
 //   abort-costs-no-round (both; Review Focus 3) the same run: the burst ended early, and the magazine afterwards is
@@ -86,8 +86,14 @@
 //                  beside the line to A and nearer: the burst continues to its full count, every later shot of it
 //                  targets B, and the turret's current target is B right after the first shot at B. (With CE a B 2
 //                  cells beside, at (2, 15), was never taken, in 5 of 5 runs: the burst ended and B was shot in the next
-//                  burst. CE's search reaches only about 1 + 3/L cells from the line, L the distance to the target;
-//                  the kernel uses 3 cells, as R-PORT describes CE's intent: docs/TODO.md 57.)
+//                  burst. Between the turret and its target CE takes a pawn only within about 1 + 3/L cells of the
+//                  line, L the distance to the target as first seen (1.15 cells at 20); past the target, within 3
+//                  cells of it; never behind the turret. The kernel takes one within 3 cells of the segment from the
+//                  turret to the downed pawn, never behind the turret: docs/TODO.md 57.)
+//   preserve-behind (both) as preserve-retarget, but B is spawned behind the turret at (1, -2), within 3 cells of the
+//                  turret's cell, and is the only candidate: the burst is aborted (ends early), no shot of it at B, and
+//                  right after it neither the verb's nor the turret's target is B (B is inside the gun's 3-cell minimum
+//                  range, so a redirect to it would end the burst without a shot too).
 //   preserve-suppress (Standalone) the gun's aim mode set to SuppressFire (turret_fire_mode): the burst runs to its
 //                  full count at the downed A.
 //   preserve-forced-down (both) Turret_20mmM61Vulcan_Base manned, preserve ammo on, prioritize closest and spray
@@ -722,6 +728,7 @@ async function fireArcDefault({ port }) {
 
 const PA_A_AT = { x: 0, z: 20 };
 const PA_B_AT = { x: 1, z: 15 };
+const PA_BEHIND_AT = { x: 1, z: -2 };
 const PA_F_AT = { x: -8, z: 20 };
 const PA_FIRST_LIMIT = 1500;
 const PA_BURST_LIMIT = 600;
@@ -775,9 +782,9 @@ async function clickPreserveOff(h, id) {
 
 // One preserve-ammo run on the Marder (see the header). Returns {noLaunch} or {status, cursor, facts, ...} for the
 // case's checks. Damage is off throughout (put back by the caller's finally).
-async function preserveRun(h, name, { off = false, aimMode = null, beside = false, follow = false, fcs = null }) {
+async function preserveRun(h, name, { off = false, aimMode = null, beside = null, follow = false, fcs = null }) {
   const status = await h.call('status');
-  const c = await findLayout(h, MARDER, [PA_A_AT, ...(beside ? [PA_B_AT] : []), ...(follow ? [PA_F_AT] : [])]);
+  const c = await findLayout(h, MARDER, [PA_A_AT, ...(beside ? [beside] : []), ...(follow ? [PA_F_AT] : [])]);
   const cursor = await logCursor(h);
   const a = await heldPawn(h, at(c, PA_A_AT));
   const turretId = await spawnTurret(h, MARDER, c);
@@ -803,7 +810,7 @@ async function preserveRun(h, name, { off = false, aimMode = null, beside = fals
   // The game is paused between harness calls: the downing comes after the tick of the first launch, before the next.
   const down = await downPawn(h, a.id);
   if (down.downed !== true) throw new SetupError(`pawn_down did not down ${a.id}: ${JSON.stringify(down)}`);
-  const b = beside ? await heldPawn(h, at(c, PA_B_AT), await factionName(h, a.id)) : null;
+  const b = beside ? await heldPawn(h, at(c, beside), await factionName(h, a.id)) : null;
   let complete = null;
   let targetAtFirstB = null;
   await tickUntil(h, PA_BURST_LIMIT, 1, async () => {
@@ -833,7 +840,7 @@ async function preserveRun(h, name, { off = false, aimMode = null, beside = fals
     status, cursor, turretId, a, b, burstSize, aim, preserve, roundsPerShot, cooldownDefTicks, mag0, first, down,
     complete, verbAfter, magAtComplete, magAfter, warmupAfter, launches, completes, inBurst, targetAtFirstB, endTick,
     facts: {
-      turret: MARDER, cell: c, a: PA_A_AT, b: beside ? PA_B_AT : null, burstSize, aim, preserve, roundsPerShot, mag0,
+      turret: MARDER, cell: c, a: PA_A_AT, b: beside, burstSize, aim, preserve, roundsPerShot, mag0,
       firstLaunchTick: first.tick, downed: down.downed, burstCompleteTick: complete?.tick ?? null,
       burstCompleteMag: complete?.f2 ?? null, magAtComplete, magAfter, verbAfter, warmupAfter, cooldownDefTicks,
       launches: launches.length, launchesInBurst: inBurst.length,
@@ -894,6 +901,7 @@ const preserveAbort = preserveCase('preserve-abort', { fcs: SPACER, follow: true
     atMostOneLaunchAfterDown: r.launches.filter((e) => e.tick > r.first.tick).length <= 1,
     burstEndedEarly: endedEarly(r),
     oneBurstComplete: r.completes.filter((e) => e.tick <= r.endTick).length === 1,
+    notWarmingAfter: Number(r.warmupAfter) === 0,
     verbIdleNoShotsLeft: String(r.verbAfter.state) === 'Idle' && Number(r.verbAfter.shotsLeft) === 0,
     noLaunchAtAAfter: !!r.complete && r.launches.filter((e) => e.target_id === r.a.id && e.tick > r.complete.tick).length === 0,
     followFullBurst: !!r.follow?.complete && r.follow.launches === r.burstSize,
@@ -916,7 +924,7 @@ const preserveOff = preserveCase('preserve-off', { off: true }, (r) => ({
   fullBurstAtDownedA: fullAt(r, r.a.id),
 }));
 
-const preserveRetarget = preserveCase('preserve-retarget', { beside: true }, (r) => {
+const preserveRetarget = preserveCase('preserve-retarget', { beside: PA_B_AT }, (r) => {
   const later = r.inBurst.filter((e) => e.tick > r.first.tick);
   return {
     preserveOn: r.preserve === true,
@@ -926,6 +934,16 @@ const preserveRetarget = preserveCase('preserve-retarget', { beside: true }, (r)
     heldB: r.facts.heldB.onCell && r.facts.heldB.hostile,
   };
 });
+
+const preserveBehind = preserveCase('preserve-behind', { beside: PA_BEHIND_AT }, (r) => ({
+  preserveOn: r.preserve === true,
+  burstEndedEarly: endedEarly(r),
+  noShotAtBInBurst: !!r.complete && r.inBurst.every((e) => e.target_id !== r.b.id),
+  // B stands inside the gun's minimum range, so a redirect to it would also end the burst without a shot: the verb's
+  // and the turret's targets right after the burst tell whether it was redirected.
+  notRedirectedToB: r.verbAfter.verbTarget !== r.b.id && r.verbAfter.turretTarget !== r.b.id,
+  heldB: r.facts.heldB.onCell && r.facts.heldB.hostile,
+}));
 
 const preserveSuppress = preserveCase('preserve-suppress', { aimMode: 'SuppressFire' }, (r) => ({
   preserveOn: r.preserve === true,
@@ -1030,6 +1048,7 @@ export const CASES = {
   'abort-costs-no-round': { run: abortCostsNoRound, modes: BOTH },
   'preserve-off': { run: preserveOff, modes: BOTH },
   'preserve-retarget': { run: preserveRetarget, modes: BOTH },
+  'preserve-behind': { run: preserveBehind, modes: BOTH },
   'preserve-suppress': { run: preserveSuppress, modes: ['standalone'] },
   'preserve-forced-down': { run: preserveForcedDown, modes: BOTH },
 };
