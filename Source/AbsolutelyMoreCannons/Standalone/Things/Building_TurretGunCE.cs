@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -135,18 +136,44 @@ namespace AbsolutelyMoreCannons.Standalone
         /// search (<see cref="TurretTargeting.Find"/>: vanilla's search and rules, and the firing arc), which leaves out a
         /// target on spray discipline's ignore list (<see cref="SprayDisciplineGlue.Ignored"/>) so the next best is taken; for another
         /// faction's turret, vanilla's own search, which keeps its rule that a hostile gun whose shells fly overhead
-        /// shells a random colonist building half the time.
+        /// shells a random colonist building half the time. The two feature steps are guarded as the shot's are
+        /// (<see cref="ShotHooks"/>): an exception in prioritize closest's choice is logged once and the kernel's search
+        /// decides; one in the ignore-list test is logged once and the thing counts as not ignored.
         /// </summary>
         public override LocalTargetInfo TryFindNewTarget()
         {
-            if (PrioritizeClosestGlue.TryChoose(this, currentTargetInt, out LocalTargetInfo chosen))
+            try
             {
-                return chosen;
+                if (PrioritizeClosestGlue.TryChoose(this, currentTargetInt, out LocalTargetInfo chosen))
+                {
+                    return chosen;
+                }
+            }
+            catch (Exception ex)
+            {
+                ShotHooks.StepFailed("prioritize closest, target search", ex, PrioritizeSearchKey);
             }
 
             return Faction == Faction.OfPlayer
-                ? TurretTargeting.Find(this, thing => !SprayDisciplineGlue.Ignored(this, thing))
+                ? TurretTargeting.Find(this, thing => !IgnoredBySpray(thing))
                 : base.TryFindNewTarget();
+        }
+
+        private const int PrioritizeSearchKey = 6620405;
+        private const int SpraySearchKey = 6620406;
+
+        // Continuous firing's ignore list as a filter of the kernel's search; an exception in it counts as not ignored.
+        private bool IgnoredBySpray(Thing thing)
+        {
+            try
+            {
+                return SprayDisciplineGlue.Ignored(this, thing);
+            }
+            catch (Exception ex)
+            {
+                ShotHooks.StepFailed("continuous firing, target search", ex, SpraySearchKey);
+                return false;
+            }
         }
 
         public override void PostMake()

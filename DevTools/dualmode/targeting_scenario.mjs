@@ -158,6 +158,19 @@
 //                  after. (The brief ran this case without CE only; it runs in both, CE as the reference.)
 //   spray-off      (both) the continuous firing command clicked off (gizmo_click): the first burst has exactly the
 //                  selected burst count (20) of shots. CE: 20.
+//   step-throws    (Standalone; final review I1) a kernel feature step that throws is logged once and skipped, and
+//                  cannot jam the turret. The manned Vulcan, continuous firing on, damage off; the comp's ignore list
+//                  (ineffectiveTargets) is set to null on that instance only (set_member), so every step that reads it
+//                  throws, as `sparks` (feature_scenario.mjs) makes its comp throw. Run 1: A (0, 25) forced
+//                  (turret_order_attack), B held at (5, 9): only continuous firing's after-shot step throws (a forced
+//                  target is never looked up in the list, and no search runs while a target is forced). Run 2, a new
+//                  turret, A alone and not forced: the search's ignore filter and the before-shot step throw too. In
+//                  each run the first burst at A has exactly the selected burst count (20) and a burst_complete follows;
+//                  the forced target is still A; each step's error ("[AMC] Kernel turret step failed (<step>)") is
+//                  logged exactly once in the case (Log.ErrorOnce: run 2 does not log run 1's again); no other error.
+//                  Without the guards (RED, 2026-12-06): run 1 launched 901 times in 900 ticks, one shot every tick,
+//                  with no burst_complete, the verb still Bursting and an error every tick; run 2 never fired (the
+//                  search threw every 15 ticks).
 //
 // Held hostiles: the commitment and forced-target cases also check that every held hostile is still on its spawn cell
 // and still hostile to the player at the end (pawn_hold's first long use with several pawns).
@@ -1558,6 +1571,128 @@ const spraySaveLoad = sprayCase('spray-save-load', async (h, status) => {
   return { checks, facts: { ...r.facts, before, after, saveLoadTicks: ticks, refireTicksAfterLoad: refire, saveLoadErrors: errors.slice(0, 5) }, cursor: r.cursor, launches: r.shots.length };
 });
 
+// ------------------------------------------------------------------ a feature step that throws (Standalone)
+
+const ST_A_AT = { x: 0, z: 25 };
+const ST_B_AT = { x: 5, z: 9 };
+const ST_BURST_LIMIT = 900;
+// The kernel's message for a failed feature step: Log.ErrorOnce, one key per step (Standalone/Verbs/ShotHooks.cs,
+// Standalone/Things/Building_TurretGunCE.cs).
+const STEP_ERROR = /^\[AMC\] Kernel turret step failed \(([^)]+)\)/;
+const STEP_AFTER = 'continuous firing, after the shot';
+const STEP_BEFORE = 'continuous firing, before the shot';
+const STEP_SEARCH = 'continuous firing, target search';
+
+// Step kinds of the step errors in `errors`, counted: {kind: n}; other errors under `other`.
+function stepErrorKinds(errors) {
+  const kinds = {};
+  const other = [];
+  for (const e of errors) {
+    const m = STEP_ERROR.exec(e);
+    if (m) kinds[m[1]] = (kinds[m[1]] ?? 0) + 1;
+    else other.push(e);
+  }
+  return { kinds, other };
+}
+
+// One run of step-throws on the manned Vulcan (continuous firing on, a full magazine). The hostiles are spawned held
+// after the gunner has manned it (so no burst is under way); with `forced` A is ordered as the target; then the comp's
+// ignore list (ineffectiveTargets, that instance only) is set to null, so every step that reads it throws. The game is
+// ticked one tick at a time to the first shot at A, then to the burst_complete that follows. The turret, its gunner
+// and the hostiles are removed afterwards.
+async function stepThrowRun(h, c, status, { forced }) {
+  const t = await sprayTurret(h, c, c.half);
+  const { turretId, gunner } = t;
+  const a = await heldPawn(h, at(c, c.offsets[0]));
+  const b = forced ? await heldPawn(h, at(c, c.offsets[1])) : null;
+  if (forced) await h.call('turret_order_attack', { id: turretId, targetId: a.id });
+  const cursor = await logCursor(h);
+  const nulled = await h.call('set_member', { root: compRoot(turretId, SPRAY), path: 'ineffectiveTargets', value: null });
+  await startTelemetry(h, `targeting_scenario-step-throws-${forced ? 'forced' : 'free'}`);
+  let first = null;
+  const ticked = await tickUntil(h, SD_FIRST_LIMIT, 1, async () => (first = (await shotsBy(h, turretId, gunner)).find((e) => e.target_id === a.id) ?? null) !== null);
+  if (!first) {
+    const s = { backend: status.backend, cursor, turretId, gunner, target: a.id, ammoDef: t.ammoDef, mag0: t.mag0 };
+    return { noLaunch: await noLaunchResult(h, 'step-throws', status.backend, s, ticked, { turret: VULCAN, forced }) };
+  }
+  let complete = null;
+  await tickUntil(h, ST_BURST_LIMIT, 1, async () => (complete = (await eventsOf(h, 'burst_complete', turretId)).find((e) => e.tick >= first.tick) ?? null) !== null);
+  const shots = await shotsBy(h, turretId, gunner);
+  const inBurst = shots.filter((e) => e.tick >= first.tick && (!complete || e.tick <= complete.tick));
+  const verb = {
+    state: String(await read(h, `thing:${turretId}`, 'AttackVerb.state')),
+    shotsLeft: Number(await read(h, `thing:${turretId}`, 'AttackVerb.burstShotsLeft')),
+  };
+  const forcedNow = forced ? await read(h, `thing:${turretId}`, 'ForcedTarget.Thing.thingIDNumber').catch(() => null) : null;
+  const errors = await newErrors(h, cursor);
+  await h.call('telemetry_stop').catch(() => {});
+  await destroyAll(h, [turretId, gunner, a.id, b?.id]);
+  return {
+    forced,
+    listNulled: nulled?.new === null || nulled?.new === undefined,
+    firstShotTick: first.tick,
+    burstCompleteTick: complete?.tick ?? null,
+    selectedBurst: t.numbers.selectedBurst,
+    launchesInBurst: inBurst.length,
+    allAtA: inBurst.every((e) => e.target_id === a.id),
+    shotsAtB: b ? shots.filter((e) => e.target_id === b.id).length : null,
+    verbAfter: verb,
+    forcedStillA: forced ? forcedNow === a.id : null,
+    ...stepErrorKinds(errors),
+    errorCount: errors.length,
+    errors: errors.slice(0, 5),
+  };
+}
+
+// I1 of the phase 4 final review: an exception in one of the kernel's feature steps is logged once per step and the
+// step is skipped for that shot (or that search); the burst still ends with its normal count and a burst_complete.
+// Run 1 (forced A, B held outside the cone): only continuous firing's after-shot step reads the nulled list (its
+// before-shot step and the ignore filter leave a forced target alone, and no search runs while a target is forced).
+// Run 2 (A alone, nothing forced, a new turret): the target search's ignore filter and the before-shot step throw too.
+async function stepThrows({ port }) {
+  const h = client(port);
+  await freshGame(h);
+  await h.call('pause');
+  const status = await h.call('status');
+  const c = await sprayLayout(h, [ST_A_AT, ST_B_AT]);
+  const cursor = await logCursor(h);
+  let restored = null;
+  const runs = [];
+  let noLaunch = null;
+  try {
+    await damageOff(h);
+    for (const forced of [true, false]) {
+      const r = await stepThrowRun(h, c, status, { forced });
+      if (r.noLaunch) { noLaunch = r.noLaunch; break; }
+      runs.push(r);
+    }
+  } finally {
+    restored = await damageOn(h);
+  }
+  if (noLaunch) {
+    noLaunch.details.facts.earlierRuns = runs;
+    return noLaunch;
+  }
+  const [forcedRun, freeRun] = runs;
+  const errors = await newErrors(h, cursor);
+  const all = stepErrorKinds(errors);
+  const normalBurst = (r) => r.burstCompleteTick !== null && r.launchesInBurst === r.selectedBurst && r.allAtA;
+  const checks = {
+    listNulled: runs.every((r) => r.listNulled),
+    'forced: burstEndsWithItsCount': normalBurst(forcedRun),
+    'forced: afterShotStepThrewAndWasLoggedOnce': forcedRun.kinds[STEP_AFTER] === 1 && Object.keys(forcedRun.kinds).length === 1,
+    'forced: forcedStillA': forcedRun.forcedStillA === true,
+    'free: burstEndsWithItsCount': normalBurst(freeRun),
+    'free: searchAndBeforeShotStepsThrewAndWereLoggedOnce': freeRun.kinds[STEP_SEARCH] === 1 && freeRun.kinds[STEP_BEFORE] === 1,
+    // Log.ErrorOnce: the after-shot step's error of run 1 is not logged again.
+    'free: afterShotNotLoggedAgain': !freeRun.kinds[STEP_AFTER],
+    atMostOneErrorPerStep: Object.values(all.kinds).every((n) => n === 1),
+    damageRestored: restored,
+    noOtherErrors: all.other.length === 0,
+  };
+  return caseResult('step-throws', status.backend, checks, { turret: VULCAN, cell: c, a: ST_A_AT, b: ST_B_AT, stepErrors: all.kinds, runs }, all.other, { launches: runs.reduce((n, r) => n + r.launchesInBurst, 0) });
+}
+
 // ------------------------------------------------------------------ cases, CLI
 
 const BOTH = ['ce', 'standalone'];
@@ -1583,6 +1718,7 @@ export const CASES = {
   'hold-until-empty': { run: holdUntilEmpty, modes: BOTH },
   'spray-save-load': { run: spraySaveLoad, modes: BOTH },
   'spray-off': { run: sprayOff, modes: BOTH },
+  'step-throws': { run: stepThrows, modes: ['standalone'] },
 };
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await runCli(CASES, { tmpPrefix: 'amc-targeting-', args: ARGS });

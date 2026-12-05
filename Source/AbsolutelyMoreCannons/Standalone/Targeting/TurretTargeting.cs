@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using HarmonyLib;
 using RimWorld;
 using Verse;
@@ -16,9 +17,41 @@ namespace AbsolutelyMoreCannons.Standalone
     public static class TurretTargeting
     {
         // Vanilla's private Building_TurretGun.TargSearcher(), called rather than rewritten so that a patch on it (AMC's
-        // view transfer) applies to the kernel's search as it does to vanilla's.
-        private static readonly Func<Building_TurretGun, IAttackTargetSearcher> TargSearcher =
-            AccessTools.MethodDelegate<Func<Building_TurretGun, IAttackTargetSearcher>>(AccessTools.Method(typeof(Building_TurretGun), "TargSearcher"));
+        // view transfer) applies to the kernel's search as it does to vanilla's. Null when the game has no such method
+        // (a game update renamed it): one error is logged and Searcher falls back to vanilla's rule.
+        private static readonly Func<Building_TurretGun, IAttackTargetSearcher> TargSearcher = BindTargSearcher();
+
+        private static Func<Building_TurretGun, IAttackTargetSearcher> BindTargSearcher()
+        {
+            try
+            {
+                MethodInfo method = AccessTools.Method(typeof(Building_TurretGun), "TargSearcher");
+                if (method != null)
+                {
+                    return AccessTools.MethodDelegate<Func<Building_TurretGun, IAttackTargetSearcher>>(method);
+                }
+
+                Log.Error("[AMC] Building_TurretGun.TargSearcher() not found: the kernel turret's search uses vanilla's rule (the gunner of a manned turret, else the turret), and AMC's view transfer does not apply to it.");
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"[AMC] Building_TurretGun.TargSearcher() could not be bound: the kernel turret's search uses vanilla's rule (the gunner of a manned turret, else the turret), and AMC's view transfer does not apply to it: {ex}");
+            }
+
+            return null;
+        }
+
+        // Who searches for the turret: vanilla's TargSearcher(), or without it vanilla's rule written out.
+        private static IAttackTargetSearcher Searcher(Building_TurretGunCE turret)
+        {
+            if (TargSearcher != null)
+            {
+                return TargSearcher(turret);
+            }
+
+            CompMannable mannable = turret.MannableComp;
+            return mannable != null && mannable.MannedNow ? mannable.ManningPawn : (IAttackTargetSearcher)turret;
+        }
 
         /// <summary>
         /// The best target for <paramref name="turret"/> from where it stands, or <see cref="LocalTargetInfo.Invalid"/>.
@@ -50,7 +83,7 @@ namespace AbsolutelyMoreCannons.Standalone
                 flags |= TargetScanFlags.NeedNotUnderThickRoof;
             }
 
-            IAttackTarget found = AttackTargetFinder.BestShootTargetFromCurrentPosition(TargSearcher(turret), flags,
+            IAttackTarget found = AttackTargetFinder.BestShootTargetFromCurrentPosition(Searcher(turret), flags,
                 thing => IsValid(turret, thing) && (extra == null || extra(thing)));
             return found?.Thing != null ? new LocalTargetInfo(found.Thing) : LocalTargetInfo.Invalid;
         }
