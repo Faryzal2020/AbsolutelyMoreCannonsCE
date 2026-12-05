@@ -142,7 +142,11 @@
 //                  the fragments impact and no fleck of the fleckDef is created at all. Then the shot as the def is:
 //                  the fragments impact and at least one fleck of the fleckDef belongs to an impact. Without CE also
 //                  Airburst_Fragment_Large (the same impact effects, no sparks comp) at the same ground: no fleck of
-//                  the fleckDef. The fleck cap (5000 a run) is never reached. No new errors.
+//                  the fleckDef. The fleck cap (5000 a run) is never reached. No new errors. Last, the sparks step is
+//                  made to throw: every Airburst_Fragment of one more shot (with CE: of the burst, each as soon as its
+//                  launch is seen; without CE: the one launched) gets its comp instance's props set to null; each still
+//                  impacts and is gone afterwards, and the only error logged in that run is the comp's own "[AMC] Error
+//                  throwing scattered sparks on impact", at most once (Log.ErrorOnce).
 //
 // Prints one JSON line per case: {case, mode, backend, pass, checks, facts, errors, attempts, attemptOutcomes,
 // noLaunchSnapshots}; with --out also writes it to <out>/<mode>.<case>.json. Exit 0 when every case passed, 1 when one
@@ -1614,6 +1618,7 @@ const SPARKS_DISTANCE = 10;
 const SPARKS_RADIUS = 2;
 const SPARKS_SHELL_LIMIT = 1500;
 const SPARKS_FRAGMENT_LIMIT = 300;
+const SPARKS_ERROR = /^\[AMC\] Error throwing scattered sparks on impact/;
 const defName = (v) => String(v ?? '').split(':').pop();
 const classIs = (x, name) => String(x?.$class ?? '').split('.').pop() === name;
 
@@ -1733,6 +1738,72 @@ async function sparksLaunch(h, def, from, to, name) {
   return { ev, ticked };
 }
 
+// The sparks step must never stop an impact: an error in it is caught and logged once (Log.ErrorOnce), and the
+// projectile's impact still runs. Each Airburst_Fragment of this run gets its sparks comp's properties set to null
+// (that instance only: the comp's own field, not the def), so the comp's step throws. With CE the turret fires one more
+// round and every fragment of its burst is broken this way as soon as its launch event is seen (ticking one tick at a
+// time; a fragment flies about 6 ticks); without CE one fragment is launched and broken before any tick. Returns the
+// broken fragments, how many of them impacted, how many are still spawned, and the run's new log errors.
+async function sparksThrowRun(h, { s, from, to }) {
+  await startTelemetry(h, 'sparks-throw');
+  const cursor = await logCursor(h);
+  const broken = [];
+  const missed = [];
+  const seen = new Set();
+  const breakOne = async (id) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const r = await h.call('set_member', { root: compRoot(id, 'CompScatteredSparks'), path: 'props', value: null }).catch(() => null);
+    if (r && r.new === null) broken.push(id);
+    else missed.push(id);
+  };
+  let ticked = 0;
+  let ended = new Set();
+  if (s) {
+    await h.call('turret_ammo', { id: s.turretId, ammoDef: SPARKS_AMMO, count: 1 });
+    await h.call('turret_order_attack', { id: s.turretId, x: s.target.x, z: s.target.z });
+    let since = 0;
+    let shell = false;
+    let firstFragment = null;
+    while (ticked < SPARKS_SHELL_LIMIT) {
+      const step = shell && (firstFragment === null || ticked - firstFragment < 10) ? 1 : 5;
+      await h.tick(step);
+      ticked += step;
+      const launches = (await h.call('events', { type: 'launch', since, limit: 5000 })).events;
+      for (const e of launches) {
+        since = Math.max(since, e.seq);
+        if (launchDef(e) === SPARKS_SHELL) shell = true;
+        if (launchDef(e) !== SPARKS_FRAGMENT) continue;
+        firstFragment ??= ticked;
+        await breakOne(e.id);
+      }
+      if (firstFragment === null || ticked - firstFragment < 30) continue;
+      ended = new Set((await h.call('events', { limit: 5000 })).events.filter((e) => e.type === 'impact').map((e) => e.id));
+      if (broken.every((id) => ended.has(id))) break;
+    }
+  } else {
+    const p = await h.call('launch_projectile', { def: SPARKS_FRAGMENT, x: from.x, z: from.z, tx: to.x, tz: to.z });
+    await breakOne(p.id);
+    while (ticked < SPARKS_FRAGMENT_LIMIT) {
+      await h.tick(15);
+      ticked += 15;
+      ended = new Set((await h.call('events', { type: 'impact', limit: 5000 })).events.map((e) => e.id));
+      if (broken.every((id) => ended.has(id))) break;
+    }
+  }
+  const ev = (await h.call('events', { limit: 5000 })).events;
+  ended = new Set(ev.filter((e) => e.type === 'impact').map((e) => e.id));
+  const spawned = [];
+  for (const id of broken) {
+    const t = await h.thing(id).catch(() => null);
+    if (t && t.spawned !== false && t.destroyed !== true) spawned.push(id);
+  }
+  // A fragment the impact never ended (the failure this guards against) would keep throwing every tick: removed here.
+  for (const id of spawned) await h.call('destroy_thing', { id, mode: 'Vanish' }).catch(() => {});
+  const errors = await newErrors(h, cursor);
+  return { broken: broken.length, missed: missed.length, impacted: broken.filter((id) => ended.has(id)).length, stillSpawned: spawned.length, ticked, errors };
+}
+
 async function sparks({ port }) {
   const h = client(port);
   await freshGame(h);
@@ -1785,8 +1856,13 @@ async function sparks({ port }) {
     runs.plain = { ...sparksAtImpacts(r.ev, SPARKS_PLAIN_FRAGMENT, props.fleckDef), ticked: r.ticked };
   }
   const errors = await newErrors(h, cursor);
+  // Last: the sparks step made to throw (its log error expected, and checked apart from the case's other errors).
+  const thrown = await sparksThrowRun(h, { s, from, to });
+  if (ce && thrown.broken === 0 && thrown.missed === 0) {
+    return noLaunchResult(h, 'sparks', status.backend, { ...s, target: null, cursor }, thrown.ticked, { turret: SPARKS_TURRET, targetCell: to, terrain, props, runs, thrown });
+  }
   await h.call('telemetry_stop').catch(() => {});
-  const facts = { fragment: SPARKS_FRAGMENT, props, terrain, ...(ce ? { turret: SPARKS_TURRET, ammo: SPARKS_AMMO, shell: SPARKS_SHELL, turretCell: s.cell, targetCell: to } : { from, targetCell: to }), runs };
+  const facts = { fragment: SPARKS_FRAGMENT, props, terrain, ...(ce ? { turret: SPARKS_TURRET, ammo: SPARKS_AMMO, shell: SPARKS_SHELL, turretCell: s.cell, targetCell: to } : { from, targetCell: to }), runs, thrown: { ...thrown, errors: thrown.errors.slice(0, 3) } };
   const checks = {
     controlSwitchedOff: offSet === 0,
     chanceRestored: restored,
@@ -1796,6 +1872,11 @@ async function sparks({ port }) {
     impacted: runs.sparks.impacts > 0,
     sparksAtImpact: runs.sparks.pairedFlecks > 0,
     noErrors: errors.length === 0,
+    // The comp's step threw on every broken fragment, and each still impacted and is gone; the only error logged is
+    // the comp's own, at most once a session (Log.ErrorOnce).
+    throwBrokeFragments: thrown.broken > 0,
+    throwStillImpacts: thrown.impacted === thrown.broken && thrown.stillSpawned === 0,
+    throwLoggedOnce: thrown.errors.length <= 1 && thrown.errors.every((e) => SPARKS_ERROR.test(e)),
   };
   if (!ce) {
     checks.plainImpacted = runs.plain.impacts > 0;

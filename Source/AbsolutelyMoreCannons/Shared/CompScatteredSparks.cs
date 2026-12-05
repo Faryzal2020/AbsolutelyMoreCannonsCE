@@ -118,15 +118,23 @@ namespace AbsolutelyMoreCannons
     /// <summary>
     /// Harmony patch on ProjectileCE.Impact and Projectile.Impact to trigger CompScatteredSparks.
     /// Prefixes: both impacts end by destroying the projectile, after which it has no map and the comp throws nothing.
+    /// An error in the sparks step is caught (logged once), so the impact itself always runs.
     /// </summary>
     [HarmonyPatch(typeof(ProjectileCE), nameof(ProjectileCE.Impact))]
     public static class Patch_ProjectileCE_Impact_ScatteredSparks
     {
         public static void Prefix(ProjectileCE __instance, Thing hitThing)
         {
-            if (__instance == null) return;
-            var comp = __instance.GetComp<CompScatteredSparks>();
-            comp?.OnImpact(hitThing);
+            try
+            {
+                if (__instance == null) return;
+                var comp = __instance.GetComp<CompScatteredSparks>();
+                comp?.OnImpact(hitThing);
+            }
+            catch (Exception ex)
+            {
+                Log.ErrorOnce($"[AMC] Error throwing scattered sparks on impact: {ex}", 5174201);
+            }
         }
     }
 
@@ -135,12 +143,19 @@ namespace AbsolutelyMoreCannons
     {
         public static void Prefix(Projectile __instance, Thing hitThing)
         {
-            if (__instance == null) return;
-            // A backend projectile that is also a vanilla Projectile (Standalone kernel) gets its sparks from the
-            // ProjectileCE.Impact patch above. Never true in the CE build (CE projectiles are not vanilla Projectiles).
-            if ((object)__instance is ProjectileCE) return;
-            var comp = __instance.GetComp<CompScatteredSparks>();
-            comp?.OnImpact(hitThing);
+            try
+            {
+                if (__instance == null) return;
+                // A backend projectile that is also a vanilla Projectile (Standalone kernel) gets its sparks from the
+                // ProjectileCE.Impact patch above. Never true in the CE build (CE projectiles are not vanilla Projectiles).
+                if ((object)__instance is ProjectileCE) return;
+                var comp = __instance.GetComp<CompScatteredSparks>();
+                comp?.OnImpact(hitThing);
+            }
+            catch (Exception ex)
+            {
+                Log.ErrorOnce($"[AMC] Error throwing scattered sparks on impact: {ex}", 5174202);
+            }
         }
     }
 }
