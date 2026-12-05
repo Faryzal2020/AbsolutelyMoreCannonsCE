@@ -225,6 +225,12 @@ Items that must be settled before a public release, whatever else is parked. "Be
 
 - **Closed:** 2026-12-05 by `073bdb2` (phase 4 Task 5): without CE the swap marks the new turret as already spawned (`everSpawned`) before it spawns, so it keeps the old magazine, an empty one included; `feature_scenario.mjs` `swap-empty-away` asserts 0 rounds after the swap on a map that is not the player's home. CE mode still gives the free magazine, as Combat Extended's own turret does (the case records 100 of 100); plan decision 5 keeps it so.
 
+### 47. Standalone: the mode swap's `everSpawned` lookup misses a subclass of the kernel turret
+
+- **Seen:** 2026-12-05, phase 4 Task 5 review (recorded in Task 6).
+- **Evidence:** `Shared/CompTurretModeSwap.cs` marks the new turret as already spawned with `newTurret.GetType().GetField("everSpawned", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)`. `everSpawned` is a private field of the kernel turret (`Standalone/Things/Building_TurretGunCE.cs`), and `Type.GetField` does not return private fields of a base class, so for a turret whose class is a subclass of the kernel turret (for example the multi-verb turret) the lookup returns null, the `?.SetValue` does nothing, and the swap silently gives the free magazine again away from the home map. Latent today: all 13 turrets with an alternate def use the base class.
+- **Idea:** look the field up on the kernel turret's type (`typeof(Building_TurretGunCE)` in the Standalone build, inside the existing `Backend.IsCE` branch) or walk the base types; `swap-empty-away` on a subclass turret would catch it. Not fixed now.
+
 ## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds
