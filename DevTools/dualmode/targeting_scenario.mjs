@@ -44,7 +44,7 @@
 //                  ticks (the control). Turret_U127mmMark16_indirect_Base (unmanned, FCS, its shells fly overhead)
 //                  with only a held hostile at (0, 35) whose cell has a thick roof (set_roof RoofRockThick): no target
 //                  and no launch in 600 ticks; with the roof taken off (set_roof none) it is acquired within 600 ticks
-//                  (the control). No new errors.
+//                  (the control). Either layout may be turned by a multiple of 90 degrees to fit the map. No new errors.
 //   gizmo-state    Turret_20mmM61Vulcan_Base (spray discipline on by default): the "Prioritize Closest" command is
 //                  there and disabled while continuous firing is on, with the comp's flag false; continuous firing
 //                  clicked off: the command is enabled and each click flips the flag (on, off, on); continuous firing
@@ -88,18 +88,26 @@ const REFERENCE = path.join(HERE, 'baseline', 'targeting_toggle_off.ce.json');
 const at = (c, o) => ({ x: c.x + o.x, z: c.z + o.z });
 
 // A turret cell from which every target cell (offsets from it) lies on the map and is open, and, with `lines`, so is
-// every cell between the turret's footprint and the target. Seeds over the map, centre first.
-async function findLayout(h, def, offsets, { lines = true } = {}) {
+// every cell between the turret's footprint and the target. Seeds over the map, centre first. With `rotate` the layout
+// may also be turned by 90, 180 or 270 degrees (for a case where the barrel's heading does not matter); the offsets
+// used are returned as the cell's `offsets`.
+async function findLayout(h, def, offsets, { lines = true, rotate = false } = {}) {
   const st = await h.call('status');
   const half = await halfSizeOf(h, def);
   const fractions = [3, 2, 4, 1, 5].map((f) => f / 6);
+  const turns = rotate ? [0, 1, 2, 3] : [0];
+  const turned = (o, k) => (k === 0 ? o : turned({ x: o.z, z: -o.x }, k - 1));
   for (const fx of fractions) {
     for (const fz of fractions) {
       const c = await h.call('find_cell', { x: Math.floor(st.mapSize.x * fx), z: Math.floor(st.mapSize.z * fz), radius: 20, clearRadius: Math.max(5, half + 1) }).catch(() => null);
-      if (c && (await layoutFits(h, st.mapSize, c, half, offsets, lines))) return c;
+      if (!c) continue;
+      for (const k of turns) {
+        const used = offsets.map((o) => turned(o, k));
+        if (await layoutFits(h, st.mapSize, c, half, used, lines)) return { ...c, offsets: used };
+      }
     }
   }
-  throw new SetupError(`no cell for ${def} with open cells at ${JSON.stringify(offsets)}`);
+  throw new SetupError(`no cell for ${def} with open cells at ${JSON.stringify(offsets)}${rotate ? ' (turned any way)' : ''}`);
 }
 
 async function layoutFits(h, mapSize, c, half, offsets, lines) {
@@ -465,11 +473,12 @@ async function finderRules({ port }) {
 }
 
 async function finderFlak(h) {
-  const c = await findLayout(h, FLAK, [DOWNED_AT, PRISONER_AT, CONTROL_AT]);
+  const c = await findLayout(h, FLAK, [DOWNED_AT, PRISONER_AT, CONTROL_AT], { rotate: true });
+  const [downedAt, prisonerAt, controlAt] = c.offsets;
   await h.call('pause');
-  const d = await h.call('spawn_pawn', { kindDef: 'Drifter', faction: 'hostile', ...at(c, DOWNED_AT) });
+  const d = await h.call('spawn_pawn', { kindDef: 'Drifter', faction: 'hostile', ...at(c, downedAt) });
   const downed = await h.call('pawn_down', { id: d.id });
-  const p = await h.call('spawn_pawn', { kindDef: 'Drifter', faction: 'hostile', ...at(c, PRISONER_AT) });
+  const p = await h.call('spawn_pawn', { kindDef: 'Drifter', faction: 'hostile', ...at(c, prisonerAt) });
   const prisoner = await h.call('set_guest_status', { id: p.id, status: 'Prisoner', faction: 'player' });
   await h.call('pawn_hold', { id: p.id, ticks: 6000 });
   const turretId = await spawnTurret(h, FLAK, c);
@@ -478,7 +487,7 @@ async function finderFlak(h) {
   await h.tick(ACQUIRE_LIMIT);
   const targets = await targetsSeen(h, turretId);
   const launches = (await launchesBy(h, turretId)).length;
-  const ctl = await spawnHeldHostile(h, at(c, CONTROL_AT));
+  const ctl = await spawnHeldHostile(h, at(c, controlAt));
   let control = null;
   await tickUntil(h, ACQUIRE_LIMIT, 5, async () => (control = (await firstTarget(h, turretId))?.id ?? null) !== null);
   const prisonerAfter = await h.thing(p.id).catch(() => null);
@@ -491,13 +500,14 @@ async function finderFlak(h) {
 }
 
 async function finderOverhead(h) {
-  const c = await findLayout(h, OVERHEAD, [ROOFED_AT], { lines: false });
+  const c = await findLayout(h, OVERHEAD, [ROOFED_AT], { lines: false, rotate: true });
   await h.call('pause');
-  const t = at(c, ROOFED_AT);
+  const t = at(c, c.offsets[0]);
   const roof = await h.call('set_roof', { x: t.x, z: t.z, roof: 'RoofRockThick' });
   const pawn = await spawnHeldHostile(h, t);
   const turretId = await spawnTurret(h, OVERHEAD, c);
-  const fliesOverhead = await read(h, `thing:${turretId}`, 'AttackVerb.ProjectileFliesOverhead()');
+  // Verb.ProjectileFliesOverhead() is an extension method; it reads this flag of the verb's projectile.
+  const fliesOverhead = await read(h, `thing:${turretId}`, 'AttackVerb.Projectile.projectile.flyOverhead');
   const flag = await clickPrioritizeOff(h, turretId);
   await startTelemetry(h, 'targeting_scenario-finder-overhead');
   await h.tick(ACQUIRE_LIMIT);
