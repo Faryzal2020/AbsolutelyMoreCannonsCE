@@ -26,8 +26,8 @@
 //                  Mote_AMC_MuzzleSmoke during the burst or the 30 ticks after it, and CompTurretSmoker's
 //                  currentBurstHeat rose above its value before the burst. No new errors.
 //   enclosed       Turret_30mmBMP2_Base, a closed enclosed turret (CompEnclosedTurret without seatOffset), manned by a
-//                  colonist: the gunner's draw position is the turret's true centre; damage_thing Bullet 20 on the gunner
-//                  costs him less health than the same call on a colonist standing outside (with the def's
+//                  colonist: the gunner's draw position is the turret's true centre; damage_thing Bullet 20 (armour
+//                  penetration 2: no apparel deflects it) on the gunner costs him less health than the same call on a colonist standing outside (with the def's
 //                  bulletProtection 1: nothing, the damage absorbed); ignite_thing on the gunner leaves him not burning
 //                  (the colonist outside does catch fire: the control); the turret shows "Dismount Turret"; the gunner still
 //                  mans it. No new errors.
@@ -57,7 +57,7 @@
 //                  0.70 and scatters, and it would not isolate the cooldown bonus. No new errors.
 //   fcs-no-range   Turret_U20mmFlak38_Base with AMC_FCS_Spacer (whose range bonus was 1.25), ammo, on a clear line;
 //                  a held hostile at 1.15 x the gun's range is forced as the turret's current target (an unmanned
-//                  turret cannot hold a forced target: every 15 ticks currentTargetInt is set to it and the warm-up to
+//                  turret cannot hold a forced target: every 15 ticks, the game paused, currentTargetInt is set to it and the warm-up to
 //                  1 tick, so the next tick begins a burst at it) for 600 ticks: no burst at it begins (no
 //                  burst_complete) and nothing is launched at it. Control: a held hostile at 0.9 x range on the same
 //                  line is fired at within 1500 ticks. No new errors.
@@ -465,6 +465,8 @@ async function smoke({ port }) {
 // ------------------------------------------------------------------ enclosed
 
 const BULLET = 20;
+// Armour penetration of both hits: above any apparel's armour, so no hit is deflected.
+const BULLET_PENETRATION = 2;
 
 async function enclosed({ port }) {
   const h = client(port);
@@ -487,8 +489,10 @@ async function enclosed({ port }) {
   };
   const tq = await h.thing(turret.id, true);
   const gq = await h.thing(gunner.id, true);
-  const dGunner = await h.call('damage_thing', { id: gunner.id, def: 'Bullet', amount: BULLET });
-  const dOutside = await h.call('damage_thing', { id: outside.id, def: 'Bullet', amount: BULLET });
+  // Both hits pierce any armour (armorPenetration BULLET_PENETRATION): a random colonist's apparel deflected a plain
+  // Bullet 20 in 5 of 30 colonists (Task 8 fix round 1), which left the outside colonist unhurt.
+  const dGunner = await h.call('damage_thing', { id: gunner.id, def: 'Bullet', amount: BULLET, armorPenetration: BULLET_PENETRATION });
+  const dOutside = await h.call('damage_thing', { id: outside.id, def: 'Bullet', amount: BULLET, armorPenetration: BULLET_PENETRATION });
   const fireGunner = await h.call('ignite_thing', { id: gunner.id });
   await h.tick(1);
   const gAfter = await h.thing(gunner.id);
@@ -513,7 +517,7 @@ async function enclosed({ port }) {
   return caseResult('enclosed', status.backend, checks, {
     turret: ENCLOSED, props, gunnerDrawPos: gq.drawPos, turretTrueCenter: tq.trueCenter,
     damageGunner: { absorbed: dGunner.absorbed, healthBefore: dGunner.healthBefore, healthAfter: dGunner.healthAfter, totalDamageDealt: dGunner.totalDamageDealt },
-    damageOutside: { absorbed: dOutside.absorbed, healthBefore: dOutside.healthBefore, healthAfter: dOutside.healthAfter, totalDamageDealt: dOutside.totalDamageDealt },
+    damageOutside: { absorbed: dOutside.absorbed, deflected: dOutside.deflected, healthBefore: dOutside.healthBefore, healthAfter: dOutside.healthAfter, totalDamageDealt: dOutside.totalDamageDealt },
     igniteGunner: fireGunner, igniteOutside: fireOutside, gunnerJob: gAfter?.pawn?.curJob, gizmos,
   }, errors);
 }
@@ -832,6 +836,10 @@ async function fcsNoRange({ port }) {
   let forcedReadBack = 0;
   let ticked = 0;
   while (ticked < NO_RANGE_TICKS) {
+    // The game runs in real time between harness calls while it is not paused (a fresh game is not; something can
+    // unpause it later): the turret's own tick then drops the out-of-range target between the set and the read
+    // (Task 8 fix round 1: 1 of 40 reads in each of 3 CE runs). Paused, nothing ticks but h.tick.
+    await h.call('pause');
     await h.call('set_member', { root, path: 'currentTargetInt', value: `thing:${far.id}` });
     await h.call('set_member', { root, path: 'burstWarmupTicksLeft', value: 1 });
     forced += 1;
