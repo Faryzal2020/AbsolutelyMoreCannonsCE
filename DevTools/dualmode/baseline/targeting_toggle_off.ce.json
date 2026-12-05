@@ -2,6 +2,7 @@
   "aFirst": 8,
   "trials": 20,
   "recorded": "2026-12-05",
-  "commit": "3ce5b62",
+  "recordedOnTree": "3ce5b62",
+  "note": "recordedOnTree is the HEAD commit the reference was recorded on; the scenario script was uncommitted then and was committed later, in 1f5f296",
   "command": "node DevTools/dualmode/targeting_scenario.mjs --mode=ce --case=toggle-off --record-reference"
 }

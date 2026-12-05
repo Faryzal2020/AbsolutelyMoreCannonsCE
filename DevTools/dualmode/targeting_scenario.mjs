@@ -21,7 +21,9 @@
 //                  turret and new hostiles each time, same cells, one game): the first target is B in all 10. No new
 //                  errors.
 //   commitment     The same turret engages A (0, 25) alone; right after its first shot at A, B is spawned inside the
-//                  focus cone 4 cells nearer, (2, 21) (21.1 cells, 5.4 degrees off A). No launch at B within the
+//                  focus cone 4 cells nearer, straight ahead of the barrel at (0, 21) (with CE a B at (2, 21), 5.4
+//                  degrees off A, was never switched to in 2400 ticks: the cost of turning 5.4 degrees ate the one cell
+//                  of advantage over MinSwitchAdvantageTiles 3, so B must stand on A's line). No launch at B within the
 //                  comp's commitment time (CommitmentTicks, read from the turret's comp) after the first shot at A; no
 //                  launch at B while a burst at A is running (each launch at B belongs to a burst whose burst_begin
 //                  names B); the turret does switch to B (a launch at B within 2400 ticks of the first shot). The
@@ -31,7 +33,8 @@
 //                  the comp's flag reads false after the click and its committedTargetThingID stays -1 (the feature is
 //                  not deciding). Without CE also: the count of A is within 6 of CE's count, the reference recorded in
 //                  baseline/targeting_toggle_off.ce.json (re-record it with --mode=ce --case=toggle-off
-//                  --record-reference, which writes the CE run's count, the date and the commit there). No new errors.
+//                  --record-reference, which writes the CE run's count, the date and the HEAD commit it was recorded on,
+//                  recordedOnTree, there). No new errors.
 //   forced-target  Turret_20mmM61Vulcan_Base (manned by a colonist), A (0, 25) forced as its target with
 //                  turret_order_attack, B nearer in its cone at (5, 9). Two runs of 600 ticks: (1) prioritize closest
 //                  and preserve ammo on, spray discipline (continuous firing) off; (2) spray discipline and preserve
@@ -39,12 +42,61 @@
 //                  launch by the turret or its gunner targets A, and the forced target is still A at the end. Damage
 //                  off. No new errors.
 //   finder-rules   (Standalone only) Prioritize closest clicked off. Turret_U20mmFlak38_Base with only a downed hostile
-//                  (pawn_down) at (0, 15) and a hostile made the player's prisoner (set_guest_status) at (10, 11) in
-//                  range: no target and no launch in 600 ticks; then a held hostile at (-10, 11) is acquired within 600
-//                  ticks (the control). Turret_U127mmMark16_indirect_Base (unmanned, FCS, its shells fly overhead)
-//                  with only a held hostile at (0, 35) whose cell has a thick roof (set_roof RoofRockThick): no target
-//                  and no launch in 600 ticks; with the roof taken off (set_roof none) it is acquired within 600 ticks
-//                  (the control). Either layout may be turned by a multiple of 90 degrees to fit the map. No new errors.
+//                  (pawn_down) at (0, 15), a hostile made the player's prisoner (set_guest_status) at (10, 11) and a
+//                  hostile made the prisoner of another faction hostile to the player at (-10, 11) in range: no target
+//                  and no launch in 600 ticks; then the other faction's prisoner is freed (set_guest_status none) and
+//                  is acquired within 600 ticks (the control: only its guest status changed).
+//                  Turret_U127mmMark16_indirect_Base (unmanned, FCS, its shells fly overhead) with only a held hostile
+//                  at (0, 35) whose cell has a thick roof (set_roof RoofRockThick): no target and no launch in 600
+//                  ticks; with the roof taken off (set_roof none) it is acquired within 600 ticks (the control). Either
+//                  layout may be turned by a multiple of 90 degrees to fit the map. No new errors. Which mechanism
+//                  keeps each target out is recorded as a fact (`excludedBy`), read from the code and the def: the
+//                  game's finder (AttackTargetFinder) asks HostileTo before it calls the kernel's validator
+//                  (TurretTargeting.IsValid), and its NeedThreat flag (Pawn.ThreatDisabled) and NeedNotUnderThickRoof
+//                  flag after it. So the downed pawn is kept out by the finder's flag (the validator has no downed
+//                  rule), the player's prisoner by the finder's hostility test (a prisoner of the player is not
+//                  hostile to the player; check named ...NotReachingValidator), the other faction's prisoner (hostile,
+//                  not threat-disabled) by the validator's prisoner rule, and the roofed pawn by the validator's roof
+//                  rule (it runs before the flag, which the kernel sets only for building.IsMortar, read and recorded).
+//                  The firing arc is not here: see fire-arc-default.
+//   fire-arc-default  Turret_100mmBS3_Base (manned; CompFireArc in its def, spanRange 30-180, maxSpanDeviation 90),
+//                  facing north, a held hostile behind it at (8, -18) (156 degrees off its facing, outside any arc the
+//                  def allows): it is acquired within 600 ticks in both modes. Combat Extended applies a firing arc
+//                  only with its "arc of fire" setting on, which is off by default (CE settings are taken at their
+//                  defaults; the setting is read and recorded in CE mode), and the kernel's CompFireArc admits every
+//                  target, so a limited arc cannot be tested in either mode as things stand. No new errors.
+//   preserve-*     Turret_U20mmSPzMarder_Base (unmanned, FCS, preserve ammo on by its def), its barrel set to its
+//                  longest selectable burst (15 shots, 5 ticks apart), a held hostile A at (0, 20). Damage is off while
+//                  it shoots; pawn_down turns it on for its own call only. After the first launch at A, A is downed
+//                  (pawn_down), then the game is ticked one tick at a time to the burst's burst_complete and 300 ticks
+//                  further. Shots are launches by the turret aimed at a thing (Combat Extended also launches its shell
+//                  fragments from the turret, at cells; they are not shots). A burst's shots are those from its first
+//                  shot to its burst_complete (by tick).
+//   preserve-abort (both) AMC_FCS_Spacer installed: at most one launch after the downing; the burst ends early (fewer
+//                  launches than the burst size); exactly one burst_complete for it; right after it the verb is idle
+//                  with 0 shots left; no launch at A afterwards. Then a held hostile F of A's faction at (-8, 20): the
+//                  turret fires a full burst at it, and the pause set after the aborted burst equals the pause after
+//                  F's full burst and is 0.75 +- 0.02 of the def's turretBurstCooldownTime (the FCS bonus applied once).
+//   abort-costs-no-round (both; Review Focus 3) the same run: the burst ended early, and the magazine afterwards is
+//                  the magazine before minus launches x rounds per shot (the verb's ammoConsumedPerShotCount); the
+//                  aborted burst's burst_complete carries the magazine minus its own launches x rounds per shot.
+//   preserve-off   (both) the preserve ammo command clicked off (gizmo_click) first: the burst runs to its full count
+//                  at the downed A, every launch of it at A.
+//   preserve-retarget (both) right after the downing, a held hostile B of A's faction is spawned at (1, 15), 1 cell
+//                  beside the line to A and nearer: the burst continues to its full count, every later shot of it
+//                  targets B, and the turret's current target is B right after the first shot at B. (With CE a B 2
+//                  cells beside, at (2, 15), was never taken, in 5 of 5 runs: the burst ended and B was shot in the next
+//                  burst. CE's search reaches only about 1 + 3/L cells from the line, L the distance to the target;
+//                  the kernel uses 3 cells, as R-PORT describes CE's intent: docs/TODO.md 57.)
+//   preserve-suppress (Standalone) the gun's aim mode set to SuppressFire (turret_fire_mode): the burst runs to its
+//                  full count at the downed A.
+//   preserve-forced-down (both) Turret_20mmM61Vulcan_Base manned, preserve ammo on, prioritize closest and spray
+//                  discipline off, A (0, 25) forced (turret_order_attack). After the first shot at A, A is downed and
+//                  a held hostile B of A's faction spawned at (1, 20), 1 cell beside the line; 900 ticks. The facts
+//                  asserted are those CE showed (reference in the task 10 report): the burst under way continues at B,
+//                  the forced target stays A, and the later bursts at the downed forced A shoot nothing (preserve ammo
+//                  aborts their first shot, and a burst that begins at a downed pawn is not redirected), so the
+//                  magazine stops falling.
 //   gizmo-state    Turret_20mmM61Vulcan_Base (spray discipline on by default): the "Prioritize Closest" command is
 //                  there and disabled while continuous firing is on, with the comp's flag false; continuous firing
 //                  clicked off: the command is enabled and each click flips the flag (on, off, on); continuous firing
@@ -58,7 +110,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SetupError, client, freshGame, newErrors, logCursor, spawnGunner, halfSizeOf } from './standalone_fire.mjs';
-import { read, compRoot, caseResult, noLaunchResult, lineCells, openCell, spawnHeldHostile, startTelemetry, runCli, parseArgs } from './feature_scenario.mjs';
+import { read, compRoot, caseResult, noLaunchResult, lineCells, openCell, spawnHeldHostile, startTelemetry, runCli, parseArgs, TARGET_KIND, HOLD_TICKS } from './feature_scenario.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ARGS = parseArgs();
@@ -70,6 +122,10 @@ const PC = 'CompTurretPrioritizeClosest';
 const PC_LABEL = 'Prioritize Closest';
 const SPRAY = 'CompTurretSprayDiscipline';
 const PRESERVE = 'CompTurretPreserveAmmo';
+const PRESERVE_LABEL = 'Preserve Ammo';
+const MARDER = 'Turret_U20mmSPzMarder_Base';
+const BS3 = 'Turret_100mmBS3_Base';
+const BARREL = 'CompTurretBarrel';
 
 const A_AT = { x: 0, z: 25 };
 const B_AT = { x: 5, z: 9 };
@@ -273,7 +329,13 @@ async function toggleOff({ port }) {
   }
   let recorded = null;
   if (status.backend === 'CE' && ARGS['record-reference'] && Object.values(checks).every(Boolean)) {
-    recorded = { aFirst, trials: TOGGLE_TRIALS, recorded: new Date().toISOString().slice(0, 10), commit: gitCommit(), command: 'node DevTools/dualmode/targeting_scenario.mjs --mode=ce --case=toggle-off --record-reference' };
+    // recordedOnTree is the commit checked out (HEAD) when the reference was recorded, not the commit of this script:
+    // the script being recorded with may not be committed yet.
+    recorded = {
+      aFirst, trials: TOGGLE_TRIALS, recorded: new Date().toISOString().slice(0, 10), recordedOnTree: gitCommit(),
+      note: 'recordedOnTree is the HEAD commit the reference was recorded on; the scenario script may have been uncommitted then',
+      command: 'node DevTools/dualmode/targeting_scenario.mjs --mode=ce --case=toggle-off --record-reference',
+    };
     fs.writeFileSync(REFERENCE, `${JSON.stringify(recorded, null, 2)}\n`);
   }
   return caseResult('toggle-off', status.backend, checks, {
@@ -446,8 +508,18 @@ async function forcedRuns(h, c, half, status, cursor) {
 
 const DOWNED_AT = { x: 0, z: 15 };
 const PRISONER_AT = { x: 10, z: 11 };
-const CONTROL_AT = { x: -10, z: 11 };
+const OTHER_PRISONER_AT = { x: -10, z: 11 };
 const ROOFED_AT = { x: 0, z: 35 };
+
+// Which mechanism keeps each finder-rules target out, read from the code (AttackTargetFinder.BestAttackTarget's
+// validator, decompiled: HostileTo, then the caller's validator, then NeedNotUnderThickRoof, line of sight, then the
+// NeedThreat/NeedAutoTargetable test Pawn.ThreatDisabled; GenHostility.HostileTo; TurretTargeting.Find and IsValid).
+const EXCLUDED_BY = {
+  downed: { by: 'finder flag', how: 'NeedThreat/NeedAutoTargetable: Pawn.ThreatDisabled is true for a downed pawn; TurretTargeting.IsValid has no downed rule' },
+  playerPrisoner: { by: 'finder hostility test', how: "GenHostility.HostileTo is false for a pawn whose host faction is the turret's (the player's), and the finder asks it before calling the validator; IsValid's prisoner rule is not reached" },
+  otherFactionPrisoner: { by: 'validator rule', how: "hostile to the player (its host faction is hostile too), not threat-disabled; TurretTargeting.IsValid refuses any prisoner for a player turret" },
+  thickRoof: { by: 'validator rule', how: "TurretTargeting.IsValid refuses a pawn under a thick roof when the gun's shells fly overhead; the finder calls the validator before its NeedNotUnderThickRoof test, which Find sets only when building.IsMortar (recorded as isMortar)" },
+};
 
 async function finderRules({ port }) {
   const h = client(port);
@@ -461,9 +533,13 @@ async function finderRules({ port }) {
   const checks = {
     flakToggledOff: flak.flag === false,
     downedIsDowned: flak.downed.downed === true,
-    prisonerIsPrisoner: flak.prisoner.isPrisoner === true,
-    neverAcquiresDownedOrPrisoner: flak.targets.length === 0 && flak.launches === 0,
-    controlAcquired: flak.control === flak.controlId,
+    playerPrisonerIsPrisoner: flak.prisoner.isPrisoner === true,
+    // Kept out by the finder's hostility test, before the validator: this check does not reach IsValid's prisoner rule.
+    playerPrisonerNotHostileNotReachingValidator: flak.prisoner.hostileToPlayer === false,
+    otherPrisonerIsHostilePrisoner: flak.otherPrisoner.isPrisoner === true && flak.otherPrisoner.hostileToPlayer === true && flak.otherHost !== flak.otherOwnFaction,
+    neverAcquiresDownedOrPrisoners: flak.targets.length === 0 && flak.launches === 0,
+    freedPrisonerIsFree: flak.freed.isPrisoner === false && flak.freed.hostileToPlayer === true,
+    freedPrisonerAcquired: flak.control === flak.otherId,
     overheadFliesOverhead: overhead.fliesOverhead === true,
     overheadToggledOff: overhead.flag === false,
     roofIsThick: overhead.roof.cells?.[0]?.thick === true,
@@ -471,33 +547,56 @@ async function finderRules({ port }) {
     roofControlAcquired: overhead.control === overhead.targetId,
     noErrors: errors.length === 0,
   };
-  return caseResult('finder-rules', status.backend, checks, { flak, overhead }, errors);
+  return caseResult('finder-rules', status.backend, checks, { flak, overhead, excludedBy: EXCLUDED_BY }, errors);
+}
+
+// The name of a hostile faction other than the pawn's own: hostile pawns are spawned (spawn_pawn hostile picks a random
+// enemy faction) until one belongs to another faction, then removed.
+async function otherHostileFaction(h, pawnId, cell) {
+  const own = await read(h, `thing:${pawnId}`, 'Faction.Name');
+  for (let i = 0; i < 20; i++) {
+    const t = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction: 'hostile', x: cell.x, z: cell.z });
+    const name = await read(h, `thing:${t.id}`, 'Faction.Name');
+    const relation = await read(h, `thing:${t.id}`, 'Faction.PlayerRelationKind');
+    await h.call('destroy_thing', { id: t.id }).catch(() => {});
+    if (name !== own && String(relation) === 'Hostile') return { own, other: name };
+  }
+  throw new SetupError(`no hostile faction other than ${own} found`);
 }
 
 async function finderFlak(h) {
-  const c = await findLayout(h, FLAK, [DOWNED_AT, PRISONER_AT, CONTROL_AT], { rotate: true });
-  const [downedAt, prisonerAt, controlAt] = c.offsets;
+  const c = await findLayout(h, FLAK, [DOWNED_AT, PRISONER_AT, OTHER_PRISONER_AT], { rotate: true });
+  const [downedAt, prisonerAt, otherAt] = c.offsets;
   await h.call('pause');
-  const d = await h.call('spawn_pawn', { kindDef: 'Drifter', faction: 'hostile', ...at(c, downedAt) });
+  const d = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction: 'hostile', ...at(c, downedAt) });
   const downed = await h.call('pawn_down', { id: d.id });
-  const p = await h.call('spawn_pawn', { kindDef: 'Drifter', faction: 'hostile', ...at(c, prisonerAt) });
+  const p = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction: 'hostile', ...at(c, prisonerAt) });
   const prisoner = await h.call('set_guest_status', { id: p.id, status: 'Prisoner', faction: 'player' });
-  await h.call('pawn_hold', { id: p.id, ticks: 6000 });
+  await h.call('pawn_hold', { id: p.id, ticks: HOLD_TICKS });
+  // A prisoner of another faction that is hostile to the player: hostile to the player itself, so the finder passes it
+  // to the validator, whose prisoner rule must keep it out.
+  const o = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction: 'hostile', ...at(c, otherAt) });
+  const factions = await otherHostileFaction(h, o.id, at(c, otherAt));
+  const otherPrisoner = await h.call('set_guest_status', { id: o.id, status: 'Prisoner', faction: factions.other });
+  await h.call('pawn_hold', { id: o.id, ticks: HOLD_TICKS });
   const turretId = await spawnTurret(h, FLAK, c);
   const flag = await clickPrioritizeOff(h, turretId);
   await startTelemetry(h, 'targeting_scenario-finder-flak');
   await h.tick(ACQUIRE_LIMIT);
   const targets = await targetsSeen(h, turretId);
   const launches = (await launchesBy(h, turretId)).length;
-  const ctl = await spawnHeldHostile(h, at(c, controlAt));
+  // The control: the same pawn, freed, on the same cell.
+  const freed = await h.call('set_guest_status', { id: o.id, status: 'none' });
   let control = null;
   await tickUntil(h, ACQUIRE_LIMIT, 5, async () => (control = (await firstTarget(h, turretId))?.id ?? null) !== null);
   const prisonerAfter = await h.thing(p.id).catch(() => null);
+  const otherHeld = await heldState(h, o);
   await h.call('telemetry_stop').catch(() => {});
-  await destroyAll(h, [turretId, d.id, p.id, ctl.id]);
+  await destroyAll(h, [turretId, d.id, p.id, o.id]);
   return {
     turret: FLAK, cell: c, flag, downed, prisoner, prisonerHostileAfter: prisonerAfter?.pawn?.hostileToPlayer ?? null,
-    targets, launches, controlId: ctl.id, control,
+    otherOwnFaction: factions.own, otherHost: factions.other, otherPrisoner, freed, otherId: o.id, otherHeld,
+    targets, launches, control,
   };
 }
 
@@ -510,6 +609,8 @@ async function finderOverhead(h) {
   const turretId = await spawnTurret(h, OVERHEAD, c);
   // Verb.ProjectileFliesOverhead() is an extension method; it reads this flag of the verb's projectile.
   const fliesOverhead = await read(h, `thing:${turretId}`, 'AttackVerb.Projectile.projectile.flyOverhead');
+  // Whether the kernel's search also sets the finder's NeedNotUnderThickRoof flag (TurretTargeting.Find).
+  const isMortar = await read(h, `thing:${turretId}`, 'def.building.IsMortar');
   const flag = await clickPrioritizeOff(h, turretId);
   await startTelemetry(h, 'targeting_scenario-finder-overhead');
   await h.tick(ACQUIRE_LIMIT);
@@ -520,7 +621,7 @@ async function finderOverhead(h) {
   await tickUntil(h, ACQUIRE_LIMIT, 5, async () => (control = (await firstTarget(h, turretId))?.id ?? null) !== null);
   await h.call('telemetry_stop').catch(() => {});
   await destroyAll(h, [turretId, pawn.id]);
-  return { turret: OVERHEAD, cell: c, fliesOverhead, flag, roof, unroofed: unroof.cells?.[0]?.roof ?? null, targetId: pawn.id, targets, launches, control };
+  return { turret: OVERHEAD, cell: c, fliesOverhead, isMortar, flag, roof, unroofed: unroof.cells?.[0]?.roof ?? null, targetId: pawn.id, targets, launches, control };
 }
 
 // ------------------------------------------------------------------ gizmo state
@@ -573,6 +674,347 @@ async function gizmoState({ port }) {
   return caseResult('gizmo-state', status.backend, checks, { turret: VULCAN, steps }, errors);
 }
 
+// ------------------------------------------------------------------ fire arc at the default settings
+
+const BEHIND_AT = { x: 8, z: -18 };
+
+async function fireArcDefault({ port }) {
+  const h = client(port);
+  await freshGame(h);
+  await h.call('pause');
+  const status = await h.call('status');
+  const half = await halfSizeOf(h, BS3);
+  const gunnerAt = { x: 0, z: -(half + 2) };
+  const c = await findLayout(h, BS3, [BEHIND_AT, gunnerAt]);
+  const cursor = await logCursor(h);
+  const pawn = await spawnHeldHostile(h, at(c, BEHIND_AT));
+  const turretId = await spawnTurret(h, BS3, c);
+  const colonist = await spawnGunner(h, at(c, gunnerAt));
+  const m = await h.call('man_turret', { id: turretId, pawnId: colonist.id, timeoutTicks: 1500 });
+  if (!m.manned) throw new SetupError(`man_turret did not man ${BS3}: ${JSON.stringify(m)}`);
+  await h.call('pause');
+  const rotation = await read(h, `thing:${turretId}`, 'Rotation.AsInt');
+  const arcRoot = compRoot(turretId, 'CompFireArc');
+  const arc = { spanRange: await read(h, arcRoot, 'Props.spanRange'), maxSpanDeviation: await read(h, arcRoot, 'Props.maxSpanDeviation') };
+  const ceArcOfFire = status.backend === 'CE' ? await read(h, 'static:CombatExtended.Controller', 'settings.EnableArcOfFire') : null;
+  await startTelemetry(h, 'targeting_scenario-fire-arc');
+  let first = null;
+  await tickUntil(h, ACQUIRE_LIMIT, 5, async () => (first = await firstTarget(h, turretId)) !== null);
+  const held = await heldState(h, pawn);
+  await h.call('telemetry_stop').catch(() => {});
+  const errors = await newErrors(h, cursor);
+  await destroyAll(h, [turretId, pawn.id, colonist.id]);
+  const checks = {
+    facingNorth: Number(rotation) === 0,
+    arcLimitedByDef: Number(arc.maxSpanDeviation) < 180,
+    acquiredBehind: first?.id === pawn.id,
+    heldInPlace: held.onCell && held.hostile,
+    noErrors: errors.length === 0,
+  };
+  if (status.backend === 'CE') checks.ceArcOfFireOffByDefault = String(ceArcOfFire) === 'false' || ceArcOfFire === false;
+  const degreesOff = Math.round((Math.atan2(BEHIND_AT.x, BEHIND_AT.z) * 180) / Math.PI);
+  return caseResult('fire-arc-default', status.backend, checks, {
+    turret: BS3, cell: c, target: BEHIND_AT, degreesOffFacing: degreesOff, rotation, arc, ceArcOfFire, firstTarget: first, held,
+  }, errors);
+}
+
+// ------------------------------------------------------------------ preserve ammo
+
+const PA_A_AT = { x: 0, z: 20 };
+const PA_B_AT = { x: 1, z: 15 };
+const PA_F_AT = { x: -8, z: 20 };
+const PA_FIRST_LIMIT = 1500;
+const PA_BURST_LIMIT = 600;
+const PA_AFTER_TICKS = 300;
+const PA_FOLLOW_LIMIT = 1500;
+const FD_B_AT = { x: 1, z: 20 };
+const FD_TICKS = 900;
+const SPACER = 'AMC_FCS_Spacer';
+// AMC_FCS_Spacer shortens the pause after a burst to 0.75 of the def's (fcs-cooldown); applied twice it would be 0.56.
+const SPACER_COOLDOWN_RANGE = [0.70, 0.80];
+
+// A held pawn of `faction` (a faction's name, or `hostile` for a random enemy faction).
+async function heldPawn(h, cell, faction = 'hostile') {
+  const pawn = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction, x: cell.x, z: cell.z });
+  const held = await h.call('pawn_hold', { id: pawn.id, ticks: HOLD_TICKS });
+  if (!held.held) throw new SetupError(`pawn_hold did not hold ${pawn.id}: ${JSON.stringify(held)}`);
+  return pawn;
+}
+const factionName = (h, id) => read(h, `thing:${id}`, 'Faction.Name');
+
+// pawn_down with damage on for that call only (with damage off DamageUntilDowned does no damage); damage is off after.
+async function downPawn(h, id) {
+  await h.call('set_debug', { field: 'enableDamage', value: true });
+  try {
+    return await h.call('pawn_down', { id });
+  } finally {
+    await h.call('set_debug', { field: 'enableDamage', value: false });
+  }
+}
+
+// Sets the turret's barrel to its longest selectable burst; returns the burst size the barrel now gives.
+async function longestBurst(h, id) {
+  const counts = await read(h, compRoot(id, BARREL), 'Extension.selectableBurstCounts');
+  const list = (Array.isArray(counts) ? counts : counts?.items ?? []).map(Number);
+  if (!list.length) return null;
+  await h.call('set_member', { root: compRoot(id, BARREL), path: 'selectedBurstCountIndex', value: list.indexOf(Math.max(...list)) });
+  return Number(await read(h, compRoot(id, BARREL), 'GetCurrentBurstCount()'));
+}
+
+// Shots by the turret or its gunner: launches aimed at a thing. Combat Extended's shell fragments are launched from
+// the turret too, at cells (target_id 0); they are not shots and take no round.
+const shotsBy = async (h, turretId, gunner = null) => (await launchesBy(h, turretId, gunner)).filter((e) => e.target_id > 0);
+const magOf = async (h, id) => (await h.thing(id)).turret.ammo.magCount;
+const eventsOf = async (h, type, id) => (await h.call('events', { type, id, limit: 5000 })).events;
+const preserveFlag = (h, id) => read(h, compRoot(id, PRESERVE), 'preserveAmmo');
+
+async function clickPreserveOff(h, id) {
+  if ((await preserveFlag(h, id)) === true) await h.call('gizmo_click', { id, label: PRESERVE_LABEL });
+  return preserveFlag(h, id);
+}
+
+// One preserve-ammo run on the Marder (see the header). Returns {noLaunch} or {status, cursor, facts, ...} for the
+// case's checks. Damage is off throughout (put back by the caller's finally).
+async function preserveRun(h, name, { off = false, aimMode = null, beside = false, follow = false, fcs = null }) {
+  const status = await h.call('status');
+  const c = await findLayout(h, MARDER, [PA_A_AT, ...(beside ? [PA_B_AT] : []), ...(follow ? [PA_F_AT] : [])]);
+  const cursor = await logCursor(h);
+  const a = await heldPawn(h, at(c, PA_A_AT));
+  const turretId = await spawnTurret(h, MARDER, c);
+  if (fcs) {
+    const installed = await h.call('turret_fcs', { id: turretId, defName: fcs, replace: true });
+    if (installed.fcs !== fcs) throw new SetupError(`turret_fcs did not install ${fcs}: ${JSON.stringify(installed)}`);
+  }
+  const burstSize = await longestBurst(h, turretId);
+  if (!(burstSize >= 8)) throw new SetupError(`${MARDER}: longest selectable burst ${burstSize}, at least 8 needed`);
+  if (aimMode) await h.call('turret_fire_mode', { id: turretId, aimMode });
+  const aim = await read(h, compRoot(turretId, 'CompFireModes'), 'CurrentAimMode');
+  const preserve = off ? await clickPreserveOff(h, turretId) : await preserveFlag(h, turretId);
+  const roundsPerShot = Number(await read(h, `thing:${turretId}`, 'AttackVerb.verbProps.ammoConsumedPerShotCount'));
+  const cooldownDefTicks = Math.round(Number(await read(h, `thing:${turretId}`, 'def.building.turretBurstCooldownTime')) * 60);
+  const mag0 = await magOf(h, turretId);
+  await startTelemetry(h, `targeting_scenario-${name}`);
+  let first = null;
+  const ticked = await tickUntil(h, PA_FIRST_LIMIT, 1, async () => (first = (await shotsBy(h, turretId)).find((e) => e.target_id === a.id) ?? null) !== null);
+  if (!first) {
+    const s = { backend: status.backend, cursor, turretId, gunner: null, target: a.id, ammoDef: null, mag0 };
+    return { noLaunch: await noLaunchResult(h, name, status.backend, s, ticked, { turret: MARDER }) };
+  }
+  // The game is paused between harness calls: the downing comes after the tick of the first launch, before the next.
+  const down = await downPawn(h, a.id);
+  if (down.downed !== true) throw new SetupError(`pawn_down did not down ${a.id}: ${JSON.stringify(down)}`);
+  const b = beside ? await heldPawn(h, at(c, PA_B_AT), await factionName(h, a.id)) : null;
+  let complete = null;
+  let targetAtFirstB = null;
+  await tickUntil(h, PA_BURST_LIMIT, 1, async () => {
+    if (b && targetAtFirstB === null && (await shotsBy(h, turretId)).some((e) => e.target_id === b.id)) {
+      targetAtFirstB = await read(h, `thing:${turretId}`, 'CurrentTarget.Thing.thingIDNumber').catch(() => null);
+    }
+    complete = (await eventsOf(h, 'burst_complete', turretId)).find((e) => e.tick >= first.tick) ?? null;
+    return complete !== null;
+  });
+  // Straight after the tick the burst completed on.
+  const verbAfter = {
+    state: await read(h, `thing:${turretId}`, 'AttackVerb.state'),
+    shotsLeft: await read(h, `thing:${turretId}`, 'AttackVerb.burstShotsLeft'),
+    cooldownTicksLeft: await read(h, `thing:${turretId}`, 'burstCooldownTicksLeft'),
+    turretTarget: await read(h, `thing:${turretId}`, 'CurrentTarget.Thing.thingIDNumber').catch(() => null),
+    verbTarget: await read(h, `thing:${turretId}`, 'AttackVerb.currentTarget.Thing.thingIDNumber').catch(() => null),
+  };
+  const magAtComplete = await magOf(h, turretId);
+  await h.tick(PA_AFTER_TICKS);
+  const endTick = (await h.call('status')).ticksGame;
+  const launches = await shotsBy(h, turretId);
+  const completes = (await eventsOf(h, 'burst_complete', turretId)).filter((e) => e.tick >= first.tick);
+  const magAfter = await magOf(h, turretId);
+  const warmupAfter = await read(h, `thing:${turretId}`, 'burstWarmupTicksLeft');
+  const inBurst = complete ? launches.filter((e) => e.tick >= first.tick && e.tick <= complete.tick) : [];
+  const run = {
+    status, cursor, turretId, a, b, burstSize, aim, preserve, roundsPerShot, cooldownDefTicks, mag0, first, down,
+    complete, verbAfter, magAtComplete, magAfter, warmupAfter, launches, completes, inBurst, targetAtFirstB, endTick,
+    facts: {
+      turret: MARDER, cell: c, a: PA_A_AT, b: beside ? PA_B_AT : null, burstSize, aim, preserve, roundsPerShot, mag0,
+      firstLaunchTick: first.tick, downed: down.downed, burstCompleteTick: complete?.tick ?? null,
+      burstCompleteMag: complete?.f2 ?? null, magAtComplete, magAfter, verbAfter, warmupAfter, cooldownDefTicks,
+      launches: launches.length, launchesInBurst: inBurst.length,
+      afterDown: launches.filter((e) => e.tick > first.tick).map((e) => ({ tick: e.tick, target: e.target_id === a.id ? 'A' : b && e.target_id === b.id ? 'B' : e.target_id })),
+      burstCompletes: completes.map((e) => ({ tick: e.tick, cooldown: e.f1, mag: e.f2 })), targetAtFirstB,
+      heldB: b ? await heldState(h, b) : null,
+      ids: { a: a.id, b: b?.id ?? null },
+      factions: { a: await factionName(h, a.id), b: b ? await factionName(h, b.id) : null },
+    },
+  };
+  if (follow) {
+    const f = await heldPawn(h, at(c, PA_F_AT), await factionName(h, a.id));
+    let fComplete = null;
+    let fCooldown = null;
+    await tickUntil(h, PA_FOLLOW_LIMIT, 1, async () => {
+      const atF = (await shotsBy(h, turretId)).filter((e) => e.target_id === f.id);
+      fComplete = atF.length ? (await eventsOf(h, 'burst_complete', turretId)).find((e) => e.tick >= atF[0].tick) ?? null : null;
+      if (fComplete) fCooldown = await read(h, `thing:${turretId}`, 'burstCooldownTicksLeft');
+      return fComplete !== null;
+    });
+    const atF = (await shotsBy(h, turretId)).filter((e) => e.target_id === f.id && (!fComplete || e.tick <= fComplete.tick));
+    run.follow = { f, complete: fComplete, cooldownTicksLeft: fCooldown, launches: atF.length, held: await heldState(h, f) };
+    run.facts.follow = { at: PA_F_AT, launches: atF.length, completeTick: fComplete?.tick ?? null, cooldownTicksLeft: fCooldown, held: run.follow.held };
+  }
+  await h.call('telemetry_stop').catch(() => {});
+  await destroyAll(h, [turretId, a.id, b?.id, run.follow?.f.id]);
+  return run;
+}
+
+// Runs a preserve-ammo case with damage off (restored and checked in finally); `judge(run)` gives its checks.
+function preserveCase(name, opts, judge) {
+  return async ({ port }) => {
+    const h = client(port);
+    await freshGame(h);
+    await h.call('pause');
+    let restored = null;
+    let r;
+    try {
+      await damageOff(h);
+      r = await preserveRun(h, name, opts);
+    } finally {
+      restored = await damageOn(h);
+    }
+    if (r.noLaunch) return r.noLaunch;
+    const errors = await newErrors(h, r.cursor);
+    const checks = { ...judge(r), damageRestored: restored, noErrors: errors.length === 0 };
+    return caseResult(name, r.status.backend, checks, r.facts, errors, { launches: r.launches.length });
+  };
+}
+
+const endedEarly = (r) => !!r.complete && r.inBurst.length < r.burstSize;
+const fullAt = (r, id) => !!r.complete && r.inBurst.length === r.burstSize && r.inBurst.every((e) => e.target_id === id);
+
+const preserveAbort = preserveCase('preserve-abort', { fcs: SPACER, follow: true }, (r) => {
+  const ratio = r.verbAfter.cooldownTicksLeft / r.cooldownDefTicks;
+  return {
+    preserveOn: r.preserve === true,
+    atMostOneLaunchAfterDown: r.launches.filter((e) => e.tick > r.first.tick).length <= 1,
+    burstEndedEarly: endedEarly(r),
+    oneBurstComplete: r.completes.filter((e) => e.tick <= r.endTick).length === 1,
+    verbIdleNoShotsLeft: String(r.verbAfter.state) === 'Idle' && Number(r.verbAfter.shotsLeft) === 0,
+    noLaunchAtAAfter: !!r.complete && r.launches.filter((e) => e.target_id === r.a.id && e.tick > r.complete.tick).length === 0,
+    followFullBurst: !!r.follow?.complete && r.follow.launches === r.burstSize,
+    cooldownSameAsFullBurst: r.follow?.cooldownTicksLeft === r.verbAfter.cooldownTicksLeft,
+    fcsBonusOnce: ratio >= SPACER_COOLDOWN_RANGE[0] && ratio <= SPACER_COOLDOWN_RANGE[1],
+    heldFollowTarget: !!r.follow?.held.onCell && !!r.follow?.held.hostile,
+  };
+});
+
+const abortCostsNoRound = preserveCase('abort-costs-no-round', {}, (r) => ({
+  preserveOn: r.preserve === true,
+  burstEndedEarly: endedEarly(r),
+  magazineAfter: r.magAfter === r.mag0 - r.launches.length * r.roundsPerShot,
+  magazineAtBurstComplete: r.magAtComplete === r.mag0 - r.inBurst.length * r.roundsPerShot,
+  burstCompleteEventMag: !!r.complete && r.complete.f2 === r.mag0 - r.inBurst.length * r.roundsPerShot,
+}));
+
+const preserveOff = preserveCase('preserve-off', { off: true }, (r) => ({
+  preserveClickedOff: r.preserve === false,
+  fullBurstAtDownedA: fullAt(r, r.a.id),
+}));
+
+const preserveRetarget = preserveCase('preserve-retarget', { beside: true }, (r) => {
+  const later = r.inBurst.filter((e) => e.tick > r.first.tick);
+  return {
+    preserveOn: r.preserve === true,
+    fullBurst: !!r.complete && r.inBurst.length === r.burstSize,
+    laterLaunchesAtB: later.length > 0 && later.every((e) => e.target_id === r.b.id),
+    turretTargetIsB: r.targetAtFirstB === r.b.id,
+    heldB: r.facts.heldB.onCell && r.facts.heldB.hostile,
+  };
+});
+
+const preserveSuppress = preserveCase('preserve-suppress', { aimMode: 'SuppressFire' }, (r) => ({
+  preserveOn: r.preserve === true,
+  aimSuppress: String(r.aim) === 'SuppressFire',
+  fullBurstAtDownedA: fullAt(r, r.a.id),
+}));
+
+async function preserveForcedDown({ port }) {
+  const h = client(port);
+  await freshGame(h);
+  await h.call('pause');
+  const status = await h.call('status');
+  const half = await halfSizeOf(h, VULCAN);
+  const c = await findLayout(h, VULCAN, [A_AT, FD_B_AT, { x: 0, z: -(half + 2) }]);
+  const cursor = await logCursor(h);
+  let restored = null;
+  let r;
+  try {
+    await damageOff(h);
+    r = await forcedDownRun(h, c, half, status, cursor);
+  } finally {
+    restored = await damageOn(h);
+  }
+  if (r.noLaunch) return r.noLaunch;
+  r.checks.damageRestored = restored;
+  const errors = await newErrors(h, cursor);
+  r.checks.noErrors = errors.length === 0;
+  return caseResult('preserve-forced-down', status.backend, r.checks, r.facts, errors, { launches: r.launches });
+}
+
+async function forcedDownRun(h, c, half, status, cursor) {
+  const a = await heldPawn(h, at(c, A_AT));
+  const turretId = await spawnTurret(h, VULCAN, c);
+  const colonist = await spawnGunner(h, { x: c.x, z: c.z - (half + 2) });
+  const m = await h.call('man_turret', { id: turretId, pawnId: colonist.id, timeoutTicks: 1500 });
+  if (!m.manned) throw new SetupError(`man_turret did not man ${VULCAN}: ${JSON.stringify(m)}`);
+  await h.call('pause');
+  const gunner = m.pawnId;
+  await h.call('set_member', { root: compRoot(turretId, SPRAY), path: 'sprayDisciplineEnabled', value: false });
+  await h.call('set_member', { root: compRoot(turretId, PC), path: 'prioritizeClosestEnabled', value: false });
+  await h.call('set_member', { root: compRoot(turretId, PRESERVE), path: 'preserveAmmo', value: true });
+  await h.call('turret_ammo', { id: turretId, ammoDef: (await h.thing(turretId)).turret.ammo.currentAmmo });
+  await h.call('turret_order_attack', { id: turretId, targetId: a.id });
+  const burstSize = Number(await read(h, compRoot(turretId, BARREL), 'GetCurrentBurstCount()'));
+  const roundsPerShot = Number(await read(h, `thing:${turretId}`, 'AttackVerb.verbProps.ammoConsumedPerShotCount'));
+  const mag0 = await magOf(h, turretId);
+  await startTelemetry(h, 'targeting_scenario-preserve-forced-down');
+  let first = null;
+  const ticked = await tickUntil(h, PA_FIRST_LIMIT, 1, async () => (first = (await shotsBy(h, turretId, gunner)).find((e) => e.target_id === a.id) ?? null) !== null);
+  if (!first) {
+    const s = { backend: status.backend, cursor, turretId, gunner, target: a.id, ammoDef: null, mag0 };
+    return { noLaunch: await noLaunchResult(h, 'preserve-forced-down', status.backend, s, ticked, { turret: VULCAN }) };
+  }
+  const down = await downPawn(h, a.id);
+  if (down.downed !== true) throw new SetupError(`pawn_down did not down ${a.id}: ${JSON.stringify(down)}`);
+  const b = await heldPawn(h, at(c, FD_B_AT), await factionName(h, a.id));
+  await h.tick(FD_TICKS);
+  const launches = await shotsBy(h, turretId, gunner);
+  const begins = (await eventsOf(h, 'burst_begin', turretId)).filter((e) => e.tick > first.tick);
+  const completes = (await eventsOf(h, 'burst_complete', turretId)).filter((e) => e.tick >= first.tick);
+  const forced = await read(h, `thing:${turretId}`, 'ForcedTarget.Thing.thingIDNumber').catch(() => null);
+  const magAfter = await magOf(h, turretId);
+  const downingEnd = completes[0]?.tick ?? null;
+  const afterDown = launches.filter((e) => e.tick > first.tick);
+  const inDowningBurst = downingEnd === null ? [] : afterDown.filter((e) => e.tick <= downingEnd);
+  const afterDowningBurst = downingEnd === null ? afterDown : afterDown.filter((e) => e.tick > downingEnd);
+  const heldB = await heldState(h, b);
+  const factions = { a: await factionName(h, a.id), b: await factionName(h, b.id) };
+  await h.call('telemetry_stop').catch(() => {});
+  const tag = (e) => (e.target_id === a.id ? 'A' : e.target_id === b.id ? 'B' : e.target_id);
+  const checks = {
+    downingBurstContinuesAtB: inDowningBurst.length > 0 && inDowningBurst.every((e) => e.target_id === b.id),
+    noLaunchAfterDowningBurst: downingEnd !== null && afterDowningBurst.length === 0,
+    forcedStillA: forced === a.id,
+    magazineAccounts: magAfter === mag0 - launches.length * roundsPerShot,
+    heldB: heldB.onCell && heldB.hostile,
+  };
+  return {
+    checks,
+    launches: launches.length,
+    facts: {
+      turret: VULCAN, cell: c, a: A_AT, b: FD_B_AT, gunner, burstSize, roundsPerShot, mag0, magAfter, firstLaunchTick: first.tick,
+      downingBurstEnd: downingEnd, inDowningBurst: inDowningBurst.map((e) => ({ tick: e.tick, target: tag(e) })),
+      afterDowningBurst: afterDowningBurst.slice(0, 20).map((e) => ({ tick: e.tick, target: tag(e) })), afterDowningBurstCount: afterDowningBurst.length,
+      burstBeginsAfterDown: begins.length, burstCompletesAfterDown: completes.length, forced, heldB, factions,
+    },
+  };
+}
+
 // ------------------------------------------------------------------ cases, CLI
 
 const BOTH = ['ce', 'standalone'];
@@ -583,6 +1025,13 @@ export const CASES = {
   'forced-target': { run: forcedTarget, modes: BOTH },
   'finder-rules': { run: finderRules, modes: ['standalone'] },
   'gizmo-state': { run: gizmoState, modes: BOTH },
+  'fire-arc-default': { run: fireArcDefault, modes: BOTH },
+  'preserve-abort': { run: preserveAbort, modes: BOTH },
+  'abort-costs-no-round': { run: abortCostsNoRound, modes: BOTH },
+  'preserve-off': { run: preserveOff, modes: BOTH },
+  'preserve-retarget': { run: preserveRetarget, modes: BOTH },
+  'preserve-suppress': { run: preserveSuppress, modes: ['standalone'] },
+  'preserve-forced-down': { run: preserveForcedDown, modes: BOTH },
 };
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await runCli(CASES, { tmpPrefix: 'amc-targeting-', args: ARGS });
