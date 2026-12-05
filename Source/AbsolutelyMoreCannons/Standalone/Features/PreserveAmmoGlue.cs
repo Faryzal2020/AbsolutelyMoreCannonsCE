@@ -16,8 +16,9 @@ namespace AbsolutelyMoreCannons.Standalone
     {
         /// <summary>
         /// How far from the line between the turret and its downed target, in cells, a standing hostile may be to take
-        /// the rest of the burst. Combat Extended's mid-burst retarget uses 3 cells, a fixed number in its code (no
-        /// setting, no def field); AMC's CE-mode patch reads no number of its own.
+        /// the rest of the burst. 3 is the radius Combat Extended's mid-burst retarget passes to its search (a fixed
+        /// number in its code, no setting or def field; AMC's CE-mode patch reads no number of its own); CE's effective
+        /// reach between the turret and the target is narrower, about 1 + 3/L cells (docs/TODO.md 57).
         /// </summary>
         public const float RetargetRadius = 3f;
 
@@ -86,7 +87,9 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>
         /// Finds another target for the rest of a burst whose target (the verb's <c>ShotTarget</c>, a pawn) has gone
         /// down: a spawned pawn of the downed pawn's faction, standing (not downed or dead), hostile to the turret,
-        /// within <see cref="RetargetRadius"/> cells of the segment from the turret to the downed pawn, accepted by
+        /// not behind the turret (its projection on the line from the turret's cell to the downed pawn's cell is not
+        /// negative, as with Combat Extended), within <see cref="RetargetRadius"/> cells of the segment from the
+        /// turret to the downed pawn (past the downed pawn: within that distance of it), accepted by
         /// <see cref="TurretTargeting.IsValid"/>, and with a shot line from the turret (range not counted). Of these,
         /// the one nearest the downed pawn. Returns false, with <paramref name="next"/> null, when there is none.
         /// </summary>
@@ -110,7 +113,8 @@ namespace AbsolutelyMoreCannons.Standalone
                     continue;
                 }
 
-                if (DistanceToSegment(pawn.Position.ToVector3Shifted(), from, to) > RetargetRadius)
+                Vector3 at = pawn.Position.ToVector3Shifted();
+                if (Vector3.Dot((at - from).Yto0(), (to - from).Yto0()) < 0f || DistanceToSegment(at, from, to) > RetargetRadius)
                 {
                     continue;
                 }
