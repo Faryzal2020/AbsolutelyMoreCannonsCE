@@ -4,3 +4,9 @@ Common/Textures/UI/Buttons/AMC_AutoLoader_Unload.png
 Common/Textures/UI/Buttons/AMC_AutoLoader_ReloadTurrets.png
 Common/Textures/UI/Buttons/AMC_AutoLoader_ReplaceOn.png
 Common/Textures/UI/Buttons/AMC_AutoLoader_ReplaceOff.png
+Common/Textures/UI/Buttons/AMC_FireMode_Auto.png
+Common/Textures/UI/Buttons/AMC_FireMode_Burst.png
+Common/Textures/UI/Buttons/AMC_FireMode_Single.png
+Common/Textures/UI/Buttons/AMC_AimMode_Aimed.png
+Common/Textures/UI/Buttons/AMC_AimMode_Snapshot.png
+Common/Textures/UI/Buttons/AMC_AimMode_Suppress.png

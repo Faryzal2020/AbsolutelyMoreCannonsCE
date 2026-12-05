@@ -46,6 +46,8 @@ internal static class Program
         Eq(r.Unloaded, unloaded, name + " Unloaded");
     }
 
+    private static IEnumerable<string> Names<T>(IEnumerable<T> modes) => modes?.Select(m => m.ToString());
+
     private static IEnumerable<string> Throwing()
     {
         yield return "a";
@@ -189,6 +191,22 @@ internal static class Program
             Seq(done, new[] { "a" }, "items before the throw");
             Eq(ends, 1, "atEnd runs once after the throw");
             Eq(propagated ? 1 : 0, 1, "enumeration exception propagates");
+        });
+
+        Test("available_fire_modes", () =>
+        {
+            Seq(Names(FireModeRules.AvailableFireModes(8, 2, false)), new[] { "AutoFire", "BurstFire", "SingleFire" }, "AvailableFireModes(8, 2, false)");
+            Seq(Names(FireModeRules.AvailableFireModes(15, 4, true)), new[] { "AutoFire", "BurstFire" }, "AvailableFireModes(15, 4, true)");
+            Seq(Names(FireModeRules.AvailableFireModes(1, 0, false)), new[] { "SingleFire" }, "AvailableFireModes(1, 0, false)");
+            Seq(Names(FireModeRules.AvailableFireModes(3, 1, false)), new[] { "AutoFire", "SingleFire" }, "AvailableFireModes(3, 1, false)");
+            // The aimed burst is not below the verb's burst: no Burst mode.
+            Seq(Names(FireModeRules.AvailableFireModes(1, 4, true)), new[] { "AutoFire" }, "AvailableFireModes(1, 4, true)");
+        });
+
+        Test("available_aim_modes", () =>
+        {
+            Seq(Names(FireModeRules.AvailableAimModes(false)), new[] { "AimedShot", "Snapshot", "SuppressFire" }, "AvailableAimModes(false)");
+            Seq(Names(FireModeRules.AvailableAimModes(true)), new[] { "AimedShot" }, "AvailableAimModes(true)");
         });
 
         if (failures > 0)

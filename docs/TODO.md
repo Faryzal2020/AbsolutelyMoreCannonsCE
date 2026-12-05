@@ -121,6 +121,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 
 - **Seen:** 2026-12-05, phase 4 Task 5, once in a `--case=all` run in CE mode: the first attempt ended as a setup error, `ignite_thing {"id":39817} failed: no spawned thing with id 39817`; the retry passed.
 - **Evidence:** the case calls `damage_thing` Bullet 20 on the gunner and on a colonist standing outside, then `ignite_thing` on each. The id is one of the two colonists; the likeliest reading (not confirmed: the attempt keeps no snapshot) is that CE's Bullet 20 killed the unprotected colonist outside (a head or heart hit), so he was a corpse and no longer spawned. Not seen in Standalone mode.
+- **Seen again:** 2026-12-05, phase 4 Task 12, one `--case=all` run in each mode: the same setup error once in CE mode and once in Standalone mode (so not CE-only); each retry passed.
 - **Also seen (fixed):** 2026-12-05, phase 4 Task 8 fix round 1, Standalone `--case=all`: `enclosed` failed `outsideHurt` and `gunnerHurtLess` because the outside colonist took no damage; `damage_thing` reports such hits as `deflected`, and a probe found a plain Bullet 20 deflected by a random colonist's apparel in 5 of 30 colonists. Both hits now carry armour penetration 2 (no deflection); 3 runs in each mode passed afterwards.
 - **Idea:** record which pawn was gone and its state, and if it is the outside colonist, aim the hit at a limb or use a smaller amount that still shows the difference.
 
@@ -339,6 +340,11 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **The kernel:** `Standalone/Verbs/ShotHooks.BeforeShot` is `SprayDisciplineGlue.BeforeShot(verb) && PreserveAmmoGlue.BeforeShot(verb)`: once spray discipline refuses the shot, preserve ammo's step does not run.
 - **CE mode, from how Harmony works (not run):** a prefix that returns false skips the original method, but not, by itself, the prefixes after it, so CE mode's preserve-ammo prefix (`BackendCE/HarmonyPatches_PreserveAmmo.cs`, lower priority than spray's) may still run after spray's prefix refused the shot, and may then call CE's retarget and write the turret's remembered target. Either way the shot is refused and the burst ends the same way in both modes; what may differ is the turret's target afterwards.
 - **Idea:** check it in CE mode (a run where spray releases on a downed pawn with a standing hostile near the line, reading the turret's target right after), and align the kernel's order if CE does run both.
+
+### 64. On 15 of the 16 guns with a fire-mode command, the fire mode does not change the burst size (both modes)
+
+- **Seen:** 2026-12-05, phase 4 Task 12, from the defs and `Shared/HarmonyPatches.Postfix_Verb_ShotsPerBurstFor`: whenever the turret's `CompTurretBarrel` has `selectableBurstCounts`, the postfix replaces the burst size by the selected count (the barrel's "Burst: n" command) in every fire mode, Single included, in both modes. Every gun that offers more than one fire mode has selectable burst counts except the 155 mm GCT (`Turret_155mmGCT_Base`, whose barrel comp is empty): the 12 autocannons (Flak 38, Marder, SIDAM, BMP-2, FV510, Kugelblitz, Flak M42, DCA 40, M247 and the three unmanned ones) and the 120 mm TAK, 127 mm Otobreda and 76 mm Otomelara. On those the fire-mode command changes the mode the comp reports and nothing a player can see in the burst; Burst mode's `aimedBurstShotCount` is reached by no gun in game (`modes_scenario.mjs burst-size` can only measure Auto and Single, on the GCT).
+- **Idea:** owner's choice: let the fire mode win over the barrel's count in Single (and Burst) mode, or hide the fire-mode command where the barrel's count decides. Either is a `Shared/` change (CE payload).
 
 ## Loader and build
 

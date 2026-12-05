@@ -53,4 +53,13 @@
   <AMC_Standalone_AutoloaderBusyReason>it is loading a turret</AMC_Standalone_AutoloaderBusyReason>
   <AMC_Standalone_AutoloaderForbidden>the autoloader is forbidden</AMC_Standalone_AutoloaderForbidden>
   <AMC_Standalone_AutoloaderReserved>someone else is stocking it</AMC_Standalone_AutoloaderReserved>
+
+  <AMC_Standalone_FireMode_AutoFire>Full burst</AMC_Standalone_FireMode_AutoFire>
+  <AMC_Standalone_FireMode_BurstFire>Short burst</AMC_Standalone_FireMode_BurstFire>
+  <AMC_Standalone_FireMode_SingleFire>One round</AMC_Standalone_FireMode_SingleFire>
+  <AMC_Standalone_FireMode_Desc>How many rounds the gun fires each time it shoots: its full burst, a short burst of a few rounds, or one round. Click to switch to the next one this gun allows; a change counts from the next burst.</AMC_Standalone_FireMode_Desc>
+  <AMC_Standalone_AimMode_AimedShot>Careful aim</AMC_Standalone_AimMode_AimedShot>
+  <AMC_Standalone_AimMode_Snapshot>Quick aim</AMC_Standalone_AimMode_Snapshot>
+  <AMC_Standalone_AimMode_SuppressFire>Suppressing fire</AMC_Standalone_AimMode_SuppressFire>
+  <AMC_Standalone_AimMode_Desc>How the crew aims. Careful aim: a moment of aiming before each burst, longer for distant targets. Quick aim: no extra aiming. Suppressing fire: no extra aiming, and the turret's own targeting aids (prioritize closest, preserve ammo, continuous firing) stand aside. Click to switch to the next one this gun allows.</AMC_Standalone_AimMode_Desc>
 </LanguageData>

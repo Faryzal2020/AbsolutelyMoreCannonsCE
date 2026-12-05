@@ -21,7 +21,7 @@ namespace AbsolutelyMoreCannons.Standalone
     /// when it runs out; a manned turret orders its gunner to reload an empty magazine (<see cref="TryOrderReload"/>,
     /// which asks an adjacent autoloader first); colonists doing Hauling reload any turret whose magazine is not full
     /// (<see cref="WorkGiver_ReloadTurrets"/>). The player sees the magazine and chooses the ammo through its gizmos
-    /// (<see cref="AmmoGizmos"/>). The traverse speed comes in a later task; until then the top turns as
+    /// (<see cref="AmmoGizmos"/>), and sets the gun's fire and aim modes through two more (<see cref="ModeGizmos"/>). The traverse speed comes in a later task; until then the top turns as
     /// vanilla's does.
     /// </summary>
     public class Building_TurretGunCE : Building_TurretGun
@@ -322,7 +322,10 @@ namespace AbsolutelyMoreCannons.Standalone
             }
         }
 
-        /// <summary>Vanilla's gizmos, then the ammunition gizmos (<see cref="AmmoGizmos"/>).</summary>
+        /// <summary>
+        /// Vanilla's gizmos, then the ammunition gizmos (<see cref="AmmoGizmos"/>), then the fire-mode and aim-mode
+        /// commands (<see cref="ModeGizmos"/>), as Combat Extended's turret puts its mode commands after its ammunition.
+        /// </summary>
         public override IEnumerable<Gizmo> GetGizmos()
         {
             foreach (Gizmo gizmo in base.GetGizmos())
@@ -331,6 +334,11 @@ namespace AbsolutelyMoreCannons.Standalone
             }
 
             foreach (Gizmo gizmo in AmmoGizmos.For(this))
+            {
+                yield return gizmo;
+            }
+
+            foreach (Gizmo gizmo in ModeGizmos.For(this))
             {
                 yield return gizmo;
             }

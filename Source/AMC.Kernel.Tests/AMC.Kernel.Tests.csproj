@@ -12,5 +12,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="../AbsolutelyMoreCannons/Standalone/Ammo/Magazine.cs" Link="Magazine.cs" />
     <Compile Include="../AbsolutelyMoreCannons/Standalone/Setup/AmmoSetupRules.cs" Link="AmmoSetupRules.cs" />
+    <Compile Include="../AbsolutelyMoreCannons/Standalone/Data/Enums.cs" Link="Enums.cs" />
+    <Compile Include="../AbsolutelyMoreCannons/Standalone/Modes/FireModeRules.cs" Link="FireModeRules.cs" />
   </ItemGroup>
 </Project>

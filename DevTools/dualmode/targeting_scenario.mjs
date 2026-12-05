@@ -96,7 +96,7 @@
 //                  turret's cell, and is the only candidate: the burst is aborted (ends early), no shot of it at B, and
 //                  right after it neither the verb's nor the turret's target is B (B is inside the gun's 3-cell minimum
 //                  range, so a redirect to it would end the burst without a shot too).
-//   preserve-suppress (Standalone) the gun's aim mode set to SuppressFire (turret_fire_mode): the burst runs to its
+//   preserve-suppress (Standalone) the gun's aim mode set to SuppressFire (its aim-mode command): the burst runs to its
 //                  full count at the downed A.
 //   preserve-forced-down (both) Turret_20mmM61Vulcan_Base manned, preserve ammo on, prioritize closest and spray
 //                  discipline off, A (0, 25) forced (turret_order_attack). After the first shot at A, A is downed and
@@ -169,6 +169,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SetupError, client, freshGame, newErrors, logCursor, spawnGunner, halfSizeOf } from './standalone_fire.mjs';
 import { read, compRoot, caseResult, noLaunchResult, lineCells, openCell, spawnHeldHostile, startTelemetry, runCli, parseArgs, listOf, TARGET_KIND, HOLD_TICKS } from './feature_scenario.mjs';
 import { saveAndLoad } from './reload_scenario.mjs';
+import { clickModeTo, modeLabels } from './modes_scenario.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ARGS = parseArgs();
@@ -856,7 +857,8 @@ async function preserveRun(h, name, { off = false, aimMode = null, beside = null
   }
   const burstSize = await longestBurst(h, turretId);
   if (!(burstSize >= 8)) throw new SetupError(`${MARDER}: longest selectable burst ${burstSize}, at least 8 needed`);
-  if (aimMode) await h.call('turret_fire_mode', { id: turretId, aimMode });
+  // Through the gun's aim-mode command, as a player sets it (modes_scenario.mjs).
+  if (aimMode) await clickModeTo(h, turretId, modeLabels(status.backend), 'aim', aimMode);
   const aim = await read(h, compRoot(turretId, 'CompFireModes'), 'CurrentAimMode');
   const preserve = off ? await clickPreserveOff(h, turretId) : await preserveFlag(h, turretId);
   const roundsPerShot = Number(await read(h, `thing:${turretId}`, 'AttackVerb.verbProps.ammoConsumedPerShotCount'));
