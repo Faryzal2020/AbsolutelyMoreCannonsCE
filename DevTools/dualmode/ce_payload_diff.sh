@@ -7,7 +7,8 @@
 # and prints, then prints the types whose decompiled text differs, one per line: "changed <Type>", "only-old <Type>",
 # "only-new <Type>". Compiler-generated types nested in a type are part of that type's file. Read the full diff with
 #   diff -ru <tmp>/old <tmp>/new
-# Exit 0 always (2 only on bad arguments or a missing tool): the caller compares the list with what its task allows.
+# Exit 0 when both decompiled (whatever the list says: the caller compares it with what its task allows); exit 2 on bad
+# arguments, a missing ilspycmd, or a decompile that fails or yields no type.
 # ilspycmd is taken from PATH, else from $HOME/.dotnet/tools.
 set -u
 
@@ -27,8 +28,17 @@ fi
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/amc-payload-diff.XXXXXX")"
 echo "work: $WORK"
-"$ILSPY" -p -o "$WORK/old" "$1" >/dev/null 2>"$WORK/old.err" || echo "ilspycmd failed on $1 (see $WORK/old.err)"
-"$ILSPY" -p -o "$WORK/new" "$2" >/dev/null 2>"$WORK/new.err" || echo "ilspycmd failed on $2 (see $WORK/new.err)"
+for side in old new; do
+  if [ "$side" = old ]; then dll="$1"; else dll="$2"; fi
+  if ! "$ILSPY" -p -o "$WORK/$side" "$dll" >/dev/null 2>"$WORK/$side.err"; then
+    echo "ilspycmd failed on $dll (see $WORK/$side.err)" >&2
+    exit 2
+  fi
+  if [ -z "$(find "$WORK/$side" -name '*.cs' ! -path "$WORK/$side/Properties/*" 2>/dev/null | head -n 1)" ]; then
+    echo "ilspycmd produced no type for $dll (see $WORK/$side.err)" >&2
+    exit 2
+  fi
+done
 
 # One file per type: <Namespace>/<Type>.cs (or <Type>.cs at the root). Project and assembly-info files are not types.
 list() { (cd "$1" && find . -name '*.cs' ! -path './Properties/*' | sed 's#^\./##' | sort); }

@@ -195,7 +195,9 @@ namespace AbsolutelyMoreCannons
                 }
                 if (stats.cooldownMultiplier != 1.0f)
                 {
-                    result += $"\n  Burst cooldown: -{(1f - stats.cooldownMultiplier) * 100f:F0}%";
+                    // Signed: "-25%" for 0.75 (a shorter pause), "+20%" for 1.2 (a longer one).
+                    int cooldownPercent = (int)System.Math.Round((stats.cooldownMultiplier - 1f) * 100f, System.MidpointRounding.AwayFromZero);
+                    result += $"\n  Burst cooldown: {(cooldownPercent > 0 ? "+" : "")}{cooldownPercent}%";
                 }
                 if (stats.trackingAbility)
                 {

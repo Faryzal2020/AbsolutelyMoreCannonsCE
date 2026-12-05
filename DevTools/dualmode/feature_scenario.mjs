@@ -49,10 +49,12 @@
 //                  hostile 15 cells away (replaced at its cell whenever a shell kills or downs it). With AMC_FCS_Basic,
 //                  then AMC_FCS_Spacer, then AMC_FCS_Advanced installed (turret_fcs replace), 5 intervals each from a
 //                  burst_complete of the turret to its next burst_begin (event ticks), and burstCooldownTicksLeft read
-//                  straight after each burst_complete. The median interval with Spacer over the median with Basic is
-//                  0.75 +- 0.08; the median cooldown read with Spacer over Basic's is 0.75 +- 0.02, Advanced's 0.90 +-
-//                  0.02 (rounding only). (The interval also holds the warm-up, which the FCS's aimTimeMultiplier
-//                  shortens too, and without CE up to 14 ticks of target scan.) No new errors.
+//                  straight after each burst_complete. The median cooldown read with Spacer over Basic's is 0.75 +-
+//                  0.02, Advanced's 0.90 +- 0.02 (rounding only); the median interval with Spacer is shorter than with
+//                  Basic by at least 0.20 x Basic's median cooldown read. The interval ratio is recorded, not asserted:
+//                  the interval also holds the warm-up, which the FCS's aim-time bonus shortens too (0.95 Basic, 0.50
+//                  Spacer), and without CE a random warm-up and up to 14 ticks of target scan, so its ratio sits near
+//                  0.70 and scatters, and it would not isolate the cooldown bonus. No new errors.
 //   fcs-no-range   Turret_U20mmFlak38_Base with AMC_FCS_Spacer (whose range bonus was 1.25), ammo, on a clear line;
 //                  a held hostile at 1.15 x the gun's range is forced as the turret's current target (an unmanned
 //                  turret cannot hold a forced target: every 15 ticks currentTargetInt is set to it and the warm-up to
@@ -60,7 +62,9 @@
 //                  burst_complete) and nothing is launched at it. Control: a held hostile at 0.9 x range on the same
 //                  line is fired at within 1500 ticks. No new errors.
 //   fcs-text       Turret_U127mmMark16_Base with AMC_FCS_Spacer: its inspect string shows the FCS block with the line
-//                  "Burst cooldown: -25%" and no line containing "Range". No new errors.
+//                  "Burst cooldown: -25%" and no line containing "Range". With the Spacer def's cooldownMultiplier set
+//                  to 1.2 (set_member through the comp's ActiveStats) the line is "Burst cooldown: +20%"; at 1.0 there
+//                  is no cooldown line; the value is put back afterwards and checked. No new errors.
 //   cook-off       Turret_U20mmFlak38_Base (CompTurretAmmoCookOff), full magazine, no FCS (it does not fire), a held
 //                  colonist next to it. The cook-off chance is made certain: the def's comp properties get
 //                  cookOffChanceMultiplier 1e6 (the chance of any damage kind is clamped to 1), put back afterwards through a second, empty
@@ -695,10 +699,12 @@ async function fcsCooldown({ port }) {
   facts.medianInterval = { basic: interval(FCS_BASIC), spacer: interval(FCS_SPACER), advanced: interval(FCS_ADVANCED) };
   facts.medianCooldownAtComplete = { basic: cooldown(FCS_BASIC), spacer: cooldown(FCS_SPACER), advanced: cooldown(FCS_ADVANCED) };
   facts.intervalRatioSpacerToBasic = intervalRatio;
+  facts.intervalShortening = { basicMinusSpacer: interval(FCS_BASIC) - interval(FCS_SPACER), threshold: 0.2 * cooldown(FCS_BASIC) };
   facts.cooldownRatio = { spacer: cooldown(FCS_SPACER) / cooldown(FCS_BASIC), advanced: cooldown(FCS_ADVANCED) / cooldown(FCS_BASIC) };
   const checks = {
     intervalsMeasured: Object.values(runs).every((r) => r.intervals.length === COOLDOWN_INTERVALS),
-    intervalRatioSpacer: Math.abs(intervalRatio - 0.75) <= 0.08,
+    // Interval ratio recorded only (see the header): the warm-up in it is shortened by the aim-time bonus too.
+    intervalShorterSpacer: interval(FCS_BASIC) - interval(FCS_SPACER) >= 0.2 * cooldown(FCS_BASIC),
     // The cooldown the turret set at burst completion, against the Basic FCS's (1.00): only rounding apart.
     cooldownRatioSpacer: Math.abs(facts.cooldownRatio.spacer - 0.75) <= 0.02,
     cooldownRatioAdvanced: Math.abs(facts.cooldownRatio.advanced - 0.9) <= 0.02,
@@ -802,7 +808,10 @@ async function fcsNoRange({ port }) {
 }
 
 // The FCS lines of the turret's inspect string with the Spacer FCS: the burst-cooldown line, no line with "Range".
+// Then the loaded def's extension (shared by every Spacer FCS, through ActiveStats) is set to 1.2 (the line is signed:
+// "+20%") and to 1.0 (no cooldown line), and put back to its value in a finally, the restore checked.
 const FCS_TEXT_LINE = 'Burst cooldown: -25%';
+const FCS_TEXT_LONGER = { value: 1.2, line: 'Burst cooldown: +20%' };
 
 async function fcsText({ port }) {
   const h = client(port);
@@ -813,15 +822,35 @@ async function fcsText({ port }) {
   const turret = await h.call('spawn_thing', { defName: COOLDOWN_TURRET, x: c.x, z: c.z, faction: 'player', power: true });
   const installed = await h.call('turret_fcs', { id: turret.id, defName: FCS_SPACER });
   if (installed.fcs !== FCS_SPACER) throw new SetupError(`turret_fcs did not install ${FCS_SPACER}: ${JSON.stringify(installed)}`);
-  const lines = ((await h.thing(turret.id, true)).inspect || '').split('\n').map((l) => l.trim());
+  const inspectLines = async () => ((await h.thing(turret.id, true)).inspect || '').split('\n').map((l) => l.trim());
+  const lines = await inspectLines();
+  const statsRoot = compRoot(turret.id, 'CompTurretFCS');
+  const mPath = 'ActiveStats.cooldownMultiplier';
+  const before = await read(h, statsRoot, mPath);
+  let longer;
+  let neutral;
+  let restored;
+  try {
+    await h.call('set_member', { root: statsRoot, path: mPath, value: FCS_TEXT_LONGER.value });
+    longer = await inspectLines();
+    await h.call('set_member', { root: statsRoot, path: mPath, value: 1 });
+    neutral = await inspectLines();
+  } finally {
+    restored = (await h.call('set_member', { root: statsRoot, path: mPath, value: before })).new === before
+      && (await read(h, statsRoot, mPath)) === before;
+  }
   const errors = await newErrors(h, cursor);
   const checks = {
     fcsShown: lines.some((l) => l.startsWith('FCS Loaded')),
     cooldownLine: lines.includes(FCS_TEXT_LINE),
     noRangeLine: !lines.some((l) => l.includes('Range')),
+    longerLineSigned: longer.includes(FCS_TEXT_LONGER.line),
+    noLineAtOne: neutral.some((l) => l.startsWith('FCS Loaded')) && !neutral.some((l) => l.startsWith('Burst cooldown')),
+    multiplierRestored: restored,
     noErrors: errors.length === 0,
   };
-  return caseResult('fcs-text', status.backend, checks, { turret: COOLDOWN_TURRET, fcs: FCS_SPACER, inspect: lines }, errors);
+  const fcsLines = (ls) => ls.filter((l) => /FCS|cooldown/i.test(l));
+  return caseResult('fcs-text', status.backend, checks, { turret: COOLDOWN_TURRET, fcs: FCS_SPACER, multiplierBefore: before, inspect: lines, at1_2: fcsLines(longer), at1_0: fcsLines(neutral) }, errors);
 }
 
 // ------------------------------------------------------------------ cook-off
