@@ -1,0 +1,7 @@
+{
+  "aFirst": 8,
+  "trials": 20,
+  "recorded": "2026-12-05",
+  "commit": "3ce5b62",
+  "command": "node DevTools/dualmode/targeting_scenario.mjs --mode=ce --case=toggle-off --record-reference"
+}

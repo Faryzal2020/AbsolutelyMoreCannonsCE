@@ -164,7 +164,7 @@ export async function clearLine(h, mapSize, c, d, distance, strict, skip) {
 }
 
 // Half the turret's footprint, rounded down, from the def's `size` (AMC's turrets run from 2x2 to 12x12).
-async function halfSizeOf(h, def) {
+export async function halfSizeOf(h, def) {
   const d = await h.call('def_dump', { defName: def, type: 'ThingDef', depth: 2 });
   const size = d.tree?.size;
   const m = typeof size === 'string' ? /(\d+)\s*,\s*(\d+)/.exec(size) : null;

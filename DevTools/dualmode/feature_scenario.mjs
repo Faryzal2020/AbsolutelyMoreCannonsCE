@@ -201,7 +201,8 @@
 // attempt whose only failure is Combat Extended's suppression error (docs/TODO.md 35), as turret_smoke.mjs does.
 //
 // Exports runCase(name, {port, mode, workDir}) and CASES ({run, modes, ownGame, ceSuppressionRetry}) for a gate script; later tasks add
-// cases here. Without --port the cases that share a game run first in one game, then the ownGame cases (settings),
+// cases here. Also exports its helpers, runCli(cases) (this command line over another case table) and parseArgs, which
+// targeting_scenario.mjs uses. Without --port the cases that share a game run first in one game, then the ownGame cases (settings),
 // each launching its own games once the shared game has quit. With --port, `all` leaves the ownGame cases out (with a
 // notice on stderr), and an ownGame case named explicitly is a setup error.
 
@@ -230,26 +231,26 @@ const VULCAN = 'Turret_20mmM61Vulcan_Base';
 const ENCLOSED = 'Turret_30mmBMP2_Base';
 const VIEW_TRANSFER = 'Turret_127mmSKC34_Base';
 const SMOKE_MOTE = 'Mote_AMC_MuzzleSmoke';
-const TARGET_KIND = 'Drifter';
+export const TARGET_KIND = 'Drifter';
 // Long enough for every case; a hold ends by itself when the pawn is downed, killed or despawned.
-const HOLD_TICKS = 6000;
+export const HOLD_TICKS = 6000;
 
 // ------------------------------------------------------------------ small helpers
 
-const read = async (h, root, p, depth = 1) => (await h.call('read_object', { root, path: p, depth })).value;
-const compRoot = (id, type) => `comp:${id}:${type}`;
+export const read = async (h, root, p, depth = 1) => (await h.call('read_object', { root, path: p, depth })).value;
+export const compRoot = (id, type) => `comp:${id}:${type}`;
 // A collection read through read_object or query_things deep: a plain array, or {count, items}.
-const listOf = (v) => (Array.isArray(v) ? v : Array.isArray(v?.items) ? v.items : []);
+export const listOf = (v) => (Array.isArray(v) ? v : Array.isArray(v?.items) ? v.items : []);
 const maxOf = (xs) => xs.reduce((m, x) => Math.max(m, Number(x) || 0), 0);
-const near = (a, b, eps = 0.01) => Math.abs(a - b) <= eps;
+export const near = (a, b, eps = 0.01) => Math.abs(a - b) <= eps;
 
-function caseResult(name, backend, checks, facts, errors, extra = {}) {
+export function caseResult(name, backend, checks, facts, errors, extra = {}) {
   return { case: name, backend, pass: Object.values(checks).every(Boolean), details: { checks, facts, errors: errors.slice(0, 5), ...extra } };
 }
 
 // The result of an attempt whose firing part launched nothing: only that, so withRetries gives it its one retry
 // (outcomeOf: 0 launches and no other failed check). The snapshot shows the turret as it stood.
-async function noLaunchResult(h, name, backend, s, ticked, facts) {
+export async function noLaunchResult(h, name, backend, s, ticked, facts) {
   const timeline = await h.call('turret_timeline', { id: s.turretId, limit: 200 }).catch(() => null);
   const errors = await newErrors(h, s.cursor);
   const snapshot = await noLaunchSnapshot(h, s, ticked, timeline, errors);
@@ -262,11 +263,11 @@ async function gunLaunches(h, s) {
   const ev = (await h.call('events', { type: 'launch', limit: 5000 })).events;
   return ev.filter((e) => (e.other_id === s.turretId || (s.gunner != null && e.other_id === s.gunner)) && e.target_id === s.target);
 }
-const turretEvents = async (h, type, id) => (await h.call('events', { type, id, limit: 500 })).events;
+export const turretEvents = async (h, type, id) => (await h.call('events', { type, id, limit: 500 })).events;
 
 // A clear cell (clearRadius around it) anywhere on the map, near the centre first; at least `apart` cells from every
 // cell in `avoid`. The search radius is wide: a quicktest map may have no clear area within 20 cells of a seed.
-async function clearCell(h, { clearRadius = 4, avoid = [], apart = 12 } = {}) {
+export async function clearCell(h, { clearRadius = 4, avoid = [], apart = 12 } = {}) {
   const st = await h.call('status');
   for (const [fx, fz] of [[0.5, 0.5], [0.3, 0.5], [0.7, 0.5], [0.5, 0.3], [0.5, 0.7], [0.3, 0.3], [0.7, 0.7], [0.3, 0.7], [0.7, 0.3]]) {
     const c = await h.call('find_cell', { x: Math.floor(st.mapSize.x * fx), z: Math.floor(st.mapSize.z * fz), radius: 50, clearRadius }).catch(() => null);
@@ -276,7 +277,7 @@ async function clearCell(h, { clearRadius = 4, avoid = [], apart = 12 } = {}) {
 }
 
 // Cells on the straight line between two cells, both ends excluded.
-function lineCells(a, b) {
+export function lineCells(a, b) {
   const n = Math.max(Math.abs(b.x - a.x), Math.abs(b.z - a.z));
   const out = [];
   for (let i = 1; i < n; i++) out.push({ x: Math.round(a.x + ((b.x - a.x) * i) / n), z: Math.round(a.z + ((b.z - a.z) * i) / n) });
@@ -284,19 +285,19 @@ function lineCells(a, b) {
 }
 
 // A cell nothing stands on that sight passes over: standable, not roofed or fogged, no building, rock or tree.
-async function openCell(h, c) {
+export async function openCell(h, c) {
   const ci = await h.call('cell_info', c).catch(() => null);
   return !!ci && ci.standable && !ci.roofed && !ci.fogged && !ci.things.some((t) => /^(Building|Mineable)$/.test(t.cls) || /Tree/.test(t.def || ''));
 }
 
-async function spawnHeldHostile(h, at) {
+export async function spawnHeldHostile(h, at) {
   const pawn = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction: 'hostile', x: at.x, z: at.z });
   const held = await h.call('pawn_hold', { id: pawn.id, ticks: HOLD_TICKS });
   if (!held.held) throw new SetupError(`pawn_hold did not hold ${pawn.id}: ${JSON.stringify(held)}`);
   return pawn;
 }
 
-async function startTelemetry(h, name) {
+export async function startTelemetry(h, name) {
   await h.call('telemetry_stop').catch(() => {});
   await h.call('telemetry_start', { runId: `feature_scenario-${name}-${Date.now()}` });
 }
@@ -2600,11 +2601,12 @@ export const CASES = {
  * Runs one case against the game on `port` with standalone_fire.mjs's retry rule. Returns the printed line:
  * {case, mode, backend, pass, checks, facts, errors, attempts, attemptOutcomes, noLaunchSnapshots, setupError?}.
  * A case with `ownGame` (settings) launches its own games on `port`, with save data under `workDir`; no game of this
- * install may be running then.
+ * install may be running then. `cases` is the case table (this script's CASES by default; another scenario script
+ * passes its own, with the same fields).
  */
-export async function runCase(name, { port, mode, workDir }) {
-  const c = CASES[name];
-  if (!c) throw new SetupError(`unknown case ${name}; one of ${Object.keys(CASES).join(', ')}`);
+export async function runCase(name, { port, mode, workDir }, cases = CASES) {
+  const c = cases[name];
+  if (!c) throw new SetupError(`unknown case ${name}; one of ${Object.keys(cases).join(', ')}`);
   if (c.ownGame && !workDir) throw new SetupError(`case ${name} launches its own games and needs a work folder`);
   const { result: r, attempts, outcomes, snapshots } = await withRetries(() => c.run({ port, mode, workDir }), { ceSuppressionRetry: c.ceSuppressionRetry === true });
   const line = { case: name, mode, backend: r.backend ?? null, pass: !r.setupError && r.pass === true };
@@ -2647,11 +2649,21 @@ async function quitGame(savedata) {
   for (let i = 0; i < 30 && gameRunning(); i++) await sleep(2000);
 }
 
-async function main() {
-  const args = Object.fromEntries(process.argv.slice(2).map((a) => {
+/** `--name=value` arguments as {name: value} (`--name` alone is true). */
+export function parseArgs(argv = process.argv.slice(2)) {
+  return Object.fromEntries(argv.map((a) => {
     const m = a.match(/^--([^=]+)=?(.*)$/);
     return m ? [m[1], m[2] === '' ? true : m[2]] : [a, true];
   }));
+}
+
+/**
+ * The command line of a scenario script (this one's, and targeting_scenario.mjs's with its own case table):
+ * --mode, --case, --out, --port as described at the top; one JSON line per case; exit 0, 1 or 2. `tmpPrefix` names the
+ * temporary folder used without --out; `args` are the parsed arguments (a script with options of its own parses them
+ * first).
+ */
+export async function runCli(CASES, { tmpPrefix = 'amc-feature-', args = parseArgs() } = {}) {
   const mode = String(args.mode || '');
   const fail = (msg) => { console.log(JSON.stringify({ case: args.case ?? null, mode, pass: false, setupError: msg })); process.exit(2); };
   if (!MODES[mode]) fail(`--mode must be one of ${Object.keys(MODES).join(', ')}`);
@@ -2672,7 +2684,7 @@ async function main() {
   const out = args.out ? path.resolve(String(args.out)) : null;
   if (out) fs.mkdirSync(out, { recursive: true });
   const port = attach ? Number(args.port) : DEFAULT_PORT;
-  const tmp = out ? null : fs.mkdtempSync(path.join(os.tmpdir(), 'amc-feature-'));
+  const tmp = out ? null : fs.mkdtempSync(path.join(os.tmpdir(), tmpPrefix));
   const workDir = out ?? tmp;
   const savedata = path.join(workDir, `savedata-${mode}`);
   // Cases that share one game first, then the cases that launch their own (after the shared game has quit).
@@ -2697,14 +2709,14 @@ async function main() {
         if (!attach) await launchGame(mode, savedata, port);
         const backend = (await client(port).call('status', {}, 10000)).backend;
         if (backend !== MODES[mode].backend) throw new SetupError(`the game on port ${port} runs backend ${backend}, not ${MODES[mode].backend}`);
-        for (const n of shared) report(n, await runCase(n, { port, mode }));
+        for (const n of shared) report(n, await runCase(n, { port, mode }, CASES));
       } catch (e) {
         setupFailed(shared, e);
       } finally {
         if (!attach) await quitGame(savedata);
       }
     }
-    for (const n of own) report(n, await runCase(n, { port, mode, workDir }));
+    for (const n of own) report(n, await runCase(n, { port, mode, workDir }, CASES));
   } catch (e) {
     setupFailed(own.length ? own : names, e);
   } finally {
@@ -2713,4 +2725,4 @@ async function main() {
   process.exit(exitCode);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await runCli(CASES);
