@@ -63,7 +63,8 @@
 //                  entry lies in the impact's cell. No new errors.
 //   nuclear        Turret_406mm2A3_indirect_Base (manned) fires Ammo_406mm2A3_Nuclear at a cell 60 cells east of the
 //                  map's centre, from a clear spot about 108 cells west of it or north or south of there (beyond the
-//                  minimum range of 100): MapComponent_NuclearDetonationManager holds 1 active event; within its first
+//                  minimum range of 100): MapComponent_NuclearDetonationManager holds no event before the order and 1
+//                  active event once the shell has landed; within its first
 //                  600 ticks Filth_Ash is seen within 55 cells of the cell and Fire within 95 (the thermal radius; the
 //                  largest count over samples 10 ticks apart; the counts differ between the modes, so only their
 //                  presence is asserted); the event list is empty again within 19500 ticks (the def's fallout lasts
@@ -78,15 +79,36 @@
 //                  the 300-tick cooldown after it are over) its thought timer (CompFabricatorThoughts.nextThoughtTicks)
 //                  is set to 5; 60 ticks later MapComponent_FabricatorBubbles holds a bubble anchored to it created
 //                  after the cut. The same for one spawned without power (unlimited power off while it spawns, so it
-//                  never sees a power change): no bubble. No new errors.
+//                  never sees a power change): no bubble, and its timer fired (it re-armed above 5). No new errors.
 //   settings       (launches its own games; never through --port) game A, in its own savedata folder: the mod's
 //                  settings file is written through ModSettings.Write(), then swayReductionPercent 37, the field of
 //                  logTurretBarrel true and enableFabricatorBubbles false are set and written again; the file is the
 //                  one Config/Mod_*_TurretBarrelAnimationMod.xml inside that folder and holds the three values. A
 //                  relaunch (a one-case matrix through swap_check_lib.mjs's runWithChange, whose savedata holds the
-//                  file game A wrote) reads the three values as set, puts the defaults back and writes them; the undo
+//                  file game A wrote; no error beyond its control's, the same mods launched without the file) reads the
+//                  three values as set, puts the defaults back and writes them; the undo
 //                  puts game A's file back to its defaults. The settings file of a game run without a savedata
 //                  folder (the owner's) has the same hash before and after. No new errors in game A.
+//   swap-carry     Mode swap (turret_mode_swap: AMC's TrySwapMode). Turret_127mmMark16_Base, manned, a held hostile
+//                  as its forced target, 17 rounds of Ammo_127mmMark16_APHE (not the default ammo); its unmanned twin
+//                  Turret_U127mmMark16_Base with an FCS item and 23 rounds of the same (no mode-swap turret is both
+//                  manned and takes an FCS item). Both are swapped: the replacement is the comp's alternateDef at the
+//                  same cell and the old one is destroyed; on the tick of the swap the magazine count, the current
+//                  ammo, the forced target (manned) and the same FCS item (unmanned) are on the replacements; within
+//                  600 ticks the gunner mans the new turret (ManTurret on it); a mode_swap event names each
+//                  replacement. No new errors.
+//   swap-rotation  Turret_U127mmMark16_Base, powered, idle; its top set to 123 degrees (NonSnapTurretRot and the
+//                  top's CurRotation): 3 ticks after the swap the replacement's NonSnapTurretRot is within 1 degree of
+//                  it. Without CE also on the tick of the swap (with CE recorded). No new errors.
+//   swap-cooldown  Turret_U127mmMark16_Base fires one burst at a held hostile (as barrel); the hostile is removed and
+//                  10 ticks later, in the burst cooldown, the turret is swapped: without CE the replacement's
+//                  burstCooldownTicksLeft is the old one's (within 1 tick); with CE recorded. No new errors.
+//   swap-empty-away
+//                  Turret_U127mmMark16_Base with an empty magazine is swapped while its map is not the player's home
+//                  (Map.IsPlayerHome, the test both turrets use for the free first magazine, is made false through
+//                  the map parent's def flag canBePlayerHome for the swap only; no tick passes; put back and checked):
+//                  without CE the replacement's magazine is 0; with CE recorded (CE gives a free magazine). No new
+//                  errors.
 //
 // Prints one JSON line per case: {case, mode, backend, pass, checks, facts, errors, attempts, attemptOutcomes,
 // noLaunchSnapshots}; with --out also writes it to <out>/<mode>.<case>.json. Exit 0 when every case passed, 1 when one
@@ -97,7 +119,8 @@
 //
 // Exports runCase(name, {port, mode, workDir}) and CASES ({run, modes, ownGame}) for a gate script; later tasks add
 // cases here. Without --port the cases that share a game run first in one game, then the ownGame cases (settings),
-// each launching its own games once the shared game has quit; with --port an ownGame case is a setup error.
+// each launching its own games once the shared game has quit. With --port, `all` leaves the ownGame cases out (with a
+// notice on stderr), and an ownGame case named explicitly is a setup error.
 
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -855,6 +878,7 @@ async function nuclear({ port }) {
   await h.call('telemetry_stop').catch(() => {});
   const impact = ev.impacts[0] ? { x: Math.floor(ev.impacts[0].x), z: Math.floor(ev.impacts[0].z) } : null;
   const checks = {
+    noEventBefore: before.events === 0,
     eventStarted: eventsAtStart === 1,
     ashNearTarget: peak.ash > 0,
     fireNearTarget: peak.fire > 0,
@@ -964,6 +988,8 @@ async function fabricatorBubbles({ port }) {
     poweredBubble: on.timedBubbles >= 1,
     unpoweredIsOff: off.powerOn === false,
     unpoweredNoBubble: off.bubbles === 0,
+    // The timer fired (and re-armed past the cut value), so "no bubble" is the comp's own decision.
+    unpoweredTimerFired: off.nextThoughtTicksAfter > THOUGHT_SOON,
     unlimitedPowerRestored: unlimitedRestored,
     noErrors: errors.length === 0,
   };
@@ -1027,15 +1053,17 @@ async function settings({ port, mode, workDir }) {
     { as: 'write', cmd: 'read_object', args: { root: SETTINGS_ROOT, path: 'settings.Write()' } },
     ...SETTINGS_CHANGES.map((c) => ({ as: `default_${c.member}`, cmd: 'read_object', args: { root: SETTINGS_ROOT, path: settingsPath(c.member) } })),
   ];
-  const expect = { probes: {} };
+  const expect = { unexpectedErrors: 0, probes: {} };
   for (const c of SETTINGS_CHANGES) {
     expect.probes[`set_${c.member}.value`] = c.value;
     expect.probes[`default_${c.member}.value`] = a.defaults[c.member];
   }
   const m = MODES[mode];
+  // The control is the same mod list launched without the settings file: its errors (with CE, the headless texture
+  // errors every launch logs) are the baseline, so any other error in the relaunch is unexpected.
   const spec = {
-    controls: {},
-    cases: [{ name: `settings-${mode}`, mods: m.mods.split(','), extra: m.extra, wait: 'menu', files: [{ path: `Config/${a.fileName}`, content: a.changedXml }], probes, expect }],
+    controls: { [mode]: { mods: m.mods.split(','), extra: m.extra, wait: 'menu' } },
+    cases: [{ name: `settings-${mode}`, mods: m.mods.split(','), extra: m.extra, wait: 'menu', baseline: mode, files: [{ path: `Config/${a.fileName}`, content: a.changedXml }], probes, expect }],
   };
   let report = null;
   const status = await runWithChange({
@@ -1069,6 +1097,223 @@ async function settings({ port, mode, workDir }) {
   }, a.errors);
 }
 
+// ------------------------------------------------------------------ mode swap
+
+// No mode-swap turret both is manned and takes an FCS item (every manned one lacks CompTurretFCS; the unmanned ones
+// cannot hold a forced target), so swap-carry swaps one of each: the manned 127mm Mark 16 carries the magazine, the
+// ammo, the forced target and the gunner; its unmanned twin the magazine, the ammo and the FCS item. Both give their
+// top a traverse speed (NonSnapTurretExtension), so Combat Extended keeps their rotation in NonSnapTurretRot.
+const SWAP_MANNED = 'Turret_127mmMark16_Base';
+const SWAP_UNMANNED = 'Turret_U127mmMark16_Base';
+// The second ammo of both sets (direct and indirect); the default is the HE shell.
+const SWAP_AMMO = 'Ammo_127mmMark16_APHE';
+const SWAP_MAG = 17;
+const SWAP_MAG_UNMANNED = 23;
+// The gunner walks to the new turret's interaction cell.
+const SWAP_GUNNER_LIMIT = 600;
+const SWAP_ROTATION = 123;
+const SWAP_ROTATION_TICKS = 3;
+const SWAP_COOLDOWN_SETTLE = 10;
+
+const turretOf = async (h, id) => (await h.thing(id))?.turret ?? null;
+const fcsItemId = async (h, id) => {
+  const r = await h.call('read_object', { root: compRoot(id, 'CompTurretFCS'), path: 'LoadedFCSItem.thingIDNumber' }).catch(() => null);
+  return r ? r.value : null;
+};
+const angleGap = (a, b) => Math.abs((((a - b) % 360) + 540) % 360 - 180);
+
+/**
+ * Swaps a turret through turret_mode_swap (AMC's own TrySwapMode); no tick passes. Returns the comp's alternate def,
+ * the replacement's id, def and cell, and whether the old one is destroyed. A swap without a replacement is a setup error.
+ */
+async function swapTurret(h, id) {
+  const alternate = await read(h, compRoot(id, 'CompTurretModeSwap'), 'props.alternateDef');
+  const r = await h.call('turret_mode_swap', { id });
+  if (!r.replacement) throw new SetupError(`turret_mode_swap of ${id} left no turret at its cell: ${JSON.stringify(r)}`);
+  return { alternate, oldDestroyed: r.oldDestroyed, newId: r.replacement.id, newDef: r.replacement.def, newCell: { x: r.replacement.x, z: r.replacement.z } };
+}
+
+// The mode_swap telemetry event of the old turret, naming the new one.
+async function swapEvent(h, oldId, newId) {
+  const ev = await turretEvents(h, 'mode_swap', oldId);
+  return ev.some((e) => e.other_id === newId);
+}
+
+async function swapCarry({ port }) {
+  const h = client(port);
+  // The manned turret: a gunner and a held hostile as its forced target (standalone_fire.mjs setup, telemetry open).
+  const s = await setup(h, SWAP_MANNED, { loadAmmo: false, holdTicks: HOLD_TICKS });
+  const defaultAmmo = (await turretOf(h, s.turretId))?.ammo?.currentAmmo ?? null;
+  if (defaultAmmo === SWAP_AMMO) throw new SetupError(`${SWAP_MANNED} starts with ${SWAP_AMMO}; the case needs a non-default ammo`);
+  await h.call('turret_ammo', { id: s.turretId, ammoDef: SWAP_AMMO, count: SWAP_MAG });
+  const cell = (await h.thing(s.turretId));
+  // The unmanned twin with an FCS item.
+  const u0 = await clearCell(h, { clearRadius: 5, avoid: [{ x: cell.x, z: cell.z }], apart: 15 });
+  const twin = await h.call('spawn_thing', { defName: SWAP_UNMANNED, x: u0.x, z: u0.z, faction: 'player', power: true });
+  await h.call('turret_fcs', { id: twin.id });
+  await h.call('turret_ammo', { id: twin.id, ammoDef: SWAP_AMMO, count: SWAP_MAG_UNMANNED });
+  const cursor = await logCursor(h);
+  const tb = await turretOf(h, s.turretId);
+  const ub = await turretOf(h, twin.id);
+  const before = {
+    manned: { id: s.turretId, def: SWAP_MANNED, cell: { x: cell.x, z: cell.z }, magCount: tb.ammo?.magCount, currentAmmo: tb.ammo?.currentAmmo, forcedTarget: tb.forcedTarget?.id ?? null, gunner: s.gunner, defaultAmmo },
+    unmanned: { id: twin.id, def: SWAP_UNMANNED, cell: { x: u0.x, z: u0.z }, magCount: ub.ammo?.magCount, currentAmmo: ub.ammo?.currentAmmo, fcsItem: await fcsItemId(h, twin.id) },
+  };
+  const m = await swapTurret(h, s.turretId);
+  const u = await swapTurret(h, twin.id);
+  // Read on the tick of the swap, before the new turret can fire.
+  const tn = await turretOf(h, m.newId);
+  const un = await turretOf(h, u.newId);
+  const after = {
+    manned: { ...m, magCount: tn?.ammo?.magCount, currentAmmo: tn?.ammo?.currentAmmo, forcedTarget: tn?.forcedTarget?.id ?? null },
+    unmanned: { ...u, magCount: un?.ammo?.magCount, currentAmmo: un?.ammo?.currentAmmo, fcsItem: await fcsItemId(h, u.newId) },
+  };
+  // The gunner is sent to man the new turret; he mans it once he stands on its interaction cell.
+  let ticked = 0;
+  let manned = false;
+  while (ticked < SWAP_GUNNER_LIMIT && !manned) {
+    await h.tick(10);
+    ticked += 10;
+    manned = (await read(h, compRoot(m.newId, 'CompMannable'), 'MannedNow')) === true;
+  }
+  const gunnerAfter = (await h.thing(s.gunner))?.pawn ?? null;
+  after.manned.gunner = { mannedNow: manned, ticks: ticked, curJob: gunnerAfter?.curJob ?? null, curJobTarget: gunnerAfter?.curJobTarget?.id ?? null };
+  after.manned.forcedTargetLater = (await turretOf(h, m.newId))?.forcedTarget?.id ?? null;
+  const events = { manned: await swapEvent(h, s.turretId, m.newId), unmanned: await swapEvent(h, twin.id, u.newId) };
+  const errors = await newErrors(h, cursor);
+  await h.call('telemetry_stop').catch(() => {});
+  const swapped = (b, a) => a.oldDestroyed === true && a.newDef === a.alternate && a.newCell.x === b.cell.x && a.newCell.z === b.cell.z;
+  const checks = {
+    setupMagazine: before.manned.magCount === SWAP_MAG && before.manned.currentAmmo === SWAP_AMMO && before.unmanned.magCount === SWAP_MAG_UNMANNED && before.unmanned.currentAmmo === SWAP_AMMO,
+    setupForcedTarget: before.manned.forcedTarget === s.target,
+    setupFcs: Number.isInteger(before.unmanned.fcsItem),
+    mannedSwapped: swapped(before.manned, after.manned),
+    unmannedSwapped: swapped(before.unmanned, after.unmanned),
+    magazineCarried: after.manned.magCount === SWAP_MAG && after.unmanned.magCount === SWAP_MAG_UNMANNED,
+    ammoCarried: after.manned.currentAmmo === SWAP_AMMO && after.unmanned.currentAmmo === SWAP_AMMO,
+    forcedTargetCarried: after.manned.forcedTarget === s.target,
+    fcsItemCarried: after.unmanned.fcsItem === before.unmanned.fcsItem,
+    gunnerCarried: manned && after.manned.gunner.curJob === 'ManTurret' && after.manned.gunner.curJobTarget === m.newId,
+    modeSwapEvents: events.manned && events.unmanned,
+    noErrors: errors.length === 0,
+  };
+  return caseResult('swap-carry', s.backend, checks, { before, after, events }, errors);
+}
+
+async function swapRotation({ port }) {
+  const h = client(port);
+  await freshGame(h);
+  const status = await h.call('status');
+  const c = await clearCell(h, { clearRadius: 5 });
+  const turret = await h.call('spawn_thing', { defName: SWAP_UNMANNED, x: c.x, z: c.z, faction: 'player', power: true });
+  await startTelemetry(h, 'swap-rotation');
+  const cursor = await logCursor(h);
+  // The top's rotation: NonSnapTurretRot (Combat Extended's field for a top with a traverse speed; the kernel's
+  // property over the top's CurRotation). Both are set, so the top shows it in either mode.
+  const root = `thing:${turret.id}`;
+  await h.call('set_member', { root, path: 'NonSnapTurretRot', value: SWAP_ROTATION });
+  await h.call('set_member', { root, path: 'top.CurRotation', value: SWAP_ROTATION });
+  const rotBefore = await read(h, root, 'NonSnapTurretRot');
+  const sw = await swapTurret(h, turret.id);
+  const newRoot = `thing:${sw.newId}`;
+  const atSwap = await read(h, newRoot, 'NonSnapTurretRot');
+  await h.tick(SWAP_ROTATION_TICKS);
+  const later = await read(h, newRoot, 'NonSnapTurretRot');
+  const topLater = await read(h, newRoot, 'top.CurRotation');
+  const event = await swapEvent(h, turret.id, sw.newId);
+  const errors = await newErrors(h, cursor);
+  await h.call('telemetry_stop').catch(() => {});
+  const checks = {
+    rotationSet: near(rotBefore, SWAP_ROTATION),
+    swapped: sw.oldDestroyed === true && sw.newDef === sw.alternate && event,
+    [`equalAfter${SWAP_ROTATION_TICKS}Ticks`]: angleGap(later, rotBefore) <= 1,
+    noErrors: errors.length === 0,
+  };
+  // Without CE the restore must hold on the tick of the swap too (with CE it does; recorded).
+  if (status.backend !== 'CE') checks.equalOnSwapTick = angleGap(atSwap, rotBefore) <= 1;
+  return caseResult('swap-rotation', status.backend, checks, { turret: SWAP_UNMANNED, swap: sw, rotBefore, atSwap, [`after${SWAP_ROTATION_TICKS}Ticks`]: later, topAfter: topLater, equalOnSwapTick: angleGap(atSwap, rotBefore) <= 1 }, errors);
+}
+
+async function swapCooldown({ port }) {
+  const h = client(port);
+  // The unmanned twin (FCS loaded, full magazine) fires one burst at a held hostile; the swap comes during the cooldown.
+  const s = await setup(h, SWAP_UNMANNED, { loadAmmo: true, holdTicks: HOLD_TICKS });
+  const b = await oneBurst(h, s, async () => {});
+  const facts = { turret: SWAP_UNMANNED, burst: b };
+  if (b.launches === 0) return noLaunchResult(h, 'swap-cooldown', s.backend, s, b.ticked, facts);
+  // The hostile is removed so that nothing starts a new warm-up; the cooldown runs on regardless.
+  await removeTarget(h, s);
+  await h.tick(SWAP_COOLDOWN_SETTLE);
+  const root = `thing:${s.turretId}`;
+  const cooldownBefore = await read(h, root, 'burstCooldownTicksLeft');
+  const sw = await swapTurret(h, s.turretId);
+  const cooldownAfter = await read(h, `thing:${sw.newId}`, 'burstCooldownTicksLeft');
+  const initialCooldown = (await h.call('def_dump', { defName: sw.newDef, type: 'ThingDef', depth: 2 })).tree?.building?.turretInitialCooldownTime ?? null;
+  const event = await swapEvent(h, s.turretId, sw.newId);
+  const errors = await newErrors(h, s.cursor);
+  await h.call('telemetry_stop').catch(() => {});
+  const checks = {
+    burstCompleted: b.completeTick !== null,
+    inCooldown: cooldownBefore > 0,
+    swapped: sw.oldDestroyed === true && sw.newDef === sw.alternate && event,
+    noErrors: errors.length === 0,
+  };
+  // Asserted without CE; with CE recorded (CE carries it: its field is public).
+  const carried = Math.abs(cooldownAfter - cooldownBefore) <= 1;
+  if (s.backend !== 'CE') checks.cooldownCarried = carried;
+  return caseResult('swap-cooldown', s.backend, checks, { ...facts, swap: sw, cooldownBefore, cooldownAfter, cooldownCarried: carried, newDefInitialCooldownSeconds: initialCooldown }, errors, { launches: b.launches });
+}
+
+async function swapEmptyAway({ port }) {
+  const h = client(port);
+  await freshGame(h);
+  const status = await h.call('status');
+  const c = await clearCell(h, { clearRadius: 5 });
+  const turret = await h.call('spawn_thing', { defName: SWAP_UNMANNED, x: c.x, z: c.z, faction: 'player', power: true });
+  await h.call('turret_ammo', { id: turret.id, count: 0 });
+  await startTelemetry(h, 'swap-empty-away');
+  const cursor = await logCursor(h);
+  const root = `thing:${turret.id}`;
+  // "Home" is Map.IsPlayerHome (both turrets give the free magazine when it is false on a first spawn): true while the
+  // map's parent is the player's and its def canBePlayerHome. The quicktest map is the only map; for the swap it is
+  // made not a home by that def flag, put back right after it (no tick passes in between).
+  const flag = 'Map.info.parent.def.canBePlayerHome';
+  const flagBefore = await read(h, root, flag);
+  const homeBefore = await read(h, root, 'Map.IsPlayerHome');
+  const magBefore = (await turretOf(h, turret.id))?.ammo?.magCount;
+  let sw;
+  let homeDuring;
+  let magAfter;
+  let flagRestored;
+  let homeRestored;
+  try {
+    await h.call('set_member', { root, path: flag, value: false });
+    homeDuring = await read(h, root, 'Map.IsPlayerHome');
+    sw = await swapTurret(h, turret.id);
+    magAfter = (await turretOf(h, sw.newId))?.ammo?.magCount;
+  } finally {
+    // The old turret may be gone: the flag is reached through any thing on the map (the colonists' map is this one).
+    const anchor = sw ? `thing:${sw.newId}` : root;
+    flagRestored = (await h.call('set_member', { root: anchor, path: flag, value: flagBefore })).new === flagBefore;
+    homeRestored = (await read(h, anchor, 'Map.IsPlayerHome')) === homeBefore;
+  }
+  const magSize = (await turretOf(h, sw.newId))?.ammo?.magSize;
+  const event = await swapEvent(h, turret.id, sw.newId);
+  const errors = await newErrors(h, cursor);
+  await h.call('telemetry_stop').catch(() => {});
+  const checks = {
+    emptyAtStart: magBefore === 0,
+    homeAtStart: homeBefore === true,
+    notHomeDuringSwap: homeDuring === false,
+    swapped: sw.oldDestroyed === true && sw.newDef === sw.alternate && event,
+    homeRestored: flagRestored && homeRestored,
+    noErrors: errors.length === 0,
+  };
+  // Asserted without CE; with CE recorded (CE gives the free magazine, as its own turret does).
+  if (status.backend !== 'CE') checks.stillEmpty = magAfter === 0;
+  return caseResult('swap-empty-away', status.backend, checks, { turret: SWAP_UNMANNED, swap: sw, magBefore, magAfter, magSize, homeBefore, homeDuring, flagBefore }, errors);
+}
+
 // ------------------------------------------------------------------ cases, retries, CLI
 
 const BOTH = ['ce', 'standalone'];
@@ -1085,6 +1330,10 @@ export const CASES = {
   'fabricator-bubbles': { run: fabricatorBubbles, modes: BOTH },
   // Launches and quits games of its own: run while no game of this install is running (never through --port).
   settings: { run: settings, modes: BOTH, ownGame: true },
+  'swap-carry': { run: swapCarry, modes: BOTH },
+  'swap-rotation': { run: swapRotation, modes: BOTH },
+  'swap-cooldown': { run: swapCooldown, modes: BOTH },
+  'swap-empty-away': { run: swapEmptyAway, modes: BOTH },
 };
 
 /**
@@ -1146,14 +1395,22 @@ async function main() {
   const mode = String(args.mode || '');
   const fail = (msg) => { console.log(JSON.stringify({ case: args.case ?? null, mode, pass: false, setupError: msg })); process.exit(2); };
   if (!MODES[mode]) fail(`--mode must be one of ${Object.keys(MODES).join(', ')}`);
-  const names = !args.case || args.case === 'all' ? Object.keys(CASES).filter((n) => CASES[n].modes.includes(mode)) : String(args.case).split(',');
+  const attach = args.port !== undefined;
+  const all = !args.case || args.case === 'all';
+  let names = all ? Object.keys(CASES).filter((n) => CASES[n].modes.includes(mode)) : String(args.case).split(',');
+  // With --port, `all` means every case that runs in the attached game; a case that launches its own games is left
+  // out with a notice (named explicitly, it is a setup error below).
+  if (all && attach) {
+    const left = names.filter((n) => CASES[n].ownGame);
+    if (left.length) console.error(`--port: leaving out ${left.join(', ')} (launches its own games; run it without --port)`);
+    names = names.filter((n) => !CASES[n].ownGame);
+  }
   for (const n of names) {
     if (!CASES[n]) fail(`unknown case ${n}; one of ${Object.keys(CASES).join(', ')}`);
     if (!CASES[n].modes.includes(mode)) fail(`case ${n} is not run in ${mode} mode (modes: ${CASES[n].modes.join(', ')})`);
   }
   const out = args.out ? path.resolve(String(args.out)) : null;
   if (out) fs.mkdirSync(out, { recursive: true });
-  const attach = args.port !== undefined;
   const port = attach ? Number(args.port) : DEFAULT_PORT;
   const tmp = out ? null : fs.mkdtempSync(path.join(os.tmpdir(), 'amc-feature-'));
   const workDir = out ?? tmp;

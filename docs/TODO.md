@@ -117,6 +117,12 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Not known:** the cause. (CE mode's frequent no-shot turned out to be a gunner incapable of violence, item 5; see below why that does not explain this one.)
 - **Not explained by the gunner fix of item 5** (2026-12-05, phase 3 final fix wave): `Turret_100mmT54_Base` is a manned turret, so its gunner was a random colonist then, but nothing in Standalone mode refuses a shot for a gunner incapable of violence: AMC's kernel has no such check (no `WorkTags.Violent` test anywhere in `Source/AbsolutelyMoreCannons/Shared` or `Standalone`), and the game's turret code checks it only in the right-click option to man a turret (`CompMannable`), not when the turret fires; the harness gives the job directly. The smoke's gunners are now always capable of violence in both modes, so a future Standalone no-shot cannot come from that either. The rule above stays as it is.
 
+### 46. `feature_scenario.mjs` `enclosed` sometimes loses a colonist before its `ignite_thing` (CE mode)
+
+- **Seen:** 2026-12-05, phase 4 Task 5, once in a `--case=all` run in CE mode: the first attempt ended as a setup error, `ignite_thing {"id":39817} failed: no spawned thing with id 39817`; the retry passed.
+- **Evidence:** the case calls `damage_thing` Bullet 20 on the gunner and on a colonist standing outside, then `ignite_thing` on each. The id is one of the two colonists; the likeliest reading (not confirmed: the attempt keeps no snapshot) is that CE's Bullet 20 killed the unprotected colonist outside (a head or heart hit), so he was a corpse and no longer spawned. Not seen in Standalone mode.
+- **Idea:** record which pawn was gone and its state, and if it is the outside colonist, aim the hit at a limb or use a smaller amount that still shows the difference.
+
 ## Possible mod bugs
 
 ### 8. One hit reached the gunner from the front below the shield

@@ -185,6 +185,15 @@ namespace AbsolutelyMoreCannons
             var newTurret = ThingMaker.MakeThing(alternateDef, parent.Stuff);
             newTurret.SetFactionDirect(faction);
             newTurret.HitPoints = Mathf.Clamp(Mathf.RoundToInt(healthPercent * newTurret.MaxHitPoints), 1, newTurret.MaxHitPoints);
+
+            // Without CE: the kernel turret gives a free magazine on its first spawn away from the home map or for
+            // another faction. The new turret is the same gun, so it is marked as spawned before it spawns and keeps
+            // the old magazine, an empty one included. CE mode keeps CE's own behaviour. (Backend.IsCE is a constant;
+            // the branch declares no local, so the CE build is byte-identical.)
+            if (!Backend.IsCE)
+            {
+                newTurret.GetType().GetField("everSpawned", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.SetValue(newTurret, true);
+            }
             
             GenSpawn.Spawn(newTurret, position, map, rotation);
             Log.Message($"[TurretModeSwap] New turret spawned");
@@ -199,6 +208,12 @@ namespace AbsolutelyMoreCannons
                     {
                         nonSnapField.SetValue(newTurret, savedBarrelRotation);
                         Log.Message($"[TurretModeSwap] Restored NonSnapTurretRot to {savedBarrelRotation:F1}°");
+                    }
+                    else if (!Backend.IsCE)
+                    {
+                        // The kernel turret's NonSnapTurretRot is a property over its top's rotation. (No local in
+                        // this branch: the CE build is byte-identical.)
+                        newTurret.GetType().GetProperty("NonSnapTurretRot", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.SetValue(newTurret, savedBarrelRotation);
                     }
                 }
                 catch (Exception ex)
@@ -482,7 +497,10 @@ namespace AbsolutelyMoreCannons
         {
             try
             {
-                var cooldownField = turret.GetType().GetField("burstCooldownTicksLeft");
+                // CE's field is public; vanilla's, which the kernel turret inherits, is protected.
+                var cooldownField = Backend.IsCE
+                    ? turret.GetType().GetField("burstCooldownTicksLeft")
+                    : turret.GetType().GetField("burstCooldownTicksLeft", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
                 if (cooldownField != null)
                 {
                     return (int)cooldownField.GetValue(turret);
@@ -500,7 +518,10 @@ namespace AbsolutelyMoreCannons
         {
             try
             {
-                var cooldownField = turret.GetType().GetField("burstCooldownTicksLeft");
+                // CE's field is public; vanilla's, which the kernel turret inherits, is protected.
+                var cooldownField = Backend.IsCE
+                    ? turret.GetType().GetField("burstCooldownTicksLeft")
+                    : turret.GetType().GetField("burstCooldownTicksLeft", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
                 if (cooldownField != null)
                 {
                     cooldownField.SetValue(turret, ticks);
