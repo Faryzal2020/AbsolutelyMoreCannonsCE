@@ -85,7 +85,8 @@
 //                  map's centre, from a clear spot about 108-124 cells west of it, or up to 90 cells north or south of
 //                  there (39 seeds, each searched within 25 cells; beyond the minimum range of 100). Before the shot at
 //                  least 40 stacks of wood are laid on open cells 8-14 cells from the target (the thermal flash lights
-//                  only cells holding something flammable; a bare sand area holds nothing: TODO 49).
+//                  only cells holding something flammable; a bare sand area holds nothing: TODO 49); fewer open cells
+//                  there is a setup error (a fresh map is tried).
 //                  MapComponent_NuclearDetonationManager holds no event before the order and 1 active event once the
 //                  shell has landed; within its first 600 ticks Filth_Ash is seen within 55 cells of the cell, Fire
 //                  within 95 (the thermal radius) and Fire on at least one wood cell (the largest counts over samples
@@ -835,16 +836,26 @@ async function fcsNoRange({ port }) {
   const completesBefore = (await turretEvents(h, 'burst_complete', turret.id)).length;
   let forced = 0;
   let forcedReadBack = 0;
+  const missedReadBacks = [];
   let ticked = 0;
   while (ticked < NO_RANGE_TICKS) {
     // The game runs in real time between harness calls while it is not paused (a fresh game is not; something can
     // unpause it later): the turret's own tick then drops the out-of-range target between the set and the read
     // (Task 8 fix round 1: 1 of 40 reads in each of 3 CE runs). Paused, nothing ticks but h.tick.
     await h.call('pause');
+    const before = await h.call('status');
     await h.call('set_member', { root, path: 'currentTargetInt', value: `thing:${far.id}` });
     await h.call('set_member', { root, path: 'burstWarmupTicksLeft', value: 1 });
     forced += 1;
-    if ((await read(h, root, 'CurrentTarget.Thing.thingIDNumber').catch(() => null)) === far.id) forcedReadBack += 1;
+    let readErr = null;
+    const got = await read(h, root, 'CurrentTarget.Thing.thingIDNumber').catch((e) => { readErr = String(e.message).slice(0, 200); return null; });
+    if (got === far.id) forcedReadBack += 1;
+    else {
+      // What a read-back that missed saw (docs/TODO.md 53): the value, the read's error, and whether the game ticked
+      // or was unpaused between the pause and the read.
+      const after = await h.call('status');
+      missedReadBacks.push({ i: forced, got, readErr, ticksBefore: before.ticksGame, ticksAfter: after.ticksGame, pausedBefore: before.paused, pausedAfter: after.paused });
+    }
     await h.tick(NO_RANGE_FORCE_EVERY);
     ticked += NO_RANGE_FORCE_EVERY;
   }
@@ -866,7 +877,7 @@ async function fcsNoRange({ port }) {
   }
   const errors = await newErrors(h, cursor);
   await h.call('telemetry_stop').catch(() => {});
-  const facts = { turret: NO_RANGE_TURRET, fcs: FCS_SPACER, range, distance, ratio: distance / range, forced, forcedReadBack, farBursts, farLaunches, farAlive, controlDistance, controlTicksToLaunch: controlLaunches.length ? controlLaunches[0].tick - near0 : null };
+  const facts = { turret: NO_RANGE_TURRET, fcs: FCS_SPACER, range, distance, ratio: distance / range, forced, forcedReadBack, missedReadBacks, farBursts, farLaunches, farAlive, controlDistance, controlTicksToLaunch: controlLaunches.length ? controlLaunches[0].tick - near0 : null };
   const checks = {
     forcedEachTime: forcedReadBack === forced,
     noBurstBeyondRange: farBursts === 0,
@@ -1207,6 +1218,9 @@ async function nuclear({ port }) {
   if (!m.manned) throw new SetupError(`man_turret did not man ${NUKE_TURRET}: ${JSON.stringify(m)}`);
   await h.call('turret_ammo', { id: turret.id, ammoDef: NUKE_AMMO });
   const fuel = await placeNukeFuel(h, target);
+  // Too few open cells around the target for the fuel (rough rock around it) is the map, not the mod: a setup error,
+  // retried on a fresh map (seen once with CE on 2026-12-05: 23 stacks placed on rough sandstone).
+  if (fuel.length < NUKE_FUEL_MIN) throw new SetupError(`nuclear: only ${fuel.length} of ${NUKE_FUEL_MIN} fuel stacks placed around (${target.x},${target.z}) (${(await h.call('cell_info', target)).terrain ?? '?'})`);
   await startTelemetry(h, 'nuclear');
   const cursor = await logCursor(h);
   const s = { turretId: turret.id, gunner: gunner.id, target: null, cursor };

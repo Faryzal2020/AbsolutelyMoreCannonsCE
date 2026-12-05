@@ -104,7 +104,8 @@
 //                  straight ahead (0, 30), then one at B: 50.4 degrees off at (23, 19), 30.0 degrees off at (15, 26), or
 //                  1.9 degrees off at (1, 30) (the control); the aim of B's burst is the ticks from its first burst_begin
 //                  (the warm-up's end) to its first launch. 5 trials per turn and turret; without CE each median is
-//                  within 20 of CE's (first-shot-timing's tolerance). The layout may be turned by quarter turns.
+//                  within 20 of CE's (first-shot-timing's tolerance). The layout may be turned by quarter turns; when no
+//                  cell has four tree-free lines, trees between the turret and the targets are accepted (treesAllowed).
 //   aim-distance   (both) The whole aim of a new unmanned Flak 38 (never fired) at 10 and at 65 cells (its range is
 //                  70), 5 trials each, measured as in aim-after-turn: the median equals aimDelayTicks (+-2) in both
 //                  modes and, without CE, is within 20 of CE's.
@@ -693,13 +694,16 @@ function ceReference(caseName) {
  */
 async function placeForTiming(h, def, distance, avoid = []) {
   const st = await h.call('status');
+  const tally = { seeds: 0, noSeed: 0, findCellErrors: [] };
   const half = await halfSizeOf(h, def);
   const fractions = [3, 2, 4, 1, 5].map((f) => f / 6);
   for (const strict of [true, false]) {
     for (const fx of fractions) {
       for (const fz of fractions) {
-        const c = await h.call('find_cell', { x: Math.floor(st.mapSize.x * fx), z: Math.floor(st.mapSize.z * fz), radius: 20, clearRadius: Math.max(5, half + 1) }).catch(() => null);
-        if (!c || avoid.some((a) => Math.max(Math.abs(a.x - c.x), Math.abs(a.z - c.z)) < distance + 10)) continue;
+        const c = await h.call('find_cell', { x: Math.floor(st.mapSize.x * fx), z: Math.floor(st.mapSize.z * fz), radius: 20, clearRadius: Math.max(5, half + 1) }).catch((e) => { tally.findCellErrors.push(String(e.message).slice(0, 120)); return null; });
+        if (!c) { tally.noSeed++; continue; }
+        if (avoid.some((a) => Math.max(Math.abs(a.x - c.x), Math.abs(a.z - c.z)) < distance + 10)) continue;
+        tally.seeds++;
         for (const d of DIRS) {
           const target = await clearLine(h, st.mapSize, c, d, distance, strict, half + 1);
           if (!target) continue;
@@ -723,7 +727,7 @@ async function placeForTiming(h, def, distance, avoid = []) {
       }
     }
   }
-  throw new SetupError(`no cell with a clear ${distance}-cell line for ${def}`);
+  throw new SetupError(`no cell with a clear ${distance}-cell line for ${def} (seed cells tried ${tally.seeds}, none found ${tally.noSeed}${tally.findCellErrors.length ? `, find_cell errors: ${[...new Set(tally.findCellErrors)].join(' | ')}` : ''}; map ${st.mapSize.x}x${st.mapSize.z})`);
 }
 
 // Every launch by the turret or its gunner, whatever its target.
@@ -1144,30 +1148,46 @@ const AIM_DISTANCES = [10, 65];
 const turnedBy = (o, k) => (k === 0 ? o : turnedBy({ x: o.z, z: -o.x }, k - 1));
 const angleOf = (o) => (Math.atan2(o.x, o.z) * 180) / Math.PI;
 
-// A turret cell from which every offset's cell, and every cell between, is open ground (turned 0-3 quarter turns).
+// A cell between the turret and a target that does not block the shot: open ground, or open ground with a tree (a tree
+// does not block line of sight, and every case here measures time to the launch, with damage off).
+async function passableCell(h, c) {
+  const ci = await h.call('cell_info', c).catch(() => null);
+  return !!ci && ci.standable && !ci.roofed && !ci.fogged && !ci.things.some((t) => /^(Building|Mineable)$/.test(t.cls));
+}
+
+// A turret cell from which every offset's cell is open ground and every cell between is too (turned 0-3 quarter
+// turns). If no seed gives that, a second pass also accepts trees between the turret and the targets: four tree-free
+// 30-cell lines from one cell were missing on 5 of 7 quicktest maps in two gate runs (2026-12-05).
 async function turnLayout(h, def, offsets) {
   const st = await h.call('status');
   const half = await halfSizeOf(h, def);
   // A 9 x 9 grid of seeds, centre first: four open 30-cell lines are rarer than one.
   const fractions = [6, 4, 8, 2, 10, 3, 9, 5, 7].map((f) => f / 12);
+  const seeds = [];
+  const findCellErrors = new Set();
   for (const fx of fractions) {
     for (const fz of fractions) {
-      const c = await h.call('find_cell', { x: Math.floor(st.mapSize.x * fx), z: Math.floor(st.mapSize.z * fz), radius: 20, clearRadius: Math.max(5, half + 1) }).catch(() => null);
-      if (!c) continue;
+      const c = await h.call('find_cell', { x: Math.floor(st.mapSize.x * fx), z: Math.floor(st.mapSize.z * fz), radius: 20, clearRadius: Math.max(5, half + 1) }).catch((e) => { findCellErrors.add(String(e.message).slice(0, 120)); return null; });
+      if (c) seeds.push(c);
+    }
+  }
+  for (const between of [openCell, passableCell]) {
+    for (const c of seeds) {
       for (let k = 0; k < 4; k++) {
         const cells = offsets.map((o) => { const t = turnedBy(o, k); return { x: c.x + t.x, z: c.z + t.z }; });
         if (cells.some((t) => t.x < 5 || t.z < 5 || t.x > st.mapSize.x - 6 || t.z > st.mapSize.z - 6)) continue;
         let ok = true;
         for (const t of cells) {
+          if (!(await openCell(h, t))) { ok = false; break; }
           const line = lineCells(c, t).filter((x) => Math.max(Math.abs(x.x - c.x), Math.abs(x.z - c.z)) > half);
-          for (const x of [...line, t]) if (!(await openCell(h, x))) { ok = false; break; }
+          for (const x of line) if (!(await between(h, x))) { ok = false; break; }
           if (!ok) break;
         }
-        if (ok) return { cell: c, cells, k };
+        if (ok) return { cell: c, cells, k, treesAllowed: between === passableCell };
       }
     }
   }
-  throw new SetupError(`no cell for ${def} with open lines to ${JSON.stringify(offsets)} (turned any way)`);
+  throw new SetupError(`no cell for ${def} with open lines to ${JSON.stringify(offsets)} (turned any way; ${seeds.length} of ${fractions.length ** 2} seed cells found${findCellErrors.size ? `, find_cell errors: ${[...findCellErrors].join(' | ')}` : ''}; map ${st.mapSize.x}x${st.mapSize.z})`);
 }
 
 // Fires one whole burst at a held hostile at `cell` (to its burst_complete) and removes it; returns the aim, measured
@@ -1231,7 +1251,7 @@ async function aimAfterTurn({ port }) {
         for (const k of ['large', 'mid', 'small']) checks[`${def}.${k}TurnNearCe`] = within(medians[def][k], ref.medians?.[def]?.[k], TIMING_TOLERANCE);
       }
       checks[`${def}.everyTrialFired`] = Object.values(byTurn).every((m) => m.trials.every((t) => Number.isFinite(t.aim)));
-      facts.turrets[def] = { cell: lay.cell, turned: lay.k, a: aCell, b: bCell, bMid: midCell, bSmall: smallCell, aimDelayTicksB: aimDelayTicks(Math.hypot(TURN_B.x, TURN_B.z)), byTurn };
+      facts.turrets[def] = { cell: lay.cell, turned: lay.k, treesAllowed: lay.treesAllowed, a: aCell, b: bCell, bMid: midCell, bSmall: smallCell, aimDelayTicksB: aimDelayTicks(Math.hypot(TURN_B.x, TURN_B.z)), byTurn };
     }
     facts.ceReference = ref?.medians ?? null;
     if (status.backend === 'CE' && ARGS['record-reference'] && Object.values(checks).every(Boolean)) {
