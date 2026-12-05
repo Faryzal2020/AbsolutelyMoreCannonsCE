@@ -5,13 +5,17 @@
 # Steps:
 #   0. no game of this install is running (fails at once if one is); the CE payload is the pinned one
 #      (baseline/ce_payload.sha256); Assemblies/ and Patches/ equal c4117db's (the commit phase 4 started from); under
-#      Common/Defs only ThingDefs_Items/Items_FCS.xml differs from c4117db (phase 4 Task 6, the owner's decision)
+#      Common/Defs only ThingDefs_Items/Items_FCS.xml differs from c4117db (phase 4 Task 6, the owner's decision); no
+#      untracked file under Common/Defs or Patches/ and no git-ignored .xml file there (the game would load either;
+#      `git diff` does not see them)
 #   1. build (loader, both payloads, build checks including check-textures) and a clean `git status` for Assemblies/
 #      and Payload/
 #   2. unit tests (loader, translator, open-top geometry, Standalone kernel: AMC.Kernel.Tests must print ALL PASS) and
 #      the shared-code seam check
 #   3. phase 1 load matrix, phase 4 load matrix (phase4.matrix.json: 10 cases), def parity three times (CE right order
-#      against Standalone load and against Standalone reload; CE trader against Standalone trader), trader values
+#      against Standalone load and against Standalone reload; CE trader against Standalone trader), trader values. A
+#      matrix case skipped because an optional mod is not installed (skipUnlessInstalled: Muzzle Flash, SOS2) does not
+#      fail the step; it is printed and counted as skipped in the table, not as passed
 #   4. CE regression against the recorded baseline; broken-payload and stale-assembly checks
 #   5. every AMC turret fires in Standalone mode (turret_smoke.mjs; must be 56/56), and in the same game the
 #      `empty-then-load` and `save-load` cases of standalone_fire.mjs pass. A turret whose attempt launches nothing
@@ -29,11 +33,14 @@
 #      and applies its own retry rule (standalone_fire.mjs withRetries: a setup error is retried, up to 3 attempts;
 #      an attempt that launched nothing gets one more; muzzle-origin one more for CE's suppression error in CE mode).
 #      Every case that needed more than one attempt is printed with its attempt outcomes. A case that fails, or ends
-#      on a setup error, fails the step (after the script has run all its cases)
+#      on a setup error, fails the step (after the script has run all its cases). Across the whole step (all six
+#      script runs) at most 2 cases may need a retry for an attempt that launched nothing, and at most 2 one for CE's
+#      suppression error (the plan's "at most 2 per run"); a third of either kind fails the step
 #  11. the harness tests object_commands.mjs and action_commands.mjs (each runs both modes)
-# Stops at the first failed step; prints a table of cases per script and mode (pass / fail / retried) at the end, and
-# PHASE 4 GREEN only if every step passed. Every report, case result and snapshot is kept in outDir, which must be new
-# or empty (default: a new folder under $TMPDIR; printed at the start and the end). Takes about two hours (steps 5-10
+# Stops at the first failed step; prints a table of cases per script and mode (pass / fail / skipped / retried, with
+# each retry's kind: setup-error, no-launch or ce-suppression-error) at the end, and PHASE 4 GREEN only if every step
+# passed. Every report, case result and snapshot is kept in outDir, which must be new or empty (default: a new folder
+# under $TMPDIR; printed at the start and the end). Takes about 45 minutes (the green run of 2026-12-05; steps 5-10
 # start a fresh quicktest game per turret and per case). Leaves no RimWorld running.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -51,6 +58,8 @@ mkdir -p "$OUT/cases" "$OUT/no-launch" "$OUT/scenarios"
 OUT="$(cd "$OUT" && pwd)"
 TABLE="$OUT/table.tsv"
 : >"$TABLE"
+STEP10_RETRIES="$OUT/step10.retries.tsv"
+: >"$STEP10_RETRIES"
 TMP="$(mktemp -d)"
 PORT=18620
 SAVE="$TMP/smoke_savedata"
@@ -82,13 +91,15 @@ quit_game() {
   fi
 }
 
-# table_row <script> <mode> <pass> <fail> <retried>
-table_row() { printf '%s\t%s\t%s\t%s\t%s\n' "$@" >>"$TABLE"; }
+# table_row <script> <mode> <pass> <fail> <skipped> <retried>; <retried> is a count, optionally followed by the kinds
+# of the retries, e.g. "2 (setup-error 1, no-launch 1)".
+table_row() { printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$@" >>"$TABLE"; }
 print_table() {
   [ -s "$TABLE" ] || return 0
   echo
-  echo "cases per script and mode (retried: passed or failed after more than one attempt)"
-  { printf 'script\tmode\tpass\tfail\tretried\n'; cat "$TABLE"; } | column -t -s "$(printf '\t')"
+  echo "cases per script and mode (skipped: not run, an optional mod not installed; retried: passed or failed after more"
+  echo "than one attempt, by the kind of each attempt that was retried)"
+  { printf 'script\tmode\tpass\tfail\tskipped\tretried\n'; cat "$TABLE"; } | column -t -s "$(printf '\t')"
 }
 on_exit() {
   local ec=$?
@@ -135,12 +146,14 @@ run_case() {
     const [file, label, ec, secs, snapFile, tally] = process.argv.slice(1);
     let r = null;
     try { r = JSON.parse(fs.readFileSync(file, "utf8").trim().split("\n").pop()); } catch { /* printed below */ }
-    if (!r) { console.log(`${label}: exit ${ec}, no result line`); fs.appendFileSync(tally, "0\t0\n"); process.exit(0); }
+    if (!r) { console.log(`${label}: exit ${ec}, no result line`); fs.appendFileSync(tally, "0\t0\t\n"); process.exit(0); }
     const outcomes = r.attemptOutcomes || [];
     const attempts = r.attempts ?? 1;
     console.log(`${label}: ${r.pass ? "pass" : "FAIL"} (exit ${ec}, backend ${r.backend}, attempts ${r.attempts ?? "?"}, ${secs}s)`);
     if (attempts > 1) console.log(`  RETRIED ${label}: attempts ${attempts}, outcomes ${JSON.stringify(outcomes)}`);
-    fs.appendFileSync(tally, `${r.pass && ec === "0" ? 1 : 0}\t${attempts > 1 ? 1 : 0}\n`);
+    // The kind of each attempt that was retried (every outcome but the last): setup-error, no-launch, ...
+    const kinds = outcomes.slice(0, -1).map((o) => String(o).split(":")[0]);
+    fs.appendFileSync(tally, `${r.pass && ec === "0" ? 1 : 0}\t${attempts > 1 ? 1 : 0}\t${kinds.join(",")}\n`);
     const snaps = r.noLaunchSnapshots || [];
     if (snaps.length) {
       fs.writeFileSync(snapFile, JSON.stringify(snaps, null, 1) + "\n");
@@ -155,12 +168,26 @@ run_case() {
   fi
 }
 
+# retried_cell <tally.tsv>: the table's retried cell from run_case's tally (column 2: retried or not; column 3: the
+# retried attempts' kinds, comma-separated): "N" or "N (kind n, ...)", N the cases retried, each kind counted once per
+# case.
+retried_cell() {
+  node -e '
+    const rows = require("fs").readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean).map((l) => l.split("\t"));
+    const n = {};
+    for (const r of rows) for (const k of new Set((r[2] || "").split(",").filter(Boolean))) n[k] = (n[k] ?? 0) + 1;
+    const retried = rows.filter((r) => r[1] === "1").length;
+    const parts = Object.entries(n).map(([k, v]) => `${k} ${v}`);
+    console.log(parts.length ? `${retried} (${parts.join(", ")})` : `${retried}`);
+  ' "$1"
+}
+
 # tally_cases <mode> <script>: adds run_case's counts for that script and mode to the table (once).
 tally_cases() {
   local f="$OUT/cases.$1.${2%.mjs}.tsv"
   [ -f "$f" ] || return 0
-  table_row "${2%.mjs}" "$1" "$(awk -F'\t' '$1==1' "$f" | wc -l | tr -d ' ')" "$(awk -F'\t' '$1==0' "$f" | wc -l | tr -d ' ')" \
-    "$(awk -F'\t' '$2==1' "$f" | wc -l | tr -d ' ')"
+  table_row "${2%.mjs}" "$1" "$(awk -F'\t' '$1==1' "$f" | wc -l | tr -d ' ')" "$(awk -F'\t' '$1==0' "$f" | wc -l | tr -d ' ')" 0 \
+    "$(retried_cell "$f")"
   rm -f "$f"
 }
 
@@ -172,25 +199,35 @@ smoke_row() {
     const lines = fs.readFileSync(jsonl, "utf8").trim().split("\n").map((l) => JSON.parse(l));
     const rows = lines.filter((x) => typeof x.turret === "string");
     const pass = rows.filter((x) => x.pass).length;
-    console.log(["turret_smoke", mode, pass, rows.length - pass, rows.filter((x) => (x.attempts ?? 1) > 1).length].join("\t"));
+    // Turrets retried, and per kind the turrets with a retried attempt of that kind (setup-error, no-launch, ...).
+    const retried = rows.filter((x) => (x.attempts ?? 1) > 1).length;
+    const n = {};
+    for (const x of rows) for (const k of new Set((x.attemptOutcomes || []).slice(0, -1).map((o) => String(o).split(":")[0]))) n[k] = (n[k] ?? 0) + 1;
+    const parts = Object.entries(n).map(([k, v]) => `${k} ${v}`);
+    console.log(["turret_smoke", mode, pass, rows.length - pass, 0, parts.length ? `${retried} (${parts.join(", ")})` : `${retried}`].join("\t"));
   ' "$1" "$2" >>"$TABLE"
 }
 
-# matrix_row <name> <report.json>: a load matrix's cases for the table (a matrix case has no retries).
+# matrix_row <name> <report.json>: a load matrix's cases for the table (a matrix case has no retries). A case the
+# harness skipped (skipUnlessInstalled: an optional mod is not installed; reported with pass true and `skipped`) is
+# printed and counted as skipped, not as passed; it does not fail the gate.
 matrix_row() {
   node -e '
     const fs = require("fs");
     const [name, file] = process.argv.slice(1);
     const r = JSON.parse(fs.readFileSync(file, "utf8"));
-    const pass = r.cases.filter((c) => c.pass).length;
-    console.log([name, "both", pass, r.cases.length - pass, 0].join("\t"));
+    const skipped = r.cases.filter((c) => c.skipped);
+    for (const c of skipped) console.error(`${name}: ${c.name}: SKIPPED (${c.skipped})`);
+    const pass = r.cases.filter((c) => c.pass && !c.skipped).length;
+    console.log([name, "both", pass, r.cases.length - pass - skipped.length, skipped.length, 0].join("\t"));
   ' "$1" "$2" >>"$TABLE"
 }
 
 # run_script <mode> <script>: every case the script declares for the mode (--case=all), the script launching and
 # quitting its own games; its JSON lines go to $OUT/scenarios/<script>.<mode>.jsonl and its per-case files to
 # $OUT/scenarios/<script>/. Prints each case and each retried case; fails after the script if any case did not pass or
-# the number of cases is not the number the script declares for the mode.
+# the number of cases is not the number the script declares for the mode. Each retried attempt's kind is appended to
+# $STEP10_RETRIES (one line per case and kind) for step 10's per-run caps (check_step10_retries).
 run_script() {
   local mode="$1" script="$2" name="${2%.mjs}"
   local lines="$OUT/scenarios/$name.$mode.jsonl" ec=0 t0
@@ -202,11 +239,12 @@ run_script() {
     import fs from "node:fs";
     import { pathToFileURL } from "node:url";
     // The script path is not the first argument: the scenario scripts run their command line when argv[1] is them.
-    const [mode, scriptPath, linesFile, ec, secs, table, snapDir, name] = process.argv.slice(1);
+    const [mode, scriptPath, linesFile, ec, secs, table, snapDir, name, retriesFile] = process.argv.slice(1);
     const { CASES } = await import(pathToFileURL(scriptPath).href);
     const declared = Object.keys(CASES).filter((n) => CASES[n].modes.includes(mode));
     const rows = fs.readFileSync(linesFile, "utf8").split("\n").filter((l) => l.trim().startsWith("{")).map((l) => JSON.parse(l));
     let bad = 0, pass = 0, failed = 0, retried = 0;
+    const kinds = {};
     const seen = new Set();
     for (const r of rows) {
       const label = `${mode} ${name} ${r.case}`;
@@ -214,6 +252,11 @@ run_script() {
       const attempts = r.attempts ?? 1;
       if (r.pass) pass++; else { failed++; bad++; }
       if (attempts > 1) retried++;
+      // The kind of each attempt that was retried (every outcome but the last), counted once per case and kind.
+      for (const k of new Set((r.attemptOutcomes || []).slice(0, -1).map((o) => String(o).split(":")[0]))) {
+        kinds[k] = (kinds[k] ?? 0) + 1;
+        fs.appendFileSync(retriesFile, [mode, name, r.case, k].join("\t") + "\n");
+      }
       console.log(`${label}: ${r.pass ? "pass" : "FAIL"}${r.setupError ? ` (setup error: ${r.setupError})` : ""} (attempts ${r.attempts ?? "?"})`);
       if (attempts > 1) console.log(`  RETRIED ${label}: attempts ${attempts}, outcomes ${JSON.stringify(r.attemptOutcomes || [])}`);
       if (!r.pass && r.checks) console.log(`  failed checks: ${JSON.stringify(Object.fromEntries(Object.entries(r.checks).filter(([, v]) => v !== true)))}`);
@@ -227,11 +270,33 @@ run_script() {
     }
     const missing = declared.filter((n) => !seen.has(n));
     if (missing.length) { console.log(`missing results for: ${missing.join(", ")}`); failed += missing.length; bad++; }
-    fs.appendFileSync(table, [name, mode, pass, failed, retried].join("\t") + "\n");
+    const parts = Object.entries(kinds).map(([k, v]) => `${k} ${v}`);
+    fs.appendFileSync(table, [name, mode, pass, failed, 0, parts.length ? `${retried} (${parts.join(", ")})` : `${retried}`].join("\t") + "\n");
     console.log(`${name} ${mode}: ${pass}/${declared.length} passed, ${retried} retried (exit ${ec}, ${Math.round(secs / 60)} min)`);
     process.exit(bad || ec !== "0" ? 1 : 0);
-  ' "$mode" "$HERE/$script" "$lines" "$ec" "$(( $(date +%s) - t0 ))" "$TABLE" "$OUT/no-launch" "$name" || verdict=$?
+  ' "$mode" "$HERE/$script" "$lines" "$ec" "$(( $(date +%s) - t0 ))" "$TABLE" "$OUT/no-launch" "$name" "$STEP10_RETRIES" || verdict=$?
   [ "$verdict" = 0 ] || fail "$mode $script: a case failed or is missing (see above; outputs in $OUT/scenarios/$name)"
+  check_step10_retries
+}
+
+# check_step10_retries: step 10's per-run caps (the plan's known-flaky rule): across every script run of the step so far
+# at most 2 cases retried after an attempt that launched nothing, and at most 2 after Combat Extended's suppression
+# error (docs/TODO.md 35); a third of either kind fails the gate. Setup-error retries are not capped (each is printed).
+check_step10_retries() {
+  node -e '
+    const fs = require("fs");
+    const MAX = 2;
+    const rows = fs.existsSync(process.argv[1]) ? fs.readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean).map((l) => l.split("\t")) : [];
+    let bad = 0;
+    for (const kind of ["no-launch", "ce-suppression-error"]) {
+      const hit = rows.filter((r) => r[3] === kind);
+      if (hit.length > MAX) {
+        console.error(`step 10: ${hit.length} cases needed a retry for ${kind} (at most ${MAX} per run): ${hit.map((r) => `${r[0]} ${r[1]} ${r[2]}`).join("; ")}`);
+        bad++;
+      }
+    }
+    process.exit(bad ? 1 : 0);
+  ' "$STEP10_RETRIES" || fail "step 10: more than 2 cases retried for one cause (see above)"
 }
 
 echo "AMC $(git -C "$AMC" rev-parse --short HEAD) ($(git -C "$AMC" rev-parse --abbrev-ref HEAD)), RimTestHarness $(git -C "$RTH" rev-parse --short HEAD) ($(git -C "$RTH" rev-parse --abbrev-ref HEAD)); outputs: $OUT"
@@ -244,7 +309,13 @@ git -C "$AMC" diff --quiet "$BASE_COMMIT" -- Assemblies Patches \
 defs_changed="$(git -C "$AMC" diff --name-only "$BASE_COMMIT" -- Common/Defs)"
 [ "$defs_changed" = "Common/Defs/ThingDefs_Items/Items_FCS.xml" ] \
   || fail "under Common/Defs only ThingDefs_Items/Items_FCS.xml may differ from $BASE_COMMIT; differing: ${defs_changed:-nothing}"
-echo "step 0: no game running; CE payload OK; Assemblies/ and Patches/ unchanged; Common/Defs: only Items_FCS.xml"
+# `git diff` against a commit does not see an untracked file, which the game would load all the same; nor a git-ignored
+# .xml file (the ignored *.xml.bak files there are not loaded).
+untracked="$(git -C "$AMC" status --porcelain --untracked-files=all -- Common/Defs Patches)"
+[ -z "$untracked" ] || fail "untracked or uncommitted files under Common/Defs or Patches/: $(echo "$untracked" | paste -sd, -)"
+ignored_xml="$(git -C "$AMC" ls-files --others --ignored --exclude-standard -- Common/Defs Patches | grep -i '\.xml$' || true)"
+[ -z "$ignored_xml" ] || fail "git-ignored .xml files under Common/Defs or Patches/ (the game loads them): $(echo "$ignored_xml" | paste -sd, -)"
+echo "step 0: no game running; CE payload OK; Assemblies/ and Patches/ unchanged; Common/Defs: only Items_FCS.xml; no untracked file under Common/Defs or Patches/"
 
 step "1. build"
 bash "$AMC/Source/build.sh"
@@ -414,7 +485,7 @@ if [ "$cmp_ec" != 0 ]; then
 fi
 # Table row: checks, not cases; a tolerated flip of a known-flaky check is counted under "retried" (it is neither a
 # pass nor a gate failure; the scenario runner itself retries setup errors, up to 3 attempts).
-table_row "ce_scenario_regression (checks; retried = known-flaky flips)" ce "$n_ok" "$(( ${n_failed:-0} - n_tol ))" "$n_tol"
+table_row "ce_scenario_regression (checks; retried = known-flaky flips)" ce "$n_ok" "$(( ${n_failed:-0} - n_tol ))" 0 "$n_tol"
 echo "step 9: $checks_line"
 
 step "10. phase 4 scenarios: feature, targeting, modes; Standalone mode, then CE mode"
@@ -435,7 +506,7 @@ for t in object_commands action_commands; do
   t_ec=0
   (cd "$RTH/runner" && node "tests/$t.mjs") >"$OUT/harness.$t.txt" 2>&1 || t_ec=$?
   tail -n 5 "$OUT/harness.$t.txt"
-  if [ "$t_ec" = 0 ]; then table_row "harness $t" both 1 0 0; else table_row "harness $t" both 0 1 0; fi
+  if [ "$t_ec" = 0 ]; then table_row "harness $t" both 1 0 0 0; else table_row "harness $t" both 0 1 0 0; fi
   [ "$t_ec" = 0 ] || fail "harness test $t.mjs: exit $t_ec (output: $OUT/harness.$t.txt)"
 done
 echo "step 11: harness tests pass"

@@ -1148,8 +1148,11 @@ const AIM_DISTANCES = [10, 65];
 const turnedBy = (o, k) => (k === 0 ? o : turnedBy({ x: o.z, z: -o.x }, k - 1));
 const angleOf = (o) => (Math.atan2(o.x, o.z) * 180) / Math.PI;
 
-// A cell between the turret and a target that does not block the shot: open ground, or open ground with a tree (a tree
-// does not block line of sight, and every case here measures time to the launch, with damage off).
+// A cell between the turret and a target taken as not blocking the shot: open ground, or open ground with a tree. In
+// vanilla's rules a tree does not block line of sight; Combat Extended has its own line-of-fire check, in which a tree
+// is cover, and how it treats a tree here was not checked. Only turnLayout's second pass accepts trees (when no
+// tree-free layout exists); every case here measures time to the launch, with damage off, so a tree that stops a shot
+// does not change the measurement, and a turret that would not fire past a tree fails its case rather than passing it.
 async function passableCell(h, c) {
   const ci = await h.call('cell_info', c).catch(() => null);
   return !!ci && ci.standable && !ci.roofed && !ci.fogged && !ci.things.some((t) => /^(Building|Mineable)$/.test(t.cls));

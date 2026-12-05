@@ -2,8 +2,9 @@
 
 Date: 2026-12-04
 Status: in progress. Phase 1 (restructure, loader), phase 2 (Standalone foundation), phase 3 (ammo loop) and phase 4
-(shared features on the kernel) are built and pass their gates (`DevTools/dualmode/run_phase1.sh`, `run_phase2.sh`,
-`run_phase4.sh`, which superseded `run_phase3.sh` and runs its steps); phases 5 to 7 are to do.
+(shared features on the kernel) are built and pass their gates (`DevTools/dualmode/run_phase1.sh` and `run_phase4.sh`;
+`run_phase4.sh` superseded `run_phase2.sh` and `run_phase3.sh`, which now only say so, and runs their checks);
+phases 5 to 7 are to do.
 
 ## Intent
 

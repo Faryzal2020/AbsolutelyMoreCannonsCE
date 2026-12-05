@@ -121,9 +121,10 @@
 //                  magazines checked part-full before the swap: above 0, below the magazine size); within
 //                  600 ticks the gunner mans the new turret (ManTurret on it); a mode_swap event names each
 //                  replacement. No new errors.
-//   swap-rotation  Turret_U127mmMark16_Base, powered, idle; its top set to 123 degrees (NonSnapTurretRot and the
-//                  top's CurRotation): 3 ticks after the swap the replacement's NonSnapTurretRot is within 1 degree of
-//                  it. Without CE also on the tick of the swap (with CE recorded). No new errors.
+//   swap-rotation  Turret_U127mmMark16_Base, powered, idle, the game paused from the start (so the top cannot turn
+//                  between setting and reading it); its top set to 123 degrees (NonSnapTurretRot and the top's
+//                  CurRotation): 3 ticks after the swap the replacement's NonSnapTurretRot is within 1 degree of it.
+//                  Without CE also on the tick of the swap (with CE recorded). No new errors.
 //   swap-cooldown  Turret_U127mmMark16_Base fires one burst at a held hostile (as barrel); the hostile is removed and
 //                  10 ticks later, in the burst cooldown, the turret is swapped: without CE the replacement's
 //                  burstCooldownTicksLeft is the old one's (within 1 tick); with CE recorded. No new errors.
@@ -131,7 +132,9 @@
 //                  Turret_U127mmMark16_Base with an empty magazine is swapped while its map is not the player's home
 //                  (Map.IsPlayerHome, the test both turrets use for the free first magazine, is made false through
 //                  the map parent's def flag canBePlayerHome for the swap only, reached through Find.CurrentMap, not
-//                  through either turret; no tick passes; put back and checked):
+//                  through either turret; the game is paused from the start, so no tick passes while the map is not
+//                  home; put back and checked; an error while putting it back is recorded as restoreError and fails
+//                  homeRestored, without hiding an error of the swap itself):
 //                  without CE the replacement's magazine is 0; with CE recorded (CE gives a free magazine). No new
 //                  errors.
 //   sparks         CompScatteredSparks (only on Airburst_Fragment; its fleckDef, Fleck_SparkThrownFast, and chance are
@@ -1590,6 +1593,8 @@ async function swapCarry({ port }) {
 async function swapRotation({ port }) {
   const h = client(port);
   await freshGame(h);
+  // A fresh game runs in real time until paused (docs/TODO.md 53): an idle top could turn between the set and the read.
+  await h.call('pause');
   const status = await h.call('status');
   const c = await clearCell(h, { clearRadius: 5 });
   const turret = await h.call('spawn_thing', { defName: SWAP_UNMANNED, x: c.x, z: c.z, faction: 'player', power: true });
@@ -1654,6 +1659,8 @@ async function swapCooldown({ port }) {
 async function swapEmptyAway({ port }) {
   const h = client(port);
   await freshGame(h);
+  // A fresh game runs in real time until paused (docs/TODO.md 53): paused, no tick passes while the map is not home.
+  await h.call('pause');
   const status = await h.call('status');
   const c = await clearCell(h, { clearRadius: 5 });
   const turret = await h.call('spawn_thing', { defName: SWAP_UNMANNED, x: c.x, z: c.z, faction: 'player', power: true });
@@ -1663,7 +1670,7 @@ async function swapEmptyAway({ port }) {
   const root = `thing:${turret.id}`;
   // "Home" is Map.IsPlayerHome (both turrets give the free magazine when it is false on a first spawn): true while the
   // map's parent is the player's and its def canBePlayerHome. The quicktest map is the only map; for the swap it is
-  // made not a home by that def flag, put back right after it (no tick passes in between).
+  // made not a home by that def flag, put back right after it (the game is paused: no tick passes in between).
   // The flag is reached through the current map (Find.CurrentMap), not through either turret: the old one is gone
   // after the swap, and a failed swap may leave no new one.
   const mapRoot = 'static:Verse.Find';
@@ -1676,16 +1683,23 @@ async function swapEmptyAway({ port }) {
   let sw;
   let homeDuring;
   let magAfter;
-  let flagRestored;
-  let homeRestored;
+  let flagRestored = false;
+  let homeRestored = false;
+  let restoreError = null;
   try {
     await h.call('set_member', { root: mapRoot, path: flag, value: false });
     homeDuring = await read(h, root, 'Map.IsPlayerHome');
     sw = await swapTurret(h, turret.id);
     magAfter = (await turretOf(h, sw.newId))?.ammo?.magCount;
   } finally {
-    flagRestored = (await h.call('set_member', { root: mapRoot, path: flag, value: flagBefore })).new === flagBefore;
-    homeRestored = (await read(h, mapRoot, 'CurrentMap.IsPlayerHome')) === homeBefore;
+    // An error while putting the flag back is recorded (and fails homeRestored); it must not replace an error the
+    // swap itself threw, which this finally lets through.
+    try {
+      flagRestored = (await h.call('set_member', { root: mapRoot, path: flag, value: flagBefore })).new === flagBefore;
+      homeRestored = (await read(h, mapRoot, 'CurrentMap.IsPlayerHome')) === homeBefore;
+    } catch (e) {
+      restoreError = String(e?.message ?? e);
+    }
   }
   const magSize = (await turretOf(h, sw.newId))?.ammo?.magSize;
   const event = await swapEvent(h, turret.id, sw.newId);
@@ -1701,7 +1715,7 @@ async function swapEmptyAway({ port }) {
   };
   // Asserted without CE; with CE recorded (CE gives the free magazine, as its own turret does).
   if (status.backend !== 'CE') checks.stillEmpty = magAfter === 0;
-  return caseResult('swap-empty-away', status.backend, checks, { turret: SWAP_UNMANNED, swap: sw, magBefore, magAfter, magSize, homeBefore, homeDuring, flagBefore }, errors);
+  return caseResult('swap-empty-away', status.backend, checks, { turret: SWAP_UNMANNED, swap: sw, magBefore, magAfter, magSize, homeBefore, homeDuring, flagBefore, restoreError }, errors);
 }
 
 // ------------------------------------------------------------------ sparks
