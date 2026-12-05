@@ -70,7 +70,9 @@
 //                  120 + 18000). No new errors.
 //   overlay        Turret_U20mmFlak38_Base, powered, empty magazine, no FCS item: TurretStatusOverlayDrawer's private
 //                  ShouldShowNoFcs and ShouldShowNoAmmo (called through read_object) are true; after turret_fcs
-//                  ShouldShowNoFcs is false; with a full magazine ShouldShowNoAmmo is false. No new errors.
+//                  ShouldShowNoFcs is false; with a full magazine ShouldShowNoAmmo is false. Turret_U57mmDeacon_Base
+//                  (per-turret accuracy overrides), with "Show Accuracy Override Info" on (the default): its inspect
+//                  text holds the "AMC Accuracy Overrides" line with CE and not without CE. No new errors.
 //   fabricator-bubbles
 //                  AMC_AmmoFabricator, powered: 310 ticks after it spawns (its first-tick "power restored" bubble and
 //                  the 300-tick cooldown after it are over) its thought timer (CompFabricatorThoughts.nextThoughtTicks)
@@ -865,6 +867,10 @@ async function nuclear({ port }) {
 // ------------------------------------------------------------------ overlay
 
 const OVERLAY = 'AbsolutelyMoreCannons.TurretStatusOverlayDrawer';
+// A turret with per-turret accuracy overrides (CompProperties_AccuracyOverride, 0.5 each): its inspect text carries
+// the overrides' line while "Show Accuracy Override Info" is on, with CE only (without CE they change no shot).
+const ACCURACY_TURRET = 'Turret_U57mmDeacon_Base';
+const ACCURACY_LINE = 'AMC Accuracy Overrides';
 const overlayCall = async (h, method, id) => (await h.call('read_object', { call: `${OVERLAY}.${method}`, arg: `thing:${id}` })).value;
 
 async function overlay({ port }) {
@@ -881,15 +887,23 @@ async function overlay({ port }) {
   const withFcs = { hasFcs: await read(h, fcsRoot, 'HasFCS'), noFcs: await overlayCall(h, 'ShouldShowNoFcs', turret.id) };
   await h.call('turret_ammo', { id: turret.id });
   const loaded = { magCount: (await h.thing(turret.id)).turret.ammo.magCount, noAmmo: await overlayCall(h, 'ShouldShowNoAmmo', turret.id) };
+  const ac = await clearCell(h, { clearRadius: 4, avoid: [c], apart: 12 });
+  const accTurret = await h.call('spawn_thing', { defName: ACCURACY_TURRET, x: ac.x, z: ac.z, faction: 'player', power: true });
+  const inspectOn = await read(h, 'static:AbsolutelyMoreCannons.TurretBarrelAnimationMod', 'settings.showAccuracyOverrideInspect');
+  const inspect = (await h.thing(accTurret.id, true)).inspect || '';
+  const accuracy = { turret: ACCURACY_TURRET, inspectOn, lineShown: inspect.includes(ACCURACY_LINE), lines: inspect.split('\n').filter((l) => /Accuracy|reduction/i.test(l)) };
   const errors = await newErrors(h, cursor);
   const checks = {
     noFcsWithoutFcs: empty.hasFcs === false && empty.noFcs === true,
     noFcsGoneWithFcs: withFcs.hasFcs === true && withFcs.noFcs === false,
     noAmmoWhenEmpty: empty.magCount === 0 && empty.noAmmo === true,
     noAmmoGoneWhenLoaded: loaded.magCount > 0 && loaded.noAmmo === false,
+    accuracyInspectOn: accuracy.inspectOn === true,
+    // With CE the overrides' line is shown; without CE it is not (it would show values that change no shot).
+    accuracyLineOnlyWithCe: accuracy.lineShown === (status.backend === 'CE'),
     noErrors: errors.length === 0,
   };
-  return caseResult('overlay', status.backend, checks, { turret: UNMANNED_FLAK, empty, withFcs, loaded }, errors);
+  return caseResult('overlay', status.backend, checks, { turret: UNMANNED_FLAK, empty, withFcs, loaded, accuracy }, errors);
 }
 
 // ------------------------------------------------------------------ fabricator bubbles

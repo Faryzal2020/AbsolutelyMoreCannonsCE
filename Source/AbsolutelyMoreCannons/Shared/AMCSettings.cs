@@ -225,53 +225,58 @@ namespace AbsolutelyMoreCannons
             // =========================================================================
 
 
-            // === ACCURACY TUNING ===
-            Widgets.Label(listing.GetRect(30f), "═══ Vertical Accuracy Tuning ═══");
-            listing.Gap(4);
-            
-            // Sway Reduction Slider
-            Rect swayLabelRect = listing.GetRect(Text.LineHeight);
-            Widgets.Label(swayLabelRect, $"Sway Reduction: {swayReductionPercent:F0}%");
-            Rect swaySliderRect = listing.GetRect(22f);
-            swayReductionPercent = Widgets.HorizontalSlider(swaySliderRect, swayReductionPercent, 0f, 100f, true);
-            listing.Gap(4);
-            Text.Font = GameFont.Tiny;
-            Rect swayHelpRect = listing.GetRect(Text.LineHeight);
-            Widgets.Label(swayHelpRect, "  (Reduces weapon wobble - sin wave pattern)");
-            Text.Font = GameFont.Small;
-            listing.Gap(8);
-            
-            // Recoil Reduction Slider
-            Rect recoilLabelRect = listing.GetRect(Text.LineHeight);
-            Widgets.Label(recoilLabelRect, $"Recoil Reduction: {recoilReductionPercent:F0}%");
-            Rect recoilSliderRect = listing.GetRect(22f);
-            recoilReductionPercent = Widgets.HorizontalSlider(recoilSliderRect, recoilReductionPercent, 0f, 100f, true);
-            listing.Gap(4);
-            Text.Font = GameFont.Tiny;
-            Rect recoilHelpRect = listing.GetRect(Text.LineHeight);
-            Widgets.Label(recoilHelpRect, "  (Reduces shot-to-shot kick in bursts)");
-            Text.Font = GameFont.Small;
-            listing.Gap(8);
-            
-            // Spread Reduction Slider
-            Rect spreadLabelRect = listing.GetRect(Text.LineHeight);
-            Widgets.Label(spreadLabelRect, $"Spread Reduction: {spreadReductionPercent:F0}%");
-            Rect spreadSliderRect = listing.GetRect(22f);
-            spreadReductionPercent = Widgets.HorizontalSlider(spreadSliderRect, spreadReductionPercent, 0f, 100f, true);
-            listing.Gap(4);
-            Text.Font = GameFont.Tiny;
-            Rect spreadHelpRect = listing.GetRect(Text.LineHeight);
-            Widgets.Label(spreadHelpRect, "  (Reduces random mechanical variation)");
-            Text.Font = GameFont.Small;
+            // The accuracy sliders and the inspect switch act only through patches on Combat Extended's verb; without CE
+            // they change no shot, so they are not drawn. Backend.IsCE is a constant: the CE build is unchanged.
+            if (Backend.IsCE)
+            {
+                // === ACCURACY TUNING ===
+                Widgets.Label(listing.GetRect(30f), "═══ Vertical Accuracy Tuning ═══");
+                listing.Gap(4);
+                
+                // Sway Reduction Slider
+                Rect swayLabelRect = listing.GetRect(Text.LineHeight);
+                Widgets.Label(swayLabelRect, $"Sway Reduction: {swayReductionPercent:F0}%");
+                Rect swaySliderRect = listing.GetRect(22f);
+                swayReductionPercent = Widgets.HorizontalSlider(swaySliderRect, swayReductionPercent, 0f, 100f, true);
+                listing.Gap(4);
+                Text.Font = GameFont.Tiny;
+                Rect swayHelpRect = listing.GetRect(Text.LineHeight);
+                Widgets.Label(swayHelpRect, "  (Reduces weapon wobble - sin wave pattern)");
+                Text.Font = GameFont.Small;
+                listing.Gap(8);
+                
+                // Recoil Reduction Slider
+                Rect recoilLabelRect = listing.GetRect(Text.LineHeight);
+                Widgets.Label(recoilLabelRect, $"Recoil Reduction: {recoilReductionPercent:F0}%");
+                Rect recoilSliderRect = listing.GetRect(22f);
+                recoilReductionPercent = Widgets.HorizontalSlider(recoilSliderRect, recoilReductionPercent, 0f, 100f, true);
+                listing.Gap(4);
+                Text.Font = GameFont.Tiny;
+                Rect recoilHelpRect = listing.GetRect(Text.LineHeight);
+                Widgets.Label(recoilHelpRect, "  (Reduces shot-to-shot kick in bursts)");
+                Text.Font = GameFont.Small;
+                listing.Gap(8);
+                
+                // Spread Reduction Slider
+                Rect spreadLabelRect = listing.GetRect(Text.LineHeight);
+                Widgets.Label(spreadLabelRect, $"Spread Reduction: {spreadReductionPercent:F0}%");
+                Rect spreadSliderRect = listing.GetRect(22f);
+                spreadReductionPercent = Widgets.HorizontalSlider(spreadSliderRect, spreadReductionPercent, 0f, 100f, true);
+                listing.Gap(4);
+                Text.Font = GameFont.Tiny;
+                Rect spreadHelpRect = listing.GetRect(Text.LineHeight);
+                Widgets.Label(spreadHelpRect, "  (Reduces random mechanical variation)");
+                Text.Font = GameFont.Small;
 
-            listing.Gap(8);
-            
-            // Show Accuracy Override Info
-            listing.CheckboxLabeled(
-                "Show Accuracy Override Info (inspect panel)",
-                ref showAccuracyOverrideInspect,
-                "Display per-turret accuracy override values when selecting turrets"
-            );
+                listing.Gap(8);
+                
+                // Show Accuracy Override Info
+                listing.CheckboxLabeled(
+                    "Show Accuracy Override Info (inspect panel)",
+                    ref showAccuracyOverrideInspect,
+                    "Display per-turret accuracy override values when selecting turrets"
+                );
+            }
 
             // The two on-screen viewers exist only with Combat Extended (their only readers are in BackendCE/); the
             // owner left both out of the no-CE mode (2026-12-05). Backend.IsCE is a constant: the CE build is unchanged.

@@ -82,6 +82,13 @@ namespace AbsolutelyMoreCannons
         
         public override string CompInspectStringExtra()
         {
+            // Without Combat Extended the overrides change no shot (their patches target CE's verb): nothing to show.
+            // Backend.IsCE is a constant: the CE build is unchanged.
+            if (!Backend.IsCE)
+            {
+                return null;
+            }
+
             // Check if user wants to see this info
             var settings = TurretBarrelAnimationMod.settings;
             if (settings != null && !settings.showAccuracyOverrideInspect)
