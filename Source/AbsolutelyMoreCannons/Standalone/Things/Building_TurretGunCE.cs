@@ -132,7 +132,8 @@ namespace AbsolutelyMoreCannons.Standalone
         /// The turret's next target. Vanilla's <c>TryStartShootSomething</c> asks for it when no target is forced, every 15
         /// ticks once the pause after a burst is over, with the last target still current. While prioritize closest decides
         /// (<see cref="PrioritizeClosestGlue.TryChoose"/>), its choice. Otherwise, for the player's turret, the kernel's
-        /// search (<see cref="TurretTargeting.Find"/>: vanilla's search and rules, and the firing arc); for another
+        /// search (<see cref="TurretTargeting.Find"/>: vanilla's search and rules, and the firing arc), which leaves out a
+        /// target on spray discipline's ignore list (<see cref="SprayDisciplineGlue.Ignored"/>) so the next best is taken; for another
         /// faction's turret, vanilla's own search, which keeps its rule that a hostile gun whose shells fly overhead
         /// shells a random colonist building half the time.
         /// </summary>
@@ -143,7 +144,9 @@ namespace AbsolutelyMoreCannons.Standalone
                 return chosen;
             }
 
-            return Faction == Faction.OfPlayer ? TurretTargeting.Find(this) : base.TryFindNewTarget();
+            return Faction == Faction.OfPlayer
+                ? TurretTargeting.Find(this, thing => !SprayDisciplineGlue.Ignored(this, thing))
+                : base.TryFindNewTarget();
         }
 
         public override void PostMake()

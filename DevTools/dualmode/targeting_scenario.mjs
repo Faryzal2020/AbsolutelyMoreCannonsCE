@@ -107,6 +107,55 @@
 //                  there and disabled while continuous firing is on, with the comp's flag false; continuous firing
 //                  clicked off: the command is enabled and each click flips the flag (on, off, on); continuous firing
 //                  clicked on again: the command is disabled and the flag false. No new errors.
+//   spray-*        (spray discipline, shown as "Continuous Firing") Turret_20mmM61Vulcan_Base manned by a colonist, spray
+//                  discipline on (its def's default), its top turned to face the cone's bearing, a full magazine (1500).
+//                  Damage is off (pawn_down turns it on for its own call only), so a held hostile falls only when the
+//                  case downs it and loses no health from the gun. The cone: five held hostiles 30 cells ahead at
+//                  (0, 30), (-1, 30), (1, 30), (-2, 30), (2, 30) (within 4 degrees of the bearing; P0..P4 in that order).
+//                  The layout may be turned by a multiple of 90 degrees to fit the map (the cell's `offsets` and
+//                  `heading` are recorded). The numbers are read from the comp (ShotsPerTarget, CycleConeDegrees,
+//                  IneffectiveTimeTicks, IneffectiveMinShots, ...) and the barrel (GetCurrentBurstCount(): the selected
+//                  burst count, 20). Shots are launches by the turret or its gunner at a thing. The game is ticked one
+//                  tick at a time from the first shot, reading the verb's burstShotsLeft and state, the barrel's
+//                  currentRPM and the turret's burstCooldownTicksLeft after every tick.
+//   spray-hold     (both) preserve ammo also set on. 240 ticks of hold, then P0..P4 are downed 4 ticks apart: the burst
+//                  holding the first shot has more shots than the selected burst count; burstShotsLeft is above 0 on
+//                  every tick up to the last downing; that burst ends after the last downing (one burst through all of
+//                  them) and its burst_complete comes within two shot intervals (mean of its last 10) of it; no shot at a
+//                  pawn after it was downed (spray discipline's step runs before preserve ammo's, so a downed target in
+//                  the cone is switched away from, not aborted on); one burst_complete; the cooldown it sets is above 0
+//                  and at most the def's turretBurstCooldownTime (the Vulcan takes no FCS: the FCS bonus is the one
+//                  applied by that single burst_complete); the barrel's RPM rose; the held hostiles were on their cells
+//                  and hostile before the downings. CE: 129 shots in the burst, burst_complete 2 ticks after the last
+//                  downing, burstShotsLeft never below 2.
+//   spray-chain    (both) the same run: consecutive shots at one target form runs; every run that ends before the burst
+//                  does has exactly ShotsPerTarget (10) shots, or its target was downed before the next shot; at least
+//                  three switches, one on the quota and one on a downing. (CE alternates between the two nearest
+//                  pawns, 10 shots each: the next cone target is the one nearest the turret, the current one left out.)
+//   spray-outside-cone (both) P0..P2 only; right after the first shot a held hostile C is spawned at (19, 23), about 40
+//                  degrees off: no shot at C until the held burst's burst_complete (240 ticks of hold, then P0..P2
+//                  downed), and C is shot at within 900 ticks after it.
+//   spray-ineffective (both) A alone at (0, 30); right after the first shot at A a held hostile B at (19, 23), outside the
+//                  cone. A (no damage) is put on the comp's ignore list (ineffectiveTargets) no sooner than
+//                  IneffectiveTimeTicks after the first shot and after at least IneffectiveMinShots shots at it; the
+//                  burst ends within two shot intervals of that; B is the next target shot at, A is not shot at again
+//                  in the run; the turret's TryFindNewTarget() returns B right after the mark and at the first shot at B,
+//                  with A still on the list. CE: marked 90 ticks after the first shot, after 46 shots, the burst ended
+//                  on the same tick.
+//   hold-until-empty (both; Review Focus 3) P0..P4, magazine 60, no stack of the ammo on the map: the burst runs past the
+//                  selected burst count to 60 shots, burst_complete comes with the magazine at 0 (its event's magazine
+//                  0) while the cone still stands, the verb is idle with 0 shots left, no shot in the 300 ticks after;
+//                  then a stack of 200 of the ammo is put down next to the gunner and within 3000 ticks the turret is
+//                  reloaded or reloading (its reloading flag, the gunner on a reload job, a `reload` event or rounds in
+//                  the magazine).
+//   spray-save-load (both; Review Focus 4) as spray-ineffective with B1 (19, 23) and B2 (20, 22) beside it, so the burst
+//                  at them is held; 10 ticks after the first shot at a B the game is saved (A on the ignore list, the
+//                  verb bursting) and loaded: the toggle is as saved; the ignore list is empty after the load (the comp
+//                  saves its toggle and shot count, not its ignore list, in either mode; CE shows the same); the turret
+//                  fires again (its magazine falls) within 300 ticks of the load; no error during the save, the load or
+//                  after. (The brief ran this case without CE only; it runs in both, CE as the reference.)
+//   spray-off      (both) the continuous firing command clicked off (gizmo_click): the first burst has exactly the
+//                  selected burst count (20) of shots. CE: 20.
 //
 // Held hostiles: the commitment and forced-target cases also check that every held hostile is still on its spawn cell
 // and still hostile to the player at the end (pawn_hold's first long use with several pawns).
@@ -116,7 +165,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SetupError, client, freshGame, newErrors, logCursor, spawnGunner, halfSizeOf } from './standalone_fire.mjs';
-import { read, compRoot, caseResult, noLaunchResult, lineCells, openCell, spawnHeldHostile, startTelemetry, runCli, parseArgs, TARGET_KIND, HOLD_TICKS } from './feature_scenario.mjs';
+import { read, compRoot, caseResult, noLaunchResult, lineCells, openCell, spawnHeldHostile, startTelemetry, runCli, parseArgs, listOf, TARGET_KIND, HOLD_TICKS } from './feature_scenario.mjs';
+import { saveAndLoad } from './reload_scenario.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ARGS = parseArgs();
@@ -152,11 +202,11 @@ const at = (c, o) => ({ x: c.x + o.x, z: c.z + o.z });
 // A turret cell from which every target cell (offsets from it) lies on the map and is open, and, with `lines`, so is
 // every cell between the turret's footprint and the target. Seeds over the map, centre first. With `rotate` the layout
 // may also be turned by 90, 180 or 270 degrees (for a case where the barrel's heading does not matter); the offsets
-// used are returned as the cell's `offsets`.
-async function findLayout(h, def, offsets, { lines = true, rotate = false } = {}) {
+// used are returned as the cell's `offsets`. With `fine` the seeds lie on a 9 x 9 grid instead of 5 x 5 (long layouts).
+async function findLayout(h, def, offsets, { lines = true, rotate = false, fine = false } = {}) {
   const st = await h.call('status');
   const half = await halfSizeOf(h, def);
-  const fractions = [3, 2, 4, 1, 5].map((f) => f / 6);
+  const fractions = fine ? [6, 4, 8, 2, 10, 3, 9, 5, 7].map((f) => f / 12) : [3, 2, 4, 1, 5].map((f) => f / 6);
   const turns = rotate ? [0, 1, 2, 3] : [0];
   const turned = (o, k) => (k === 0 ? o : turned({ x: o.z, z: -o.x }, k - 1));
   for (const fx of fractions) {
@@ -1033,6 +1083,449 @@ async function forcedDownRun(h, c, half, status, cursor) {
   };
 }
 
+// ------------------------------------------------------------------ spray discipline (continuous firing)
+
+// Five hostiles 30 cells north of the turret, within 4 degrees of its barrel; C (and C2) about 40 degrees off.
+const SD_CONE_AT = [{ x: 0, z: 30 }, { x: -1, z: 30 }, { x: 1, z: 30 }, { x: -2, z: 30 }, { x: 2, z: 30 }];
+const SD_SMALL_CONE_AT = SD_CONE_AT.slice(0, 3);
+const SD_A_AT = SD_CONE_AT[0];
+const SD_C_AT = { x: 19, z: 23 };
+const SD_C2_AT = { x: 20, z: 22 };
+const SD_FIRST_LIMIT = 1500;
+const SD_HOLD_TICKS = 240;
+const SD_FALL_GAP = 4;
+const SD_END_LIMIT = 120;
+const SD_BURST_LIMIT = 900;
+const SD_ENGAGE_LIMIT = 900;
+const SD_MARK_LIMIT = 600;
+const SD_AFTER_EMPTY = 300;
+const SD_RELOAD_LIMIT = 3000;
+const SD_EMPTY_MAG = 60;
+const SD_STACK = 200;
+const SD_SAVE_AFTER = 10;
+const SD_REFIRE_LIMIT = 300;
+const SPRAY_LABEL = /^Continuous Firing/;
+
+const sprayFlag = (h, id) => read(h, compRoot(id, SPRAY), 'sprayDisciplineEnabled');
+const ignoredIds = async (h, id) => listOf(await read(h, compRoot(id, SPRAY), 'ineffectiveTargets.Keys', 2)).map(Number);
+const findNow = (h, id) => read(h, `thing:${id}`, 'TryFindNewTarget().Thing.thingIDNumber').catch(() => null);
+const tagOf = (names) => (e) => names[e.target_id] ?? e.target_id;
+
+// One tick, then the turret's verb and barrel as they stand: {tick, shotsLeft, state, rpm, cooldown}.
+async function sprayStep(h, id) {
+  const t = await h.tick(1);
+  const thing = `thing:${id}`;
+  return {
+    tick: t.ticksGame,
+    shotsLeft: Number(await read(h, thing, 'AttackVerb.burstShotsLeft')),
+    state: String(await read(h, thing, 'AttackVerb.state')),
+    rpm: Number(await read(h, compRoot(id, BARREL), 'currentRPM')),
+    cooldown: Number(await read(h, thing, 'burstCooldownTicksLeft')),
+  };
+}
+
+// Steps one tick at a time (sampled into `samples`) until `done(sample)` or `limit` ticks.
+async function sprayTicks(h, id, samples, limit, done = async () => false) {
+  for (let i = 0; i < limit; i++) {
+    const s = await sprayStep(h, id);
+    samples.push(s);
+    if (await done(s)) return true;
+  }
+  return false;
+}
+
+// The manned Vulcan (spray discipline on by its def), its top facing the layout's heading, a full magazine (or `mag` rounds). With `off` the
+// continuous firing command is clicked off; with `preserve` preserve ammo is set on (its command is locked while
+// continuous firing is on). Returns the turret, its gunner and the numbers the comp and the barrel read from the def.
+async function sprayTurret(h, c, half, { off = false, mag = null, preserve = false } = {}) {
+  const turretId = await spawnTurret(h, VULCAN, c);
+  const colonist = await spawnGunner(h, at(c, c.offsets[c.offsets.length - 1]));
+  const m = await h.call('man_turret', { id: turretId, pawnId: colonist.id, timeoutTicks: 1500 });
+  if (!m.manned) throw new SetupError(`man_turret did not man ${VULCAN}: ${JSON.stringify(m)}`);
+  await h.call('pause');
+  await h.call('set_member', { root: `thing:${turretId}`, path: 'NonSnapTurretRot', value: c.heading });
+  await h.call('set_member', { root: `thing:${turretId}`, path: 'top.CurRotation', value: c.heading });
+  if (off && (await sprayFlag(h, turretId)) === true) {
+    const g = (await h.call('gizmos', { id: turretId })).gizmos.find((x) => SPRAY_LABEL.test(x.label));
+    if (!g) throw new SetupError(`${VULCAN} shows no continuous firing command`);
+    await h.call('gizmo_click', { id: turretId, label: g.label });
+  }
+  if (preserve) await h.call('set_member', { root: compRoot(turretId, PRESERVE), path: 'preserveAmmo', value: true });
+  const ammoDef = (await h.thing(turretId)).turret.ammo.currentAmmo;
+  await h.call('turret_ammo', { id: turretId, ammoDef, ...(mag != null ? { count: mag } : {}) });
+  const root = compRoot(turretId, SPRAY);
+  const numbers = {
+    shotsPerTarget: Number(await read(h, root, 'ShotsPerTarget')),
+    coneDegrees: Number(await read(h, root, 'CycleConeDegrees')),
+    ineffectiveTicks: Number(await read(h, root, 'IneffectiveTimeTicks')),
+    ineffectiveMinShots: Number(await read(h, root, 'IneffectiveMinShots')),
+    minHealthDrop: Number(await read(h, root, 'MinEffectiveHealthDrop')),
+    ignoreSeconds: Number(await read(h, root, 'IneffectiveCooldownSeconds')),
+    selectedBurst: Number(await read(h, compRoot(turretId, BARREL), 'GetCurrentBurstCount()')),
+    cooldownDefTicks: Math.round(Number(await read(h, `thing:${turretId}`, 'def.building.turretBurstCooldownTime')) * 60),
+    roundsPerShot: Number(await read(h, `thing:${turretId}`, 'AttackVerb.verbProps.ammoConsumedPerShotCount')),
+  };
+  return {
+    turretId, gunner: m.pawnId, ammoDef, numbers,
+    spray: await sprayFlag(h, turretId),
+    preserve: await read(h, compRoot(turretId, PRESERVE), 'preserveAmmo'),
+    pcActive: await read(h, compRoot(turretId, PC), 'IsEffectivelyActive'),
+    mag0: await magOf(h, turretId),
+    rpm0: Number(await read(h, compRoot(turretId, BARREL), 'currentRPM')),
+  };
+}
+
+// The turret's mean ticks between shots over its last `n` shots of `shots` (by tick).
+function shotInterval(shots, n = 10) {
+  if (shots.length < 2) return null;
+  const k = Math.min(n, shots.length - 1);
+  return (shots[shots.length - 1].tick - shots[shots.length - 1 - k].tick) / k;
+}
+
+// Consecutive shots at one target, in order: [{target, n, first, last}].
+function runsOf(shots) {
+  const runs = [];
+  for (const e of shots) {
+    const r = runs[runs.length - 1];
+    if (r && r.target === e.target_id) { r.n++; r.last = e.tick; } else runs.push({ target: e.target_id, n: 1, first: e.tick, last: e.tick });
+  }
+  return runs;
+}
+
+// Runs a spray case with damage off (restored and checked in finally) in a fresh game. `body(h, status)` returns
+// {noLaunch} or {checks, facts, cursor, launches}.
+function sprayCase(name, body) {
+  return async ({ port }) => {
+    const h = client(port);
+    await freshGame(h);
+    await h.call('pause');
+    const status = await h.call('status');
+    let restored = null;
+    let r;
+    try {
+      await damageOff(h);
+      r = await body(h, status);
+    } finally {
+      restored = await damageOn(h);
+    }
+    if (r.noLaunch) return r.noLaunch;
+    const errors = await newErrors(h, r.cursor);
+    const checks = { ...r.checks, damageRestored: restored, noErrors: errors.length === 0 };
+    return caseResult(name, status.backend, checks, r.facts, errors, { launches: r.launches });
+  };
+}
+
+/**
+ * The hold run (spray-hold, spray-chain, spray-outside-cone, spray-off, hold-until-empty): the cone hostiles are spawned
+ * held, the game is ticked one tick at a time to the first shot at one of them, then sampled every tick. Without
+ * `untilComplete`: SD_HOLD_TICKS of hold, then the cone hostiles are downed one after the other SD_FALL_GAP ticks apart
+ * (pawn_down; damage on for that call only), and the run goes on to the burst's burst_complete. With `untilComplete`:
+ * straight on to the first burst_complete. With `outside`, C is spawned held right after the first shot, and after the
+ * release the run goes on until a shot at C. Returns the facts the cases judge.
+ */
+async function holdRun(h, status, name, { cone = SD_CONE_AT, outside = false, untilComplete = false, off = false, mag = null, preserve = false } = {}) {
+  const c = await sprayLayout(h, [...cone, ...(outside ? [SD_C_AT] : [])]);
+  const half = c.half;
+  const cursor = await logCursor(h);
+  const t = await sprayTurret(h, c, half, { off, mag, preserve });
+  const { turretId, gunner } = t;
+  const ammoOnMap = mag != null ? ((await h.call('query_things', { defName: t.ammoDef, limit: 50 })).things ?? []).length : null;
+  if (ammoOnMap) throw new SetupError(`${ammoOnMap} stack(s) of ${t.ammoDef} on the map before hold-until-empty`);
+  const pawns = [];
+  for (let i = 0; i < cone.length; i++) pawns.push(await heldPawn(h, at(c, c.offsets[i])));
+  const names = Object.fromEntries(pawns.map((p, i) => [p.id, `P${i}`]));
+  await startTelemetry(h, `targeting_scenario-${name}`);
+  let first = null;
+  const ids = new Set(pawns.map((p) => p.id));
+  const ticked = await tickUntil(h, SD_FIRST_LIMIT, 1, async () => (first = (await shotsBy(h, turretId, gunner)).find((e) => ids.has(e.target_id)) ?? null) !== null);
+  if (!first) {
+    const s = { backend: status.backend, cursor, turretId, gunner, target: pawns[0].id, ammoDef: t.ammoDef, mag0: t.mag0 };
+    return { noLaunch: await noLaunchResult(h, name, status.backend, s, ticked, { turret: VULCAN }) };
+  }
+  const cPawn = outside ? await heldPawn(h, at(c, c.offsets[cone.length])) : null;
+  if (cPawn) names[cPawn.id] = 'C';
+  const samples = [];
+  const completeAfter = async (tick) => (await eventsOf(h, 'burst_complete', turretId)).find((e) => e.tick >= tick) ?? null;
+  const falls = [];
+  let heldBeforeFall = null;
+  if (untilComplete) {
+    await sprayTicks(h, turretId, samples, SD_BURST_LIMIT, async () => (await completeAfter(first.tick)) !== null);
+  } else {
+    await sprayTicks(h, turretId, samples, SD_HOLD_TICKS);
+    heldBeforeFall = [];
+    for (const p of [...pawns, ...(cPawn ? [cPawn] : [])]) heldBeforeFall.push(await heldState(h, p));
+    for (let i = 0; i < pawns.length; i++) {
+      const tick = (await h.call('status')).ticksGame;
+      const down = await downPawn(h, pawns[i].id);
+      if (down.downed !== true) throw new SetupError(`pawn_down did not down ${pawns[i].id}: ${JSON.stringify(down)}`);
+      falls.push({ id: pawns[i].id, tick });
+      if (i < pawns.length - 1) await sprayTicks(h, turretId, samples, SD_FALL_GAP);
+    }
+    await sprayTicks(h, turretId, samples, SD_END_LIMIT, async () => (await completeAfter(first.tick)) !== null);
+  }
+  const complete = await completeAfter(first.tick);
+  const atComplete = complete ? samples.find((s) => s.tick === complete.tick) ?? null : null;
+  const magAtComplete = await magOf(h, turretId);
+  let engaged = null;
+  if (cPawn && complete) {
+    await tickUntil(h, SD_ENGAGE_LIMIT, 5, async () => (engaged = (await shotsBy(h, turretId, gunner)).find((e) => e.target_id === cPawn.id && e.tick > complete.tick) ?? null) !== null);
+  }
+  const shots = await shotsBy(h, turretId, gunner);
+  const begins = (await eventsOf(h, 'burst_begin', turretId)).filter((e) => e.tick <= first.tick);
+  const completes = await eventsOf(h, 'burst_complete', turretId);
+  const inBurst = shots.filter((e) => e.tick >= first.tick && (!complete || e.tick <= complete.tick));
+  const lastFall = falls.length ? falls[falls.length - 1].tick : null;
+  const tag = tagOf(names);
+  const r = {
+    cursor, c, t, turretId, gunner, pawns, cPawn, first, complete, atComplete, samples, falls, lastFall, heldBeforeFall,
+    shots, inBurst, completes, magAtComplete, engaged, interval: shotInterval(inBurst), names,
+    runs: runsOf(inBurst).map((x) => ({ ...x, target: names[x.target] ?? x.target })),
+  };
+  r.facts = {
+    turret: VULCAN, cell: c, cone, outside: outside ? SD_C_AT : null, spray: t.spray, preserve: t.preserve, pcActive: t.pcActive,
+    numbers: t.numbers, mag0: t.mag0, firstShotTick: first.tick, burstBeginTick: begins.length ? begins[begins.length - 1].tick : null,
+    burstCompleteTick: complete?.tick ?? null, burstCompleteMag: complete?.f2 ?? null, cooldownAtComplete: atComplete?.cooldown ?? null,
+    magAtComplete, launchesInBurst: inBurst.length, shotInterval: r.interval, falls: falls.map((f) => ({ pawn: names[f.id], tick: f.tick })),
+    ticksFromLastFallToComplete: complete && lastFall != null ? complete.tick - lastFall : null,
+    minShotsLeftWhileStanding: Math.min(...samples.filter((s) => lastFall == null || s.tick <= lastFall).map((s) => s.shotsLeft)),
+    rpmBefore: t.rpm0, rpmMax: Math.max(...samples.map((s) => s.rpm)),
+    runs: r.runs.slice(0, 40), burstCompletes: completes.map((e) => ({ tick: e.tick, cooldown: e.f1, mag: e.f2 })),
+    engagedC: engaged?.tick ?? null, shotsAtC: cPawn ? shots.filter((e) => e.target_id === cPawn.id).map((e) => e.tick).slice(0, 10) : null,
+    heldBeforeFall,
+    shotsAfterFall: falls.flatMap((f) => shots.filter((e) => e.target_id === f.id && e.tick > f.tick).map((e) => ({ pawn: tag(e), tick: e.tick }))),
+  };
+  return r;
+}
+
+// A layout for the Vulcan with `offsets` (the cone's first cell first) and its gunner's cell behind it (last), turned
+// by a multiple of 90 degrees to fit the map; `heading` is the bearing of the first cell (0 north, 90 east), which the
+// turret's top is turned to. Each offset's cell is c + c.offsets[i].
+async function sprayLayout(h, offsets) {
+  const half = await halfSizeOf(h, VULCAN);
+  const c = await findLayout(h, VULCAN, [...offsets, { x: 0, z: -(half + 2) }], { rotate: true, fine: true });
+  const o = c.offsets[0];
+  return { ...c, half, heading: ((Math.round((Math.atan2(o.x, o.z) * 180) / Math.PI) % 360) + 360) % 360 };
+}
+
+const heldAll = (r) => !!r.heldBeforeFall && r.heldBeforeFall.every((x) => x.onCell && x.hostile);
+
+const sprayHold = sprayCase('spray-hold', async (h, status) => {
+  const r = await holdRun(h, status, 'spray-hold', { preserve: true });
+  if (r.noLaunch) return r;
+  const standing = r.samples.filter((s) => s.tick <= r.lastFall);
+  const checks = {
+    sprayOn: r.t.spray === true,
+    preserveOn: r.t.preserve === true,
+    moreThanSelectedBurst: r.inBurst.length > r.t.numbers.selectedBurst,
+    shotsLeftNeverZeroWhileStanding: standing.length > 0 && standing.every((s) => s.shotsLeft > 0),
+    oneBurstThroughTheFalls: !!r.complete && r.complete.tick > r.lastFall,
+    cooldownWithinTwoShots: !!r.complete && r.interval != null && r.complete.tick - r.lastFall <= 2 * r.interval,
+    noShotAtAFallenPawn: r.facts.shotsAfterFall.length === 0,
+    oneBurstComplete: r.completes.filter((e) => e.tick >= r.first.tick).length === 1,
+    cooldownSetOnce: r.atComplete != null && r.atComplete.cooldown > 0 && r.atComplete.cooldown <= r.t.numbers.cooldownDefTicks,
+    rpmRose: r.facts.rpmMax > r.t.rpm0,
+    heldInPlace: heldAll(r),
+  };
+  return { checks, facts: r.facts, cursor: r.cursor, launches: r.shots.length };
+});
+
+const sprayChain = sprayCase('spray-chain', async (h, status) => {
+  const r = await holdRun(h, status, 'spray-chain', {});
+  if (r.noLaunch) return r;
+  const quota = r.t.numbers.shotsPerTarget;
+  const fellAt = Object.fromEntries(r.falls.map((f) => [r.names[f.id], f.tick]));
+  // A run that ends before the burst does: its target fell before the next shot, or it had the quota.
+  const ended = r.runs.slice(0, -1).map((x, i) => {
+    const next = r.runs[i + 1];
+    const fell = fellAt[x.target] != null && fellAt[x.target] < next.first;
+    return { ...x, fell, ok: x.n === quota || fell };
+  });
+  const checks = {
+    sprayOn: r.t.spray === true,
+    chained: ended.length >= 3,
+    switchedOnQuota: ended.some((x) => !x.fell && x.n === quota),
+    switchedOnFall: ended.some((x) => x.fell),
+    neverMidQuotaWhileStanding: ended.every((x) => x.ok),
+    heldInPlace: heldAll(r),
+  };
+  return { checks, facts: { ...r.facts, endedRuns: ended.slice(0, 40) }, cursor: r.cursor, launches: r.shots.length };
+});
+
+const sprayOutsideCone = sprayCase('spray-outside-cone', async (h, status) => {
+  const r = await holdRun(h, status, 'spray-outside-cone', { cone: SD_SMALL_CONE_AT, outside: true });
+  if (r.noLaunch) return r;
+  const checks = {
+    sprayOn: r.t.spray === true,
+    heldBurst: r.inBurst.length > r.t.numbers.selectedBurst && !!r.complete && r.complete.tick > r.lastFall,
+    noShotAtCDuringHold: !!r.complete && r.shots.every((e) => e.target_id !== r.cPawn.id || e.tick > r.complete.tick),
+    engagedCAfterRelease: r.engaged !== null,
+    heldInPlace: heldAll(r),
+  };
+  return { checks, facts: r.facts, cursor: r.cursor, launches: r.shots.length };
+});
+
+const sprayOff = sprayCase('spray-off', async (h, status) => {
+  const r = await holdRun(h, status, 'spray-off', { off: true, untilComplete: true });
+  if (r.noLaunch) return r;
+  const checks = {
+    sprayClickedOff: r.t.spray === false,
+    burstCompleted: !!r.complete,
+    selectedBurstCount: r.inBurst.length === r.t.numbers.selectedBurst,
+  };
+  return { checks, facts: r.facts, cursor: r.cursor, launches: r.shots.length };
+});
+
+const holdUntilEmpty = sprayCase('hold-until-empty', async (h, status) => {
+  const r = await holdRun(h, status, 'hold-until-empty', { mag: SD_EMPTY_MAG, untilComplete: true });
+  if (r.noLaunch) return r;
+  const { turretId, gunner } = r;
+  const rps = r.t.numbers.roundsPerShot;
+  const verbAfter = { state: String(await read(h, `thing:${turretId}`, 'AttackVerb.state')), shotsLeft: Number(await read(h, `thing:${turretId}`, 'AttackVerb.burstShotsLeft')) };
+  const standingAtEnd = [];
+  for (const p of r.pawns) standingAtEnd.push(await heldState(h, p));
+  await h.tick(SD_AFTER_EMPTY);
+  const shotsAfter = (await shotsBy(h, turretId, gunner)).filter((e) => r.complete && e.tick > r.complete.tick).length;
+  // The turret asks for a reload: a stack of its ammo is put down next to the gunner; the gunner (or an autoloader)
+  // starts a reload of it (the turret's reloading flag, a reload job, a `reload` event or rounds in the magazine).
+  const g = r.c.offsets[r.c.offsets.length - 1];
+  const stackAt = at(r.c, { x: g.x + (g.x === 0 ? 3 : 0), z: g.z + (g.z === 0 ? 3 : 0) });
+  await h.call('spawn_thing', { defName: r.t.ammoDef, x: stackAt.x, z: stackAt.z, count: SD_STACK });
+  const asked = { seen: null, tick: null };
+  await tickUntil(h, SD_RELOAD_LIMIT, 5, async () => {
+    const q = await h.thing(turretId);
+    const job = (await h.thing(gunner))?.pawn?.curJob ?? '';
+    const reloads = (await eventsOf(h, 'reload', turretId)).length;
+    const seen = q?.turret?.isReloading === true ? 'isReloading' : /Reload/.test(job) ? `job ${job}` : reloads > 0 ? 'reload event' : (q?.turret?.ammo?.magCount ?? 0) > 0 ? 'magazine' : null;
+    if (seen) { asked.seen = seen; asked.tick = (await h.call('status')).ticksGame; }
+    return seen !== null;
+  });
+  const checks = {
+    sprayOn: r.t.spray === true,
+    heldPastSelectedBurst: r.inBurst.length > r.t.numbers.selectedBurst,
+    endedWhenEmpty: !!r.complete && r.magAtComplete === 0 && r.complete.f2 === 0,
+    everyRoundFiredInTheBurst: r.inBurst.length * rps === SD_EMPTY_MAG,
+    coneStillStanding: standingAtEnd.every((x) => x.onCell && x.hostile && !x.downed),
+    verbIdleAfter: verbAfter.state === 'Idle' && verbAfter.shotsLeft === 0,
+    noShotAfterEmpty: shotsAfter === 0,
+    asksForReload: asked.seen !== null,
+  };
+  return { checks, facts: { ...r.facts, verbAfter, shotsAfterEmpty: shotsAfter, reloadAsked: asked, standingAtEnd }, cursor: r.cursor, launches: r.shots.length };
+});
+
+/**
+ * The ignore run (spray-ineffective, spray-save-load): A alone in the cone (damage off, so it loses no health); right
+ * after the first shot at A, the hostiles `others` (about 40 degrees off, outside the cone) are spawned held. Ticked one
+ * tick at a time until A is on the comp's ignore list, then until the first shot at one of the others.
+ */
+async function ignoreRun(h, status, name, others) {
+  const c = await sprayLayout(h, [SD_A_AT, ...others]);
+  const half = c.half;
+  const cursor = await logCursor(h);
+  const t = await sprayTurret(h, c, half);
+  const { turretId, gunner } = t;
+  const a = await heldPawn(h, at(c, c.offsets[0]));
+  await startTelemetry(h, `targeting_scenario-${name}`);
+  let first = null;
+  const ticked = await tickUntil(h, SD_FIRST_LIMIT, 1, async () => (first = (await shotsBy(h, turretId, gunner)).find((e) => e.target_id === a.id) ?? null) !== null);
+  if (!first) {
+    const s = { backend: status.backend, cursor, turretId, gunner, target: a.id, ammoDef: t.ammoDef, mag0: t.mag0 };
+    return { noLaunch: await noLaunchResult(h, name, status.backend, s, ticked, { turret: VULCAN }) };
+  }
+  const bs = [];
+  for (let i = 0; i < others.length; i++) bs.push(await heldPawn(h, at(c, c.offsets[1 + i])));
+  const names = { [a.id]: 'A', ...Object.fromEntries(bs.map((b, i) => [b.id, `B${i + 1}`])) };
+  const samples = [];
+  let mark = null;
+  await sprayTicks(h, turretId, samples, SD_MARK_LIMIT, async (s) => {
+    const ids = await ignoredIds(h, turretId);
+    if (ids.length) mark = { tick: s.tick, ids };
+    return ids.length > 0;
+  });
+  const atMark = mark ? {
+    find: await findNow(h, turretId),
+    turretTarget: await read(h, `thing:${turretId}`, 'CurrentTarget.Thing.thingIDNumber').catch(() => null),
+    shotsLeft: samples[samples.length - 1].shotsLeft,
+  } : null;
+  const bIds = new Set(bs.map((b) => b.id));
+  let firstB = null;
+  if (mark) await sprayTicks(h, turretId, samples, SD_ENGAGE_LIMIT, async () => (firstB = (await shotsBy(h, turretId, gunner)).find((e) => bIds.has(e.target_id)) ?? null) !== null);
+  const atFirstB = firstB ? { find: await findNow(h, turretId), ignored: await ignoredIds(h, turretId), tick: firstB.tick } : null;
+  const shots = await shotsBy(h, turretId, gunner);
+  const atA = shots.filter((e) => e.target_id === a.id);
+  const completes = await eventsOf(h, 'burst_complete', turretId);
+  const release = mark ? completes.find((e) => e.tick >= mark.tick) ?? null : null;
+  const firstBurst = shots.filter((e) => e.tick >= first.tick && (!mark || e.tick <= mark.tick));
+  return {
+    cursor, c, t, turretId, gunner, a, bs, names, first, mark, atMark, firstB, atFirstB, shots, atA, release, samples,
+    interval: shotInterval(firstBurst),
+    facts: {
+      turret: VULCAN, cell: c, a: SD_A_AT, others, spray: t.spray, numbers: t.numbers, firstShotAtA: first.tick, mark,
+      ticksFromFirstShotToMark: mark ? mark.tick - first.tick : null, shotsAtABeforeMark: mark ? atA.filter((e) => e.tick <= mark.tick).length : null,
+      shotsAtAAfterMark: mark ? atA.filter((e) => e.tick > mark.tick).map((e) => e.tick).slice(0, 10) : null,
+      releaseTick: release?.tick ?? null, shotInterval: shotInterval(firstBurst), atMark, atFirstB,
+      ids: names, held: await Promise.all([a, ...bs].map((p) => heldState(h, p))),
+    },
+  };
+}
+
+const sprayIneffective = sprayCase('spray-ineffective', async (h, status) => {
+  const r = await ignoreRun(h, status, 'spray-ineffective', [SD_C_AT]);
+  if (r.noLaunch) return r;
+  const b = r.bs[0];
+  const n = r.t.numbers;
+  const checks = {
+    sprayOn: r.t.spray === true,
+    aIgnored: !!r.mark && r.mark.ids.includes(r.a.id),
+    afterTheWindow: !!r.mark && r.mark.tick - r.first.tick >= n.ineffectiveTicks,
+    afterTheMinimumShots: !!r.mark && r.facts.shotsAtABeforeMark >= n.ineffectiveMinShots,
+    triggerReleased: !!r.release && r.interval != null && r.release.tick - r.mark.tick <= 2 * r.interval,
+    fireMovedToB: r.firstB !== null && r.firstB.target_id === b.id,
+    noShotAtAWhileIgnored: !!r.mark && r.facts.shotsAtAAfterMark.length === 0,
+    finderReturnsBAtTheMark: r.atMark?.find === b.id,
+    finderReturnsBAtFirstShot: r.atFirstB?.find === b.id && r.atFirstB.ignored.includes(r.a.id),
+    heldInPlace: r.facts.held.every((x) => x.onCell && x.hostile),
+  };
+  return { checks, facts: r.facts, cursor: r.cursor, launches: r.shots.length };
+});
+
+const spraySaveLoad = sprayCase('spray-save-load', async (h, status) => {
+  const r = await ignoreRun(h, status, 'spray-save-load', [SD_C_AT, SD_C2_AT]);
+  if (r.noLaunch) return r;
+  if (!r.firstB) return { checks: { aIgnored: !!r.mark, holdAtBs: false }, facts: r.facts, cursor: r.cursor, launches: r.shots.length };
+  const { turretId } = r;
+  const samples = [];
+  await sprayTicks(h, turretId, samples, SD_SAVE_AFTER);
+  const look = async () => ({
+    spray: await sprayFlag(h, turretId),
+    ignored: await ignoredIds(h, turretId),
+    state: String(await read(h, `thing:${turretId}`, 'AttackVerb.state')),
+    shotsLeft: Number(await read(h, `thing:${turretId}`, 'AttackVerb.burstShotsLeft')),
+    mag: await magOf(h, turretId),
+  });
+  const before = await look();
+  const saveCursor = await logCursor(h);
+  const ticks = await saveAndLoad(h);
+  const after = await look();
+  let refire = null;
+  for (let i = 0; i < SD_REFIRE_LIMIT && refire === null; i++) {
+    const s = await h.tick(1);
+    if ((await magOf(h, turretId)) < after.mag) refire = s.ticksGame - ticks.loadedTick;
+  }
+  const errors = await newErrors(h, saveCursor);
+  const checks = {
+    sprayOn: r.t.spray === true,
+    aIgnoredBeforeSave: before.ignored.includes(r.a.id),
+    holdingWhenSaved: before.state === 'Bursting' && before.shotsLeft > 0,
+    toggleKept: after.spray === before.spray,
+    // The comp saves its toggle and shot count, not its ignore list (Shared/CompTurretSprayDiscipline.PostExposeData),
+    // in either mode: after a load the list starts empty and is built again by firing.
+    ignoreListRebuilt: after.ignored.length === 0,
+    firesAgainWithin300: refire !== null,
+    noErrorsOnSaveLoad: errors.length === 0,
+  };
+  return { checks, facts: { ...r.facts, before, after, saveLoadTicks: ticks, refireTicksAfterLoad: refire, saveLoadErrors: errors.slice(0, 5) }, cursor: r.cursor, launches: r.shots.length };
+});
+
 // ------------------------------------------------------------------ cases, CLI
 
 const BOTH = ['ce', 'standalone'];
@@ -1051,6 +1544,13 @@ export const CASES = {
   'preserve-behind': { run: preserveBehind, modes: BOTH },
   'preserve-suppress': { run: preserveSuppress, modes: ['standalone'] },
   'preserve-forced-down': { run: preserveForcedDown, modes: BOTH },
+  'spray-hold': { run: sprayHold, modes: BOTH },
+  'spray-chain': { run: sprayChain, modes: BOTH },
+  'spray-outside-cone': { run: sprayOutsideCone, modes: BOTH },
+  'spray-ineffective': { run: sprayIneffective, modes: BOTH },
+  'hold-until-empty': { run: holdUntilEmpty, modes: BOTH },
+  'spray-save-load': { run: spraySaveLoad, modes: BOTH },
+  'spray-off': { run: sprayOff, modes: BOTH },
 };
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await runCli(CASES, { tmpPrefix: 'amc-targeting-', args: ARGS });

@@ -313,6 +313,18 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Measured:** CE mode: after the full burst at the downed A, the turret shot A again in a later burst: first shot 296 ticks after the burst's end in two runs (burst end 387 → 683; 416 → 712; the window ended a few ticks later, so only that shot is in the record). Standalone: a full second burst of 15 shots at A, starting 129 ticks after the first burst's end (169 → 298-368). (Task 10's first report said the kernel does not re-engage; that was wrong.)
 - **Not explained:** the kernel's search runs the game's finder with its threat flags, which leaves out a downed pawn (`Pawn.ThreatDisabled`) unless it can attack while crawling; `finder-rules` saw a downed pawn never acquired by a fresh flak turret. Why the Marder takes the downed A again (it was its current target; crawling) was not investigated. With preserve ammo on, such a burst is aborted at its first shot in both modes, so no round is lost.
 
+### 60. Without CE another faction's turret does not leave spray discipline's ignored targets out of its search
+
+- **Seen:** 2026-12-05, phase 4 Task 11 (code, not run).
+- **Evidence:** with CE, AMC's postfix on CE's turret validator (`BackendCE/HarmonyPatches_SprayDiscipline.cs`, `Building_TurretGunCE.IsValidTarget`) drops a target on the comp's ignore list for every turret, whatever its faction. Without CE, `Standalone/Things/Building_TurretGunCE.TryFindNewTarget` passes the filter (`SprayDisciplineGlue.Ignored`) to the kernel's search, which serves only the player's turrets; another faction's turret uses vanilla's search (Task 9's choice, which keeps vanilla's rule that a hostile overhead gun shells a random colonist building), without the filter. A hostile Vulcan or GAU-8 with continuous firing on (the def's default) can then pick an ignored target again after each burst; the before-shot step releases the trigger at once, before any round is taken, so it wastes turns, not ammunition.
+- **Idea:** filter vanilla's result for non-player turrets too (for example take the kernel's search when vanilla's answer is ignored), and add a non-player case to `spray-ineffective`.
+
+### 61. A pawn downed by the harness's `pawn_down` can stand up again a few hundred ticks later (`preserve-abort` flake)
+
+- **Seen:** 2026-12-05, phase 4 Task 11, once in 7 Standalone runs of `targeting_scenario.mjs --case=preserve-abort` (the `--case=all` run; 6 repeats passed). Failed checks: `notWarmingAfter` (warm-up 6 ticks left 300 ticks after the aborted burst), `followFullBurst` and `cooldownSameAsFullBurst` (no shot at F in 1500 ticks).
+- **Evidence:** the run's telemetry: A was downed after the first shot (tick 130) and the burst was aborted at once (`burst_complete` at 135, one round spent, as the case expects); at tick 429 the turret took A as its target again and from 441 fired full 15-shot bursts at it, with preserve ammo on, which the kernel only does at a standing pawn (its preserve step aborts every shot at a downed one), and kept firing at A, the nearer target, so F was never shot. The game's `Pawn_HealthTracker`: `DamageUntilDowned` sets `forceDowned`, which is cleared as soon as the pawn is downed; a downed pawn gets up when `ShouldBeDowned()` is false again (out of pain shock, able to move). The Marder has no spray-discipline comp, so Task 11's hooks do not act on it.
+- **Idea:** make `pawn_down` keep its pawn down (for example re-down it while a hold-like flag is on, or report when it stands up), or have the preserve cases record A's downed state at the end and count a risen A as a setup error rather than a failure.
+
 ## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds
