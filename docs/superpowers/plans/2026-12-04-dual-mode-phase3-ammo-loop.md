@@ -476,4 +476,18 @@ To re-verify everything: `bash DevTools/dualmode/run_phase3.sh [outDir]`. It nee
 
 Not run with CE, by design: `magazine-rules`, `gizmos-present`, `unload`, `gizmos`, `select-set`, `empty-command`, `standin-bill` and `standin-cycle` (Standalone-only: AMC's own commands, the kernel's debug action, or stand-ins); `save-load-mid-reload` (CE's bug), `hostile-gunner` (CE's other-faction reloading) and `wrong-calibre` (CE's overwrite); `empty-then-load` (CE's inspect text of an empty turret names no ammo: CE shows the magazine on its own command, so the case's inspect check fails; its other checks pass); `save-load` on the Msta howitzer (its second ammo is an airburst shell, which with CE bursts in the air and records no impact; with CE the gate runs `save-load` on `Turret_U20mmSPzMarder_Base`, whose second ammo is APDS).
 
-The final gate run of the final fix wave is recorded here once it has run on the fix wave's commits.
+The final gate run of the final fix wave, on AMC `168754b` with RimTestHarness `8ab8d17` (24 minutes, exit 0; the commit after it only adds this record):
+
+```
+step 1: build OK (check-textures included), Assemblies/ and Payload/ clean
+step 2: unit tests and seam check OK                (loader, translator, open-top, kernel: ALL PASS; check_shared_seam: PASS)
+step 3: phase 1 matrix, phase 3 matrix, def parity (load, reload, trader), trader values OK
+                                                    (phase 1 matrix 6/6; phase 3 matrix 7/7; PARITY OK: 40, 5 and 2 probes)
+step 4: CE regression, broken payload, stale assembly OK
+step 5: Standalone turret smoke 56/56; empty-then-load and save-load pass   (attempts {1:56}; 0 turrets retried)
+step 6: Standalone scenarios pass (1 magazine, 13 reload, 12 autoloader, 3 crafting, 4 fabricator)
+step 7: CE turret smoke OK   (56/56, attempts {1:56}; 0 turrets retried for no launch, 0 for CE's suppression error)
+step 8: CE scenarios pass (1 save-load, 9 reload, 8 autoloader, 2 crafting, 3 fabricator)   (every case on its first attempt)
+step 9: checks: 6 ok, 0 failed, 0 inconclusive
+PHASE 3 GREEN
+```
