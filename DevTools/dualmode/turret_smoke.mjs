@@ -14,7 +14,8 @@
 // (docs/TODO.md 35: noErrors the only failed check, every new error's trace naming SuppressionUtility.
 // InterceptorZonesFor) gets ONE retry. A second such attempt is final. Any other result is final.
 // Appends one JSON line per turret to --out: {turret, backend, pass, attempts, attemptOutcomes, stalled, launches,
-// impacts, newErrors, firstErrorTrace (the first new error with its stack), reason, noLaunchSnapshots}; attemptOutcomes is every attempt's outcome (`pass`, `fail: <checks>`,
+// impacts, newErrors, firstErrorTrace (the first new error with its stack), reason, fleckCapReached (the harness's fleck cap
+// note was written: information, not a failure), noLaunchSnapshots}; attemptOutcomes is every attempt's outcome (`pass`, `fail: <checks>`,
 // `no-launch`, `ce-suppression-error: …`, `setup-error: <message>`); stalled is true when the turret failed because its last attempt fired nothing;
 // noLaunchSnapshots is [{attempt, snapshot}] for every attempt that fired nothing (standalone_fire's noLaunchSnapshot).
 // Then a final summary line {summary: true, backend, total, passed, failed: [{turret, reason, stalled}], missing,
@@ -137,6 +138,8 @@ for (const turret of selected) {
       ammo: d.ammo,
       mag: [d.mag0, d.magNow],
       hits: d.hits,
+      // The harness stopped recording flecks in this run (its "fleck cap reached" note): a fact, not a failure.
+      fleckCapReached: d.fleckCapReached === true,
       noLaunchSnapshots: snapshots,
     };
   }

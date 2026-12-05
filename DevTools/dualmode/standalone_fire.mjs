@@ -10,7 +10,8 @@
 //                    or its gunner aimed at the pawn; CE's shell fragments are not shots), >= 1 impact of those shots, magazine dropped by launches x rounds per shot, the
 //                    turret's telemetry rows carry the real magazine (not -1), every burst_complete carries the magazine
 //                    left after that burst, no new error in the log, no `note` event in the telemetry run (a probe hook
-//                    error; the notes' text is reported in details.notes).
+//                    error; the notes' text is reported in details.notes) other than the harness's "fleck cap reached"
+//                    note, which is recorded as details.fleckCapReached and fails nothing.
 //   empty-then-load  same setup with an empty magazine: 600 ticks with 0 launches, 0 new errors and an inspect string
 //                    that mentions ammo; then a full magazine and up to 1500 ticks: >= 1 launch. Standalone-only in the
 //                    gate: Combat Extended's inspect text of an empty turret names no ammo or magazine (CE shows the
@@ -56,6 +57,9 @@
 import { pathToFileURL } from 'node:url';
 
 export class SetupError extends Error {}
+
+// The harness's note when a telemetry run reaches its fleck cap (RimTestHarness ProbeHooks, exact text).
+const FLECK_CAP_NOTE = /^fleck cap reached: no more fleck events this run$/;
 
 // No AMC def sets ammoConsumedPerShotCount (grep Common/Defs), so every AMC gun uses one round per shot in either mode.
 const ROUNDS_PER_SHOT = 1;
@@ -339,8 +343,12 @@ async function fireOn(h, s) {
     : [];
   const firstErrorTrace = errors.length ? (errorTraces[0] ?? null) : null;
   // A telemetry probe hook that throws records a `note` event instead of an exception in the game (harness README,
-  // "Telemetry"); a note means the numbers above may be incomplete, so it fails the case.
-  const notes = (await h.call('events', { type: 'note', limit: 200 })).events;
+  // "Telemetry"); a note means the numbers above may be incomplete, so it fails the case. One note is information, not
+  // a probe failure: the harness's "fleck cap reached" (it stops recording flecks after 5000 a run, e.g. for a nuclear
+  // shell; the checks here read no fleck). It is recorded as details.fleckCapReached and does not fail the case.
+  const allNotes = (await h.call('events', { type: 'note', limit: 200 })).events;
+  const capNotes = allNotes.filter((e) => FLECK_CAP_NOTE.test(String(e.detail || '')));
+  const notes = allNotes.filter((e) => !FLECK_CAP_NOTE.test(String(e.detail || '')));
   // Nothing launched: record what the turret looked like, before the next attempt replaces the game (docs/TODO.md 30).
   const snapshot = fired.launches.length === 0 ? await noLaunchSnapshot(h, s, ticked, timeline, errors) : undefined;
 
@@ -369,6 +377,7 @@ async function fireOn(h, s) {
     details: {
       checks,
       notes: notes.slice(0, 5).map((e) => String(e.detail || '').slice(0, 300)),
+      fleckCapReached: capNotes.length > 0,
       ticked,
       ammo: s.ammoDef,
       distance: s.distance,
