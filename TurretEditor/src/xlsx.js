@@ -42,7 +42,7 @@ function dosStamp(date) {
  * Build a ZIP archive from `[{ name, data }]` entries.
  * @returns {Buffer}
  */
-function zip(entries, now = new Date()) {
+export function zip(entries, now = new Date()) {
   const { time, day } = dosStamp(now);
   const locals = [];
   const central = [];

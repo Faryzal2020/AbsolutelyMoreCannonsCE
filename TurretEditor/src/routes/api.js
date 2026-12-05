@@ -15,6 +15,9 @@ import { metrics, auditReport } from '../services/auditService.js';
 import {
   listVariantPairs, analyzeVariantForDef, applyVariantSync,
 } from '../services/variantSyncService.js';
+import {
+  listMenuIcons, updateMenuIconConfigs, exportMenuIcons,
+} from '../services/menuIconService.js';
 import { buildSheet, toCsv, toWorkbook, describeColumns, exportMeta, DATASETS } from '../services/exportService.js';
 import { FIELDS, COMPONENT_TOGGLES } from '../xml/fieldMap.js';
 import { openApiSpec } from './openapi.js';
@@ -188,6 +191,44 @@ export default async function apiRoutes(fastify, { db }) {
     return result || notFound(reply, `No manned/unmanned counterpart found for def: ${defName}`);
   });
 
+  // --- MenuIcon composer & exporter -------------------------------------
+  fastify.get('/api/menu-icons', async () => listMenuIcons(db));
+
+  fastify.put('/api/menu-icons/configs', async (request, reply) => {
+    const body = request.body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return reply.code(400).send({ ok: false, error: 'Request body must be a JSON object.' });
+    }
+    return updateMenuIconConfigs(db, {
+      configs: body.configs,
+      resetFilePaths: body.resetFilePaths,
+      settings: body.settings,
+    });
+  });
+
+  fastify.post('/api/menu-icons/export', async (request, reply) => {
+    const body = request.body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return reply.code(400).send({ ok: false, error: 'Request body must be a JSON object.' });
+    }
+    try {
+      const result = exportMenuIcons(db, {
+        items: body.items,
+        destination: body.destination || 'disk',
+        removeDds: body.removeDds === true,
+      });
+      if (result.kind === 'zip') {
+        return reply
+          .header('Content-Type', 'application/zip')
+          .header('Content-Disposition', 'attachment; filename="AMC_MenuIcons.zip"')
+          .send(result.buffer);
+      }
+      return result;
+    } catch (err) {
+      return reply.code(err.statusCode || 500).send({ ok: false, error: err.message });
+    }
+  });
+
   /**
    * Spreadsheet export. `format=csv` (default) returns one dataset; `format=xlsx`
    * returns every dataset as sheets in a single workbook.
@@ -247,11 +288,16 @@ export default async function apiRoutes(fastify, { db }) {
 
   /**
    * Serve a texture from Common/Textures by RimWorld texPath.
-   * Supports Graphic_Single file paths and Graphic_Random / Graphic_Collection directory paths.
+   * Supports Graphic_Single file paths, Graphic_Multi directional suffixes,
+   * and Graphic_Random / Graphic_Collection directory paths.
    */
   fastify.get('/api/texture', async (request, reply) => {
     const rawPath = String(request.query.texPath || '').trim();
     const frame = parseInt(request.query.frame ?? '0', 10) || 0;
+    const rot = ['north', 'east', 'south', 'west'].includes(String(request.query.rot || '').toLowerCase())
+      ? String(request.query.rot).toLowerCase()
+      : 'north';
+    const noCache = Boolean(request.query.t || request.query.nocache);
     if (!rawPath || rawPath.includes('..')) {
       return reply.code(400).send({ ok: false, error: 'Invalid texPath' });
     }
@@ -267,6 +313,12 @@ export default async function apiRoutes(fastify, { db }) {
       resolvedFile = `${baseTarget}.png`;
     } else if (fs.existsSync(`${baseTarget}.jpg`)) {
       resolvedFile = `${baseTarget}.jpg`;
+    } else if (fs.existsSync(`${baseTarget}_${rot}.png`)) {
+      resolvedFile = `${baseTarget}_${rot}.png`;
+    } else if (fs.existsSync(`${baseTarget}_${rot}.jpg`)) {
+      resolvedFile = `${baseTarget}_${rot}.jpg`;
+    } else if (fs.existsSync(`${baseTarget}_north.png`)) {
+      resolvedFile = `${baseTarget}_north.png`;
     } else if (fs.existsSync(baseTarget) && fs.statSync(baseTarget).isDirectory()) {
       const files = fs.readdirSync(baseTarget)
         .filter((f) => /\.(png|jpg)$/i.test(f))
@@ -285,7 +337,7 @@ export default async function apiRoutes(fastify, { db }) {
     const mime = ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : 'image/png';
     return reply
       .header('Content-Type', mime)
-      .header('Cache-Control', 'public, max-age=300')
+      .header('Cache-Control', noCache ? 'no-store' : 'public, max-age=300')
       .send(fs.readFileSync(resolvedFile));
   });
 

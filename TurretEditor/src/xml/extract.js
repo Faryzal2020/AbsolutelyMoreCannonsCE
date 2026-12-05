@@ -137,7 +137,12 @@ function textureExists(texPath) {
   // Vanilla / Core textures live outside this mod's Textures folder.
   if (texPath.startsWith('Things/Building/Security/') || texPath.startsWith('Things/Item/')) return true;
   const p = path.join(TEXTURES_DIR, ...texPath.split('/'));
-  return fs.existsSync(`${p}.png`) || fs.existsSync(`${p}.jpg`);
+  if (fs.existsSync(`${p}.png`) || fs.existsSync(`${p}.jpg`)) return true;
+  // Graphic_Multi textures use directional suffixes (_north, _south, _east, _west).
+  if (fs.existsSync(`${p}_north.png`) || fs.existsSync(`${p}_north.jpg`)) return true;
+  // Graphic_Random / Graphic_Collection point at a folder of frames.
+  if (fs.existsSync(p) && fs.statSync(p).isDirectory()) return true;
+  return false;
 }
 
 function categoryOf(absPath) {

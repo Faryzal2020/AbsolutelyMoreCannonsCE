@@ -14,6 +14,7 @@ import AuditModal from './components/AuditModal.jsx';
 import InjectModal from './components/InjectModal.jsx';
 import VariantSyncModal from './components/VariantSyncModal.jsx';
 import TextureInspector from './components/TextureInspector.jsx';
+import MenuIconBuilder from './components/MenuIconBuilder.jsx';
 import { counterpartDefFor } from './util.js';
 
 const CATEGORY_FILTERS = [
@@ -297,6 +298,13 @@ export default function App() {
           >
             Texture Inspector
           </button>
+          <button
+            className={viewTab === 'icons' ? 'live' : ''}
+            aria-pressed={viewTab === 'icons'}
+            onClick={() => setViewTab('icons')}
+          >
+            MenuIcon Builder
+          </button>
         </div>
 
         <div className="mode-switch" role="group" aria-label="Injection mode">
@@ -316,8 +324,8 @@ export default function App() {
         </Button>
       </header>
 
-      <div className={`page${viewTab === 'textures' ? ' page-textures' : ''}`}>
-        {!live && (
+      <div className={`page${viewTab === 'textures' || viewTab === 'icons' ? ' page-textures' : ''}`}>
+        {!live && viewTab !== 'icons' && (
           <div className="note">
             Sandbox mode is on. Edits are saved to SQLite, but nothing is written to XML until you switch to Live.
           </div>
@@ -327,6 +335,11 @@ export default function App() {
           <TextureInspector
             turrets={turrets}
             onEdit={setEditing}
+          />
+        ) : viewTab === 'icons' ? (
+          <MenuIconBuilder
+            turrets={turrets}
+            toast={toast}
           />
         ) : (
           <>

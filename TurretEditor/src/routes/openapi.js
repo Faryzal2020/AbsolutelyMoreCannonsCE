@@ -219,6 +219,29 @@ export function openApiSpec() {
           responses: { 200: ok('Field catalogue') },
         },
       },
+      '/api/menu-icons': {
+        get: {
+          tags: ['turrets'],
+          summary: 'List unique turret MenuIcon entries with saved framing configs and resolved icon paths',
+          responses: { 200: ok('MenuIcon catalogue and settings') },
+        },
+      },
+      '/api/menu-icons/configs': {
+        put: {
+          tags: ['turrets'],
+          summary: 'Save per-turret MenuIcon framing (center, zoom, mode, layers) and global export settings',
+          requestBody: { required: true, ...json({ type: 'object' }) },
+          responses: { 200: ok('Updated MenuIcon catalogue') },
+        },
+      },
+      '/api/menu-icons/export': {
+        post: {
+          tags: ['turrets'],
+          summary: 'Write rendered MenuIcon PNGs to Common/Textures/Things/Icons or bundle as a ZIP archive (strictly one mode per turret)',
+          requestBody: { required: true, ...json({ type: 'object' }) },
+          responses: { 200: ok('Export report or ZIP binary'), 400: ok('Validation error') },
+        },
+      },
     },
   };
 }

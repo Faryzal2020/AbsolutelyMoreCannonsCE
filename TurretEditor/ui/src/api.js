@@ -56,4 +56,25 @@ export const api = {
     if (format === 'csv') params.set('dataset', dataset);
     return `/api/export?${params.toString()}`;
   },
+
+  // MenuIcon Composer & Exporter API
+  menuIcons: () => request('/api/menu-icons'),
+  saveMenuIconConfigs: (payload) =>
+    request('/api/menu-icons/configs', { method: 'PUT', body: JSON.stringify(payload) }),
+  exportMenuIcons: (payload) =>
+    request('/api/menu-icons/export', { method: 'POST', body: JSON.stringify(payload) }),
+  exportMenuIconsZip: async (payload) => {
+    const res = await fetch('/api/menu-icons/export', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, destination: 'zip' }),
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      let msg = `${res.status} ${res.statusText}`;
+      try { msg = JSON.parse(text).error || msg; } catch { /* ignore */ }
+      throw new Error(msg);
+    }
+    return res.blob();
+  },
 };

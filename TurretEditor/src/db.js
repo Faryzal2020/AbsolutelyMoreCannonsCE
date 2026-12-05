@@ -118,6 +118,12 @@ CREATE TABLE IF NOT EXISTS meta (
   value TEXT
 );
 
+CREATE TABLE IF NOT EXISTS menu_icon_configs (
+  file_path   TEXT PRIMARY KEY,   -- turret XML file path (1-to-1 with MenuIcon)
+  config_json TEXT NOT NULL,
+  updated_at  TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_turrets_category ON turrets(category);
 CREATE INDEX IF NOT EXISTS idx_turrets_modified ON turrets(modified);
 CREATE INDEX IF NOT EXISTS idx_costs_def       ON costs(def_name);
