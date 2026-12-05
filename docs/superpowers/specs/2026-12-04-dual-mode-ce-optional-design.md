@@ -283,10 +283,10 @@ now; the load tests will show it if it happens with a tested mod.
 | Ammo items, ammo sets, magazines, reload hauling, ammo-type switching | Kernel implementation | Same |
 | Autoloaders | Kernel implementation | Same |
 | Ammo recipes, ammo fabricator | Unchanged; FSX/Prometheum → Chemfuel | Same |
-| Fire modes (auto/burst/single) | Kernel implementation (phase 4). The barrel's "Burst: n" count overrides the fire mode's burst size in both modes on 15 of the 16 guns with a fire-mode command (TODO 64) | Same |
+| Fire modes (auto/burst/single) | Kernel implementation (phase 4). The barrel's "Burst: n" count overrides the fire mode's burst size in both modes on 15 of the 16 guns with a fire-mode command (TODO 64; kept as it is, owner, 2026-12-06) | Same |
 | Direct/indirect mode swap | Unchanged | Same |
 | Cross-map shelling, incl. nuclear shell, settlement damage and retaliation | Kernel implementation that plays like CE's (below) | Same |
-| Barrel recoil/spin, muzzle smoke, enclosed turret, view transfer, FCS requirement, prioritize closest, preserve ammo, spray discipline, cook-off, impact decals, tracers, scattered sparks, nuclear effects, status overlay, fabricator personality, settings, Muzzle Flash and SOS2 compat | Shared code on the kernel's hook points (phase 4). Built with these changes: the FCS's range bonus is gone in both modes and replaced by a shorter pause between bursts (owner, 2026-12-05); scattered sparks, dead in both modes, now appear (owner, 2026-12-05); prioritize closest, preserve ammo and spray discipline needed the kernel's own target choice and before/after-shot steps; tracers and sparks on real airburst fragments without CE wait for phase 5's airburst (TODO 68); the open-top gunner's shield protection without CE waits for phase 5's gun shield (TODO 69); settings that act only with CE are hidden without CE | Same |
+| Barrel recoil/spin, muzzle smoke, enclosed turret, view transfer, FCS requirement, prioritize closest, preserve ammo, spray discipline, cook-off, impact decals, tracers, scattered sparks, nuclear effects, status overlay, fabricator personality, settings, Muzzle Flash and SOS2 compat | Shared code on the kernel's hook points (phase 4). Built with these changes: the FCS's range bonus is gone in both modes and replaced by a shorter pause between bursts (owner, 2026-12-05; its 10% and 25% kept, owner, 2026-12-06); scattered sparks, dead in both modes, now appear (owner, 2026-12-05); a forced target wins over spray discipline in both modes (owner, 2026-12-06); prioritize closest, preserve ammo and spray discipline needed the kernel's own target choice and before/after-shot steps; preserve ammo's reach without CE stays 3 cells beside the firing line (owner, 2026-12-06; CE's own arithmetic gives about 1 + 3/L, TODO 57); tracers and sparks on real airburst fragments without CE wait for phase 5's airburst (TODO 68); the open-top gunner's shield protection without CE waits for phase 5's gun shield (TODO 69); settings that act only with CE are hidden without CE (until phase 5 gives them an effect, owner, 2026-12-06) | Same |
 | Targeting HUD, CE's "Targeted area" (body-part) command | Not part of the no-CE mode (owner, 2026-12-05); the HUD's settings are hidden there | Off |
 | Projectile flight | Flat 2D flight at the XML speed, hits what it crosses; indirect shells fly overhead | Analogue |
 | Accuracy: sway, spread, sights, recoil, aim modes, FCS bonus, accuracy override, light penalty | Same numbers feed an AMC angular-spread model | Analogue |
@@ -560,5 +560,22 @@ Each phase ends with its tests green; CE mode must pass its regression at every 
   free magazine without CE (CE mode keeps CE's behaviour); tracers, the gun shield, the head following targets during a
   burst and CIWS are not built (phases 5 and 7). The phase 4 plan's "Outcome" lists the differences from CE that
   remain, the decisions made during the phase, and the questions put to the owner.
+- 2026-12-06 (phase 4, the owner's answers to the questions of its plan's "Outcome"):
+  1. Preserve ammo's reach: without CE a burst whose target went down still carries over to a standing enemy within 3
+     cells of the firing line (CE's own arithmetic gives about 1 + 3/L cells between the turret and the target; TODO 57).
+  2. The fire mode and the barrel's "Burst: n": fine as it is (the barrel's count decides the burst size on 15 of the 16
+     guns with a fire-mode command, in both modes; TODO 64, 77).
+  3. An interrupted aim: the kernel aims again from scratch (it does not carry the aim over as CE does; TODO 65).
+  4. Accuracy settings without CE: hidden until phase 5 gives them an effect (TODO 45).
+  5. The FCS bonus values: the Advanced and Spacer items keep shortening the pause between bursts by 10% and 25%
+     (`cooldownMultiplier` 0.90 and 0.75).
+  6. A forced target under continuous firing (spray discipline): the forced target wins, in both modes. While a turret
+     has a forced target, continuous firing never moves the burst to another target and never clears or replaces the
+     turret's target: it fires at the forced target while a shot at it is possible (standing or downed), else releases
+     the trigger; a force-attack order given during a held burst ends that hold before the next shot, so the turret goes
+     to the new target under its ordinary rules; clearing the forced target gives continuous firing back its usual
+     behaviour. This is the third approved change to CE mode (the CE-mode spray-discipline patch only; TODO 82).
 
-Questions open for the owner: listed in the phase 4 plan's "Outcome" ("Questions for the owner").
+Questions open for the owner: the three left from phase 3 (the autoloader's power pause, TODO 40; the remedy for CE's
+suppression error, TODO 35; how to gate the developer bridge before any release, TODO 22). The owner asked to be reminded
+of them.
