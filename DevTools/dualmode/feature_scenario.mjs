@@ -1603,9 +1603,11 @@ async function swapRotation({ port }) {
   // The top's rotation: NonSnapTurretRot (Combat Extended's field for a top with a traverse speed; the kernel's
   // property over the top's CurRotation). Both are set, so the top shows it in either mode.
   const root = `thing:${turret.id}`;
-  await h.call('set_member', { root, path: 'NonSnapTurretRot', value: SWAP_ROTATION });
-  await h.call('set_member', { root, path: 'top.CurRotation', value: SWAP_ROTATION });
+  // The replies are kept: once (CE, 2026-12-06) the read-back right after them was 0 (docs/TODO.md 91).
+  const setRot = await h.call('set_member', { root, path: 'NonSnapTurretRot', value: SWAP_ROTATION });
+  const setTop = await h.call('set_member', { root, path: 'top.CurRotation', value: SWAP_ROTATION });
   const rotBefore = await read(h, root, 'NonSnapTurretRot');
+  const setAt = { ticksGame: (await h.call('status')).ticksGame, nonSnap: { old: setRot?.old, new: setRot?.new }, top: { old: setTop?.old, new: setTop?.new } };
   const sw = await swapTurret(h, turret.id);
   const newRoot = `thing:${sw.newId}`;
   const atSwap = await read(h, newRoot, 'NonSnapTurretRot');
@@ -1623,7 +1625,7 @@ async function swapRotation({ port }) {
   };
   // Without CE the restore must hold on the tick of the swap too (with CE it does; recorded).
   if (status.backend !== 'CE') checks.equalOnSwapTick = angleGap(atSwap, rotBefore) <= 1;
-  return caseResult('swap-rotation', status.backend, checks, { turret: SWAP_UNMANNED, swap: sw, rotBefore, atSwap, [`after${SWAP_ROTATION_TICKS}Ticks`]: later, topAfter: topLater, equalOnSwapTick: angleGap(atSwap, rotBefore) <= 1 }, errors);
+  return caseResult('swap-rotation', status.backend, checks, { turret: SWAP_UNMANNED, swap: sw, setAt, rotBefore, atSwap, [`after${SWAP_ROTATION_TICKS}Ticks`]: later, topAfter: topLater, equalOnSwapTick: angleGap(atSwap, rotBefore) <= 1 }, errors);
 }
 
 async function swapCooldown({ port }) {

@@ -184,6 +184,13 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Evidence:** the matrix case `standalone-reload` checks the unmanned Flak 38's building warm-up against 3 s copied from the gun's XML (the harness cannot show a def's verbs); `modes_scenario.mjs aim-interrupts` only sets the turret's reloading flag (no real reload starts during the aim); the scenario computes the expected aiming time with its own JavaScript copy of the C# formula (`Standalone/Modes/AimDelay.cs`), so a mistake made in both would pass.
 - **Idea:** let `def_dump` show a def's verbs and read the gun's `warmupTime`; start a real reload in `aim-interrupts`; check the aiming time against CE's measured numbers rather than the formula.
 
+### 91. `swap-rotation` (CE mode) once read its turret's rotation back as 0 right after setting it to 123
+
+- **Seen:** 2026-12-06, phase 4 final fix wave, the first CE run of `feature_scenario.mjs --case=swap-rotation,swap-empty-away` after the case began pausing its fresh game (final review M1): `rotationSet` false, with `rotBefore`, `atSwap` and the value 3 ticks later all 0 (the turret's spawn rotation). The two `set_member` calls had not failed (the client throws on a failed call). Not reproduced: the same two cases passed in 2 more CE runs (`rotBefore` 123), a probe on an attached CE game set and read the field 3 times, paused and not, with 123 every time, and Standalone passed.
+- **Not established:** why. With CE `NonSnapTurretRot` is a plain field of CE's turret, written by its tick and its `SpawnSetup`; no tick ran between the set and the read in the paused case.
+- **What changed:** the case now records both `set_member` replies (old and new value) and the tick as `facts.setAt`, so a repeat shows whether the set landed.
+- **Also seen in the same wave (CE mode, `targeting_scenario.mjs --case=all`, cases this wave did not change):** `spray-outside-cone` failed once on CE's own error "is hunkering without suppression, this should never happen" (the error TODO 61 met), and `hold-until-empty` ended on three setup errors in a row (no cell for its 30-cell five-pawn layout; TODO 81's kind). Both passed on a rerun.
+
 ## Possible mod bugs
 
 ### 8. One hit reached the gunner from the front below the shield
