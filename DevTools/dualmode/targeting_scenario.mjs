@@ -41,14 +41,37 @@
 //                  prioritize closest and preserve ammo on, spray discipline (continuous firing) off; (2) spray
 //                  discipline and preserve ammo on (spray discipline locks prioritize closest off). In each run the
 //                  turret launches, every launch by the turret or its gunner targets A, and the forced target is still
-//                  A at the end. (3) (final review I2) As (2), a full magazine, with a held hostile C at (1, 20), inside
-//                  continuous firing's cone (2.9 degrees off A's line), 600 ticks: the held burst leaves the forced
-//                  target: it alternates between A and C, ShotsPerTarget (10) shots each, shoots nothing else, never
-//                  ends while both stand, and the forced target stays A. (4) Right after (3), during its hold, B is
-//                  forced (turret_order_attack), 600 ticks: the forced target is B at once and at the end, but the hold
-//                  keeps walking A and C, no shot at B and no burst_complete in the 600 ticks. CE (the reference,
-//                  2026-12-06): (3) 150 shots at A, 150 at C, every run between the first and the last 10; (4) 150 at
-//                  A, 150 at C, none at B. Standalone: the same numbers. Damage off. No new errors.
+//                  A at the end. Run 2 also records what the trigger hold does with the forced A alone in its cone and
+//                  asserts it: one burst that never ends while A stands (no burst_begin, no burst_complete, the verb
+//                  Bursting at the end; 300 shots in 600 ticks, CE and Standalone alike, before and after the rule
+//                  below). The rest checks the owner's decision of 2026-12-06, "a forced target wins over continuous
+//                  firing", the same in both modes:
+//                  (3) as (2), a full magazine, with a held hostile C at (1, 20), inside continuous firing's cone (2.9
+//                  degrees off A's line), 600 ticks: every shot of the held burst is at the forced A, none at C, the
+//                  hold never ends while both stand, and the forced target stays A. (4) Right after (3), during its
+//                  hold, B is forced: the forced target is B at once and at the end; the hold ends at the next shot (a
+//                  burst_complete within the verb's ticksToNextBurstShot when ordered + 2 ticks); no shot at A or C
+//                  from the release on; and the first shot at B comes within the def's pause after a burst
+//                  (turretBurstCooldownTime), its warm-up (the larger of the gun's and the building's) and the aiming
+//                  time at B's distance (modes_scenario.mjs aimDelayTicks) + 35 ticks of the release. (5) During the
+//                  hold at B, A is forced again: that hold ends and A is shot within the same bound, and after A's
+//                  first shot every shot is at A (20 shots awaited); then the forced target is cleared
+//                  (turret_order_attack clear), C standing in A's cone: continuous firing chains again from the next
+//                  shot (the shot after the next one is at C, A's quota being long reached) and C is shot at in the
+//                  300 ticks after. (6) C is removed and a held hostile D put at (3, 20), inside A's cone (8.5 degrees)
+//                  but 3 cells beside A's line, outside Combat Extended's own mid-burst retarget band (about 1 + 3/L
+//                  cells; docs/TODO.md 57 and 93), and preserve ammo is switched off (its redirect of a burst whose
+//                  target went down is its own business: preserve-forced-down); A is forced, 20 shots go to A, none to
+//                  D, then A is downed (pawn_down): in the 300 ticks after, the burst keeps firing at the downed A (at
+//                  least twice ShotsPerTarget shots), none at D, and the forced target stays A. The held hostiles' cells
+//                  and hostility are checked before step 6. Before the rule (RED, 2026-12-06, CE and Standalone alike):
+//                  (3) 150 shots at A and 150 at C, alternating 10 and 10; (4) the hold kept walking A and C (150 and
+//                  150 more), no burst_complete and no shot at B in 600 ticks; (5) with no hold at B to end, A was
+//                  forced while the hold still walked A and C, which went on (C shot 4 ticks after); (6) 20 of the 40 settling shots at D, then no shot at the downed A
+//                  and 46 at D. After (GREEN): (3) 300 at A, 0 at C; (4) released 1-2 ticks after the order, first shot
+//                  at B 49 (Standalone) and 73 (CE) ticks after the release, none at A or C; (5) A shot 105 and 118
+//                  ticks after the release of the hold at B, C shot 4 and 3 ticks after the clear (the second shot);
+//                  (6) 150 shots at the downed A, 0 at D. Damage off. No new errors.
 //   finder-rules   (Standalone only) Prioritize closest clicked off. Turret_U20mmFlak38_Base with only a downed hostile
 //                  (pawn_down) at (0, 15), a hostile made the player's prisoner (set_guest_status) at (10, 11) and a
 //                  hostile made the prisoner of another faction hostile to the player at (-10, 11) in range: no target
@@ -190,7 +213,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SetupError, client, freshGame, newErrors, logCursor, spawnGunner, halfSizeOf } from './standalone_fire.mjs';
 import { read, compRoot, caseResult, noLaunchResult, lineCells, openCell, spawnHeldHostile, startTelemetry, runCli, parseArgs, listOf, TARGET_KIND, HOLD_TICKS } from './feature_scenario.mjs';
 import { saveAndLoad } from './reload_scenario.mjs';
-import { clickModeTo, modeLabels } from './modes_scenario.mjs';
+import { clickModeTo, modeLabels, aimDelayTicks } from './modes_scenario.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ARGS = parseArgs();
@@ -216,6 +239,17 @@ const SWITCH_LIMIT = 2400;
 const FORCED_TICKS = 600;
 // forced-target's third run: a held hostile inside the 10-degree cone of the forced A (2.9 degrees off its line).
 const FORCED_CONE_AT = { x: 1, z: 20 };
+// forced-target's downed step: a held hostile inside the cone of A (8.5 degrees off its line) but 3 cells beside the
+// line, outside Combat Extended's own mid-burst retarget band (about 1 + 3/L cells between the turret and the target,
+// docs/TODO.md 57), so with CE only continuous firing could move the burst to it.
+const FORCED_DOWN_CONE_AT = { x: 3, z: 20 };
+// The steps after run 3: ticks each runs for, the shots at A the re-force and downed steps wait for before acting, and
+// the slack on top of a pause computed from the def (the kernel scans for a target every 15 ticks, docs/TODO.md 74, plus
+// the 20-tick tolerance of the timing cases).
+const FORCED_STEP_TICKS = 300;
+const FORCED_WAIT_LIMIT = 600;
+const FORCED_SETTLE_SHOTS = 20;
+const FORCED_SLACK_TICKS = 35;
 const CLOSEST_TRIALS = 10;
 const TOGGLE_TRIALS = 20;
 const TOGGLE_TOLERANCE = 6;
@@ -513,7 +547,7 @@ async function forcedTarget({ port }) {
   await h.call('pause');
   const status = await h.call('status');
   const half = await halfSizeOf(h, VULCAN);
-  const c = await findLayout(h, VULCAN, [A_AT, B_AT, { x: 0, z: -(half + 2) }, FORCED_CONE_AT]);
+  const c = await findLayout(h, VULCAN, [A_AT, B_AT, { x: 0, z: -(half + 2) }, FORCED_CONE_AT, FORCED_DOWN_CONE_AT]);
   const cursor = await logCursor(h);
   let restored = null;
   let r;
@@ -563,22 +597,34 @@ async function forcedRuns(h, c, half, status, cursor) {
       atA: launches.filter((e) => e.target_id === a.id).length,
       other: launches.filter((e) => e.target_id !== a.id).map((e) => ({ tick: e.tick, target: e.target_id })).slice(0, 10),
       forcedStillA: forced === a.id,
+      // What the trigger hold does with the forced A alone in its cone (recorded before and after the forced-target
+      // rule; run 2 asserts it): the bursts begun and ended in the run and the verb's state at its end.
+      burstBegins: (await eventsOf(h, 'burst_begin', turretId)).length,
+      burstCompletes: (await eventsOf(h, 'burst_complete', turretId)).length,
+      verbState: String(await read(h, `thing:${turretId}`, 'AttackVerb.state')),
     });
     await h.call('telemetry_stop').catch(() => {});
   }
   // Run 3: continuous firing with a second held hostile C inside the cone of the forced A (final review I2).
   const cone = await forcedConeRun(h, c, turretId, gunner, a, b);
-  // Step 4: during that run's held burst, the player forces B (outside the cone); what each mode does is recorded.
-  const reorder = await forcedReorderStep(h, turretId, gunner, a, b, cone.c);
+  // Step 4: during that run's held burst, the player forces B (outside the cone).
+  const pace = await forcedPace(h, turretId, cone.shots, at(c, B_AT), c);
+  const reorder = await forcedReorderStep(h, turretId, gunner, a, b, cone.c, pace);
+  const names = { [a.id]: 'A', [b.id]: 'B', [cone.c.id]: 'C' };
+  // Step 5: A forced again during the hold at B, then the forced target cleared while C stands in A's cone.
+  const clear = await forcedClearStep(h, turretId, gunner, a, cone.c, names, pace);
+  // Every held hostile still in place before the downed step, which removes C and downs A.
+  const heldA = await heldState(h, a);
+  const heldB = await heldState(h, b);
+  const heldC = await heldState(h, cone.c);
+  // Step 6: A forced, a hostile D inside its cone, A downed during the hold.
+  const down = await forcedDownStep(h, c, turretId, gunner, a, cone.c, names);
   const total = runs.reduce((n, x) => n + x.launches, 0);
   if (total === 0) {
     await startTelemetry(h, 'targeting_scenario-forced-snapshot');
     const s = { backend: status.backend, cursor, turretId, gunner, target: a.id, ammoDef: null, mag0: null };
     return { noLaunch: await noLaunchResult(h, 'forced-target', status.backend, s, FORCED_TICKS * runs.length, { turret: VULCAN, runs }) };
   }
-  const heldA = await heldState(h, a);
-  const heldB = await heldState(h, b);
-  const heldC = await heldState(h, cone.c);
   const checks = {
     heldInPlace: heldA.onCell && heldB.onCell && heldC.onCell,
     heldHostile: heldA.hostile && heldB.hostile && heldC.hostile,
@@ -588,8 +634,13 @@ async function forcedRuns(h, c, half, status, cursor) {
     checks[`${x.label}: everyLaunchAtA`] = x.launches > 0 && x.atA === x.launches;
     checks[`${x.label}: forcedStillA`] = x.forcedStillA;
   }
-  Object.assign(checks, forcedConeChecks(cone, reorder));
-  return { checks, launches: total + cone.launches + reorder.launches, facts: { turret: VULCAN, cell: c, a: A_AT, b: B_AT, cone: FORCED_CONE_AT, gunner, runs, coneRun: cone.facts, reorder: reorder.facts, heldA, heldB, heldC } };
+  // The trigger hold with the forced A alone in its cone, as before the forced-target rule (both modes): one burst
+  // that never ends while A stands.
+  const lone = runs.find((x) => x.label === 'spray+preserve');
+  checks['spray+preserve: loneForcedHoldNeverEnds'] = lone.burstCompletes === 0 && lone.verbState === 'Bursting';
+  Object.assign(checks, forcedConeChecks(cone, reorder, clear, down));
+  const launches = total + cone.launches + reorder.launches + clear.launches + down.launches;
+  return { checks, launches, facts: { turret: VULCAN, cell: c, a: A_AT, b: B_AT, cone: FORCED_CONE_AT, downCone: FORCED_DOWN_CONE_AT, gunner, runs, coneRun: cone.facts, pace, reorder: reorder.facts, clear: clear.facts, down: down.facts, heldA, heldB, heldC } };
 }
 
 // Run 3 of forced-target: continuous firing and preserve ammo on (prioritize closest locked off), a full magazine, and
@@ -630,17 +681,38 @@ async function forcedConeRun(h, c, turretId, gunner, a, b) {
   };
 }
 
-// Step 4 of forced-target: right after run 3 (its held burst at A and C under way), the player forces B (5, 9), outside
-// the cone; FORCED_TICKS more ticks. Records the verb's state when ordered, the shots at A and C after the order (the
-// hold walking its old cone), when the held burst ended, when the first shot at B came and the forced target after.
-async function forcedReorderStep(h, turretId, gunner, a, b, cPawn) {
+// The turret's pace, for the bounds of steps 4 and 5: the longest gap between two shots of run 3's hold, the pause after
+// a burst (the def's turretBurstCooldownTime; the Vulcan takes no FCS), the warm-up (the larger of the gun's warmupTime
+// and the building's turretBurstWarmupTime) and the aiming time at B's distance (aimDelayTicks, the kernel's formula,
+// which CE's measured times match: modes_scenario.mjs). `afterRelease` bounds the first shot at a newly forced target
+// after the hold on the old one ended: pause + warm-up + aim + FORCED_SLACK_TICKS.
+async function forcedPace(h, turretId, shots, bCell, c) {
+  const thing = `thing:${turretId}`;
+  const num = async (p) => Number(await read(h, thing, p).catch(() => 0)) || 0;
+  let maxGap = 0;
+  for (let i = 1; i < shots.length; i++) maxGap = Math.max(maxGap, shots[i].tick - shots[i - 1].tick);
+  const cooldownTicks = Math.round((await num('def.building.turretBurstCooldownTime')) * 60);
+  const warmupTicks = Math.round(Math.max(await num('AttackVerb.verbProps.warmupTime'), await num('def.building.turretBurstWarmupTime.max')) * 60);
+  const bCells = Math.hypot(bCell.x - c.x, bCell.z - c.z);
+  const aimTicks = aimDelayTicks(bCells);
+  return { maxGap, cooldownTicks, warmupTicks, bCells: Number(bCells.toFixed(2)), aimTicks, afterRelease: cooldownTicks + warmupTicks + aimTicks + FORCED_SLACK_TICKS };
+}
+
+// Step 4 of forced-target: right after run 3 (its held burst at A under way, C in A's cone), the player forces B (5, 9),
+// outside the cone; FORCED_TICKS more ticks. Records the verb's state and its ticks to the next shot when ordered, the
+// shots at A and C after the order, when the held burst ended (the release), when the first shot at B came and the
+// forced target after. The release must come at the next shot (the verb's ticksToNextBurstShot when ordered, or the
+// longest gap of the hold if that cannot be read, + 2 ticks).
+async function forcedReorderStep(h, turretId, gunner, a, b, cPawn, pace) {
   const names = { [a.id]: 'A', [b.id]: 'B', [cPawn.id]: 'C' };
   const thing = `thing:${turretId}`;
   const before = {
     state: String(await read(h, thing, 'AttackVerb.state')),
     shotsLeft: Number(await read(h, thing, 'AttackVerb.burstShotsLeft')),
+    ticksToNextShot: await read(h, thing, 'AttackVerb.ticksToNextBurstShot').then(Number).catch(() => null),
     mag: await magOf(h, turretId),
   };
+  const releaseBound = (Number.isFinite(before.ticksToNextShot) && before.ticksToNextShot > 0 ? before.ticksToNextShot : pace.maxGap) + 2;
   await startTelemetry(h, 'targeting_scenario-forced-reorder');
   const orderTick = (await h.call('status')).ticksGame;
   const order = await h.call('turret_order_attack', { id: turretId, targetId: b.id });
@@ -653,46 +725,161 @@ async function forcedReorderStep(h, turretId, gunner, a, b, cPawn) {
   const firstComplete = completes.find((e) => e.tick >= orderTick) ?? null;
   const forced = await read(h, thing, 'ForcedTarget.Thing.thingIDNumber').catch(() => null);
   const oldCone = shots.filter((e) => e.target_id === a.id || e.target_id === cPawn.id);
+  const releaseTick = firstComplete ? firstComplete.tick : null;
   await h.call('telemetry_stop').catch(() => {});
   return {
     launches: shots.length,
     facts: {
-      orderTick, order, before, forcedRightAfter: names[forcedRightAfter] ?? forcedRightAfter,
+      orderTick, order, before, releaseBound, afterReleaseBound: pace.afterRelease,
+      forcedRightAfter: names[forcedRightAfter] ?? forcedRightAfter,
       shotsAfterOrder: shots.length, atA: shots.filter((e) => e.target_id === a.id).length, atC: shots.filter((e) => e.target_id === cPawn.id).length,
       atB: shots.filter((e) => e.target_id === b.id).length,
       lastOldConeShotAfterOrder: oldCone.length ? oldCone[oldCone.length - 1].tick - orderTick : null,
+      oldConeShotsAfterRelease: releaseTick === null ? null : oldCone.filter((e) => e.tick >= releaseTick).length,
       firstBurstCompleteAfterOrder: firstComplete ? firstComplete.tick - orderTick : null,
       firstShotAtBAfterOrder: firstB ? firstB.tick - orderTick : null,
+      firstShotAtBAfterRelease: firstB && releaseTick !== null ? firstB.tick - releaseTick : null,
       bursts: begins.map((e) => ({ tick: e.tick - orderTick, target: names[e.other_id] ?? e.other_id })),
+      burstCompletes: completes.map((e) => e.tick - orderTick).slice(0, 10),
       forcedAtEnd: names[forced] ?? forced,
       magAtEnd: await magOf(h, turretId),
     },
   };
 }
 
-// The checks of forced-target's run 3 and step 4: what CE showed (the reference, 2026-12-06), which Standalone
-// matched. Run 3: the held burst alternates between the forced A and C, ShotsPerTarget (10) shots each (CE: 150 at A,
-// 150 at C in 600 ticks, every run between the first and the last exactly 10), never ends while both stand, and the
-// forced target stays A. Step 4: the new forced target is B at once, but the hold keeps walking A and C (CE: 150 and
-// 150 in the 600 ticks after the order, no burst_complete, no shot at B).
-function forcedConeChecks(cone, reorder) {
-  const f = cone.facts;
-  // The runs between the first (it may continue run 2's count) and the last (cut by the end of the run); facts keep 30.
-  const middle = f.runs.slice(1, f.runCount - 1);
-  const r = reorder.facts;
+// Step 5 of forced-target: during the hold at B (step 4), A is forced again (a second force-attack order during a hold:
+// that hold ends and A is shot at), and once FORCED_SETTLE_SHOTS shots have gone to A, with C standing in A's cone, the
+// forced target is cleared (turret_order_attack clear): continuous firing chains again from the next shot (the quota at
+// A is long reached, so the shot after the next one goes to C), and C is shot at in the FORCED_STEP_TICKS after.
+async function forcedClearStep(h, turretId, gunner, a, cPawn, names, pace) {
+  const thing = `thing:${turretId}`;
+  await startTelemetry(h, 'targeting_scenario-forced-reforce');
+  const reforceTick = (await h.call('status')).ticksGame;
+  await h.call('turret_order_attack', { id: turretId, targetId: a.id });
+  const atAOnly = async () => (await shotsBy(h, turretId, gunner)).filter((e) => e.target_id === a.id).length >= FORCED_SETTLE_SHOTS;
+  const waited = await tickUntil(h, FORCED_WAIT_LIMIT, 5, atAOnly);
+  const reforceShots = await shotsBy(h, turretId, gunner);
+  const reforceCompletes = await eventsOf(h, 'burst_complete', turretId);
+  const firstA = reforceShots.find((e) => e.target_id === a.id) ?? null;
+  const releaseB = reforceCompletes.find((e) => e.tick >= reforceTick) ?? null;
+  const settled = (await atAOnly());
+  await startTelemetry(h, 'targeting_scenario-forced-clear');
+  const clearTick = (await h.call('status')).ticksGame;
+  await h.call('turret_order_attack', { id: turretId, clear: true });
+  const forcedAfterClear = await read(h, thing, 'ForcedTarget.IsValid').catch(() => null);
+  await h.tick(FORCED_STEP_TICKS);
+  const shots = await shotsBy(h, turretId, gunner);
+  const firstCIndex = shots.findIndex((e) => e.target_id === cPawn.id);
+  await h.call('telemetry_stop').catch(() => {});
   return {
+    launches: reforceShots.length + shots.length,
+    facts: {
+      reforce: {
+        waited, settled, shots: reforceShots.length,
+        atA: reforceShots.filter((e) => e.target_id === a.id).length,
+        atOthers: reforceShots.filter((e) => e.target_id !== a.id).map((e) => ({ tick: e.tick - reforceTick, target: names[e.target_id] ?? e.target_id })).slice(0, 10),
+        releaseOfOldHold: releaseB ? releaseB.tick - reforceTick : null,
+        firstShotAtA: firstA ? firstA.tick - reforceTick : null,
+        firstShotAtAAfterRelease: firstA && releaseB ? firstA.tick - releaseB.tick : null,
+        afterReleaseBound: pace.afterRelease,
+        atAAfterFirstA: firstA ? reforceShots.filter((e) => e.tick >= firstA.tick && e.target_id !== a.id).length : null,
+      },
+      clearTick, forcedValidAfterClear: forcedAfterClear,
+      shotsAfterClear: shots.length,
+      atA: shots.filter((e) => e.target_id === a.id).length,
+      atC: shots.filter((e) => e.target_id === cPawn.id).length,
+      firstCIndex, firstShotAtC: firstCIndex >= 0 ? shots[firstCIndex].tick - clearTick : null,
+      runs: runsOf(shots).map((x) => ({ ...x, target: names[x.target] ?? x.target, first: x.first - clearTick, last: x.last - clearTick })).slice(0, 12),
+    },
+  };
+}
+
+// Step 6 of forced-target: C (inside Combat Extended's own retarget band) is removed and a held hostile D is put at
+// FORCED_DOWN_CONE_AT, inside A's cone but outside that band; preserve ammo is switched off (its own redirect of a burst
+// whose target went down is preserve ammo's business, not continuous firing's: preserve-forced-down). A is forced again,
+// and once FORCED_SETTLE_SHOTS shots have gone to A it is downed (pawn_down); FORCED_STEP_TICKS more ticks: the burst
+// keeps firing at the downed A (as vanilla keeps shooting a forced downed pawn), none at D, and the forced target stays A.
+async function forcedDownStep(h, c, turretId, gunner, a, cPawn, names) {
+  const thing = `thing:${turretId}`;
+  await destroyAll(h, [cPawn.id]);
+  const d = await heldPawn(h, at(c, FORCED_DOWN_CONE_AT));
+  const all = { ...names, [d.id]: 'D' };
+  await h.call('set_member', { root: compRoot(turretId, PRESERVE), path: 'preserveAmmo', value: false });
+  await h.call('turret_ammo', { id: turretId, ammoDef: (await h.thing(turretId)).turret.ammo.currentAmmo });
+  await startTelemetry(h, 'targeting_scenario-forced-down-settle');
+  await h.call('turret_order_attack', { id: turretId, targetId: a.id });
+  const atAEnough = async () => (await shotsBy(h, turretId, gunner)).filter((e) => e.target_id === a.id).length >= FORCED_SETTLE_SHOTS;
+  const waited = await tickUntil(h, FORCED_WAIT_LIMIT, 5, atAEnough);
+  const settleShots = await shotsBy(h, turretId, gunner);
+  if (!(await atAEnough())) {
+    return { launches: settleShots.length, facts: { settled: false, waited, settleShots: settleShots.length, settleTargets: [...new Set(settleShots.map((e) => all[e.target_id] ?? e.target_id))] } };
+  }
+  await startTelemetry(h, 'targeting_scenario-forced-down');
+  const downTick = (await h.call('status')).ticksGame;
+  const downed = await downPawn(h, a.id);
+  const seen = await stillDown(h, a.id, 'right after pawn_down');
+  await h.tick(FORCED_STEP_TICKS);
+  await stillDown(h, a.id, 'at the end of the downed step', seen);
+  const shots = await shotsBy(h, turretId, gunner);
+  const completes = await eventsOf(h, 'burst_complete', turretId);
+  const forced = await read(h, thing, 'ForcedTarget.Thing.thingIDNumber').catch(() => null);
+  const state = String(await read(h, thing, 'AttackVerb.state'));
+  const heldD = await heldState(h, d);
+  await h.call('telemetry_stop').catch(() => {});
+  return {
+    launches: settleShots.length + shots.length,
+    facts: {
+      settled: true, waited, settleShots: settleShots.length,
+      settleAtD: settleShots.filter((e) => e.target_id === d.id).length,
+      downTick, downed: downed?.downed ?? downed, downSeen: seen,
+      shotsAfterDown: shots.length,
+      atA: shots.filter((e) => e.target_id === a.id).length,
+      atD: shots.filter((e) => e.target_id === d.id).length,
+      others: shots.filter((e) => e.target_id !== a.id).map((e) => ({ tick: e.tick - downTick, target: all[e.target_id] ?? e.target_id })).slice(0, 10),
+      burstCompletes: completes.map((e) => e.tick - downTick).slice(0, 10),
+      verbState: state,
+      forcedStillA: forced === a.id, forcedTarget: all[forced] ?? forced,
+      heldD,
+    },
+  };
+}
+
+// The checks of forced-target's run 3 and steps 4 to 6: the forced target wins over continuous firing (the owner's
+// decision of 2026-12-06, the same in both modes). Before that rule CE and Standalone alike walked the cone: run 3
+// alternated between A and C, 10 shots each (150 and 150 in 600 ticks), and after the order of step 4 the hold kept
+// walking A and C (150 and 150 more) with no burst_complete and no shot at B.
+function forcedConeChecks(cone, reorder, clear, down) {
+  const f = cone.facts;
+  const r = reorder.facts;
+  const k = clear.facts;
+  const d = down.facts;
+  const rf = k.reforce;
+  return {
+    // Run 3: every shot of the held burst at the forced A, none at C; the hold goes on (A and C stand in the cone).
     'spray+cone: launched': f.launches > 0,
     'spray+cone: forcedStillA': f.forcedStillA,
-    'spray+cone: burstLeavesForcedTargetForC': f.atC > 0,
-    'spray+cone: onlyAAndCShot': f.atB === 0 && f.atA + f.atC === f.launches,
-    'spray+cone: quotaRunsOfShotsPerTarget': middle.length > 0 && middle.every((x) => x.n === f.shotsPerTarget && (x.target === 'A' || x.target === 'C')),
+    'spray+cone: everyShotAtForcedA': f.launches > 0 && f.atA === f.launches,
+    'spray+cone: noShotAtConePawnC': f.atC === 0,
     'spray+cone: holdNeverEnds': f.burstCompletes.length === 0 && f.verbState === 'Bursting',
+    // Step 4: a new order ends the hold at the next shot, nothing more goes to the old cone, and B is shot at within the
+    // pause, warm-up and aim the def gives.
     'reorder: holdingWhenOrdered': r.before.state === 'Bursting',
     'reorder: forcedIsBRightAfter': r.forcedRightAfter === 'B',
     'reorder: forcedIsBAtEnd': r.forcedAtEnd === 'B',
-    'reorder: holdKeepsWalkingAAndC': r.atA > 0 && r.atC > 0,
-    'reorder: noShotAtBWithinTheRun': r.atB === 0,
-    'reorder: noBurstCompleteWithinTheRun': r.firstBurstCompleteAfterOrder === null,
+    'reorder: holdEndsAtTheNextShot': r.firstBurstCompleteAfterOrder !== null && r.firstBurstCompleteAfterOrder <= r.releaseBound,
+    'reorder: noOldConeShotAfterRelease': r.oldConeShotsAfterRelease === 0,
+    'reorder: shotAtBWithinPauseWarmupAndAim': r.firstShotAtBAfterRelease !== null && r.firstShotAtBAfterRelease <= r.afterReleaseBound,
+    // Step 5: forcing A during the hold at B ends that hold the same way and A is shot at; clearing the forced target
+    // then gives continuous firing back its chain from the next shot.
+    'reforce: holdAtBEndsAndAIsShot': rf.releaseOfOldHold !== null && rf.firstShotAtAAfterRelease !== null && rf.firstShotAtAAfterRelease <= rf.afterReleaseBound,
+    'reforce: onlyAAfterItsFirstShot': rf.settled && rf.atAAfterFirstA === 0,
+    'clear: forcedTargetCleared': k.forcedValidAfterClear === false,
+    'clear: chainResumesAtC': k.atC > 0 && k.firstCIndex >= 0 && k.firstCIndex <= 1,
+    // Step 6: the forced A downed during the hold: the burst keeps firing at it, none at D, the forced target stays A.
+    'down: settledOnA': d.settled === true && d.settleAtD === 0,
+    'down: firingContinuesAtDownedA': d.settled === true && d.atA >= 2 * f.shotsPerTarget,
+    'down: noShotAtConePawnD': d.settled === true && d.atD === 0,
+    'down: forcedStillA': d.forcedStillA === true,
   };
 }
 

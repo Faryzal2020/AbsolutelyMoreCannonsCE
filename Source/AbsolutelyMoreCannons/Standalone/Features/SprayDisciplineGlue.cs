@@ -26,7 +26,10 @@ namespace AbsolutelyMoreCannons.Standalone
 
         /// <summary>
         /// Before a shot (<see cref="ShotHooks.BeforeShot"/>, ahead of preserve ammo): true lets it go on. When spray
-        /// discipline is on (<see cref="Active"/>) and the shot's target is dead or gone, downed, on the comp's ignore list
+        /// discipline is on (<see cref="Active"/>) and the turret has a forced target (the player's force-attack order),
+        /// the forced target wins (<see cref="ForcedTargetAllowsShot"/>): the shot goes on only when it is at the forced
+        /// target and a shot at it is possible, else the trigger is released; nothing here moves the burst or touches the
+        /// turret's target then. Otherwise, when the shot's target is dead or gone, downed, on the comp's ignore list
         /// or out of the gun's sight, the shot and the rest of the burst go to the next standing hostile in the cone
         /// (<see cref="CompTurretSprayDiscipline.TryGetNextConeTarget"/>: the verb's and the turret's target both) and
         /// true is returned. With none in the cone the trigger is released: no shots left, the comp's shot count reset, and
@@ -45,6 +48,11 @@ namespace AbsolutelyMoreCannons.Standalone
             bool gone = !target.IsValid || target.ThingDestroyed
                         || (target.HasThing && (target.Thing == null || !target.Thing.Spawned))
                         || (target.Pawn != null && target.Pawn.Dead);
+            if (turret.HasForcedTarget)
+            {
+                return ForcedTargetAllowsShot(verb, turret, comp, target, gone);
+            }
+
             bool downed = !gone && target.Pawn != null && target.Pawn.Downed;
             bool ignored = !gone && !downed && target.HasThing && comp.IsTargetIgnoredAsIneffective(target.Thing);
             bool unseen = !gone && !downed && !ignored && !comp.CanHitTargetWithLoS(verb, target);
@@ -82,7 +90,10 @@ namespace AbsolutelyMoreCannons.Standalone
 
         /// <summary>
         /// After a shot the turret fired (<see cref="ShotHooks.AfterShot"/>, after prioritize closest's notice), when
-        /// spray discipline is on (<see cref="Active"/>): the comp counts the shot; a target that has lost too little
+        /// spray discipline is on (<see cref="Active"/>): the comp counts the shot. While the turret has a forced target the
+        /// burst is never moved: a shot that was not at the forced target releases the trigger (the burst ends on this
+        /// shot), and a shot at it goes straight to the trigger hold below (the ineffective-target check exempts a forced
+        /// target). Otherwise a target that has lost too little
         /// health over the comp's window (<see cref="CompTurretSprayDiscipline.CheckAndMarkCurrentTargetIneffective"/>)
         /// goes on its ignore list and the burst moves to the next target in the cone, or, with none, the trigger is
         /// released and the turret pointed at the best target outside the cone or its target cleared. Otherwise, when
@@ -101,6 +112,14 @@ namespace AbsolutelyMoreCannons.Standalone
 
             LocalTargetInfo target = verb.ShotTarget;
             comp.Notify_ShotFired(target);
+            bool forced = turret.HasForcedTarget;
+            if (forced && target != turret.ForcedTarget)
+            {
+                Release(verb, comp);
+                Log(turret, $"forced target {Label(turret.ForcedTarget)} is not the burst's target: trigger released");
+                return;
+            }
+
             if (comp.CheckAndMarkCurrentTargetIneffective(target, out float drop, out int shots, out float seconds, out float ignoreSeconds))
             {
                 string why = $"ineffective: {shots} shots in {seconds:F1} s took {drop:F1}% health, ignored for {ignoreSeconds:F0} s";
@@ -128,7 +147,7 @@ namespace AbsolutelyMoreCannons.Standalone
                     return;
                 }
             }
-            else
+            else if (!forced)
             {
                 bool fell = target.Pawn != null && (target.Pawn.Dead || target.Pawn.Downed);
                 if ((fell || comp.shotsFiredAtCurrentTarget >= comp.ShotsPerTarget)
@@ -152,6 +171,45 @@ namespace AbsolutelyMoreCannons.Standalone
                 verb.BurstShotsLeft = 0;
                 Log(turret, "no standing hostile in the cone: trigger released");
             }
+        }
+
+        /// <summary>
+        /// The forced-target rule before a shot (the owner's decision of 2026-12-06, the same rule as AMC's CE-mode patch):
+        /// while the turret has a forced target, continuous firing never moves the burst to another target and never
+        /// clears or replaces the turret's target. The shot goes on (true) when it is at the forced target and a shot at it
+        /// is possible: the target is not gone or dead, and is in the gun's sight (<see
+        /// cref="CompTurretSprayDiscipline.CanHitTargetWithLoS"/>); a downed forced target is shot at, as vanilla keeps
+        /// shooting a forced downed pawn. Otherwise the trigger is released (<see cref="Release"/>) and false ends the burst
+        /// before any round is taken: when the forced target cannot be shot, and when it is not the burst's target (a
+        /// force-attack order given during a burst), so the turret goes to the forced target under its ordinary rules
+        /// (pause, warm-up, aim). The trigger hold after the shot is unchanged.
+        /// </summary>
+        private static bool ForcedTargetAllowsShot(Verb_LaunchProjectileCE verb, Building_TurretGunCE turret, CompTurretSprayDiscipline comp, LocalTargetInfo target, bool gone)
+        {
+            LocalTargetInfo forced = turret.ForcedTarget;
+            if (target != forced)
+            {
+                Release(verb, comp);
+                Log(turret, $"before the shot: forced target {Label(forced)} is not the burst's target, trigger released");
+                return false;
+            }
+
+            if (!gone && comp.CanHitTargetWithLoS(verb, target))
+            {
+                return true;
+            }
+
+            Release(verb, comp);
+            Log(turret, $"before the shot: forced target {Label(forced)} cannot be shot ({(gone ? "dead or gone" : "line of sight lost")}), trigger released");
+            return false;
+        }
+
+        // Releases the trigger: no shots left in the burst and the comp's shot count reset (the burst's target and the
+        // turret's are left as they are).
+        private static void Release(Verb_LaunchProjectileCE verb, CompTurretSprayDiscipline comp)
+        {
+            verb.BurstShotsLeft = 0;
+            comp.ResetShotCount();
         }
 
         /// <summary>

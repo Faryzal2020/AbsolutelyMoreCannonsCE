@@ -50,9 +50,48 @@ namespace AbsolutelyMoreCannons
         }
 
         /// <summary>
+        /// The player's forced target of the verb's turret (vanilla's <c>Building_Turret.ForcedTarget</c>, which CE's turret
+        /// inherits), or <see cref="LocalTargetInfo.Invalid"/> when there is none or the caster is not a turret.
+        /// </summary>
+        private static LocalTargetInfo ForcedTargetOf(Thing caster) =>
+            caster is Building_Turret turret ? turret.ForcedTarget : LocalTargetInfo.Invalid;
+
+        // Releases the trigger: no shots left in the burst and the comp's shot count reset (the verb's target and the
+        // turret's are left as they are).
+        private static void ReleaseTrigger(Verb_LaunchProjectileCE verb, CompTurretSprayDiscipline sprayComp)
+        {
+            if (burstShotsLeftField != null)
+            {
+                burstShotsLeftField.SetValue(verb, 0);
+            }
+            sprayComp.ResetShotCount();
+        }
+
+        private static void NotifyForcedRelease(Verb_LaunchProjectileCE verb, Thing caster, CompTurretSprayDiscipline sprayComp, LocalTargetInfo target, string why)
+        {
+            if (caster is Building_Turret turret && turret.Map != null)
+            {
+                turret.Map.GetComponent<MapComponent_TurretTargetingOverlay>()
+                    ?.NotifySprayDisciplineTriggerRelease(turret, verb, target, sprayComp.EvaluateCone(verb, target), why);
+            }
+
+            var settings = TurretBarrelAnimationMod.settings;
+            if (settings != null && settings.logTurretTarget)
+            {
+                AMCLogger.LogTurretTarget($"[Continuous Firing] {caster.LabelCap} @ {caster.Position} releasing trigger ({why})");
+            }
+        }
+
+        /// <summary>
         /// Pre-shot check: if the current target died, despawned, went down, or lost LoS while projectiles
         /// were in flight between shots, immediately cycle to the next valid hostile inside the Spray Discipline
         /// cone BEFORE PreserveAmmo or CE's 3-cell Retarget() / ShootLine check can fail and abort the burst.
+        /// While the turret has a forced target (the owner's decision of 2026-12-06, the same rule as the kernel's
+        /// SprayDisciplineGlue): the forced target wins. Continuous firing never moves the burst to another target and
+        /// never clears or replaces the turret's target; the shot goes on when it is at the forced target and a shot at it
+        /// is possible (not gone or dead, in sight; a downed forced target is shot at, as vanilla does), else the trigger
+        /// is released before any round is taken: when the forced target cannot be shot, and when it is not the burst's
+        /// target (a force-attack order given during a burst), so the turret goes to it under its ordinary rules.
         /// </summary>
         [HarmonyPrefix]
         [HarmonyPriority(Priority.High)]
@@ -71,6 +110,23 @@ namespace AbsolutelyMoreCannons
                                  || curTarget.ThingDestroyed
                                  || (curTarget.HasThing && (curTarget.Thing == null || !curTarget.Thing.Spawned))
                                  || (curTarget.Pawn != null && curTarget.Pawn.Dead);
+            LocalTargetInfo forcedTarget = ForcedTargetOf(caster);
+            if (forcedTarget.IsValid)
+            {
+                if (curTarget == forcedTarget && !targetDeadOrGone && sprayComp.CanHitTargetWithLoS(__instance, curTarget))
+                {
+                    return true;
+                }
+
+                string forcedWhy = curTarget != forcedTarget
+                    ? "Pre-Shot: Forced Target Is Not The Burst's Target"
+                    : targetDeadOrGone ? "Pre-Shot: Forced Target Dead" : "Pre-Shot: Forced Target LoS Lost";
+                ReleaseTrigger(__instance, sprayComp);
+                NotifyForcedRelease(__instance, caster, sprayComp, curTarget, forcedWhy);
+                __result = false;
+                return false;
+            }
+
             bool targetDowned = !targetDeadOrGone && curTarget.Pawn != null && curTarget.Pawn.Downed;
             bool targetIgnoredArmored = !targetDeadOrGone && !targetDowned && curTarget.HasThing && sprayComp.IsTargetIgnoredAsIneffective(curTarget.Thing);
             bool targetLostLoS = !targetDeadOrGone && !targetDowned && !targetIgnoredArmored && !sprayComp.CanHitTargetWithLoS(__instance, curTarget);
@@ -172,6 +228,18 @@ namespace AbsolutelyMoreCannons
             sprayComp.Notify_ShotFired(curTarget);
             int shotsOnPrevTarget = sprayComp.shotsFiredAtCurrentTarget;
 
+            // 3a. Forced target (the owner's decision of 2026-12-06): the burst is never moved while the turret has one.
+            // A shot that was not at it releases the trigger; a shot at it goes straight to the trigger hold (5.), the
+            // ineffective check exempting a forced target.
+            LocalTargetInfo forcedTarget = ForcedTargetOf(caster);
+            bool hasForcedTarget = forcedTarget.IsValid;
+            if (hasForcedTarget && curTarget != forcedTarget)
+            {
+                ReleaseTrigger(__instance, sprayComp);
+                NotifyForcedRelease(__instance, caster, sprayComp, curTarget, "Forced Target Is Not The Burst's Target");
+                return;
+            }
+
             // 3b. Adaptive Armored / Ineffective Target Check:
             // If we have fired at this target for >= IneffectiveTimeSeconds and >= IneffectiveMinShots
             // with < MinEffectiveHealthDrop health loss, temporarily ignore it and switch or cease fire.
@@ -257,7 +325,7 @@ namespace AbsolutelyMoreCannons
                     return;
                 }
             }
-            else
+            else if (!hasForcedTarget)
             {
                 // 4. Normal dynamic target cycling (on target downed/dead or quota reached)
                 bool targetDownedOrDead = curTarget.Pawn != null && (curTarget.Pawn.Dead || curTarget.Pawn.Downed);
