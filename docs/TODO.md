@@ -55,7 +55,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Seen:** phase 1, on the build from before any dual-mode change; still `pass:false` on 2026-12-04; the recorded baseline (`DevTools/dualmode/baseline/scenarios.jsonl`) has it as a failure.
 - **Pass condition** (`DevTools/open_top_scenario.mjs`, case `seat`): at least one hit on the gunner lands on the seat, i.e. within 0.5 cells of the seat point and nearer to it than to the turret's centre.
 - **2026-12-05, five recorded full gate runs of phase 3:** in four the case failed with 0 of 3, 5, 2 and 2 gunner hits near the seat; in one (a controller's run on `e7e2b13`) it passed with 1 of 3. So it is a probabilistic test whose baseline is "fail": 1 pass in 5 runs. `open_top_scenario.mjs` and the CE payload did not change in phase 3.
-- **Gate:** since 2026-12-05 `run_phase3.sh` step 9 tolerates a flip of this case (printed as known flaky with a pointer here), like `front` and `rear` (items 1, 2). `run_phase2.sh` does not.
+- **Gate:** since 2026-12-05 `run_phase3.sh` step 9 tolerates a flip of this case (printed as known flaky with a pointer here), like `front` and `rear` (items 1, 2). `run_phase2.sh` did not (both gates are retired since phase 4; `run_phase4.sh` keeps the tolerance).
 - **Not known:** whether the seat mechanic or the test's threshold (0.5 cells) is wrong.
 
 ### 5. CE-mode turrets that fire no shot: explained, a gunner incapable of violence (test artefact)
@@ -190,6 +190,13 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Not established:** why. With CE `NonSnapTurretRot` is a plain field of CE's turret, written by its tick and its `SpawnSetup`; no tick ran between the set and the read in the paused case.
 - **What changed:** the case now records both `set_member` replies (old and new value) and the tick as `facts.setAt`, so a repeat shows whether the set landed.
 - **Also seen in the same wave (CE mode, `targeting_scenario.mjs --case=all`, cases this wave did not change):** `spray-outside-cone` failed once on CE's own error "is hunkering without suppression, this should never happen" (the error TODO 61 met), and `hold-until-empty` ended on three setup errors in a row (no cell for its 30-cell five-pawn layout; TODO 81's kind). Both passed on a rerun.
+
+### 92. A retried attempt of `step-throws` fails every time
+
+- **Seen:** 2026-12-06, re-review of the phase 4 final fix wave; from reading the code, not from a run.
+- **Evidence:** the kernel's guards log each failing feature step with `Log.ErrorOnce` (keys 6620401 to 6620406), and the game keeps those keys for the whole process. `targeting_scenario.mjs step-throws` asserts one logged error per step kind, and a retry of a case runs in the same game process as its first attempt. So if an attempt ends on a setup error or a no-launch after a step has already logged, the retry sees no new error and its `…WasLoggedOnce` checks fail. The gate then fails although nothing is wrong; it cannot pass wrongly. For the same reason a case placed after `step-throws` in the same game would log nothing for a real step fault (today `step-throws` is the last case).
+- **Not seen in:** the fix wave's 3 runs or the gate run on `d10d8bf` (no retry of the case occurred).
+- **Idea:** give `step-throws` its own game, or count step errors per attempt only for keys not yet used.
 
 ## Possible mod bugs
 

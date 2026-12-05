@@ -607,3 +607,9 @@ The whole-branch review asked for three fixes and five small ones; all were made
 - **I3, `run_phase2.sh` retired** like `run_phase3.sh`; it made no check that `run_phase4.sh` lacks (its matrix's other differences are two probes later phases retired on purpose and the pins phase 4 moved). The spec's status line now names `run_phase1.sh` and `run_phase4.sh`.
 - **Minor:** `swap-rotation` and `swap-empty-away` pause the fresh game first, and the latter keeps an error of its restore apart from the swap's; the gate's retry caps, skipped matrix cases, untracked-file check and duration (above); two comments corrected; TODO 33 and 42 extended; TODO 82 to 90 written from the review's deferred items.
 
+
+After the wave, on `d10d8bf`:
+
+- **The gate, run by the controller:** `run_phase4.sh` printed `PHASE 4 GREEN` in 45 minutes. Every case passed in every mode it declares (22/22, 22/19 and 12/10 cases of the three phase 4 scripts, Standalone/CE); five cases passed on a second attempt after a setup error (2 in `modes_scenario` Standalone, 2 in `feature_scenario` CE, 1 in `modes_scenario` CE); no no-launch retry, no CE-suppression retry and no known-flaky flip occurred.
+- **The CE payload** still differs from `c4117db` in exactly the six permitted types (`ce_payload_diff.sh`), and its pinned hash is unchanged by the wave.
+- **The re-review of the wave** found every finding addressed and one new small test hazard, recorded as TODO 92: a retried attempt of `step-throws` would fail, because the guards' once-only log keys last for the whole game process.
