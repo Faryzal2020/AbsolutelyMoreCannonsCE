@@ -131,11 +131,9 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Evidence:** `gunnerYs: [0.985, 0.971, 1.042, 0.757]`, `belowShield: 1`, shield height 0.85 on `Turret_20mmFlak38_Base`.
 - **Not investigated.** May be a real gap in the open-top shield, or a shot from an angle the test counts as "front".
 
-### 14. Mode swap cannot carry the burst cooldown over on turrets built on vanilla's `Building_TurretGun`
+### 14. Mode swap cannot carry the burst cooldown over on turrets built on vanilla's `Building_TurretGun` (closed)
 
-- **Seen:** 2026-12-04, while auditing the Standalone kernel (phase 2, Task 8). Code reading, not a run.
-- **Evidence:** `Shared/CompTurretModeSwap.cs` (around lines 485 and 503) asks for `GetField("burstCooldownTicksLeft")` with the default binding flags (public fields only). CE's turret declares that field public; vanilla's `Building_TurretGun` declares it protected, so the lookup returns null and the cooldown is silently not copied. This already happens for vanilla turrets with a mode swap, and will for Standalone kernel turrets.
-- **Idea:** add `BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic`, as line 73 does for the warm-up field.
+- **Closed:** 2026-12-05 by `073bdb2` (phase 4 Task 5): without CE, `Shared/CompTurretModeSwap.cs` looks the field up with instance public and non-public flags, so the kernel turret's (vanilla's protected) cooldown is carried; `feature_scenario.mjs` `swap-cooldown` asserts it (184 ticks before and after). CE mode was never affected (CE's field is public; the case records 188 and 188) and its lookup is unchanged. No AMC def uses vanilla's turret class directly.
 
 ### 15. `CompTurretBarrel.IsCETurret` is unused, and its namespace test can never match
 
@@ -223,11 +221,9 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Evidence:** `Standalone/Things/Building_AutoloaderCE.cs`: a feeding cycle sets the turret's `isReloading`; when the autoloader loses power mid-cycle its countdown stops (`if (!Powered) … return`) and the turret stays "reloading", so it does not fire (even with rounds in its magazine) and colonists do not reload it (`ReloadUtility.CanReload` refuses a turret that is reloading), until the power comes back or the autoloader is gone. `autoloader_scenario.mjs` `power-loss` asserts this pause.
 - **Decision for the owner:** keep CE's behaviour, or abandon the cycle after a while without power (the turret is released and can fire what it holds).
 
-### 41. For phase 4: swapping the mode of an empty turret away from the home map gives a free magazine
+### 41. Swapping the mode of an empty turret away from the home map gives a free magazine (closed without CE)
 
-- **Seen:** 2026-12-05, phase 3 final review (code reading); carried to phase 4.
-- **Evidence:** a mode swap (`Shared/CompTurretModeSwap.cs`) replaces the turret with a new one, which has no `everSpawned` mark (`Standalone/Things/Building_TurretGunCE.cs` `SpawnSetup`), so when it spawns on a map that is not the player's home (or for another faction) it gets the free first magazine; the old turret's count (here 0) is then copied over it only when there were rounds to restore. Combat Extended behaves the same. The fix touches shared code (the CE payload changes) and belongs with phase 4's turret work.
-- **Idea:** carry the first-spawn mark over in the swap, or let the swap set the magazine to the old count even when it is 0.
+- **Closed:** 2026-12-05 by `073bdb2` (phase 4 Task 5): without CE the swap marks the new turret as already spawned (`everSpawned`) before it spawns, so it keeps the old magazine, an empty one included; `feature_scenario.mjs` `swap-empty-away` asserts 0 rounds after the swap on a map that is not the player's home. CE mode still gives the free magazine, as Combat Extended's own turret does (the case records 100 of 100); plan decision 5 keeps it so.
 
 ## Loader and build
 
