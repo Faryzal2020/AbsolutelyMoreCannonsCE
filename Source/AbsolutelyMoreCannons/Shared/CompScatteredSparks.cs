@@ -117,11 +117,12 @@ namespace AbsolutelyMoreCannons
 
     /// <summary>
     /// Harmony patch on ProjectileCE.Impact and Projectile.Impact to trigger CompScatteredSparks.
+    /// Prefixes: both impacts end by destroying the projectile, after which it has no map and the comp throws nothing.
     /// </summary>
     [HarmonyPatch(typeof(ProjectileCE), nameof(ProjectileCE.Impact))]
     public static class Patch_ProjectileCE_Impact_ScatteredSparks
     {
-        public static void Postfix(ProjectileCE __instance, Thing hitThing)
+        public static void Prefix(ProjectileCE __instance, Thing hitThing)
         {
             if (__instance == null) return;
             var comp = __instance.GetComp<CompScatteredSparks>();
@@ -132,7 +133,7 @@ namespace AbsolutelyMoreCannons
     [HarmonyPatch(typeof(Projectile), "Impact")]
     public static class Patch_Projectile_Impact_ScatteredSparks
     {
-        public static void Postfix(Projectile __instance, Thing hitThing)
+        public static void Prefix(Projectile __instance, Thing hitThing)
         {
             if (__instance == null) return;
             // A backend projectile that is also a vanilla Projectile (Standalone kernel) gets its sparks from the

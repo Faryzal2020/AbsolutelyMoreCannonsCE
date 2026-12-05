@@ -131,6 +131,18 @@
 //                  through either turret; no tick passes; put back and checked):
 //                  without CE the replacement's magazine is 0; with CE recorded (CE gives a free magazine). No new
 //                  errors.
+//   sparks         CompScatteredSparks (only on Airburst_Fragment; its fleckDef, Fleck_SparkThrownFast, and chance are
+//                  read from the loaded def). With CE: Turret_76mmOtomelaraC_indirect_Base, manned, one round of
+//                  Ammo_76mmOtomelaraC_Airburst (its shell bursts at altitude and throws 35 Airburst_Fragment and 20
+//                  Fragment_Small), ordered onto the open ground cell at the end of its clear line (not water or
+//                  marsh). Without CE (airburst is phase 5): one Airburst_Fragment launched by launch_projectile at open
+//                  ground 10 cells away. Each run has its own telemetry; a fleck event of the fleckDef belongs to a
+//                  fragment's impact event when it is on the same tick within 2 cells of it. Control first, the same
+//                  shot with the loaded def's chance set to 0 (set_member; put back to the def's value and checked):
+//                  the fragments impact and no fleck of the fleckDef is created at all. Then the shot as the def is:
+//                  the fragments impact and at least one fleck of the fleckDef belongs to an impact. Without CE also
+//                  Airburst_Fragment_Large (the same impact effects, no sparks comp) at the same ground: no fleck of
+//                  the fleckDef. The fleck cap (5000 a run) is never reached. No new errors.
 //
 // Prints one JSON line per case: {case, mode, backend, pass, checks, facts, errors, attempts, attemptOutcomes,
 // noLaunchSnapshots}; with --out also writes it to <out>/<mode>.<case>.json. Exit 0 when every case passed, 1 when one
@@ -1585,6 +1597,213 @@ async function swapEmptyAway({ port }) {
   return caseResult('swap-empty-away', status.backend, checks, { turret: SWAP_UNMANNED, swap: sw, magBefore, magAfter, magSize, homeBefore, homeDuring, flagBefore }, errors);
 }
 
+// ------------------------------------------------------------------ sparks
+
+// CompScatteredSparks is on one def, Airburst_Fragment. With CE the fragments come from Bullet_76mmOtomelaraC_indirect_
+// Airburst (altitude fuse; the direct gun's shell has a proximity fuse that does not burst over empty ground), fired by
+// its manned turret with one round in the magazine. Without CE (airburst is phase 5) one fragment is launched straight
+// at the ground 10 cells away; the control there also launches Airburst_Fragment_Large: the same impact effects
+// (EffectProjectileExtension, whose second entry names Fleck_SparkThrownFast too), no sparks comp.
+const SPARKS_FRAGMENT = 'Airburst_Fragment';
+const SPARKS_PLAIN_FRAGMENT = 'Airburst_Fragment_Large';
+const SPARKS_TURRET = 'Turret_76mmOtomelaraC_indirect_Base';
+const SPARKS_AMMO = 'Ammo_76mmOtomelaraC_Airburst';
+const SPARKS_SHELL = 'Bullet_76mmOtomelaraC_indirect_Airburst';
+const SPARKS_COMP = 'CompProperties_ScatteredSparks';
+const SPARKS_DISTANCE = 10;
+const SPARKS_RADIUS = 2;
+const SPARKS_SHELL_LIMIT = 1500;
+const SPARKS_FRAGMENT_LIMIT = 300;
+const defName = (v) => String(v ?? '').split(':').pop();
+const classIs = (x, name) => String(x?.$class ?? '').split('.').pop() === name;
+
+// The comp's properties as loaded (def_dump of the fragment def).
+async function sparksProps(h) {
+  const comps = (await h.call('def_dump', { defName: SPARKS_FRAGMENT, type: 'ThingDef', depth: 3 })).tree?.comps ?? [];
+  const p = comps.find((c) => classIs(c, SPARKS_COMP));
+  if (!p) throw new SetupError(`${SPARKS_FRAGMENT} has no ${SPARKS_COMP}`);
+  return { fleckDef: defName(p.fleckDef), chance: p.chance, count: p.count, scale: p.scale };
+}
+
+// The cell's terrain, and whether it is the open ground an impact needs: not water or marsh (splash terrain).
+async function groundAt(h, c) {
+  const ground = await h.call('cell_info', c);
+  const terrain = (await h.call('def_dump', { defName: ground.terrain, type: 'TerrainDef', depth: 1 })).tree ?? {};
+  return { terrain: ground.terrain, solid: !terrain.takeSplashes && !(terrain.tags ?? []).includes('Water') };
+}
+
+// Index of the first item of a list read through read_object that `pred` accepts.
+async function indexIn(h, root, p, pred, what) {
+  const i = listOf(await read(h, root, p, 2)).findIndex(pred);
+  if (i < 0) throw new SetupError(`sparks: no ${what} at ${p}`);
+  return i;
+}
+
+/**
+ * The fragment def's sparks properties as a set_member target. With CE: from the turret's ammo comp, through the
+ * airburst ammo's shell to its fragment list (the turret stands for the whole case). Without CE: through a fragment
+ * launched for that alone and removed again before any tick (the def's properties are one object for every fragment).
+ * Returns set(value) -> the value read back.
+ */
+async function sparksChanceSetter(h, { turretId, from, to }) {
+  if (turretId != null) {
+    const root = compRoot(turretId, 'CompAmmoUser');
+    const links = 'Props.ammoSet.ammoTypes';
+    const k = await indexIn(h, root, links, (l) => defName(l.ammo) === SPARKS_AMMO, SPARKS_AMMO);
+    const shellComps = `${links}[${k}].projectile.comps`;
+    const m = await indexIn(h, root, shellComps, (c) => classIs(c, 'CompProperties_AirburstFragments'), 'airburst fragments comp');
+    const frags = `${shellComps}[${m}].fragments`;
+    const f = await indexIn(h, root, frags, (x) => defName(x.thingDef) === SPARKS_FRAGMENT, SPARKS_FRAGMENT);
+    const fragComps = `${frags}[${f}].thingDef.comps`;
+    const n = await indexIn(h, root, fragComps, (c) => classIs(c, SPARKS_COMP), SPARKS_COMP);
+    return async (value) => (await h.call('set_member', { root, path: `${fragComps}[${n}].chance`, value })).new;
+  }
+  return async (value) => {
+    const p = await h.call('launch_projectile', { def: SPARKS_FRAGMENT, x: from.x, z: from.z, tx: to.x, tz: to.z });
+    try {
+      return (await h.call('set_member', { root: compRoot(p.id, 'CompScatteredSparks'), path: 'props.chance', value })).new;
+    } finally {
+      await h.call('destroy_thing', { id: p.id, mode: 'Vanish' });
+    }
+  };
+}
+
+/**
+ * The phase's fragment impacts and the comp's flecks at them: a fleck of `fleckDef` belongs to an impact when it was
+ * created on the impact's tick within SPARKS_RADIUS cells of the impact's position (the fragment's own position).
+ */
+function sparksAtImpacts(ev, fragmentDef, fleckDef) {
+  const ids = new Set(ev.filter((e) => e.type === 'launch' && launchDef(e) === fragmentDef).map((e) => e.id));
+  const impacts = ev.filter((e) => e.type === 'impact' && ids.has(e.id));
+  const flecks = ev.filter((e) => e.type === 'fleck' && e.detail === fleckDef);
+  const dist = (f, i) => Math.hypot(f.x - i.x, f.z - i.z);
+  const per = impacts.map((i) => flecks.filter((f) => f.tick === i.tick && dist(f, i) <= SPARKS_RADIUS));
+  const paired = new Set(per.flat());
+  // For each impact with sparks, the distance to its nearest one (fragments of one shell land on the same tick, a few
+  // cells apart, so a fleck may lie within the radius of more than one impact; it is counted once).
+  const nearest = per.map((x, k) => (x.length ? Math.min(...x.map((f) => dist(f, impacts[k]))) : null)).filter((d) => d !== null);
+  return {
+    fragments: ids.size,
+    impacts: impacts.length,
+    flecksOfDef: flecks.length,
+    pairedFlecks: paired.size,
+    impactsWithSparks: per.filter((x) => x.length > 0).length,
+    nearestMax: nearest.length ? +Math.max(...nearest).toFixed(3) : null,
+    pairedScales: [...new Set([...paired].map((f) => +Number(f.f1).toFixed(2)))].slice(0, 8),
+    capReached: ev.some((e) => e.type === 'note' && /fleck cap/i.test(String(e.detail))),
+    sample: impacts.slice(0, 3).map((i) => ({ tick: i.tick, x: +i.x.toFixed(2), z: +i.z.toFixed(2) })),
+  };
+}
+
+// With CE: one airburst round, fired at the ground cell; ticks until the shell has burst and every fragment it threw
+// has impacted (or is gone), 30 ticks after the first fragment at least. Returns the run's events and the shell launches.
+async function sparksShell(h, s, name) {
+  await startTelemetry(h, name);
+  await h.call('turret_ammo', { id: s.turretId, ammoDef: SPARKS_AMMO, count: 1 });
+  await h.call('turret_order_attack', { id: s.turretId, x: s.target.x, z: s.target.z });
+  let ticked = 0;
+  let firstFragment = null;
+  let ev = [];
+  while (ticked < SPARKS_SHELL_LIMIT) {
+    await h.tick(5);
+    ticked += 5;
+    ev = (await h.call('events', { limit: 5000 })).events;
+    const frags = ev.filter((e) => e.type === 'launch' && launchDef(e) === SPARKS_FRAGMENT);
+    if (!frags.length) continue;
+    firstFragment ??= ticked;
+    const ended = new Set(ev.filter((e) => e.type === 'impact' || e.type === 'destroy').map((e) => e.id));
+    if (ticked - firstFragment >= 30 && frags.every((e) => ended.has(e.id))) break;
+  }
+  const shells = ev.filter((e) => e.type === 'launch' && launchDef(e) === SPARKS_SHELL);
+  return { ev, shells: shells.length, ticked };
+}
+
+// Without CE: one projectile of `def` launched from `from` at the ground cell `to`; ticks until it has impacted.
+async function sparksLaunch(h, def, from, to, name) {
+  await startTelemetry(h, name);
+  const p = await h.call('launch_projectile', { def, x: from.x, z: from.z, tx: to.x, tz: to.z });
+  let ticked = 0;
+  let ev = [];
+  while (ticked < SPARKS_FRAGMENT_LIMIT) {
+    await h.tick(15);
+    ticked += 15;
+    ev = (await h.call('events', { limit: 5000 })).events;
+    if (ev.some((e) => e.type === 'impact' && e.id === p.id)) break;
+  }
+  return { ev, ticked };
+}
+
+async function sparks({ port }) {
+  const h = client(port);
+  await freshGame(h);
+  const status = await h.call('status');
+  const ce = status.backend === 'CE';
+  const props = await sparksProps(h);
+  let s = null;
+  let from = null;
+  let to = null;
+  if (ce) {
+    s = await mannedTurret(h, SPARKS_TURRET, SPARKS_AMMO);
+    to = s.target;
+  } else {
+    from = await clearCell(h, { clearRadius: 2 });
+    for (const d of [{ x: 0, z: 1 }, { x: 1, z: 0 }, { x: 0, z: -1 }, { x: -1, z: 0 }]) {
+      const c = await clearLine(h, status.mapSize, from, d, SPARKS_DISTANCE, true, 1);
+      if (c && (await groundAt(h, c)).solid) { to = c; break; }
+    }
+    if (!to) throw new SetupError(`sparks: no clear ${SPARKS_DISTANCE}-cell line to open ground from (${from.x},${from.z})`);
+  }
+  const { terrain, solid } = await groundAt(h, to);
+  if (!solid) throw new SetupError(`sparks: target cell (${to.x},${to.z}) is on ${terrain}`);
+  const setChance = await sparksChanceSetter(h, { turretId: s?.turretId, from, to });
+  const cursor = await logCursor(h);
+  // Control first: the comp switched off (chance 0 on the loaded def), the same projectile at the same ground; then,
+  // the def's chance put back, the real run. Without CE also a fragment that has no sparks comp at all.
+  const runs = {};
+  const phase = async (key) => {
+    const r = ce ? await sparksShell(h, s, `sparks-${key}`) : await sparksLaunch(h, SPARKS_FRAGMENT, from, to, `sparks-${key}`);
+    runs[key] = { ...sparksAtImpacts(r.ev, SPARKS_FRAGMENT, props.fleckDef), ticked: r.ticked, ...(ce ? { shells: r.shells } : {}) };
+    return r;
+  };
+  let offSet;
+  let restored;
+  try {
+    offSet = await setChance(0);
+    const off = await phase('control');
+    if (ce && off.shells === 0) {
+      return noLaunchResult(h, 'sparks', status.backend, { ...s, target: null, cursor }, off.ticked, { turret: SPARKS_TURRET, targetCell: to, terrain, props, runs });
+    }
+  } finally {
+    restored = (await setChance(props.chance)) === props.chance;
+  }
+  const on = await phase('sparks');
+  if (ce && on.shells === 0) {
+    return noLaunchResult(h, 'sparks', status.backend, { ...s, target: null, cursor }, on.ticked, { turret: SPARKS_TURRET, targetCell: to, terrain, props, runs });
+  }
+  if (!ce) {
+    const r = await sparksLaunch(h, SPARKS_PLAIN_FRAGMENT, from, to, 'sparks-plain');
+    runs.plain = { ...sparksAtImpacts(r.ev, SPARKS_PLAIN_FRAGMENT, props.fleckDef), ticked: r.ticked };
+  }
+  const errors = await newErrors(h, cursor);
+  await h.call('telemetry_stop').catch(() => {});
+  const facts = { fragment: SPARKS_FRAGMENT, props, terrain, ...(ce ? { turret: SPARKS_TURRET, ammo: SPARKS_AMMO, shell: SPARKS_SHELL, turretCell: s.cell, targetCell: to } : { from, targetCell: to }), runs };
+  const checks = {
+    controlSwitchedOff: offSet === 0,
+    chanceRestored: restored,
+    fleckCapNotReached: Object.values(runs).every((r) => !r.capReached),
+    controlImpacted: runs.control.impacts > 0,
+    controlNoSparks: runs.control.flecksOfDef === 0,
+    impacted: runs.sparks.impacts > 0,
+    sparksAtImpact: runs.sparks.pairedFlecks > 0,
+    noErrors: errors.length === 0,
+  };
+  if (!ce) {
+    checks.plainImpacted = runs.plain.impacts > 0;
+    checks.plainNoSparks = runs.plain.flecksOfDef === 0;
+  }
+  return caseResult('sparks', status.backend, checks, facts, errors, ce ? { launches: runs.control.shells + runs.sparks.shells } : {});
+}
+
 // ------------------------------------------------------------------ cases, retries, CLI
 
 const BOTH = ['ce', 'standalone'];
@@ -1608,6 +1827,7 @@ export const CASES = {
   'swap-rotation': { run: swapRotation, modes: BOTH },
   'swap-cooldown': { run: swapCooldown, modes: BOTH },
   'swap-empty-away': { run: swapEmptyAway, modes: BOTH },
+  sparks: { run: sparks, modes: BOTH },
 };
 
 /**

@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-05T07:48:27.751Z",
+  "startedAt": "2026-12-05T08:17:08.234Z",
   "controls": {
     "ce": {
       "errors": [
@@ -487,7 +487,6 @@
             "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.CollisionVertical::CalculateHeightRange(Thing,FloatRange&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Postfix_CalculateHeightRange",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.CompSuppressable::get_CanReactToSuppression()|AbsolutelyMoreCannons.HarmonyPatches_EnclosedTurret::Postfix_CompSuppressable_CanReactToSuppression",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.CompSuppressable::get_CanReactToSuppression()|AbsolutelyMoreCannons.Patch_CompSuppressable_CanReactToSuppression::Postfix",
-            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.ProjectileCE::Impact(Thing)|AbsolutelyMoreCannons.Patch_ProjectileCE_Impact_ScatteredSparks::Postfix",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.ProjectileCE::Launch(Thing,Vector2,Single,Single,Single,Single,Thing,Single)|AbsolutelyMoreCannons.HarmonyPatches::Postfix_ProjectileCE_Launch_V2",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::CanHitTarget(LocalTargetInfo,String&)|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_ShootCE_CanHitTarget",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::IncrementBarrelCount()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_LaunchProjectileCE_IncrementBarrelCount",
@@ -518,7 +517,6 @@
             "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|Verse.DamageWorker_Vaporize::ExplosionAffectCell(Explosion,IntVec3,List`1,List`1,Boolean)|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Postfix_ExplosionAffectCell",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|Verse.Pawn_RotationTracker::ProcessPostTickVisuals(Int32)|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Postfix_RotationTracker",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|Verse.Pawn_RotationTracker::UpdateRotation()|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Postfix_RotationTracker",
-            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|Verse.Projectile::Impact(Thing,Boolean)|AbsolutelyMoreCannons.Patch_Projectile_Impact_ScatteredSparks::Postfix",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|Verse.Verb::TryCastNextBurstShot()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_TryCastNextBurstShot",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.Building_TurretGunCE::BurstComplete()|AbsolutelyMoreCannons.Patch_Building_TurretGunCE_BurstComplete::Prefix",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.Building_TurretGunCE::Tick()|AbsolutelyMoreCannons.Patch_Building_TurretGunCE_Tick_TargetTracking::Prefix",
@@ -530,6 +528,7 @@
             "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.ProjectileCE::Impact(Thing)|AbsolutelyMoreCannons.Patch_ProjectileCE_Impact_DamageRadius::Prefix",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.ProjectileCE::Impact(Thing)|AbsolutelyMoreCannons.Patch_ProjectileCE_Impact_GroundDecals::Prefix",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.ProjectileCE::Impact(Thing)|AbsolutelyMoreCannons.Patch_ProjectileCE_Impact_NuclearDetonation::Prefix",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.ProjectileCE::Impact(Thing)|AbsolutelyMoreCannons.Patch_ProjectileCE_Impact_ScatteredSparks::Prefix",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.Verb_LaunchProjectileCE::CanHitCellFromCellIgnoringRange(Vector3,IntVec3,Thing)|AbsolutelyMoreCannons.HarmonyPatches::Prefix_Verb_CanHitCellFromCellIgnoringRange",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.Verb_LaunchProjectileCE::CanHitTargetFrom(IntVec3,LocalTargetInfo)|AbsolutelyMoreCannons.HarmonyPatches_TurretViewTransfer::Prefix_CanHitTargetFrom",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|CombatExtended.Verb_LaunchProjectileCE::CanHitTargetFrom(IntVec3,LocalTargetInfo,String&)|AbsolutelyMoreCannons.HarmonyPatches_TurretViewTransfer::Prefix_CanHitTargetFrom",
@@ -554,6 +553,7 @@
             "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.Pawn_RotationTracker::Face(Vector3)|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Prefix_RotationTracker_Face",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.Pawn_RotationTracker::FaceCell(IntVec3)|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Prefix_RotationTracker_Face",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.Pawn_RotationTracker::FaceTarget(LocalTargetInfo)|AbsolutelyMoreCannons.HarmonyPatches_OpenTopTurret::Prefix_RotationTracker_Face",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.Projectile::Impact(Thing,Boolean)|AbsolutelyMoreCannons.Patch_Projectile_Impact_ScatteredSparks::Prefix",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.Thing::get_AmbientTemperature()|AbsolutelyMoreCannons.HarmonyPatches_EnclosedTurret::Prefix_Pawn_AmbientTemperature",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|prefix|Verse.Verb::CanHitTargetFrom(IntVec3,LocalTargetInfo)|AbsolutelyMoreCannons.HarmonyPatches_TurretViewTransfer::Prefix_CanHitTargetFrom",
             "AbsolutelyMoreCannons.TurretRecoil|prefix|CombatExtended.ProjectileCE::Launch(Thing,Vector2,Single,Single,Single,Single,Thing,Single)|AbsolutelyMoreCannons.HarmonyPatches_TurretRecoil::Prefix_ProjectileLaunch_CapAccuracyFactor",
