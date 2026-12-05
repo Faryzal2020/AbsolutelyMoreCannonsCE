@@ -332,8 +332,10 @@ async function commitmentRun(h, c, status, cursor) {
   const completes = (await h.call('events', { type: 'burst_complete', id: turretId, limit: 5000 })).events;
   const atB = launches.filter((e) => e.target_id === b.id);
   const atA = launches.filter((e) => e.target_id === a.id);
-  // The burst a launch belongs to: the last burst_begin of the turret at or before it.
-  const burstOf = (e) => [...begins].reverse().find((x) => x.seq < e.seq) ?? null;
+  // The burst a launch belongs to: the last burst_begin of the turret on its tick or before. By tick, not by event order:
+  // the burst_begin event is written after BeginBurst returns, and without CE the burst's first shot is fired inside
+  // BeginBurst, so that shot's launch event comes first.
+  const burstOf = (e) => [...begins].reverse().find((x) => x.tick <= e.tick) ?? null;
   const bInABurst = atB.filter((e) => burstOf(e)?.other_id !== b.id);
   const heldA = await heldState(h, a);
   const heldB = await heldState(h, b);

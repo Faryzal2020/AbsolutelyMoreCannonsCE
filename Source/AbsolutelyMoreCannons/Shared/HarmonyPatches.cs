@@ -528,15 +528,24 @@ namespace AbsolutelyMoreCannons
                 var comp = __instance.TryGetComp<CompTurretFCS>();
                 var sprayComp = __instance.TryGetComp<CompTurretSprayDiscipline>();
 
-                if (__result.IsValid && __result.HasThing && sprayComp != null && sprayComp.IsTargetIgnoredAsIneffective(__result.Thing))
+                // Both jobs below never ran on CE's turrets (not Building_TurretGun), and without CE the kernel turret's
+                // own TryFindNewTarget takes them over (the spray filter with spray discipline's kernel glue; CIWS in a
+                // later phase), so only the CE build keeps them. Backend.IsCE is a constant: the CE build is unchanged.
+                if (Backend.IsCE)
                 {
-                    __result = LocalTargetInfo.Invalid;
+                    if (__result.IsValid && __result.HasThing && sprayComp != null && sprayComp.IsTargetIgnoredAsIneffective(__result.Thing))
+                    {
+                        __result = LocalTargetInfo.Invalid;
+                    }
                 }
 
                 // CIWS ground target fallback if current target is invalid
-                if (!__result.IsValid && __instance.GetType().Name.Contains("CIWS"))
+                if (Backend.IsCE)
                 {
-                    TryCIWSGroundTargetFallback(turretGun, ref __result);
+                    if (!__result.IsValid && __instance.GetType().Name.Contains("CIWS"))
+                    {
+                        TryCIWSGroundTargetFallback(turretGun, ref __result);
+                    }
                 }
 
                 var diagSettings = TurretBarrelAnimationMod.settings;

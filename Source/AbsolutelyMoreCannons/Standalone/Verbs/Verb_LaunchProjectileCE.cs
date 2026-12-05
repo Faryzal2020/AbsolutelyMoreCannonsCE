@@ -29,6 +29,23 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>The gun's ammo comp, or null when the gun has none.</summary>
         public CompAmmoUser CompAmmo => EquipmentSource?.TryGetComp<CompAmmoUser>();
 
+        /// <summary>The target of the shot being fired and of the rest of the burst (vanilla's <c>currentTarget</c>).</summary>
+        internal LocalTargetInfo ShotTarget
+        {
+            get => currentTarget;
+            set => currentTarget = value;
+        }
+
+        /// <summary>Shots left in the current burst (vanilla's <c>burstShotsLeft</c>).</summary>
+        internal int BurstShotsLeft
+        {
+            get => burstShotsLeft;
+            set => burstShotsLeft = value;
+        }
+
+        /// <summary>The kernel turret that fires this verb, or null (a gun not mounted on one).</summary>
+        internal Building_TurretGunCE Turret => caster as Building_TurretGunCE;
+
         /// <summary>Rounds one shot takes from the magazine: the verb's <c>ammoConsumedPerShotCount</c>, at least 1.</summary>
         public int AmmoPerShot => Mathf.Max(1, (verbProps as VerbPropertiesCE)?.ammoConsumedPerShotCount ?? 1);
 
@@ -127,10 +144,16 @@ namespace AbsolutelyMoreCannons.Standalone
         /// launches through vanilla's <c>Launch</c>, which keeps a thing target as the thing). A shot whose barrel tip
         /// lies off the map is spent and removed at once, as with Combat Extended. The projectile may hit the
         /// target and anything in its way. The launcher is the gunner of a manned turret (the turret then counts as the
-        /// weapon), else the caster, as vanilla.
+        /// weapon), else the caster, as vanilla. AMC's feature steps run first (<see cref="ShotHooks.BeforeShot"/>, which
+        /// may refuse the shot before any round is taken) and after a shot that was fired (<see cref="ShotHooks.AfterShot"/>).
         /// </summary>
         protected override bool TryCastShot()
         {
+            if (!ShotHooks.BeforeShot(this))
+            {
+                return false;
+            }
+
             if (currentTarget.HasThing && currentTarget.Thing.Map != caster.Map)
             {
                 return false;
@@ -184,6 +207,7 @@ namespace AbsolutelyMoreCannons.Standalone
             }
 
             numShotsFired++;
+            ShotHooks.AfterShot(this);
             return true;
         }
 

@@ -9,8 +9,9 @@ using Verse.AI;
 namespace AbsolutelyMoreCannons.Standalone
 {
     /// <summary>
-    /// The kernel's turret: a vanilla <see cref="Building_TurretGun"/> (targeting, warm-up, burst, cooldown, manning,
-    /// power) with the members shared code reads on a turret: the gun and its ammo and fire-mode comps, the non-snapping
+    /// The kernel's turret: a vanilla <see cref="Building_TurretGun"/> (warm-up, burst, cooldown, manning, power) that
+    /// chooses its own target (<see cref="TryFindNewTarget"/>: prioritize closest, else the kernel's search), with the
+    /// members shared code reads on a turret: the gun and its ammo and fire-mode comps, the non-snapping
     /// traverse extension and rotation, the firing arc. It fires from the gun's magazine: with too few rounds for a shot
     /// its verb is not available, so vanilla's turret starts no burst (see <see cref="Verb_LaunchProjectileCE.Available"/>),
     /// and its inspect string shows the magazine. A turret that is not the player's, or not on a player home map, gets
@@ -106,6 +107,43 @@ namespace AbsolutelyMoreCannons.Standalone
         {
             get => base.burstCooldownTicksLeft;
             set => base.burstCooldownTicksLeft = value;
+        }
+
+        /// <summary>True while the player has ordered the turret onto a target (vanilla's forced target).</summary>
+        public bool HasForcedTarget => ForcedTarget.IsValid;
+
+        /// <summary>
+        /// Makes <paramref name="target"/> the turret's current target (vanilla's <c>currentTargetInt</c>, which the game
+        /// saves) without touching the warm-up or a forced target.
+        /// </summary>
+        public void SetCurrentTarget(LocalTargetInfo target)
+        {
+            currentTargetInt = target;
+        }
+
+        /// <summary>Clears the turret's current target and its warm-up, as vanilla's private method of that name does.</summary>
+        public void ResetCurrentTarget()
+        {
+            currentTargetInt = LocalTargetInfo.Invalid;
+            base.burstWarmupTicksLeft = 0;
+        }
+
+        /// <summary>
+        /// The turret's next target. Vanilla's <c>TryStartShootSomething</c> asks for it when no target is forced, every 15
+        /// ticks once the pause after a burst is over, with the last target still current. While prioritize closest decides
+        /// (<see cref="PrioritizeClosestGlue.TryChoose"/>), its choice. Otherwise, for the player's turret, the kernel's
+        /// search (<see cref="TurretTargeting.Find"/>: vanilla's search and rules, and the firing arc); for another
+        /// faction's turret, vanilla's own search, which keeps its rule that a hostile gun whose shells fly overhead
+        /// shells a random colonist building half the time.
+        /// </summary>
+        public override LocalTargetInfo TryFindNewTarget()
+        {
+            if (PrioritizeClosestGlue.TryChoose(this, currentTargetInt, out LocalTargetInfo chosen))
+            {
+                return chosen;
+            }
+
+            return Faction == Faction.OfPlayer ? TurretTargeting.Find(this) : base.TryFindNewTarget();
         }
 
         public override void PostMake()

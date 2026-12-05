@@ -134,6 +134,18 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Fixed for that case:** `fcs-no-range` calls `pause` before each set and read (3 runs in each mode afterwards: 40 of 40). Other cases that set state and read it back without a `tick` in between could race the same way; none was seen failing for it.
 - **Idea:** make `standalone_fire.mjs` `freshGame` pause the game, and find what unpauses it later. Not done now: it changes every case's timing.
 
+### 54. The harness's `action_commands.mjs` test can lose its turret to a cook-off (Standalone mode)
+
+- **Seen:** 2026-12-05, phase 4 Task 9, once (the first of two runs of `RimTestHarness/runner/tests/action_commands.mjs`): in Standalone mode its `damage_thing` Bomb 50 on a loaded `Turret_U20mmFlak38_Base` returned `destroyed: true` with `hpBefore` 340 and `hpAfter` 270, so the test's `destroyed === false` assertion failed before the tests after it ran. The second run passed in both modes.
+- **Evidence:** the turret is not near its hit points' end after the hit; a magazine that cooks off destroys it (`CompTurretAmmoCookOff`, which `feature_scenario.mjs` `cook-off` covers). The test spawns the turret with a full magazine (it fired a burst before), so a random cook-off can take it.
+- **Idea:** in that harness test, empty the turret's magazine (`turret_ammo count 0`) before the Bomb hit, or hit another building; it tests `damage_thing`, not AMC's cook-off.
+
+### 55. The Standalone turret smoke fails `Turret_406mm2A3_indirect_Base` on the harness's fleck cap
+
+- **Seen:** 2026-12-05, phase 4 Task 9, the full Standalone `turret_smoke.mjs` (55/56): `Turret_406mm2A3_indirect_Base` launched 1, impacted 1, no error, failed only `noProbeNotes`. `standalone_fire.mjs --case=fire` on it shows the note: `fleck cap reached: no more fleck events this run`, in 2 of 2 runs with Task 9's payload and in 1 of 1 with the payload of `3ce5b62` (before Task 9): not caused by Task 9.
+- **Evidence:** the smoke loads the gun's current ammo, `Ammo_406mm2A3_Nuclear`; its detonation throws more than the 5000 flecks a telemetry run records (RimTestHarness `fleck` events, added in this phase), and the cap writes a `note`, which `standalone_fire.mjs` counts as a probe failure. The phase 3 smoke (56/56) ran before fleck events existed.
+- **Idea:** treat the fleck-cap note as information, not a probe error, in `standalone_fire.mjs` (it is the harness saying it stopped recording flecks, not that a hook failed), or give the smoke a non-nuclear ammo for this gun. Phase 4's gate (Task 14) must decide before it runs the smoke.
+
 ## Possible mod bugs
 
 ### 8. One hit reached the gunner from the front below the shield
@@ -342,6 +354,8 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Seen:** 2026-12-05, phase 4 Task 3, building the `view-transfer` scenario in CE mode.
 - **Evidence:** with prioritize closest on (every turret's default), `BackendCE/HarmonyPatches_PrioritizeClosest.cs` replaces `Building_TurretGunCE.TryFindNewTarget` with the comp's own finder, and a manned `Turret_127mmSKC34_Base` whose gunner was walled in behind the turret's sight-blocking footprint acquired a hostile with `CompTurretViewTransfer`'s two switches off; with prioritize closest switched off it did not (CE's own finder asks the gunner, `TargSearcher`). So in CE mode view transfer's `TargSearcher` patch only matters when the player turns prioritize closest off. The scenario switches it off in both modes.
 - **Idea:** when the kernel gets its own target choice (phase 4 Task 9), decide whether its prioritize-closest finder asks the gunner or the turret, and keep it the same as CE's; the `view-transfer` case keeps working either way since it turns prioritize closest off.
+
+- **Task 9 (2026-12-05):** the kernel keeps CE's behaviour: while prioritize closest decides, the same comp chooses from the turret's own position (`CompTurretPrioritizeClosest.TryEvaluateSmartTarget`, the turret as searcher); with it off, the kernel's search (`Standalone/Targeting/TurretTargeting.cs`) uses vanilla's searcher, the gunner of a manned turret, through vanilla's own `TargSearcher` (so view transfer applies). Whether the comp should ask the gunner stays open, for both modes.
 
 ### 45. Without CE the accuracy settings and the accuracy inspect line are hidden; show them again once they act
 
