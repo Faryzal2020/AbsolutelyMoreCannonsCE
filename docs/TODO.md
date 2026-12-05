@@ -525,6 +525,22 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Measured (2026-12-06, a scratch copy of `forced-target` with step 6's cone pawn D at (1, 20), inside CE's band; not committed):** with CE the first shot after A was downed went to D, the burst ended on it (`burst_complete` 1 tick after the downing) and a new burst at the downed A followed: 109 shots at A and 1 at D in the 300 ticks (150 at A in the committed layout), the forced target staying A. Without CE: 150 at A, 0 at D, no `burst_complete`.
 - **Idea:** owner's choice: accept it (it is CE's retarget, which acts on every CE turret, not continuous firing), or keep CE's retarget off a forced target, which needs AMC to set CE's private retarget state or patch another CE method (not done: the brief for this change allowed neither without a report first).
 
+### 94. "A forced target wins over continuous firing": what the review left (both modes)
+
+- **Seen:** 2026-12-06, review of the change that resolved TODO 82; from reading the code, not from a run.
+- **A forced ground cell:** a force-attack order on a cell is a forced target too. With continuous firing on and a hostile inside the cone, the burst used to move to the hostile after the 10-shot quota; it is now held on the cell while a hostile stands in the cone, until the order is cleared or the magazine is empty. No case fires at a forced cell.
+- **Branches no step drives on their own:** the release when the forced target is gone, dead or out of sight (it shares its code path with the release steps 4 and 5 exercise); a save and load in the middle of a held burst at a forced target (the rule adds no state of its own; it reads vanilla's saved forced target).
+- **The clear step** (`forced-target` step 5) does not check that a hold was running when the order was cleared, and its chain assertion also passes on the build before the change: it guards against a regression, it is not evidence of the change.
+- **With CE (see TODO 93):** when CE's own retarget moves a shot off a downed forced target, AMC's CE-mode postfix copies the verb's new target onto the turret's current target before the forced release; the forced target itself is untouched and is taken again at the next burst.
+- **Idea:** a `spray-save-load`-style step with a forced target, a forced-cell step, and a step that walks the forced pawn out of sight; decide whether a forced cell should hold a burst at all.
+
+### 95. `modes_scenario burst-pacing` (Standalone): one attempt in which the unmanned Flak 38 never took its target
+
+- **Seen:** 2026-12-06, the gate run on `ecf6b8e`: attempt 1 launched nothing in 6000 ticks and the case passed on its one allowed no-launch retry.
+- **Evidence (the gate's no-launch snapshot):** the turret (the kernel's, spawned, the player's, magazine 160) had no target and never warmed up; the held hostile stood 30 cells due north, spawned, a pawn of another faction (the snapshot does not record whether that faction was hostile to the player in that game); no burst event and no new error. The turret's top stood at 151 degrees, away from the target.
+- **Not established:** why the target search found nothing (sight line, fog, the pawn's faction not hostile to the player in that game, or the search itself). Not seen in the two earlier gate runs of the same day or in the task's own runs.
+- **Idea:** have the no-launch snapshot record the hostility of the target's faction and the result of a sight-line check from the turret, so a repeat says which.
+
 ## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds
