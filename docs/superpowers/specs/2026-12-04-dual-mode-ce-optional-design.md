@@ -1,8 +1,9 @@
 # AMC dual-mode (Combat Extended optional) — design
 
 Date: 2026-12-04
-Status: in progress. Phase 1 (restructure, loader), phase 2 (Standalone foundation) and phase 3 (ammo loop) are built
-and pass their gates (`DevTools/dualmode/run_phase1.sh`, `run_phase2.sh`, `run_phase3.sh`); phases 4 to 7 are to do.
+Status: in progress. Phase 1 (restructure, loader), phase 2 (Standalone foundation), phase 3 (ammo loop) and phase 4
+(shared features on the kernel) are built and pass their gates (`DevTools/dualmode/run_phase1.sh`, `run_phase2.sh`,
+`run_phase4.sh`, which superseded `run_phase3.sh` and runs its steps); phases 5 to 7 are to do.
 
 ## Intent
 
@@ -281,10 +282,11 @@ now; the load tests will show it if it happens with a tested mod.
 | Ammo items, ammo sets, magazines, reload hauling, ammo-type switching | Kernel implementation | Same |
 | Autoloaders | Kernel implementation | Same |
 | Ammo recipes, ammo fabricator | Unchanged; FSX/Prometheum → Chemfuel | Same |
-| Fire modes (auto/burst/single) | Kernel implementation | Same |
+| Fire modes (auto/burst/single) | Kernel implementation (phase 4). The barrel's "Burst: n" count overrides the fire mode's burst size in both modes on 15 of the 16 guns with a fire-mode command (TODO 64) | Same |
 | Direct/indirect mode swap | Unchanged | Same |
 | Cross-map shelling, incl. nuclear shell, settlement damage and retaliation | Kernel implementation that plays like CE's (below) | Same |
-| Barrel recoil/spin, muzzle smoke, enclosed turret, view transfer, FCS requirement, prioritize closest, preserve ammo, spray discipline, cook-off, impact decals, tracers, scattered sparks, nuclear effects, status overlay, fabricator personality, settings, Muzzle Flash and SOS2 compat | Shared code on the kernel's hook points | Same |
+| Barrel recoil/spin, muzzle smoke, enclosed turret, view transfer, FCS requirement, prioritize closest, preserve ammo, spray discipline, cook-off, impact decals, tracers, scattered sparks, nuclear effects, status overlay, fabricator personality, settings, Muzzle Flash and SOS2 compat | Shared code on the kernel's hook points (phase 4). Built with these changes: the FCS's range bonus is gone in both modes and replaced by a shorter pause between bursts (owner, 2026-12-05); scattered sparks, dead in both modes, now appear (owner, 2026-12-05); prioritize closest, preserve ammo and spray discipline needed the kernel's own target choice and before/after-shot steps; tracers and sparks on real airburst fragments without CE wait for phase 5's airburst (TODO 68); the open-top gunner's shield protection without CE waits for phase 5's gun shield (TODO 69); settings that act only with CE are hidden without CE | Same |
+| Targeting HUD, CE's "Targeted area" (body-part) command | Not part of the no-CE mode (owner, 2026-12-05); the HUD's settings are hidden there | Off |
 | Projectile flight | Flat 2D flight at the XML speed, hits what it crosses; indirect shells fly overhead | Analogue |
 | Accuracy: sway, spread, sights, recoil, aim modes, FCS bonus, accuracy override, light penalty | Same numbers feed an AMC angular-spread model | Analogue |
 | Armour penetration, damage | Converted by global constants | Analogue |
@@ -331,7 +333,8 @@ listed sets and reloads the turret it serves without a colonist, with the same p
 controls AMC's three autoloaders offer today.
 
 **Fire modes (`CompFireModes`).** Auto/burst/single gizmo. Aim modes exist and scale
-warm-up and spread.
+warm-up and spread. (Phase 4 built the commands and the aiming time of Aimed Shot; the
+effect of aim modes on spread is phase 5.)
 
 **Projectiles (`ProjectileCE`, `BulletCE`, `ProjectileCE_Explosive`, properties and
 comps).** Based on vanilla `Projectile` so vanilla shields and interceptors keep working.
@@ -541,5 +544,20 @@ Each phase ends with its tests green; CE mode must pass its regression at every 
   each type separately where one category holds several types of the set (CE's single entry switches between them);
   a click on the reload command of a manned turret with nothing to reload opens the ammo menu (CE's click does
   nothing). The phase 3 plan's "Outcome" lists every difference.
+- 2026-12-05 (phase 4, shared features on the kernel; the owner's decisions on review of its plan):
+  A. The FCS's range bonus is removed in both modes (with CE it never worked) and replaced by a bonus that works the
+     same in both: a shorter pause between bursts (`cooldownMultiplier` in `Common/Defs/ThingDefs_Items/Items_FCS.xml`:
+     Basic 1.00, Advanced 0.90, Spacer 0.75, starting values the owner may tune). This changes CE mode.
+  B. Scattered sparks, dead in both modes, are fixed in both. This changes CE mode.
+  C. The targeting HUD and CE's "Targeted area" command are not part of the no-CE mode; their settings are hidden there.
+  D. Open-top gunners behind a shield take full bullet damage without CE until phase 5 builds the shield.
+- 2026-12-05 (phase 4, decisions of its plan, as built): apart from A and B the CE payload is byte-identical to the one
+  phase 4 started from (a pinned hash, checked after every task and by the gate; A and B each proven by a decompiled diff
+  limited to the named types); the burst-control policy of preserve ammo and continuous firing is written a second time
+  for the kernel rather than moved into shared code (TODO 72); warm-up and the pause between bursts come from the gun's
+  numbers as with CE, and Aimed Shot adds CE's measured aiming time; mode swap away from the home map no longer gives a
+  free magazine without CE (CE mode keeps CE's behaviour); tracers, the gun shield, the head following targets during a
+  burst and CIWS are not built (phases 5 and 7). The phase 4 plan's "Outcome" lists the differences from CE that
+  remain, the decisions made during the phase, and the questions put to the owner.
 
-No questions are open.
+Questions open for the owner: listed in the phase 4 plan's "Outcome" ("Questions for the owner").

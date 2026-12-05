@@ -84,6 +84,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Seen:** 2026-12-05, review of the phase 3 final fix wave.
 - **A reused output folder:** step 7 reads `smoke.ce.jsonl`, to which `turret_smoke.mjs` appends. If the gate is run again into the same output folder and the CE smoke crashes before writing its first row, `ce_smoke_check.mjs` reads the previous run's summary as the last line and may judge that one. The gate's default is a fresh folder (`mktemp`), so only a caller who passes an existing `outDir` is exposed. Idea: delete `smoke.*.jsonl` at the start of the step, or check that the summary's turret count matches rows written in this run.
 - **The game check matches only this install's game:** `game_running` (since 2026-12-05) matches the game executable next to this `Mods/` folder at the start of a command line. A game started from another copy of RimWorld is not seen; the gate's launch would then fail loudly on the port (the runner launches only this install's game). Idea: also look at the port, if it ever matters.
+- **Phase 4 (2026-12-05):** `run_phase3.sh` is superseded by `run_phase4.sh` and now only says so (its old body is in git history). `run_phase4.sh` keeps phase 3's step numbers 1-9 (so this file's references to `run_phase3.sh` steps 5, 7 and 9 apply to it), refuses an output folder that is not empty (the first limit above no longer arises), and fails at once, without waiting, when a game of this install is running when it starts. The second limit stands.
 
 ### 27. Reload behaviour with no automated test (Standalone)
 
@@ -133,6 +134,8 @@ Items that must be settled before a public release, whatever else is parked. "Be
 
 - **Seen:** 2026-12-05, phase 4 Task 8 fix round 1: `fcs-no-range` failed `forcedEachTime` once in a CE `--case=all` run (36 of 40 read-backs). A probe in CE (3 fresh games, the case's loop) found 1 bad read-back in each, always with `status.paused` false: right after `freshGame` (`new_quicktest_game` leaves the game at Normal speed) the game ticks on its own between harness calls, and the turret's tick dropped the out-of-range target between the `set_member` and the read. Once in a run the game was unpaused again after `tick` calls (which pause first); what unpaused it was not established.
 - **Fixed for that case:** `fcs-no-range` calls `pause` before each set and read (3 runs in each mode afterwards: 40 of 40). Other cases that set state and read it back without a `tick` in between could race the same way; none was seen failing for it.
+- **Seen again:** 2026-12-05, phase 4 Task 14, the gate's step 11: the harness test `runner/tests/object_commands.mjs` failed in CE mode in 4 of 4 runs (once in the gate, 3 times alone; Standalone passed). It sets an unmanned `Turret_U20mmFlak38_Base`'s target with `set_member` and reads it back without pausing; the turret has no FCS item, so it is inactive, and an inactive turret's tick clears its target (probe: paused, the target reads back; after one `tick` it is invalid and `Active` is false). Fixed in RimTestHarness `38cd102` (the test pauses before its first `set_member`; 3 of 3 with CE and 1 without afterwards). Not established: why the same test passed with CE in phase 4 Tasks 6 and 13 (no CE, CE-payload or harness DLL change since; presumably frame timing between the two calls).
+- **And `fcs-no-range` once more, despite its pause:** 2026-12-05, phase 4 Task 14, the gate's third run, CE mode: `forcedEachTime` false, 39 of 40 read-backs, although the case pauses before each set and read since Task 8. Not reproduced afterwards: 8 runs of the case alone and 3 `--case=all` runs in CE mode, 40 of 40 each. Not established: whether the game ticked between the pause and the read, or the read itself failed. The case now records each missed read-back (`facts.missedReadBacks`: the value read, the read's error, the game tick and the paused flag before the set and after the read), so the next miss says which.
 - **Idea:** make `standalone_fire.mjs` `freshGame` pause the game, and find what unpauses it later. Not done now: it changes every case's timing.
 
 ### 54. The harness's `action_commands.mjs` test can lose its turret to a cook-off (Standalone mode)
@@ -149,6 +152,13 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Evidence:** the smoke loads the gun's current ammo, `Ammo_406mm2A3_Nuclear`; its detonation throws more than the 5000 flecks a telemetry run records (RimTestHarness `fleck` events, added in this phase), and the cap writes a `note`, which `standalone_fire.mjs` counts as a probe failure. The phase 3 smoke (56/56) ran before fleck events existed.
 - **Idea:** treat the fleck-cap note as information, not a probe error, in `standalone_fire.mjs` (it is the harness saying it stopped recording flecks, not that a hook failed), or give the smoke a non-nuclear ammo for this gun. Phase 4's gate (Task 14) must decide before it runs the smoke.
 
+
+### 81. Scenario placements on quicktest maps: a case can end on three setup errors in a row
+
+- **Seen:** 2026-12-05, phase 4 Task 14, the gate's second run: `modes_scenario.mjs aim-after-turn` (Standalone) ended as a setup error after its three attempts, each "no cell for Turret_U20mmFlak38_Base with open lines to" its four targets 30 cells out; and in one of three later `--case=all` runs `aim-distance` did the same ("no cell with a clear 65-cell line"). Across the gate's runs and the reruns, every other placement failure was cured by the retry (each attempt is a fresh quicktest map); the same case run alone placed its turret on the first map in 10 of 10 runs.
+- **What changed:** `aim-after-turn`'s search now accepts trees between the turret and its targets when no cell has four tree-free lines (a tree does not block line of sight, and the case measures the time to the launch, with damage off; the fact `treesAllowed` says when it was needed), and both searches' setup errors now say how many seed cells were found and whether `find_cell` failed, so the next such failure shows whether the map or the harness call was the cause.
+- **Not established:** why three fresh maps in a row had no such cell while 10 maps in a row alone all did (a probe over 10 fresh maps found a cell on every one).
+- **Idea:** if it recurs, read the new setup-error text; if the maps really lack the room, clear the line (remove trees and rock chunks) instead of searching for it.
 ## Possible mod bugs
 
 ### 8. One hit reached the gunner from the front below the shield
@@ -318,7 +328,8 @@ Items that must be settled before a public release, whatever else is parked. "Be
 
 - **Seen:** 2026-12-05, phase 4 Task 11 (code, not run).
 - **Evidence:** with CE, AMC's postfix on CE's turret validator (`BackendCE/HarmonyPatches_SprayDiscipline.cs`, `Building_TurretGunCE.IsValidTarget`) drops a target on the comp's ignore list for every turret, whatever its faction. Without CE, `Standalone/Things/Building_TurretGunCE.TryFindNewTarget` passes the filter (`SprayDisciplineGlue.Ignored`) to the kernel's search, which serves only the player's turrets; another faction's turret uses vanilla's search (Task 9's choice, which keeps vanilla's rule that a hostile overhead gun shells a random colonist building), without the filter. A hostile Vulcan or GAU-8 with continuous firing on (the def's default) can then pick an ignored target again after each burst; the before-shot step releases the trigger at once, before any round is taken, so it wastes turns, not ammunition.
-- **Idea:** filter vanilla's result for non-player turrets too (for example take the kernel's search when vanilla's answer is ignored), and add a non-player case to `spray-ineffective`.
+- **Also skipped for another faction's turret (Task 9 review):** the fire-arc check. The kernel's search (`TurretTargeting.Find`, with `TurretTargeting.IsValid`) applies `CompFireArc.WithinFireArc`; vanilla's search, used when prioritize closest does not decide for a non-player turret, does not. No difference today: the kernel's `CompFireArc` admits every target and CE applies an arc only with its "arc of fire" setting on (off by default; `targeting_scenario.mjs fire-arc-default`); it matters once firing arcs act (phase 5).
+- **Idea:** filter vanilla's result for non-player turrets too (for example take the kernel's search when vanilla's answer is ignored), apply the fire arc there too, and add a non-player case to `spray-ineffective`.
 
 ### 61. A pawn downed by the harness's `pawn_down` could stand up again a few hundred ticks later (closed)
 
@@ -344,7 +355,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 ### 64. On 15 of the 16 guns with a fire-mode command, the fire mode does not change the burst size (both modes)
 
 - **Seen:** 2026-12-05, phase 4 Task 12, from the defs and `Shared/HarmonyPatches.Postfix_Verb_ShotsPerBurstFor`: whenever the turret's `CompTurretBarrel` has `selectableBurstCounts`, the postfix replaces the burst size by the selected count (the barrel's "Burst: n" command) in every fire mode, Single included, in both modes. Every gun that offers more than one fire mode has selectable burst counts except the 155 mm GCT (`Turret_155mmGCT_Base`, whose barrel comp is empty): the 12 autocannons (Flak 38, Marder, SIDAM, BMP-2, FV510, Kugelblitz, Flak M42, DCA 40, M247 and the three unmanned ones) and the 120 mm TAK, 127 mm Otobreda and 76 mm Otomelara. On those the fire-mode command changes the mode the comp reports and nothing a player can see in the burst; Burst mode's `aimedBurstShotCount` is reached by no gun in game (`modes_scenario.mjs burst-size` can only measure Auto and Single, on the GCT).
-- **Idea:** owner's choice: let the fire mode win over the barrel's count in Single (and Burst) mode, or hide the fire-mode command where the barrel's count decides. Either is a `Shared/` change (CE payload).
+- **Idea:** owner's choice: let the fire mode win over the barrel's count in Single (and Burst) mode, or hide the fire-mode command where the barrel's count decides. Either is a `Shared/` change (CE payload). The command's description without CE then needs rewording (TODO 77).
 - **Verified (2026-12-05, phase 4 Task 13):** with the barrel's counts emptied for the step (`set_member` of the def's `TurretBarrelExtension.selectableBurstCounts` to `[]`, put back and checked), Burst mode on the unmanned Flak 38 fires the gun's `aimedBurstShotCount` (2 of the verb's 8) in both modes (`modes_scenario.mjs burst-size`, steps `flak*`): the fire mode's own burst size is right in the kernel; only the barrel's override hides it.
 
 ### 65. Aimed Shot when its aiming time is interrupted: the kernel aims afresh where Combat Extended does not (recorded difference)
@@ -371,6 +382,78 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Ruled out:** the tick budget (burst 3 started at the normal time and was still 2540 ticks short of the case's limit); the mode click or the aiming stage (the aim ran its 15 ticks and two shots were fired after it); a lost and re-acquired target (no re-acquisition at all); a reload (no reload flag, rounds left). Not reproduced in 15 runs of the GCT part sampled every tick (gunner on ManTurret throughout, hostile standing, third burst 1275 ticks after the second every time), in 5 runs of `mode-commands,mode-table,burst-size` in that order, or in the runs of fix round 2 (see the Task 13 report). Two guesses tested and not confirmed: the gunner's schedule turned to Sleep mid-burst (he stayed), a fire spawned 4 cells from him (he stayed). New colonists start with food 0.8 and rest 0.93-0.99.
 - **Unknown:** why the turret stopped (gunner gone, breakdown, stun, the hostile). The case now records, when burst 3 is missing, the hostile's pawn block (read before it is removed), the gunner's thing block, MannedNow, Active, IsStunned, the breakdown comp's BrokenDown, the verb's state, the target, warm-up, cooldown and the timeline from burst 2 on (`facts.stuck`).
 - **Idea:** read `facts.stuck` the next time it fails and fix the cause there.
+
+### 68. Without CE, tracers and scattered sparks have no real carrier until airburst works (phase 5)
+
+- **Seen:** 2026-12-05, phase 4 (R-FEAT sections 11 and 12; Task 7).
+- **Evidence:** `CompProperties_ProjectileTracer` is on exactly two defs, `Airburst_Fragment` and `Airburst_Fragment_Large`, and the scattered-sparks comp on `Airburst_Fragment` only (`Common/Defs/Ammo/Projectiles_Fragments.xml`). Those fragments are thrown only by an airburst shell (`Shared/ProjectileCE_Airburst.cs`), whose airburst is switched off in the Standalone build until phase 5 (its `PHASE5` switch). So without CE no tracer is ever drawn and no spark thrown in play. The sparks fix (Task 7) is proven without CE on a fragment launched directly (`feature_scenario.mjs sparks`, harness `launch_projectile`); with CE on the fragments of a real 76 mm airburst shell. By reading, the tracer comp would work on a kernel fragment (it draws in `PostDraw` from the projectile's `velocity`, which the kernel sets); nothing has run it. `CompTracerLine` (a turret comp) is referenced by no live def (only `Common/Defs/ThingDefs_Buildings/Naval Guns/100mmModel1953.xml.bak`), so it is dead in both modes (TODO 71).
+- **Owner:** phase 5 (fragments and airburst). Its airburst scenario should then check both comps on real fragments without CE.
+
+### 69. Without CE an open-top gunner behind a gun shield takes full bullet damage (owner's decision D; phase 5)
+
+- **Seen:** 2026-12-05, phase 4 research (R-FEAT section 3); accepted by the owner (decision D of the phase 4 plan).
+- **Evidence (code, not run):** `Shared/HarmonyPatches_EnclosedTurret.cs` `Prefix_Pawn_PreApplyDamage` lets bullet damage (and projectile-explosive damage outside a blast) through unreduced when the turret has a shield (`HasShield`, `shieldArc > 0`), because the shield is meant to have resolved the hit already. The shield (`Shared/OpenTopShield.cs`) is reached only through `BlockerRegistry`, whose kernel stand-in stores the callbacks and calls none of them (`Standalone/Util/Compatibility/BlockerRegistry.cs`), so without CE no hit is blocked and the gunner takes the full damage. 14 turret files set an open-top `seatOffset`, nearly all with `shieldArc > 0`. Vanilla's hit test also uses the gunner's logical cell (the interaction cell), not the drawn seat, so where he is hit differs from CE as well (inferred).
+- **Owner:** phase 5 ("Open-top gun shield: block chance by front arc" in the spec's mechanic table). Until then the open-top cases of the CE scenario regression run with CE only.
+
+### 70. Without CE, ammo items never detonate or cook off when burned or destroyed (no owner yet; proposed for phase 5)
+
+- **Seen:** 2026-12-05, phase 4 research (R-FEAT section 9, "Adjacent, not this comp").
+- **Evidence:** with CE, ammo items explode or cook off when burned or destroyed (`AmmoDef.detonateProjectile`, `cookOffProjectile`; AMC's defs set them, for example `Common/Defs/Ammo/406mm2A3.xml`). The kernel parses those fields but nothing acts on them (`Standalone/Things/AmmoThing.cs`, `Standalone/Comps/CompExplosiveCE.cs`). AMC's own turret cook-off (`CompTurretAmmoCookOff`, on the turret's magazine) works in both modes (`feature_scenario.mjs cook-off`); this item is about ammo lying on the map, in stockpiles and in autoloaders. No phase of the spec lists it; phase 3's Outcome named it among the things for phase 5 (explosions), with the stack an autoloader drops when destroyed.
+- **Proposal:** phase 5, with the kernel's explosions.
+
+### 71. Dead code in both modes (R-FEAT section D)
+
+- **Seen:** 2026-12-05, phase 4 research (R-FEAT sections 5, 11 and D).
+- **Evidence (code):**
+  - The FCS operability postfixes on `CanSetTarget` and `IsOperational` (`Shared/HarmonyPatches.cs`: the early lookup of `Building_TurretGun.CanSetTarget`, and `PatchTurretFCSOperability`'s `GetImplementedPropertyGetter(t, "IsOperational")` / `"CanSetTarget"`): in RimWorld 1.7 `Building_TurretGun` has neither member (only `protected virtual CanSetForcedTarget`), so they patch nothing on vanilla or kernel turrets; the CE side is TODO 23. The FCS requirement works through the `Active` postfix alone.
+  - `CompTracerLine` (`Shared/CompTestLine.cs`, called from the `TryCastShot` postfix): no live def uses it (TODO 68).
+  - `CompTurretBarrel.GetWarmupTimeFromVerb`: a kind mismatch makes it return its 0.5 s default always.
+  - `CompTurretBarrel.IsCETurret` (TODO 15).
+  - (The scattered-sparks postfixes were dead too; fixed in phase 4 Task 7.)
+- **Why not now:** removing or retargeting any of these changes the CE payload; phase 4 allowed CE-payload changes only for the owner's decisions A and B.
+- **Idea:** remove them, or point them at the members that exist, in the first phase that may change `Shared/` with the CE-invariance evidence of R-TEST section 5 (TODO 72).
+
+### 72. Two copies of the burst-control policy (preserve ammo, continuous firing), one per backend
+
+- **Seen:** 2026-12-05, phase 4 plan decision 2 (Tasks 10 and 11).
+- **Evidence:** with CE the policy is AMC's Harmony patches on CE's verb and turret (`BackendCE/HarmonyPatches_PreserveAmmo.cs`, `BackendCE/HarmonyPatches_SprayDiscipline.cs`); without CE it was written again for the kernel (`Standalone/Features/PreserveAmmoGlue.cs`, `Standalone/Features/SprayDisciplineGlue.cs`, called in a fixed order from `Standalone/Verbs/ShotHooks.cs`), about 350 lines, so CE mode, which players use today, kept its exact code. Both call the same decision classes in `Shared/`. The task review compared the two branch by branch and found the same effect in every branch; the known differences are TODO 57, 58, 60 and 63, and the hold size (10) and release threshold (2), literals in the CE-mode code and named constants in the kernel.
+- **Idea:** move the policy into `Shared/` once the CE-invariance evidence of R-TEST section 5 exists (Harmony patch order on a target, a tighter CE accuracy comparison), with `targeting_scenario.mjs` (both modes) as the safety net. Until then a change to one copy must be made in the other too.
+
+### 73. The turret's head does not follow a new target during a burst (phase 5, with traverse)
+
+- **Seen:** 2026-12-05, phase 4 research (R-PORT 1.3 and 2.4).
+- **Evidence (code):** vanilla's `Building_TurretGun.Tick` returns before `top.TurretTopTick()` while a burst runs, so the drawn barrel stays on the burst's first target; each shot still goes to the verb's current target, so a burst that moves to another pawn (continuous firing's chaining, preserve ammo's redirect) fires sideways out of a barrel that points elsewhere. With CE, turrets with `TurretTrackingExtension.enableMidBurstTracking` (32 AMC files) or an FCS with `trackingAbility` turn their head during the burst (`BackendCE/HarmonyPatches_TargetTracking.cs`). Visual today without CE (the kernel has no traverse; shots leave from the barrel tip computed from the top's rotation, Task 8). Not tested in either mode.
+- **Owner:** phase 5 (inertial traverse and mid-burst tracking).
+
+### 74. Without CE a turret looks for a target every 15 ticks; CE's every tick
+
+- **Seen:** 2026-12-05, phase 4 (R-PORT 1.1 and 4.2; Task 13's timing cases).
+- **Evidence:** the kernel turret is vanilla's `Building_TurretGun`, whose tick calls `TryStartShootSomething` every 15 ticks once its cooldown is over (a hash interval); CE's turret calls it every tick. So without CE a turret acquires a target up to 14 ticks later, after its cooldown and when a hostile comes into view. Measured in `modes_scenario.mjs`: first-shot medians equal to CE's on the Flak 38, Marder and Msta, burst pacing within 12 ticks; those cases allow 20 ticks for this reason.
+- **Idea:** none needed for play (a quarter of a second at most). If it ever matters, the kernel could call the search on every idle tick (a cost per turret per tick).
+
+### 75. The scattered-sparks comp pushes the random state without a `finally`
+
+- **Seen:** 2026-12-05, phase 4 Task 7 review.
+- **Evidence (code):** `Shared/CompScatteredSparks.cs` calls `Rand.PushState()` and later `Rand.PopState()` without a `try`/`finally`. Since Task 7 the patches that call it catch and log any exception (so a visual effect can never cancel an impact), which means a throw between the push and the pop now leaves the game's random-state stack one level deeper instead of propagating. Pre-existing; no throw has been seen.
+- **Idea:** wrap the body in `try`/`finally` with the pop in `finally`. It changes the CE payload, so it waits for a phase that may change `Shared/`.
+
+### 76. The kernel verb's `ShotSpeed` is the projectile's speed; CE's is the charge's speed for guns with charges
+
+- **Seen:** 2026-12-05, phase 4 Task 8 review.
+- **Evidence (code):** `Standalone/Verbs/Verb_LaunchProjectileCE.ShotSpeed` returns the projectile def's `speed`; CE's returns the selected charge's speed for a gun with `CompCharges` (indirect guns). The only reader is the high-RPM sub-tick push in the shared `TryCastShot` postfix (`Shared/HarmonyPatches.cs`, by name), which runs only above 3600 RPM, which only `Turret_30mmGAU8Avenger_Base` reaches, and that gun has no charges. Latent. The member's doc comment says it equals CE's, which is true only for guns without charges.
+- **Idea:** take the charge into account when phase 5 builds charges, and correct the comment.
+
+### 77. Without CE the fire-mode command's description promises a burst-size change that most guns do not make (TODO 64)
+
+- **Seen:** 2026-12-05, phase 4 Task 12 review.
+- **Evidence:** `AMC_Standalone_FireMode_Desc` (`Common/Languages/English/Keyed/AMC_Keys.xml`) says the mode sets how many rounds the gun fires each time it shoots (full burst, short burst, one round). On 15 of the 16 guns with a fire-mode command the barrel's "Burst: n" count replaces the burst size in every fire mode (TODO 64), so the command changes nothing the player sees in the burst there. (With CE the command and its text are CE's own; the same override applies there, TODO 64.)
+- **Idea:** settle TODO 64 first (the owner's choice), then word the description to match.
+
+### 78. With the shot leaving from the barrel tip, cover near the tip does not stop the turret's own shots
+
+- **Seen:** 2026-12-05, phase 4 Task 8 review.
+- **Evidence (code; not run):** vanilla's projectile flight does not intercept anything within 5 cells of where the projectile started. Since Task 8 a kernel turret's shot starts at its barrel tip (`projectileSpawnOffset` along the barrel, up to 5.5 cells on `Turret_30mmGAU8Avenger_Base`), so cover and walls within 5 cells of the tip, about 10 cells from the turret's centre on the longest barrels, are not intercept candidates for its own shots (before Task 8, within 5 cells of the centre). Related: TODO 52 (a wall in the tip's cell). Whether CE's flight behaves alike near its origin is unverified.
+- **Owner:** phase 5 (the kernel's own flight and line of fire). A scenario with a wall 6-9 cells in front of a long-barrel turret, in both modes, would show it.
 
 ## Loader and build
 
@@ -407,6 +490,18 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Seen:** 2026-12-05, phase 3 Task 7.
 - **Evidence:** the eight stand-in cartridges (`Ammo_20x102mmNATO_*`, `Ammo_30x173mmNATO_*`) set no `MarketValue`, in either mode; the game computes it from the recipe (`StatWorker_MarketValue.CalculatedBaseMarketValue`: ingredient values plus work). With Combat Extended the recipe takes FSX or Prometheum, in Standalone mode Chemfuel at the same count, so the computed values differ (trade prices of those cartridges included). The harness has no command that reads a computed stat, and `def_dump` skips cached fields, so the difference is neither measured nor checked.
 - **Idea:** a harness command for `GetStatValueAbstract`, then a parity probe; or give the stand-ins CE-mode's computed value in `statBases` once it can be read.
+
+### 79. `find_cell` with a large clear radius can find nothing on an unlucky quicktest map
+
+- **Seen:** 2026-12-05, phase 4 Task 1 review.
+- **Evidence:** `find_cell {clearRadius: 4}` searches within its default radius (20 cells) of the first colonist for a 9x9 clear area; on some generated quicktest maps there is none, and the test fails on setup. `runner/tests/object_commands.mjs` widened its search (`radius: 50`); `runner/tests/ammo_commands.mjs` and `runner/tests/standalone_reload_events.mjs` still make the narrow call. The AMC scenario scripts retry such a setup error (up to 3 attempts); the harness tests do not.
+- **Idea:** widen the radius in those two tests, or let `find_cell` widen its own search when it finds nothing.
+
+### 80. The harness's `pawn_hold` may throw on a held pawn left over from an earlier game when there are several maps
+
+- **Seen:** 2026-12-05, phase 4 Task 4 review (reading, not run).
+- **Evidence:** `InCurrentGame` (`Source/RimTestHarness/ActionCommands.cs`) reads `p.Map` of a pawn held in an earlier game of the same process; a stale pawn's map index can be at or beyond the new game's map count, and the getter could then throw. With one map per game (every test today) it does not arise.
+- **Idea:** compare the pawn's map with the current game's maps without going through its `Map` getter, before multi-map tests (phase 6, cross-map shelling).
 
 ## Other
 

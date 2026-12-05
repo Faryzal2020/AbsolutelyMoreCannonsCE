@@ -406,3 +406,192 @@ The plan's own decisions:
 4. **Aim modes get their warm-up effect now** (Aimed Shot's aiming time); their effect on spread is phase 5.
 5. **Mode swap away from the home map no longer gives a free magazine without CE.** CE mode keeps CE's behaviour.
 6. **Not in this phase:** tracers (their only carriers are airburst fragments: phase 5; sparks are tested on a directly launched fragment); the open-top gun shield (D); the head following targets during a burst and inertial traverse (phase 5); CIWS (phase 7).
+
+---
+
+## Outcome (2026-12-05)
+
+All tasks are done on `feature/dual-mode-phase4` (AMC, `29ba2d4..` this record) and `feature/dual-mode-shared-features` (RimTestHarness, `8ab8d17..38cd102`). Nothing is pushed.
+
+A few words used below. **Standalone mode** is AMC running without Combat Extended (CE), started with the developer switch `-AmcStandalone`. The **kernel** is AMC's own set of classes that replaces the CE classes AMC's XML names in that mode (`Source/AbsolutelyMoreCannons/Standalone/`). **Shared code** (`Shared/`) is compiled into both payloads. The **CE payload** is the DLL loaded with CE (`Payload/CE/AbsolutelyMoreCannons.dll`). The **harness** is RimTestHarness, the test mod that lets scripts drive a running game. A **scenario** is a script that sets up a situation in a fresh game and checks what happens; a **case** is one such situation, and "both modes" means it runs and passes with CE and without it, CE's result being the reference. The **matrix** is a list of game launches with checks on what loaded (`DevTools/dualmode/phase4.matrix.json`); **pinned numbers** are counts in it that must stay exactly as written. The **gate** is the script that runs every check and prints `PHASE 4 GREEN` only when all pass.
+
+### What was built
+
+Without CE, AMC's own turret features now behave as they do with CE, each proven by a case that passes in both modes:
+
+- **Test tools** (harness, Tasks 1 and 2; `c6c06a9`, `75be1b8`). Commands to read and set any member of a thing, comp, map component or static type (`read_object`, `set_member`), to list everything near a cell (motes and projectiles included), to damage, ignite, hold in place or down a pawn, and to launch any vanilla-based projectile; launch events name their target; a new `fleck` event. Later tasks added small commands where a case needed them: matrix probes that use earlier results and skip a missing mod (`a6bed36`), a target as a member value (`90787a3`), roofs and prisoner status (`0f3edda`), a downed pawn that stays down (`dbe06ea`), and a list as a member value (`77a06aa`); one fix stops a hold from an earlier game ending a pawn's job in the next (`ec16354`), and the gate's first run led to one more (`38cd102`, below).
+- **Features that already worked** (Task 3, `2955520`): barrel recoil and spin, muzzle smoke, the closed (enclosed) turret's protection of its gunner, view transfer, the FCS requirement and cook-off. No code change was needed; `feature_scenario.mjs` now proves each.
+- **Effects, overlay, fabricator, settings, compatibility** (Task 4, `832809a`, `f774e80`): impact decals, the nuclear shell's effects, the status overlay's "no FCS" and "no ammo" decisions, the Ammo Fabricator's speech bubbles, settings surviving a restart, and the Muzzle Flash and SOS2 compatibility patches. Settings that act only with CE are no longer drawn without CE (the three accuracy sliders, "Show Accuracy Override Info", the ballistics and targeting viewers, and three logging switches), and neither is the accuracy inspect line (TODO 45).
+- **Mode swap** (Task 5, `073bdb2`, `6946bcc`): without CE the swapped turret keeps its rotation on the tick of the swap, keeps its remaining pause between bursts, and an empty turret swapped away from the home map stays empty (TODO 14 and 41 closed for Standalone mode; CE mode keeps CE's free magazine).
+- **FCS: a shorter pause between bursts instead of more range** (Task 6, `e7fa385`, `a32d31a`; the owner's decision A). The range bonus is removed in both modes; the FCS item now shortens the pause between bursts: `cooldownMultiplier` Basic 1.00, Advanced 0.90, Spacer 0.75 (`Common/Defs/ThingDefs_Items/Items_FCS.xml`, starting values that mirror the old +0%, +10%, +25%). The inspect text shows "Burst cooldown: -N%". On the 127 mm Mark 16 (198 ticks between bursts) the measured pause is 178 ticks with the Advanced item and 149 with the Spacer item, the same in both modes. `ce_payload_diff.sh` lists which types of the CE payload changed.
+- **Scattered sparks** (Task 7, `f79a967`, `fbd6394`; the owner's decision B). The sparks of airburst fragments never appeared in either mode (the effect ran after the projectile had left the map). They now run while it is still there, in both modes, and an error in the effect can no longer cancel the impact.
+- **Shells leave from the barrel tip** (Task 8, `94a8b68`, `a446546`, `7cf1deb`, `3ce5b62`). Without CE a shot now starts at the muzzle, along the barrel and on the right barrel of a multi-barrel gun, as with CE; above 3600 RPM the shared sub-tick spacing applies to the kernel's shots. A shot whose barrel tip lies off the map is spent and removed without an impact, as with CE (TODO 51).
+- **The kernel chooses its own target; prioritize closest** (Task 9, `1f5f296`, `f6b3558`, `aa7f1ac`). The kernel turret has its own target search, with vanilla's rules (no player prisoners, no downed pawns, nothing under a thick roof for an overhead gun) and the firing arc, and prioritize closest decides when its conditions hold. A forced target is never changed by it. `targeting_scenario.mjs` holds these cases.
+- **Preserve ammo** (Task 10, `90680ab`, `3d7b4c2`, `ea4d093`, `98769dd`, `a6c130d`, `61152d9`, `6a9e0c6`). A burst whose target goes down moves to a standing enemy near the firing line or ends before the next round is taken; an aborted shot costs no round.
+- **Continuous firing (spray discipline)** (Task 11, `2811d8f`, `b9a9ba0`). The trigger is held while the cone holds targets, moves on after each target's share of shots or a kill, ignores targets it cannot hurt, stops at an empty magazine and asks for a reload.
+- **Fire-mode and aim-mode commands** (Task 12, `f134c7d`). Without CE a player's turret (or one a colonist mans) shows a fire-mode command (Auto, Burst, Single, as the gun allows) and an aim-mode command (Aimed, Snapshot, Suppress); a mode the gun does not offer is refused; the modes are saved. The offered modes equal CE's on all 23 guns with fire modes. The icons are placeholders.
+- **Warm-up, aiming time and burst pacing** (Task 13, `cc3172a`, `264a703`, `47013c9`). Without CE the warm-up before a burst is the gun's own (as with CE), set on every turret at each load of the game's data; Aimed adds CE's measured aiming time (93 ticks at 30 cells, from 30 at 0 cells to 240 at 100), shortened for a gun that has fired before by how little it turns (CE's default "faster repeat shots"). Measured medians of the time to the first shot equal CE's on the Flak 38, the Marder and the Msta (for example the unmanned Flak 38: 264 ticks fresh, 171 in Snapshot, 217 aimed again); the time between bursts is within 12 ticks of CE's.
+- **Tests:** `feature_scenario.mjs` (22 cases in each mode), `targeting_scenario.mjs` (21 without CE, 19 with), `modes_scenario.mjs` (12 without CE, 10 with), the kernel's console tests for the mode rules and the aiming time, `phase4.matrix.json` (10 launches), and the gate `DevTools/dualmode/run_phase4.sh`.
+- **The gate** (Task 14). `run_phase4.sh` runs phase 3's steps itself, with `phase4.matrix.json`, and adds phase 4's (below). `run_phase3.sh` now only says that it is superseded by `run_phase4.sh` and exits with an error: `phase3.matrix.json` is no longer maintained (its CE pin of 121 Harmony patches went stale in Task 6), and its old body is in git history.
+
+### The two changes to CE mode the owner approved
+
+Apart from these two, the CE payload is byte-identical to the one this phase started from: a pinned hash (`DevTools/dualmode/baseline/ce_payload.sha256`) was checked after every task and is checked by the gate. The decompiled difference between `c4117db`'s CE payload and today's (`ce_payload_diff.sh`) lists exactly six types, all in AMC's own namespace:
+
+```
+changed AbsolutelyMoreCannons.CompTurretFCS
+changed AbsolutelyMoreCannons.FCSPropertiesDefExtension
+changed AbsolutelyMoreCannons.HarmonyPatches
+changed AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl
+changed AbsolutelyMoreCannons.Patch_ProjectileCE_Impact_ScatteredSparks
+changed AbsolutelyMoreCannons.Patch_Projectile_Impact_ScatteredSparks
+```
+
+- **The FCS bonus (Task 6):** the first four types, and `Items_FCS.xml`, the only file under `Common/Defs` that changed. What a CE player notices: the FCS items no longer claim a range bonus (it never worked with CE), and an Advanced or Spacer item shortens the pause between bursts by 10% and 25% (measured 198 → 178 and 198 → 149 ticks on the 127 mm Mark 16). AMC's Harmony patches with CE: 121 → 120 (the removed range postfix); the CE load regression baseline was re-recorded with only that difference.
+- **Scattered sparks (Task 7):** the last two types. What a CE player notices: sparks now fly where airburst fragments land (all 35 fragments of a 76 mm airburst shell threw them in the test), and an error in that effect can no longer cancel an impact. Each fragment impact now draws one more random number, so a CE game's random sequence after an airburst differs from before.
+
+### Where Standalone mode differs from CE, on purpose or for now
+
+CE mode is the reference: every case ran with CE first, and where CE did something other than what the research expected, the case was corrected to what CE does. These differences remain:
+
+- **Preserve ammo's reach** (TODO 57, a question for the owner). When a burst's target goes down, the kernel carries the burst over to a standing enemy within 3 cells of the firing line; CE's arithmetic gives 1 + 3/L cells between the turret and the target (1.15 cells at L = 20 cells). Measured with CE: an enemy 2 cells beside the line was never taken (5 of 5 runs), one 1 cell beside was. Both reject a pawn behind the turret; the kernel takes the one nearest the downed pawn, CE the first in its own order.
+- **CE's own mid-burst retarget also runs with preserve ammo off** (TODO 58); without CE a burst moves to another target only inside preserve ammo. Untested.
+- **After an interrupted aim the kernel aims again from scratch** (TODO 65, a question for the owner). With CE, a turret whose target was lost, whose fire was held or whose reload started during the aim fires its next burst after the warm-up only (172 ticks on the unmanned Flak 38); the kernel aims again (171 + 93 = 264 ticks, or 217 for a turret that has fired). A target that drops out of reach and returns more often than that is never fired at without CE. In return the kernel saves its aim, so a game loaded mid-aim fires when the remaining time runs out; CE aims a second time.
+- **The recoil term of the repeated aim** (TODO 66): CE adds the recoil the gun took since its last aim to the turn; the kernel has no recoil until phase 5. Measured: Flak 38 turned 30°, 61 ticks without CE against 64 with CE.
+- **Firing past a wall at the barrel tip** (TODO 52, phase 5): with a wall in the cell of the Flak 38's barrel tip, CE fired no shot in 9 runs; without CE 0 to 3 shots per run went past it. Related: cover within 5 cells of the tip does not stop the turret's own shots without CE (TODO 78; CE unverified).
+- **Another faction's turret uses vanilla's search** (TODO 60): without CE it skips continuous firing's ignore list (it wastes turns, not rounds) and the firing-arc check (no effect today: no arc acts in either mode at CE's default settings).
+- **The ignore list of continuous firing is not saved, in either mode** (TODO 62): after a load the turret spends the test window once more on a target it had given up on (90 ticks and 46 rounds of the Vulcan).
+- **Open-top gunners behind a shield take full bullet damage without CE** until phase 5 builds the gun shield (the owner's decision D; TODO 69).
+- **Target scan every 15 ticks** without CE, every tick with CE (TODO 74): a target is taken up to 14 ticks later. Hence the 20-tick tolerance of the timing cases.
+- **The head does not follow a new target during a burst without CE** (TODO 73, phase 5): the shots go to the new target, the drawn barrel stays.
+- **Smaller ones:** after preserve ammo is switched off both modes fire at a downed pawn again in a later burst (TODO 59); whether CE mode's preserve-ammo step still runs after continuous firing refused a shot is unverified (TODO 63); with CE, a manned turret's search ignores the gunner's sight while prioritize closest decides, and the kernel does the same (TODO 44); a Bomb hit is about 400 times more likely to cook off a magazine without CE, because CE classes Bomb damage as blunt (TODO 43); the kernel's fire-mode comp refuses a mode the gun does not offer, CE's comp takes any value and leaves the check to its callers; a shot from a barrel tip near the map's edge heads from the tip without CE, parallel to the centre's aim with CE (TODO 51); the targeting HUD, the ballistics viewer and CE's "Targeted area" command do not exist without CE (the owner's decision C).
+
+### Not built in this phase, and who owns it
+
+- Tracers, and sparks on real airburst fragments without CE: phase 5, with airburst (TODO 68).
+- The open-top gun shield: phase 5 (TODO 69, decision D).
+- Ammo items that detonate or cook off when burned or destroyed: no owner yet, proposed for phase 5 (TODO 70).
+- The head following its target during a burst, and inertial traverse: phase 5 (TODO 73).
+- The aim modes' effect on spread, the recoil term of the repeated aim, and the accuracy settings acting without CE: phase 5 (TODO 66, 45).
+- Close-in defence (CIWS) interception and its ground-target fallback: phase 7 (TODO 56).
+- One copy of the burst-control policy in shared code instead of two: the first phase that may change shared firing code with the CE-invariance evidence of R-TEST section 5 (TODO 72). The dead code of R-FEAT section D waits for the same (TODO 71).
+- The targeting HUD and CE's "Targeted area" command without CE: not part of the no-CE mode (decision C).
+
+### Decisions made during the phase ("rulings"), in order
+
+Each says what was decided and what it costs if it was the wrong call. Every task was reviewed after it was built; a review could send it back for corrections, and several rulings decide which review findings were corrected then and which were only recorded.
+
+1. `phase4.matrix.json` became the authoritative matrix from Task 3, and `phase3.matrix.json` is no longer maintained; `run_phase3.sh` was retired in favour of `run_phase4.sh`, which runs its steps. One gate to keep true is cheaper than two. If wrong: the phase 3 gate cannot be rerun as it was after Task 6 (its CE pin is stale).
+2. The baseline run of the phase 3 gate before any change was skipped: it had passed the same day on the same starting commits, and the branches had added only documents and the hash file. If wrong: a failure that predates the phase would have been found during Task 3 instead.
+3. A task may add a small, generic harness command when a case cannot be driven otherwise, with a test and a README row. If wrong: harness changes outside the two harness tasks (seven such commits were made).
+4. Without CE, the three accuracy sliders, "Show Accuracy Override Info" and the accuracy inspect line are hidden, as the plan said, because they change no shot there; "Log Elevation/Rotation" stays drawn, since a run showed it acts without CE. If wrong: when a later phase gives these settings an effect without CE, the rows must be shown again (TODO 45 says so).
+5. The plan's check for the FCS cooldown (the whole interval between bursts shrinking to 0.75 ± 0.08) was replaced by exact cooldown ratios at the end of each burst plus "the Spacer interval is shorter by at least 0.20 of Basic's cooldown", because the interval also holds the warm-up, which the FCS's aim-time bonus shortens too (the ratio sits near 0.70). If wrong: none for behaviour; the gate no longer pins the whole interval's ratio.
+6. Two small findings of Task 6 were corrected while the CE payload could still change: the inspect line printed "--20%" for a multiplier above 1, and the diff script did not fail when a decompile failed. If wrong: a second hash update in that task.
+7. The sparks step was wrapped so that an error in it can never stop a projectile's impact, because Task 7 was the last window in which the CE payload could change. If wrong: an error is logged and swallowed instead of propagated.
+8. Three small Task 8 findings were corrected with its main finding: a diagonal target in `muzzle-origin`, so the case itself tests that the offset turns with the turret's top; stopping telemetry when nothing was launched; and TODO 50, naming the kernel's direct call into a shared method. If wrong: a slightly larger correction.
+9. A shot whose barrel tip lies off the map was fixed at once (spent and removed, as with CE), because Task 8 had introduced the fault (errors at two map edges, a shot flying back at the other two) and it must not ship. If wrong: a round is lost at the map edge where the kernel before Task 8 would have hit.
+10. A turret firing past a wall in its barrel tip's cell without CE was not fixed: it predates Task 8 and needs a line-of-fire model that belongs to phase 5 (TODO 52). The case asserts only what holds in both modes and records each mode's outcome. If wrong: until phase 5, a large turret without CE can fire past a single wall next to its barrel that would stop it with CE.
+11. The `nuclear` case's two flakes (no clear site found; a bare-sand target cell that cannot burn) were fixed in the test, because they had begun to fail full runs. If wrong: none.
+12. The harness's "fleck cap reached" note was made information, not a failed check, in the turret smoke: the 406 mm nuclear turret failed on it, a fault of this phase's own new telemetry, and "56 turrets pass" must be true. If wrong: none for behaviour.
+13. Preserve ammo's reach without CE stays at the plan's 3 cells beside the firing line (CE passes the literal 3; its narrower band comes from its own arithmetic), but pawns behind the turret are rejected as CE does; the difference is recorded in TODO 57 and put to the owner. If wrong: without CE a burst carries over to enemies up to 3 cells beside the line, where CE reaches about 1.15, until changed (one line).
+14. The wording and small check findings of Task 10 were corrected with it (TODO 58 and 59, the reach constant's comment, a check that no warm-up follows an aborted burst, thing versus faction hostility), because they complete the record the owner decides from. If wrong: none.
+15. A short correction round for Task 11's test robustness: `spray-ineffective` places its second target clearly farther away, so its filter checks can fail; the cause of a downed test pawn standing up again was found and fixed in the harness (TODO 61); TODO 62 and 63 were written. One of these was a flaky gate case. If wrong: an hour; no behaviour change.
+16. The kernel's aim after a turn had to match what CE does, measured, not only read, because the goal was equal timing and most AMC cannons fire one shot per burst. CE was measured on a one-shot and a three-shot gun turned 1.9°, 30° and 50.4°; the kernel already matched (Flak 38 46/61/92 against CE's 46/64/92, Msta 23/61/92 on both), so no rule changed and the review's reading was set aside. If wrong: none beyond the round.
+17. (This record.) The gate refuses an output folder that is not empty and stops at once when a game of this install is already running, instead of waiting for it (TODO 42). If wrong: a caller must pass a new folder or quit the game first.
+18. (This record.) The faults the gate's runs found were all in test code, and each was fixed there rather than retried away: the harness test's missing pause, the timing layout's search, and the nuclear case's fuel check (a map that cannot hold the fuel is now a setup error, as a map without a site already was). The one read-back the `fcs-no-range` case missed was not reproduced; the case now records what such a miss sees, and the check still fails on a miss. If wrong: a rare miss in `fcs-no-range` fails a future gate run, now with its evidence.
+
+### Questions for the owner
+
+1. **Preserve ammo's reach** (TODO 57): keep 3 cells beside the firing line without CE, or narrow it to CE's 1 + 3/L cells (one line)?
+2. **The fire mode and the barrel's "Burst: n"** (TODO 64, 77): on 15 of the 16 guns with a fire-mode command, the barrel's count decides the burst size in every fire mode, in both modes, so the fire-mode command changes nothing a player sees on those guns. Let the fire mode win in Single (and Burst), hide the command where the barrel decides, or accept it as it is?
+3. **An interrupted aim** (TODO 65): keep "each burst aims once, for its own target" without CE, or carry the aim over as CE does?
+4. **Accuracy settings without CE** (TODO 45): keep them hidden until phase 5 gives them an effect, or show them earlier?
+5. **The FCS bonus values:** the Advanced and Spacer items shorten the pause between bursts by 10% and 25% (`cooldownMultiplier` 0.90 and 0.75 in `Items_FCS.xml`): starting values that mirror the old range bonus. Keep, or choose other numbers (or another bonus)?
+6. **Still open from phase 3:** the autoloader's power pause (TODO 40); the remedy for CE's suppression error (TODO 35: report it to the CE team, guard against it in AMC's CE mode, or change the two shells' defs); how to gate the developer bridge before any release (TODO 22).
+
+### Deferred minor findings (from the task reviews; none blocking)
+
+Turned into TODO entries in this record: `find_cell` on an unlucky map (79), the sparks comp's random state without a `finally` (75), the kernel's `ShotSpeed` and charges (76), another faction's turret and the fire arc (60, extended), the fire-mode description (77), cover near the barrel tip (78), and the harness's held pawn from an earlier game with several maps (80).
+
+- **Task 1 (harness):** `read_object` with both a root and a call ignores the root silently; `things_near` accepts a negative radius; `set_member` conversions are tested for a few kinds only (bool, target, list).
+- **Task 2 (harness):** no committed test of a long hold under a raid's lord (the targeting scenarios exercise it); the fleck assertion accepts any fleck; no test of the fleck cap or of a throwing setter; `damage_thing`'s `absorbed` flag can be reset by nested damage; a failed damage-worker patch is remembered as done; `ignite_thing`'s `attached` path is unverified; a failed `launch_projectile` leaves its projectile spawned.
+- **Task 4:** the settings case's "owner's settings file untouched" check passes vacuously when that file is absent (and names it for macOS only); `runWithChange` is used only nominally there; two duplicate Harmony probes and about 230 lines of near-duplicate Muzzle Flash JSON in the matrix; the harness's skip-when-not-installed feature is untested, scans the Workshop twice per case and counts a skipped case as passed.
+- **Task 5:** new "unreachable code" compiler warnings from the constant `Backend.IsCE` branches (Tasks 4 and 5); `flagRestored` depends on the shape of `set_member`'s reply; TODO 47 (the mode swap's lookup misses a subclass of the kernel turret).
+- **Task 6:** `fcs-no-range` in CE mode does not show that a burst was attempted; the committed form of `fcs-cooldown` was not re-run on the old tree without CE; in `swap-empty-away` an error in the restore can hide the swap's own error; `ScaleBurstCooldown` is public; a multiplier within ±0.005 of 1 prints "Burst cooldown: 0%".
+- **Task 7:** without CE `sparks` asserts on a single fragment impact (CE covers 35); a prefix does not by itself prove the original impact completes (no other prefix on fragments today); `ProjectileCE_AMCFragment.Impact` also calls the sparks step after its impact, dead today, and would spark twice if a projectile of that class carried the comp and kept its map; CE games draw one more random number per fragment impact.
+- **Task 8:** `high-rpm-spacing` records but does not assert the direction of the sub-tick push against CE's (TODO 48); a comment's armour-penetration figure holds only on vanilla's scale; without CE an off-map shot skips the launch logger, and the launch logger runs on every kernel shot when its setting is on; TODO 49's evidence names files from a test run that will not survive.
+- **Task 9:** the diagnostic postfix logs twice for another faction's kernel turret; `toggle-off`'s margin against a kernel that always took the closest is thin (the plan's ±6).
+- **Task 10:** TODO 59 lists two of the three measured CE runs; no scenario fires a CIWS turret at a ground target (TODO 56 rests on reading the code); `fire-arc-default` passes on any kernel (no arc can be tested at CE's default settings); a redirect does not count range in either mode (TODO 57, item 5).
+- **Task 11:** `spray-chain` has no observed failure on the old kernel (it fails by reading); `cooldownSetOnce` does not itself show the FCS bonus applied once; the kernel's "active" test also requires a spawned kernel turret; in the harness, a doc comment sits above the wrong method and `pawn_down` has no release (documented as permanent); very long header lines in `targeting_scenario.mjs`.
+- **Task 12:** the fire-mode command's description (TODO 77). (Its other two findings were corrected in Task 13.)
+- **Task 13:** the matrix's `standalone-reload` checks the Flak 38's warm-up against a number copied from the XML (the harness cannot show a def's verbs); `aim-interrupts`' reload step only sets the reloading flag (no real reload); the scenario's aiming-time formula repeats the C# one; TODO 66 states parts of CE's rule from reading that no measurement covers; the member names in `burst-size`'s `facts.stuck` are unverified (a wrong one reads as null).
+
+### For the owner: what no test has seen
+
+Headless test games draw nothing, and some things only a player at the screen can judge. In a windowed game, without CE (start RimWorld without CE and with `-AmcStandalone`) and, where marked, with CE:
+
+- **Motion and effects:** barrel recoil and the spin of rotary guns; muzzle smoke; the gunner hidden inside a closed turret (and the open-top gunner on his seat, facing the barrel); the status icons over a turret (no FCS, no ammo); impact decals; the nuclear shell's visuals; where Muzzle Flash puts its flash now that shells leave from the barrel tip.
+- **Sparks with CE:** sparks where an airburst shell's fragments land (the owner's decision B; first time they appear in a CE game).
+- **The fire-mode and aim-mode commands** as drawn, and their six placeholder icons to draw (red crosses now, listed in `DevTools/placeholders/placeholders.txt`): `Common/Textures/UI/Buttons/AMC_FireMode_Auto.png`, `AMC_FireMode_Burst.png`, `AMC_FireMode_Single.png`, `AMC_AimMode_Aimed.png`, `AMC_AimMode_Snapshot.png`, `AMC_AimMode_Suppress.png` (same folder). Replace the images; no code changes. The six placeholders of phase 3 are still to draw too.
+- **The settings window in both modes:** without CE the three accuracy sliders, "Show Accuracy Override Info", the ballistics and targeting viewers, "Log Turret Clamping & Elevation Deviation", "Include Fragment Projectile Tracking" and "Enable Detailed Vertical Angle Logging" are not drawn; with CE everything is as before. The window cannot be drawn headless.
+- **Mode swap on a real second map:** the test makes the home map count as "not home" for the swap; no test has swapped a turret on a real second map.
+- **A close-in defence (CIWS) turret firing at a ground target without CE** (TODO 56 rests on reading the code).
+- **A real reload starting during an aim** (the test only sets the reloading flag).
+- **The one unexplained stuck burst** (TODO 67): once, without CE, a manned 155 mm GCT's burst stopped after 2 of its 3 shots and the turret took no new target; not reproduced in 40 runs. The case now records the turret's and the gunner's state when it happens.
+- **The behaviour differences above**, and whether any should follow CE instead.
+- **Before release** (unchanged): TODO 22 (the developer bridge) and TODO 36 (the dev-mode debug action in the Standalone payload).
+
+### Pinned numbers in `phase4.matrix.json`
+
+Standalone mode: 431 ThingDefs, 47 ammo sets, 69 recipes, 59 research projects; Harmony patches owned by `AbsolutelyMoreCannons`: 61 (54 barrel animation, 3 accuracy, 2 developer bridge, 1 XML translator, 1 setup pass, which since Task 13 runs the warm-up setup after the ammo setup); the CNC machine offers 70 recipes and the machining table 102; the combat supplier trader kind has 17 stock entries; after an in-process data reload the unmanned Flak 38's building warm-up is its gun's 3 s. CE mode: 409 ThingDefs, 46 ammo sets, 61 recipes, 58 research projects, 120 Harmony patches; CNC machine 62, machining table 131; the combat supplier has CE's 23 entries; no setup pass. The CE regression baseline: 120 Harmony patches, 409 ThingDefs. 56 AMC turrets. Phase 4 moved these numbers: Standalone Harmony 60 → 59 (Task 6: the FCS range postfix removed; accuracy 4 → 3), → 60 (Task 8: the barrel-tip postfix lands on the kernel's verb; barrel 52 → 53), → 61 (Task 9: the shared target-search postfix also lands on the kernel turret's own search; barrel 53 → 54); CE Harmony 121 → 120 (Task 6). The matrix gained three cases (Task 4): Muzzle Flash in each mode and SOS2 without CE; each is skipped with a notice when the mod is not installed. To re-derive a number, run its case alone (`node runner.js matrix DevTools/dualmode/phase4.matrix.json --only=<case> --out=<report.json>` from the harness's `runner/` folder) and read the probe's value in the report.
+
+### `run_phase4.sh`
+
+To re-verify everything: `bash DevTools/dualmode/run_phase4.sh [outDir]`. It needs RimTestHarness next to AMC (at `38cd102` or later) and CE from the Workshop, launches the game many times, takes about 45 minutes, and keeps every report, case result and snapshot in the output folder it prints (which must be new or empty). It stops at once if a game of this install is already running. Steps: 0. the CE payload's pinned hash, `Assemblies/` and `Patches/` unchanged since `c4117db`, and nothing under `Common/Defs` changed but `Items_FCS.xml`; 1-9. phase 3's steps (build with `check-textures`; unit tests and the shared-code check; phase 1 and phase 4 matrices, def parity three times and the trader values check; the CE regression and payload checks; all 56 turrets fire in Standalone mode, with `empty-then-load` and `save-load`; the phase 3 scenario cases in a Standalone game (33); all 56 turrets in CE mode; the 23 phase 3 cases that pass with CE; the CE scenario regression), with phase 3's retry rules unchanged (one recorded retry for a turret attempt that fires nothing, at most 2 turrets per run, and in CE mode the same for CE's suppression error, TODO 35; a flip of `open_top front`, `rear` or `seat` tolerated as known flaky, TODO 1, 2, 4); 10. every case of `feature_scenario.mjs`, `targeting_scenario.mjs` and `modes_scenario.mjs` in Standalone mode, then in CE mode (each script launches its own games; a setup error is retried inside the script, up to 3 attempts, and every case that needed more than one attempt is printed with its attempts' outcomes; when `burst-size` misses its third burst the gate prints the case's record of the turret's and gunner's state, TODO 67); 11. the harness tests `object_commands.mjs` and `action_commands.mjs`, each in both modes. It ends with a table of cases per script and mode (passed, failed, retried) and `PHASE 4 GREEN`.
+
+What the gate's runs found, before the green run: the harness test `object_commands.mjs` failed in CE mode on every run (it set a turret's target without pausing the game, and the inactive turret's tick cleared it), fixed in RimTestHarness `38cd102` (TODO 53); `modes_scenario.mjs aim-after-turn` ended once on three setup errors in a row (no cell with four open 30-cell lines on three maps), so its search now accepts trees between the turret and its targets and both timing placements say why they found no cell (TODO 81); `feature_scenario.mjs fcs-no-range` missed 1 of its 40 read-backs once in CE mode despite its pause (not reproduced in 11 more runs; the case now records each miss, TODO 53); and `nuclear` failed once in CE mode because only 23 of 40 wood stacks found open cells on rough rock around its target, which is now a setup error retried on a fresh map. No mod code changed.
+
+The final gate run, on AMC `47013c9` with this record's test-script changes and RimTestHarness `38cd102` (45 minutes, exit 0). Every retry in it was a setup error (no clear cell or map edge for the layout, or the `enclosed` case's colonist gone before its fire step, TODO 46) that passed on the next attempt; no turret was retried for firing nothing or for CE's suppression error, no `open_top` check flipped, and TODO 67's stuck burst did not recur:
+
+```
+step 0: no game running; CE payload OK; Assemblies/ and Patches/ unchanged; Common/Defs: only Items_FCS.xml
+step 1: build OK (check-textures included), Assemblies/ and Payload/ clean
+step 2: unit tests and seam check OK
+step 3: phase 1 matrix, phase 4 matrix, def parity (load, reload, trader), trader values OK
+step 4: CE regression, broken payload, stale assembly OK
+step 5: Standalone turret smoke 56/56; empty-then-load and save-load pass
+step 6: Standalone scenarios pass (1 magazine, 13 reload, 12 autoloader, 3 crafting, 4 fabricator)
+step 7: CE turret smoke OK
+step 8: CE scenarios pass (1 save-load, 9 reload, 8 autoloader, 2 crafting, 3 fabricator)
+step 9: checks: 6 ok, 0 failed, 0 inconclusive
+step 10: phase 4 scenarios pass in both modes
+step 11: harness tests pass
+
+script                                                        mode        pass  fail  retried
+phase1.matrix                                                 both        6     0     0
+phase4.matrix                                                 both        10    0     0
+turret_smoke                                                  standalone  56    0     0
+standalone_fire                                               standalone  3     0     0
+reload_scenario                                               standalone  13    0     0
+autoloader_scenario                                           standalone  12    0     0
+crafting_scenario                                             standalone  3     0     0
+fabricator_scenario                                           standalone  4     0     0
+turret_smoke                                                  ce          56    0     0
+standalone_fire                                               ce          1     0     0
+reload_scenario                                               ce          9     0     0
+autoloader_scenario                                           ce          8     0     0
+crafting_scenario                                             ce          2     0     0
+fabricator_scenario                                           ce          3     0     0
+ce_scenario_regression (checks; retried = known-flaky flips)  ce          6     0     0
+feature_scenario                                              standalone  22    0     2
+targeting_scenario                                            standalone  21    0     2
+modes_scenario                                                standalone  12    0     0
+feature_scenario                                              ce          22    0     1
+targeting_scenario                                            ce          19    0     3
+modes_scenario                                                ce          10    0     0
+harness object_commands                                       both        1     0     0
+harness action_commands                                       both        1     0     0
+
+duration: 45 min
+PHASE 4 GREEN
+```
