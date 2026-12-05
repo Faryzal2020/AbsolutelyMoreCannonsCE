@@ -20,8 +20,9 @@ namespace AmcBuildTools
     ///   - for an element inside a def that Standalone/Patches/ProjectileTextures.xml patches, the exact path that patch
     ///     replaces in that def (CE's projectile art, Standalone only; keyed on defName and path from the xpath).
     ///   Paths are compared case-exactly (the game's file lookup is case-sensitive on case-sensitive file systems). A
-    ///   path that differs from an existing texture only in case fails, unless it is listed in
+    ///   path that differs from an existing texture only in case fails, unless it is listed in the optional allow-list
     ///   DevTools/check-textures.known-case.txt (known mismatches in files this work must not edit; see docs/TODO.md).
+    ///   That file does not exist today: none is needed, as no path differs only in case; the check runs without it.
     /// - C#: the code the Standalone payload compiles (Source/AbsolutelyMoreCannons/Shared and Standalone) is scanned for
     ///   ContentFinder&lt;Texture2D&gt;.Get(...) and MaterialPool.MatFrom(...) calls. The path argument is resolved when
     ///   it is a string literal, an interpolated string (each hole matches anything; at least one texture must match), a
