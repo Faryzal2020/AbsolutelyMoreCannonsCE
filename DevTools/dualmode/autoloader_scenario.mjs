@@ -49,6 +49,16 @@
 //                       (AMC_Keys.xml); the set command's menu has one entry per usable set of the def (ammoSet plus
 //                       additionalAmmoSets, each once: 13 for the Small one); the replace command toggles its label; the
 //                       empty command drops every round; no errors.
+//   select-set          (Standalone only) an autoloader alone holding 200 rounds of its selected ammo; its set command's
+//                       menu (gizmo_click, then choose_option by the entry's index: two sets can share a label) chooses
+//                       another usable set (CompAmmoListUser.TrySelectAmmoSet): every stored round lies on the map near
+//                       the autoloader (none destroyed), the store is empty or holds only the new set's ammo, its set is
+//                       the new one and its selected and loaded ammo are types of it; no errors.
+//   empty-command       (Standalone only) an autoloader alone holding EMPTY_ROUNDS rounds: its "empty" command leaves
+//                       the store empty and every round on the map near the autoloader (none destroyed), the ammo and set
+//                       selection unchanged; no errors.
+// The two Standalone-only cases (and `gizmos`) drive AMC's own commands by their AMC labels; with Combat Extended the
+// autoloader shows CE's commands, so in a CE game they are a setup error (exit 2) and the gate does not run them there.
 // Prints one JSON line {case, turret, backend, pass, attempts, details}; exit 0 pass, 1 fail, 2 setup error. Setup
 // errors are retried by standalone_fire.mjs's withRetries. Each case is exported (CASES) for a gate script.
 
@@ -507,6 +517,90 @@ export async function gizmos({ port }) {
   });
 }
 
+// A powered player autoloader alone on a free cell of a fresh game, holding `count` rounds of its selected ammo; telemetry
+// on. Standalone only (AMC's commands). Returns {backend, loader, before (its ammo block after stocking), labels}.
+async function loaderAlone(h, caseName, count) {
+  const backend = (await h.call('status')).backend;
+  if (backend === 'CE') throw new SetupError(`${caseName} is a Standalone-only case (CE mode shows CE's controls)`);
+  await freshGame(h);
+  const c = await freeCell(h, []);
+  const l = await h.call('spawn_thing', { defName: AUTOLOADER, x: c.x, z: c.z, faction: 'player', power: true });
+  const loader = { ...l, x: l.x ?? c.x, z: l.z ?? c.z };
+  const lq = await loaderOf(h, loader.id);
+  if (!lq?.ammo || !lq.autoloader) throw new SetupError(`${AUTOLOADER} did not spawn as an autoloader with an ammo comp: ${JSON.stringify(lq)}`);
+  await stock(h, loader.id, lq.ammo.selectedAmmo, count);
+  await h.call('telemetry_stop').catch(() => {});
+  await h.call('telemetry_start', { runId: `autoloader_scenario-${Date.now()}` });
+  return { backend, loader, before: (await loaderOf(h, loader.id)).ammo };
+}
+
+// Spawned stacks of `ammoDef` within 4 cells of the autoloader, and all of them on the map.
+async function droppedAround(h, loader, ammoDef) {
+  const all = await stacksOf(h, ammoDef);
+  return { all, near: all.filter((x) => near(x, loader, 4)) };
+}
+
+export async function selectSet({ port }) {
+  const h = client(port);
+  const { backend, loader, before } = await loaderAlone(h, 'select-set', LOADED);
+  const usable = await usableSets(h);
+  const current = defOf(before.ammoSet);
+  const index = usable.findIndex((x) => x !== current);
+  if (index < 0 || !usable.includes(current)) throw new SetupError(`no other usable set than ${current}: ${usable.join(', ')}`);
+  const next = usable[index];
+  const nextTypes = await setTypes(h, next);
+  const setLabel = await keyText('AMC_Standalone_AutoloaderSelectSet');
+  const nextDump = await h.call('def_dump', { defName: next, type: 'AmmoSetDef', depth: 1 });
+  const entry = nextDump.tree?.label ? nextDump.tree.label[0].toUpperCase() + nextDump.tree.label.slice(1) : next;
+  const cursor = await logCursor(h);
+  const click = await h.call('gizmo_click', { id: loader.id, label: setLabel });
+  const menu = click.floatMenu ?? null;
+  const offered = menu?.length === usable.length && menu[index] === entry;
+  if (offered) await h.call('choose_option', { index });
+  await closeMenus(h);
+  await h.tick(5);
+  const after = (await loaderOf(h, loader.id))?.ammo;
+  const dropped = await droppedAround(h, loader, before.currentAmmo);
+  const errors = await newErrors(h, cursor);
+  const checks = {
+    menuOffersSet: offered,
+    setChanged: defOf(after?.ammoSet) === next,
+    noRoundDestroyed: sum(dropped.all) + (after?.currentAmmo === before.currentAmmo ? after.magCount : 0) === LOADED,
+    droppedNear: sum(dropped.near) === LOADED,
+    storeEmptyOrNewSet: after?.magCount === 0 || nextTypes.includes(defOf(after?.currentAmmo)),
+    ammoOfNewSet: nextTypes.includes(defOf(after?.selectedAmmo)) && nextTypes.includes(defOf(after?.currentAmmo)),
+    noErrors: errors.length === 0,
+  };
+  await h.call('telemetry_stop').catch(() => {});
+  return result('select-set', AUTOLOADER, backend, checks, { from: current, to: next, entry, menu, before, after, dropped: dropped.all, errors: errors.slice(0, 5) });
+}
+
+// Rounds in the autoloader for empty-command (not a multiple of a stack limit, not a full store).
+const EMPTY_ROUNDS = 137;
+
+export async function emptyCommand({ port }) {
+  const h = client(port);
+  const { backend, loader, before } = await loaderAlone(h, 'empty-command', EMPTY_ROUNDS);
+  const emptyLabel = await keyText('AMC_Standalone_AutoloaderUnload');
+  const cursor = await logCursor(h);
+  const offered = (await h.call('gizmos', { id: loader.id })).gizmos.some((x) => x.label === emptyLabel);
+  if (offered) await h.call('gizmo_click', { id: loader.id, label: emptyLabel });
+  await h.tick(5);
+  const after = (await loaderOf(h, loader.id))?.ammo;
+  const dropped = await droppedAround(h, loader, before.currentAmmo);
+  const errors = await newErrors(h, cursor);
+  const checks = {
+    emptyOffered: offered,
+    storeEmpty: after?.magCount === 0,
+    noRoundDestroyed: sum(dropped.all) + (after?.magCount ?? 0) === EMPTY_ROUNDS,
+    droppedNear: sum(dropped.near) === EMPTY_ROUNDS,
+    selectionUnchanged: after?.ammoSet === before.ammoSet && after?.selectedAmmo === before.selectedAmmo,
+    noErrors: errors.length === 0,
+  };
+  await h.call('telemetry_stop').catch(() => {});
+  return result('empty-command', AUTOLOADER, backend, checks, { before, after, dropped: dropped.all, errors: errors.slice(0, 5) });
+}
+
 export const CASES = {
   feeds,
   'colonist-fills': colonistFills,
@@ -518,6 +612,8 @@ export const CASES = {
   deconstruct,
   'save-load-mid-cycle': saveLoadMidCycle,
   gizmos,
+  'select-set': selectSet,
+  'empty-command': emptyCommand,
 };
 
 async function main() {

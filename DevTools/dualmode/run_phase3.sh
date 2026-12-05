@@ -13,12 +13,13 @@
 #      `empty-then-load` and `save-load` cases of standalone_fire.mjs pass. A turret whose attempt launches nothing
 #      gets ONE retry (standalone_fire.mjs withRetries; docs/TODO.md 30): the step fails if a retry launches nothing too
 #      or if more than 2 of the 56 turrets needed a retry; each retry is printed and its snapshot of the turret is kept
-#      in <outDir>/no-launch/
+#      in <outDir>/no-launch/standalone.smoke.<turret>.json
 #   6. the phase 3 scenario cases in a Standalone game: magazine rules, reloading and ammo selection, autoloaders,
 #      crafting and traders, the Ammo Fabricator (every case of each script)
-#   7. every AMC turret fires in CE mode (as run_phase2.sh step 6: turrets that only stalled get one second round in a
-#      fresh game; any other failing turret must be listed in ce_smoke_known_failures.json; more than 15 turrets
-#      needing a retry for 0 launches fails)
+#   7. every AMC turret fires in CE mode (turret_smoke.mjs; must be 56/56 apart from ce_smoke_known_failures.json, empty
+#      today; checked by ce_smoke_check.mjs). The no-launch rule is step 5's (one retry, at most 2 turrets retried,
+#      snapshots in <outDir>/no-launch/); an attempt whose only failure is Combat Extended's suppression error
+#      (docs/TODO.md 35) also gets ONE retry, printed, at most 2 such turrets per run
 #   8. the same scenario cases in a CE game, only those that pass with Combat Extended (the scripts' headers say which
 #      do not and why: Standalone-only cases, and the cases where CE behaves differently from the kernel)
 #   9. CE scenario regression; failures of only `open_top front` / `open_top rear` are known flaky (docs/TODO.md 1, 2)
@@ -41,7 +42,11 @@ MODS_CE="ludeon.rimworld,brrainz.harmony,ceteam.combatextended,faryzal2020.amcce
 GAME_UP=0
 STARTED="$(date +%s)"
 
-game_running() { pgrep -f "RimWorld.app/Contents/MacOS/RimWorld" >/dev/null; }
+# The game process only: its command line starts with the game's executable (anchored), so a shell or script whose
+# command line merely mentions that path (a waiting wrapper, this script's caller) is not taken for a running game.
+GAME_EXE="$(cd "$AMC/../.." && pwd)/RimWorld.app/Contents/MacOS/RimWorld"
+GAME_RE="^$(printf '%s' "$GAME_EXE" | sed 's/[][\.*^$+?(){}|]/\\&/g')( |\$)"
+game_running() { pgrep -f "$GAME_RE" >/dev/null; }
 
 # Quits the game this script launched (asks it to quit, then kills it if it is still there after a minute).
 quit_game() {
@@ -171,7 +176,7 @@ node -e '
   console.log(`Standalone turrets retried after an attempt that launched nothing: ${retried.length} (at most ${MAX_RETRIED})`);
   for (const t of retried) {
     const row = rows.get(t) || {};
-    const file = path.join(outDir, `${t}.json`);
+    const file = path.join(outDir, `standalone.smoke.${t}.json`);
     fs.writeFileSync(file, JSON.stringify(row.noLaunchSnapshots || [], null, 1) + "\n");
     console.log(`  RETRY ${t}: outcomes ${JSON.stringify(row.attemptOutcomes)}, ${row.pass ? "passed on the retry" : "FAILED on the retry"}; snapshot: ${file}`);
   }
@@ -190,95 +195,41 @@ for c in hauler-reloads gunner-reloads top-up forbidden-ammo interrupted-reload 
   run_case standalone reload_scenario.mjs "$c"
 done
 for c in feeds colonist-fills diagonal wrong-type wrong-calibre replace-full-same-type power-loss deconstruct \
-         save-load-mid-cycle gizmos; do
+         save-load-mid-cycle gizmos select-set empty-command; do
   run_case standalone autoloader_scenario.mjs "$c"
 done
 for c in bench-bill standin-bill trader; do run_case standalone crafting_scenario.mjs "$c"; done
 for c in cycle recipe-list standin-cycle hauled-input; do run_case standalone fabricator_scenario.mjs "$c"; done
 quit_game
-echo "step 6: Standalone scenarios pass (1 magazine, 13 reload, 10 autoloader, 3 crafting, 4 fabricator)"
+echo "step 6: Standalone scenarios pass (1 magazine, 13 reload, 12 autoloader, 3 crafting, 4 fabricator)"
 
 step "7. turret smoke, CE mode (failures must be known)"
-# Two rules for CE's known no-shot stall (docs/TODO.md 5; withRetries retries "0 launches" in CE mode up to 3 attempts):
-#   - second round: turrets whose only failure after 3 attempts is "0 launches" (`stalled` in the summary) get ONE more
-#     round of 3 attempts in a fresh CE game (--only=<those>); passing there is printed as "stalled, passed on second
-#     round"; a turret that still fires nothing fails the step.
-#   - tripwire: more than 15 of the 56 turrets needing any retry for "0 launches" in the first round fails the step, so
-#     a rising stall rate still turns the gate red.
+# The retry rules (standalone_fire.mjs withRetries, through turret_smoke.mjs), each limited per run:
+#   - no-launch (docs/TODO.md 5): as in Standalone mode, an attempt that launches nothing and fails no other check gets
+#     ONE retry and leaves a snapshot (kept in <outDir>/no-launch/ce.smoke.<turret>.json); a retry that launches nothing
+#     fails the step, and so do more than 2 of the 56 turrets needing such a retry. (Until the smoke's gunner was made a
+#     colonist capable of violence, CE's verb refused to fire for the gunners incapable of violence and up to 15 turrets per run were
+#     tolerated; two full runs with the fix had no such attempt.)
+#   - CE's suppression error (docs/TODO.md 35, a Combat Extended bug): an attempt whose only failure is a new error whose
+#     trace names SuppressionUtility.InterceptorZonesFor gets ONE retry, printed with the pointer to TODO 35; a retry
+#     that fails too fails the step, and so do more than 2 turrets needing such a retry. Any other error fails at once.
+# Any other failing turret must be listed in ce_smoke_known_failures.json (empty today).
 launch_game "$MODS_CE"
 ce_ec=0
 node "$HERE/turret_smoke.mjs" --port="$PORT" --out="$OUT/smoke.ce.jsonl" --expect=56 >"$OUT/smoke.ce.summary" || ce_ec=$?
 quit_game
 cat "$OUT/smoke.ce.summary"
 [ "$ce_ec" = 0 ] || [ "$ce_ec" = 1 ] || fail "CE turret smoke could not run (exit $ce_ec)"
-stalled="$(node -e '
-  const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8").trim().split("\n").pop());
-  console.log(s.failed.filter((f) => f.stalled).map((f) => f.turret).join(","));
-' "$OUT/smoke.ce.summary")" || fail "cannot read the CE turret smoke summary"
-: >"$OUT/smoke.ce.round2.summary"
-if [ -n "$stalled" ]; then
-  echo "CE turret(s) stalled (0 launches in 3 attempts), second round in a fresh game: $stalled"
-  launch_game "$MODS_CE"
-  ce2_ec=0
-  node "$HERE/turret_smoke.mjs" --port="$PORT" --out="$OUT/smoke.ce.round2.jsonl" --expect=56 --only="$stalled" >"$OUT/smoke.ce.round2.summary" || ce2_ec=$?
-  quit_game
-  cat "$OUT/smoke.ce.round2.summary"
-  [ "$ce2_ec" = 0 ] || [ "$ce2_ec" = 1 ] || fail "CE turret smoke second round could not run (exit $ce2_ec)"
-fi
-node -e '
-  const fs = require("fs");
-  const lastLine = (f) => { const t = fs.readFileSync(f, "utf8").trim(); return t ? JSON.parse(t.split("\n").pop()) : null; };
-  const s = lastLine(process.argv[1]);
-  const known = new Map(JSON.parse(fs.readFileSync(process.argv[2], "utf8")).map((k) => [k.turret, k]));
-  const r2 = lastLine(process.argv[3]);
-  // First new error of a turret, from its last line in the smoke files (second round first).
-  const rowsOf = (f) => { try { return fs.readFileSync(f, "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((x) => typeof x.turret === "string"); } catch { return []; } };
-  const rows = new Map([...rowsOf(process.argv[4]), ...rowsOf(process.argv[5])].map((x) => [x.turret, x]));
-  const TODO35 = /SuppressionUtility\.InterceptorZonesFor/;
-  const TRIPWIRE = 15;
-  if (s.backend !== "CE" || s.total !== 56) { console.error(`expected 56 turrets in CE mode, got ${s.backend} ${s.total}`); process.exit(1); }
-  if (s.missing.length) { console.error(`no result for: ${s.missing.join(", ")}`); process.exit(1); }
-  let bad = 0;
-  const noLaunch = s.noLaunch || [];
-  console.log(`CE turrets that needed a retry for 0 launches: ${noLaunch.length} (tripwire: more than ${TRIPWIRE})`);
-  if (noLaunch.length > TRIPWIRE) { console.error(`${noLaunch.length} CE turrets needed a retry for 0 launches (more than ${TRIPWIRE}): ${noLaunch.join(", ")}`); bad++; }
-  const stalled = s.failed.filter((f) => f.stalled).map((f) => f.turret);
-  if (stalled.length && (!r2 || r2.backend !== "CE" || r2.total !== stalled.length || r2.missing.length)) {
-    console.error(`second round missing or incomplete for: ${stalled.join(", ")}`);
-    process.exit(1);
-  }
-  const failed2 = new Map((r2 ? r2.failed : []).map((f) => [f.turret, f]));
-  let stalledPassed = 0;
-  const failures = [];
-  for (const f of s.failed) {
-    if (!f.stalled) { failures.push(f); continue; }
-    const g = failed2.get(f.turret);
-    if (!g) { console.log(`${f.turret}: stalled, passed on second round`); stalledPassed++; }
-    else if (g.stalled) { console.error(`${f.turret}: stalled again on the second round (no shot in 6 attempts): ${g.reason}`); bad++; }
-    else failures.push(g);
-  }
-  let unknown = 0;
-  for (const f of failures) {
-    const k = known.get(f.turret);
-    if (k) console.log(`known CE-mode failure: ${f.turret}: ${f.reason} (known: ${k.reason})`);
-    else {
-      console.error(`NEW CE-mode failure: ${f.turret}: ${f.reason}`);
-      const err = ((rows.get(f.turret) || {}).newErrors || [])[0];
-      if (err) console.error(`  first new error: ${err}`);
-      if (TODO35.test(String((rows.get(f.turret) || {}).firstErrorTrace || ""))) console.error("  this is the intermittent CE-mode error of docs/TODO.md item 35 (still a failure)");
-      unknown++;
-    }
-  }
-  console.log(`CE turret smoke: ${s.passed + stalledPassed}/${s.total} passed (${stalledPassed} on the second round), ${failures.length - unknown} known failure(s), ${unknown} new`);
-  process.exit(unknown || bad ? 1 : 0);
- ' "$OUT/smoke.ce.summary" "$HERE/ce_smoke_known_failures.json" "$OUT/smoke.ce.round2.summary" "$OUT/smoke.ce.jsonl" "$OUT/smoke.ce.round2.jsonl" || fail "CE turret smoke: a new failure, a turret that stalled twice, or the stall tripwire (see above)"
+node "$HERE/ce_smoke_check.mjs" "$OUT/smoke.ce.jsonl" "$HERE/ce_smoke_known_failures.json" "$OUT/no-launch" \
+  || fail "CE turret smoke: a new failure, a retry that failed, or more than 2 turrets retried for one cause (see above)"
 echo "step 7: CE turret smoke OK"
 
 step "8. phase 3 scenarios, CE mode (the cases that pass with Combat Extended)"
-# Not run with CE, by design (each script's header): magazine-rules, gizmos-present, unload, gizmos, standin-bill and
-# standin-cycle are Standalone-only; CE breaks in save-load-mid-reload (docs/TODO.md 25); CE's non-player gunner reloads
-# from the player's stack (hostile-gunner); CE's autoloader overwrites another calibre's ammo selection (wrong-calibre);
-# CE's inspect text of an empty turret names no ammo (empty-then-load). save-load runs on the Marder turret here: on the
+# Not run with CE, by design (each script's header): magazine-rules, gizmos-present, unload, gizmos, select-set,
+# empty-command, standin-bill and standin-cycle are Standalone-only (AMC's own commands or stand-ins); CE breaks in
+# save-load-mid-reload (docs/TODO.md 25); CE's non-player gunner reloads from the player's stack (hostile-gunner);
+# CE's autoloader overwrites another calibre's ammo selection (wrong-calibre); CE's inspect text of an empty turret
+# names no ammo (empty-then-load). save-load runs on the Marder turret here: on the
 # Msta of step 5 the second ammo is an airburst shell, which with CE bursts in the air and records no impact.
 launch_game "$MODS_CE"
 run_case ce standalone_fire.mjs save-load --turret=Turret_U20mmSPzMarder_Base

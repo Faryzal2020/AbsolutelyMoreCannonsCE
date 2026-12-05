@@ -34,16 +34,18 @@
 //                    destroy_thing with mode Deconstruct. In a Combat Extended game the case is a setup error (exit 2):
 //                    it is Standalone-only.
 // Prints one JSON line {case, turret, backend, pass, attempts, details}; exit 0 pass, 1 fail, 2 setup error.
-// A case is retried by withRetries (below): up to 3 attempts while it is a setup error; in CE mode up to 3 attempts while
-// it fires 0 shots; in Standalone mode an attempt that fires 0 shots, and fails no other check, gets one retry for that
-// (setup-error retries still apply before and after it). An attempt that fires 0 shots records a snapshot of the turret
-// first (details.noLaunchSnapshot; see noLaunchSnapshot below), printed with the case's line as noLaunchSnapshots.
+// A case is retried by withRetries (below): up to 3 attempts while it is a setup error; in either mode an attempt that
+// fires 0 shots, and fails no other check, gets one retry for that (setup-error retries still apply before and after
+// it). An attempt that fires 0 shots records a snapshot of the turret first (details.noLaunchSnapshot; see
+// noLaunchSnapshot below), printed with the case's line as noLaunchSnapshots. (turret_smoke.mjs also gives a CE-mode
+// attempt whose only failure is Combat Extended's suppression error of docs/TODO.md 35 one retry.)
 //
 // The target: a hostile Drifter given an ordered Wait job on its cell, so it stands still and does not attack, while
 // still being an active hostile pawn (auto-targetable by an unmanned turret; manned turrets also get it as a forced
 // target). Its distance is 15 cells, or the turret's minimum range + 5 when that is more. The turret stands on a cell
 // with a clear straight line to the target (only the ends of it for a line past 40 cells: indirect guns with a large
-// minimum range); a gunner is spawned just outside the footprint behind it.
+// minimum range); a gunner, a colonist capable of violence (spawnGunner), is spawned just outside the footprint behind
+// it.
 //
 // fire() is exported for scripts that run every turret, with the retry rule:
 //   import { fire, withRetries } from './standalone_fire.mjs'; await withRetries(() => fire({ port, turret }))
@@ -57,6 +59,8 @@ const ROUNDS_PER_SHOT = 1;
 const TARGET_KIND = 'Drifter';
 const PREFERRED_DISTANCE = 15;
 const LONG_LINE = 40;
+// How many errors of an attempt are read with their traces.
+const ERROR_TRACES = 5;
 
 export function client(port) {
   async function call(cmd, body = {}, timeoutMs = 180000) {
@@ -223,6 +227,23 @@ async function placeTurret(h, def) {
   throw new SetupError(`no cell with a clear ${known ?? PREFERRED_DISTANCE}-cell line found for ${def}`);
 }
 
+/**
+ * A colonist of `faction` at `at` who can fire a gun: colonists are generated at random, and one whose backstory or
+ * traits make it incapable of violence (4 of 30 in a harness test of 2026-12-05) never fires a manned turret with Combat Extended (CE's verb
+ * refuses such a shooter; docs/TODO.md 5). Re-rolls up to `tries` pawns, destroying each one that is incapable
+ * (RimTestHarness reports it as the pawn block's `incapableOfViolence`). Returns the spawn_pawn result.
+ */
+export async function spawnGunner(h, at, faction = 'player', tries = 12) {
+  for (let i = 0; i < tries; i++) {
+    const p = await h.call('spawn_pawn', { kindDef: 'Colonist', faction, x: at.x, z: at.z });
+    const incapable = (await h.thing(p.id))?.pawn?.incapableOfViolence;
+    if (incapable === undefined) throw new SetupError('RimTestHarness reports no pawn.incapableOfViolence: rebuild or update the harness');
+    if (!incapable) return p;
+    await h.call('destroy_thing', { id: p.id });
+  }
+  throw new SetupError(`no colonist capable of violence in ${tries} tries`);
+}
+
 // ammoIndex: load the ammo at that index of the turret's ammo set (used when `ammo` is not given).
 async function setup(h, def, { loadAmmo, ammo, ammoIndex }) {
   await freshGame(h);
@@ -246,7 +267,7 @@ async function setup(h, def, { loadAmmo, ammo, ammoIndex }) {
     // inside the larger turrets), with time to walk round a 12x12 gun.
     const behind = { x: p.turret.x ?? 0, z: (p.turret.z ?? 0) - p.dir.z * (p.half + 2) };
     if (p.dir.z === 0) { behind.x = (p.turret.x ?? 0) - p.dir.x * (p.half + 2); behind.z = p.turret.z ?? 0; }
-    const colonist = await h.call('spawn_pawn', { kindDef: 'Colonist', faction: 'player', x: behind.x, z: behind.z });
+    const colonist = await spawnGunner(h, behind);
     const m = await h.call('man_turret', { id: p.turret.id, pawnId: colonist.id, timeoutTicks: 1500 });
     if (!m.manned) throw new SetupError(`man_turret did not man ${def}: ${JSON.stringify(m)}`);
     gunner = m.pawnId;
@@ -305,11 +326,12 @@ async function fireOn(h, s) {
   const tq = await h.thing(s.turretId);
   const magNow = tq.turret.ammo?.magCount;
   const errors = await newErrors(h, s.cursor);
-  // The first error with its stack trace (newErrors keeps first lines only), so a failure can be told apart by where
-  // it was thrown.
-  const firstErrorTrace = errors.length
-    ? await h.call('log', { since: s.cursor, level: 'error', limit: 1 }).then((r) => String(r.entries[0]?.text || '').slice(0, 2000)).catch(() => null)
-    : null;
+  // The errors with their stack traces (newErrors keeps first lines only; an exception's text carries its trace), so a
+  // failure can be told apart by where it was thrown: the first one, and up to ERROR_TRACES of them for outcomeOf.
+  const errorTraces = errors.length
+    ? await h.call('log', { since: s.cursor, level: 'error', limit: ERROR_TRACES }).then((r) => r.entries.map((e) => String(e.text || '').slice(0, 2000))).catch(() => [])
+    : [];
+  const firstErrorTrace = errors.length ? (errorTraces[0] ?? null) : null;
   // A telemetry probe hook that throws records a `note` event instead of an exception in the game (harness README,
   // "Telemetry"); a note means the numbers above may be incomplete, so it fails the case.
   const notes = (await h.call('events', { type: 'note', limit: 200 })).events;
@@ -365,7 +387,10 @@ async function fireOn(h, s) {
       badMagRows: badMagRows.length,
       burstMags: burstMags.slice(0, 8),
       errors: errors.slice(0, 5),
+      errorCount: errors.length,
       firstErrorTrace,
+      // Every error's trace when there are at most ERROR_TRACES (outcomeOf tells CE's suppression error apart by them).
+      errorTraces: errors.length <= ERROR_TRACES ? errorTraces : null,
       noLaunchSnapshot: snapshot,
     },
   };
@@ -711,11 +736,28 @@ function otherFiringFailures(r) {
     .map(([k]) => k);
 }
 
-function outcomeOf(r) {
+// Combat Extended's own error of docs/TODO.md 35: a shell's impact throws in CE's suppression code when its fragments
+// have just killed the pawn it hit.
+export const CE_SUPPRESSION_TRACE = /SuppressionUtility\.InterceptorZonesFor/;
+export const CE_SUPPRESSION = 'ce-suppression-error';
+
+// A CE-mode attempt whose only failed check is noErrors and whose every new error is CE's suppression error (each
+// error's trace read, none beyond ERROR_TRACES).
+function onlyCeSuppressionError(r) {
+  const d = r?.details || {};
+  if (r?.backend !== 'CE' || !d.checks) return false;
+  const failed = Object.entries(d.checks).filter(([, ok]) => !ok).map(([k]) => k);
+  if (failed.length !== 1 || failed[0] !== 'noErrors') return false;
+  const traces = d.errorTraces;
+  return Array.isArray(traces) && traces.length >= 1 && traces.length === d.errorCount && traces.every((t) => CE_SUPPRESSION_TRACE.test(t));
+}
+
+export function outcomeOf(r) {
+  if (onlyCeSuppressionError(r)) return `${CE_SUPPRESSION}: noErrors (docs/TODO.md 35)`;
   if (launchesOf(r) === 0) {
-    // In Standalone mode an attempt that launched nothing AND failed for another reason (an error logged, a probe note,
-    // rounds gone without launches) is a failure, not the unexplained no-shot that earns a retry. CE mode: unchanged.
-    const other = r?.backend === 'CE' ? [] : otherFiringFailures(r);
+    // An attempt that launched nothing AND failed for another reason (an error logged, a probe note, rounds gone without
+    // launches) is a failure, not the unexplained no-shot that earns a retry. Both modes.
+    const other = otherFiringFailures(r);
     if (other.length) return `fail: ${other.join(', ')} (no launch)`;
     return 'no-launch';
   }
@@ -729,27 +771,30 @@ export const outcomeKind = (o) => String(o).split(':')[0];
  * The retry rule, in one place: runs `once()` up to MAX_ATTEMPTS times
  *   - while it throws a SetupError (a quicktest map without a clear cell, a turret that could not be placed or manned,
  *     a game that did not answer), in either mode;
- *   - in CE mode, while it returns a result with 0 launches: about 1 CE firing run in 10 fires no shot for a reason
- *     unrelated to AMC (docs/TODO.md 5);
- *   - in Standalone mode, a result with 0 launches and no other failed check gets ONE retry for it (one more attempt
- *     even when setup errors used up the others; setup errors after it are still retried within the attempt budget,
- *     so `no-launch, setup-error, pass` is three attempts); a second attempt with 0 launches is final. A result with 0
+ *   - in either mode, a result with 0 launches and no other failed check gets ONE retry for it (one more attempt even
+ *     when setup errors used up the others; setup errors after it are still retried within the attempt budget, so
+ *     `no-launch, setup-error, pass` is three attempts); a second attempt with 0 launches is final. A result with 0
  *     launches that also logged an error, a probe note, lost rounds or wrote a bad telemetry row is a failure
- *     (`fail: … (no launch)`), not retried. AMC's kernel fired nothing in about 1 of 112
- *     turret attempts in phases 2-3, cause unknown (docs/TODO.md 30); a gate that failed on it at random would teach
- *     nothing, so it retries once, records the snapshot and limits how many turrets may need it (run_phase3.sh).
+ *     (`fail: … (no launch)`), not retried. AMC's kernel fired nothing in about 1 of 112 turret attempts in phases
+ *     2-3, cause unknown (docs/TODO.md 30); CE's frequent no-shot of earlier runs was a gunner incapable of violence,
+ *     gone since spawnGunner (docs/TODO.md 5). A gate that failed on a rare no-shot at random would teach nothing, so it
+ *     retries once, records the snapshot and limits how many turrets may need it (run_phase3.sh);
+ *   - with `ceSuppressionRetry` (turret_smoke.mjs), a CE-mode result whose only failed check is noErrors and whose
+ *     every new error is Combat Extended's suppression error (CE_SUPPRESSION_TRACE; docs/TODO.md 35) gets ONE retry
+ *     the same way (`ce-suppression-error: …`); a second one is final, a failure. Without the option it is a failure.
  * Any other result (launches, or a case that reports none) is final, pass or fail.
  * Returns {result, attempts, outcomes, snapshots}: result is the last case result, or {setupError} when every attempt
  * was a setup error; outcomes lists every attempt's outcome (outcomeOf above), so a caller can tell a placement retry
  * from a stall; snapshots holds {attempt, snapshot} for each attempt with 0 launches (noLaunchSnapshot), retried or not.
  * Any other exception propagates.
  */
-export async function withRetries(once, maxAttempts = MAX_ATTEMPTS) {
+export async function withRetries(once, { maxAttempts = MAX_ATTEMPTS, ceSuppressionRetry = false } = {}) {
   let last = null;
   const outcomes = [];
   const snapshots = [];
   let limit = maxAttempts;
-  let standaloneRetried = false;
+  let noLaunchRetried = false;
+  let suppressionRetried = false;
   let attempt = 0;
   while (attempt < limit) {
     attempt++;
@@ -764,10 +809,16 @@ export async function withRetries(once, maxAttempts = MAX_ATTEMPTS) {
     const outcome = outcomeOf(last);
     outcomes.push(outcome);
     if (snapshotOf(last)) snapshots.push({ attempt, snapshot: snapshotOf(last) }); // every attempt that launched nothing
+    if (outcomeKind(outcome) === CE_SUPPRESSION) {
+      // A failure; with ceSuppressionRetry, the first one gets one more attempt (even past the attempt budget).
+      if (!ceSuppressionRetry || suppressionRetried) break;
+      suppressionRetried = true;
+      limit = Math.max(limit, attempt + 1);
+      continue;
+    }
     if (outcome !== 'no-launch') return { result: last, attempts: attempt, outcomes, snapshots };
-    if (last.backend === 'CE') continue;
-    if (standaloneRetried) break;
-    standaloneRetried = true;
+    if (noLaunchRetried) break;
+    noLaunchRetried = true;
     limit = Math.max(limit, attempt + 1);
   }
   return { result: last, attempts: attempt, outcomes, snapshots };

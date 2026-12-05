@@ -7,15 +7,20 @@
 //
 // Lists AMC's turret building defs from the game (`defs` of AMC's pack, then `def_dump` -> the ThingDefs with
 // `building.turretGunDef`), sorted by name, and runs the `fire` case of standalone_fire.mjs for each in a fresh
-// quicktest game, with standalone_fire's retry rule (withRetries: up to 3 attempts while a setup error, or in CE mode
-// while 0 launches; in Standalone mode an attempt with 0 launches gets exactly one retry).
+// quicktest game (a manned turret's gunner is a colonist capable of violence), with standalone_fire's retry rule
+// (withRetries), the same in both modes: up to 3 attempts while a setup error; an attempt with 0 launches and no other
+// failed check gets ONE retry (one with 0 launches that also logged an error, a probe note, lost rounds or wrote a bad
+// telemetry row fails at once); and, in CE mode, an attempt whose only failure is Combat Extended's suppression error
+// (docs/TODO.md 35: noErrors the only failed check, every new error's trace naming SuppressionUtility.
+// InterceptorZonesFor) gets ONE retry. A second such attempt is final. Any other result is final.
 // Appends one JSON line per turret to --out: {turret, backend, pass, attempts, attemptOutcomes, stalled, launches,
 // impacts, newErrors, firstErrorTrace (the first new error with its stack), reason, noLaunchSnapshots}; attemptOutcomes is every attempt's outcome (`pass`, `fail: <checks>`,
-// `no-launch`, `setup-error: <message>`); stalled is true when the turret failed because its last attempt fired nothing;
+// `no-launch`, `ce-suppression-error: …`, `setup-error: <message>`); stalled is true when the turret failed because its last attempt fired nothing;
 // noLaunchSnapshots is [{attempt, snapshot}] for every attempt that fired nothing (standalone_fire's noLaunchSnapshot).
 // Then a final summary line {summary: true, backend, total, passed, failed: [{turret, reason, stalled}], missing,
 // attempts: {n: count}, outcomes: {kind: count over every attempt}, noLaunch: [turrets that fired nothing in some
-// attempt]}.
+// attempt], ceSuppressionRetried: [turrets with an attempt of outcome `ce-suppression-error`]}. run_phase3.sh limits
+// how many turrets may need each kind of retry.
 //   --only=<def>         just that turret (comma-separated list allowed)
 //   --from=<i> --count=<n>  a slice of the sorted list (0-based)
 //   --resume             skip turrets that already have a line in --out (the summary covers every selected turret
@@ -24,7 +29,7 @@
 // Progress goes to stderr. Exit 0 when every selected turret passed, 1 when any failed, 2 on bad input or no game.
 
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
-import { fire, outcomeKind, withRetries } from './standalone_fire.mjs';
+import { CE_SUPPRESSION, fire, outcomeKind, withRetries } from './standalone_fire.mjs';
 
 const PACKAGE_ID = 'faryzal2020.amcce_copy';
 
@@ -109,7 +114,7 @@ for (const turret of selected) {
   i++;
   if (done.has(turret)) { log(`${i}/${selected.length} ${turret}: already in ${out}, skipped`); continue; }
   const t0 = Date.now();
-  const { result: r, attempts, outcomes, snapshots } = await withRetries(() => fire({ port, turret }));
+  const { result: r, attempts, outcomes, snapshots } = await withRetries(() => fire({ port, turret }), { ceSuppressionRetry: true });
   const stalled = outcomeKind(outcomes[outcomes.length - 1]) === 'no-launch';
   let line;
   if (r.setupError) {
@@ -150,7 +155,8 @@ for (const x of rows) attemptsDist[x.attempts] = (attemptsDist[x.attempts] || 0)
 const outcomeCounts = {};
 for (const x of rows) for (const o of x.attemptOutcomes || []) outcomeCounts[outcomeKind(o)] = (outcomeCounts[outcomeKind(o)] || 0) + 1;
 const noLaunch = rows.filter((x) => (x.attemptOutcomes || []).some((o) => outcomeKind(o) === 'no-launch')).map((x) => x.turret);
-const summary = { summary: true, backend, total: selected.length, passed: rows.filter((x) => x.pass).length, failed, missing, attempts: attemptsDist, outcomes: outcomeCounts, noLaunch };
+const ceSuppressionRetried = rows.filter((x) => (x.attemptOutcomes || []).some((o) => outcomeKind(o) === CE_SUPPRESSION)).map((x) => x.turret);
+const summary = { summary: true, backend, total: selected.length, passed: rows.filter((x) => x.pass).length, failed, missing, attempts: attemptsDist, outcomes: outcomeCounts, noLaunch, ceSuppressionRetried };
 appendFileSync(out, JSON.stringify(summary) + '\n');
 console.log(JSON.stringify(summary));
 process.exit(failed.length || missing.length ? 1 : 0);

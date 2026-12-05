@@ -20,10 +20,13 @@
 //                         stack shrank by the missing rounds).
 //   forbidden-ammo        the only stack is forbidden (its Forbid gizmo): no reload in 2000 ticks, no errors; allowed
 //                         again, a hauler loads it within 6000 ticks.
-//   interrupted-reload    as hauler-reloads; when the turret is first seen reloading the hauler is downed (debug action
+//   interrupted-reload    as hauler-reloads, but the magazine starts partly filled (INTERRUPTED_START rounds of the
+//                         selected ammo); when the turret is first seen reloading the hauler is downed (debug action
 //                         "T: Damage Until Down" on the pawn): the turret stops reloading within 60 ticks, its magazine
-//                         is as it was, and a second hauler spawned then loads it within 6000 ticks (nothing left
-//                         reserved by the downed pawn's job).
+//                         is as it was, no round was lost (magazine + every stack of the ammo on the map, the rounds the
+//                         downed hauler dropped included, equals the magazine + the stack at the start), and a second
+//                         hauler spawned then loads it within 6000 ticks (nothing left reserved by the downed pawn's
+//                         job).
 //   save-load-mid-reload  as hauler-reloads; when the turret is first seen reloading the game is saved and loaded: the
 //                         hauler is still on the reload job right after the load and the turret was still reloading
 //                         when the game went on (flagKeptAcrossLoad: telemetry), the
@@ -66,7 +69,7 @@
 // errors are retried by standalone_fire.mjs's withRetries. Each case is exported (CASES) for a gate script.
 
 import { pathToFileURL } from 'node:url';
-import { SetupError, client, freshGame, freeCell, newErrors, logCursor, waitPlaying, withRetries } from './standalone_fire.mjs';
+import { SetupError, client, freshGame, freeCell, newErrors, logCursor, spawnGunner, waitPlaying, withRetries } from './standalone_fire.mjs';
 
 const UNMANNED = 'Turret_U20mmFlak38_Base';
 const MANNED = 'Turret_20mmFlak38_Base';
@@ -85,12 +88,13 @@ export async function turretOf(h, id) {
 
 // Spawns `n` player colonists next to `at` that accept `hauling` priority for Hauling (0 leaves it as it is), then
 // removes every other colonist of their faction (the quicktest's own), spawned first so the colony is never empty.
-export async function colonists(h, at, n, hauling = 1) {
+// `gunner`: only colonists capable of violence (a turret's gunner; spawnGunner in standalone_fire.mjs explains why).
+export async function colonists(h, at, n, hauling = 1, { gunner = false } = {}) {
   const pawns = [];
   let tries = 0;
   while (pawns.length < n) {
-    if (++tries > 12) throw new SetupError(`no colonist accepted Hauling after ${tries - 1} tries`);
-    const p = await h.call('spawn_pawn', { kindDef: 'Colonist', faction: 'player', x: at.x, z: at.z });
+    if (++tries > 12) throw new SetupError(`no colonist accepted Hauling${gunner ? ' and could fight' : ''} after ${tries - 1} tries`);
+    const p = gunner ? await spawnGunner(h, at) : await h.call('spawn_pawn', { kindDef: 'Colonist', faction: 'player', x: at.x, z: at.z });
     if (hauling === 0) { pawns.push(p); continue; }
     try {
       await h.call('work_priority', { pawnId: p.id, workType: 'Hauling', priority: hauling });
@@ -211,7 +215,7 @@ export async function gunnerReloads({ port }) {
   const h = client(port);
   const w = await world(h, MANNED);
   // The gunner stands 3 cells south; the interaction cell of a north-facing manned AMC turret is one cell south.
-  const [gunner] = await colonists(h, { x: w.turret.x, z: w.turret.z - 3 }, 1, 0);
+  const [gunner] = await colonists(h, { x: w.turret.x, z: w.turret.z - 3 }, 1, 0, { gunner: true });
   const m = await h.call('man_turret', { id: w.turret.id, pawnId: gunner.id, timeoutTicks: 1500 });
   if (!m.manned) throw new SetupError(`man_turret did not man ${MANNED}: ${JSON.stringify(m)}`);
   // Where the gunner mans the turret from (its interaction cell).
@@ -316,11 +320,25 @@ export async function forbiddenAmmo({ port }) {
   });
 }
 
+// Rounds in the magazine at the start of interrupted-reload: a magazine lost by the interruption would show.
+const INTERRUPTED_START = 30;
+
+// Rounds of `ammoDef` in the turret's magazine plus every spawned stack of it on the map (a downed pawn drops what it
+// carries, so carried rounds are on the map once the pawn is down).
+async function roundsOf(h, turretId, ammoDef) {
+  const t = await turretOf(h, turretId);
+  const mag = t?.ammo?.currentAmmo === ammoDef ? t.ammo.magCount : 0;
+  return { mag, onMap: sum(await stacksOf(h, ammoDef)) };
+}
+
 export async function interruptedReload({ port }) {
   const h = client(port);
   const w = await world(h, UNMANNED);
+  await h.call('turret_ammo', { id: w.turret.id, ammoDef: w.ammoDef, count: INTERRUPTED_START });
   const [first] = await colonists(h, { x: w.turret.x - 4, z: w.turret.z }, 1);
   await stackNear(h, w.turret, w.ammoDef, 8);
+  const start = await roundsOf(h, w.turret.id, w.ammoDef);
+  if (start.mag !== INTERRUPTED_START || start.onMap !== STACK) throw new SetupError(`start state: ${JSON.stringify(start)}, expected ${INTERRUPTED_START} loaded and ${STACK} on the map`);
   const cursor = await logCursor(h);
   let magBefore = null;
   let downErr = null;
@@ -345,6 +363,7 @@ export async function interruptedReload({ port }) {
     await h.tick(5);
   }
   const atClear = await turretOf(h, w.turret.id);
+  const roundsAtClear = await roundsOf(h, w.turret.id, w.ammoDef);
   const eventsBefore = (await reloadEvents(h, w.turret.id)).length;
   // A second hauler, spawned now, finishes the job.
   const [second] = await spawnHaulers(h, { x: w.turret.x - 4, z: w.turret.z + 2 }, 1);
@@ -355,13 +374,14 @@ export async function interruptedReload({ port }) {
   const checks = {
     downed,
     reloadingCleared: clearedAfter !== null,
-    magazineUnchanged: atClear?.ammo?.magCount === magBefore && eventsBefore === 0,
+    magazineUnchanged: atClear?.ammo?.magCount === magBefore && magBefore === INTERRUPTED_START && eventsBefore === 0,
+    noRoundLost: roundsAtClear.mag + roundsAtClear.onMap === start.mag + start.onMap,
     secondLoads: events.length >= 1 && t?.ammo?.magCount > magBefore && s2.jobs[second.id].some(isReloadJob),
     noErrors: errors.length === 0,
   };
   await h.call('telemetry_stop').catch(() => {});
   return result('interrupted-reload', UNMANNED, w.backend, checks, {
-    magBefore, clearedAfter, atClear: atClear?.ammo, ammo: t?.ammo, firstJobs: s.jobs[first.id], secondJobs: s2.jobs[second.id], ticked2: s2.ticked, errors: errors.slice(0, 5),
+    magBefore, clearedAfter, atClear: atClear?.ammo, rounds: { start, atClear: roundsAtClear }, ammo: t?.ammo, firstJobs: s.jobs[first.id], secondJobs: s2.jobs[second.id], ticked2: s2.ticked, errors: errors.slice(0, 5),
   });
 }
 
@@ -483,11 +503,11 @@ async function mannedEmpty(h, faction) {
   const w = await world(h, MANNED, faction);
   let gunnerId;
   if (faction === 'player') {
-    const [g] = await colonists(h, { x: w.turret.x, z: w.turret.z - 3 }, 1, 0);
+    const [g] = await colonists(h, { x: w.turret.x, z: w.turret.z - 3 }, 1, 0, { gunner: true });
     gunnerId = g.id;
   } else {
     // The turret's own faction by name: each 'hostile' request may pick another hostile faction.
-    const p = await h.call('spawn_pawn', { kindDef: 'Colonist', faction: w.turret.faction, x: w.turret.x, z: w.turret.z - 3 });
+    const p = await spawnGunner(h, { x: w.turret.x, z: w.turret.z - 3 }, w.turret.faction);
     if (p.faction !== w.turret.faction) throw new SetupError(`gunner spawned for ${p.faction}, turret is ${w.turret.faction}`);
     gunnerId = p.id;
   }
@@ -844,7 +864,7 @@ export async function unload({ port }) {
   const w = await world(h, SWITCH_MANNED);
   const types = await ammoTypesOf(h, w.turret.id);
   const a = types[0];
-  const [gunner] = await colonists(h, { x: w.turret.x, z: w.turret.z - 3 }, 1, 0);
+  const [gunner] = await colonists(h, { x: w.turret.x, z: w.turret.z - 3 }, 1, 0, { gunner: true });
   const m = await h.call('man_turret', { id: w.turret.id, pawnId: gunner.id, timeoutTicks: 1500 });
   if (!m.manned) throw new SetupError(`man_turret did not man ${SWITCH_MANNED}: ${JSON.stringify(m)}`);
   await h.call('turret_ammo', { id: w.turret.id, ammoDef: a.ammo, count: w.magSize });
