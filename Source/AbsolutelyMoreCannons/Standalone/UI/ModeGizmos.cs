@@ -60,17 +60,17 @@ namespace AbsolutelyMoreCannons.Standalone
             return turret.Faction == Faction.OfPlayer || gunner != null;
         }
 
-        // The icon of each mode (placeholders until drawn; listed in DevTools/placeholders/placeholders.txt).
+        // The icon of each mode (placeholders until drawn; listed in DevTools/placeholders/placeholders.txt), loaded once.
         private static Texture2D FireModeIcon(FireMode mode)
         {
             switch (mode)
             {
                 case FireMode.BurstFire:
-                    return ContentFinder<Texture2D>.Get("UI/Buttons/AMC_FireMode_Burst");
+                    return ModeIcons.Burst;
                 case FireMode.SingleFire:
-                    return ContentFinder<Texture2D>.Get("UI/Buttons/AMC_FireMode_Single");
+                    return ModeIcons.Single;
                 default:
-                    return ContentFinder<Texture2D>.Get("UI/Buttons/AMC_FireMode_Auto");
+                    return ModeIcons.Auto;
             }
         }
 
@@ -79,12 +79,27 @@ namespace AbsolutelyMoreCannons.Standalone
             switch (mode)
             {
                 case AimMode.Snapshot:
-                    return ContentFinder<Texture2D>.Get("UI/Buttons/AMC_AimMode_Snapshot");
+                    return ModeIcons.Snapshot;
                 case AimMode.SuppressFire:
-                    return ContentFinder<Texture2D>.Get("UI/Buttons/AMC_AimMode_Suppress");
+                    return ModeIcons.Suppress;
                 default:
-                    return ContentFinder<Texture2D>.Get("UI/Buttons/AMC_AimMode_Aimed");
+                    return ModeIcons.Aimed;
             }
         }
+    }
+
+    /// <summary>
+    /// The mode commands' icons, loaded once on the main thread when the game starts. A missing texture is reported by the
+    /// game and drawn as its "bad texture", as before.
+    /// </summary>
+    [StaticConstructorOnStartup]
+    internal static class ModeIcons
+    {
+        public static readonly Texture2D Auto = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_FireMode_Auto");
+        public static readonly Texture2D Burst = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_FireMode_Burst");
+        public static readonly Texture2D Single = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_FireMode_Single");
+        public static readonly Texture2D Aimed = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_AimMode_Aimed");
+        public static readonly Texture2D Snapshot = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_AimMode_Snapshot");
+        public static readonly Texture2D Suppress = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_AimMode_Suppress");
     }
 }

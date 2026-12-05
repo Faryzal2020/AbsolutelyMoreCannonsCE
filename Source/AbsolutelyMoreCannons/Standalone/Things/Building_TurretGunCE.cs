@@ -208,6 +208,7 @@ namespace AbsolutelyMoreCannons.Standalone
 
         protected override void Tick()
         {
+            KeepAimInStep();
             base.Tick();
             if (!Spawned || !this.IsHashIntervalTick(ReloadCheckIntervalTicks))
             {
@@ -230,6 +231,26 @@ namespace AbsolutelyMoreCannons.Standalone
             else if (!CurrentTarget.IsValid)
             {
                 TryReloadViaAutoloader();
+            }
+        }
+
+        // The aiming time of an aimed burst is held in the warm-up (Verb_LaunchProjectileCE.WarmupComplete). A warm-up
+        // that has been ended (the target was lost, fire was held, the turret was switched off or left by its gunner)
+        // drops the aim, so the next burst aims afresh; a gun taken out of Aimed Shot while aiming fires this tick.
+        private void KeepAimInStep()
+        {
+            if (!(AttackVerb is Verb_LaunchProjectileCE verb) || !verb.IsAiming)
+            {
+                return;
+            }
+
+            if (base.burstWarmupTicksLeft <= 0)
+            {
+                verb.CancelAiming();
+            }
+            else if (CompFireModes?.CurrentAimMode != AimMode.AimedShot)
+            {
+                base.burstWarmupTicksLeft = 1;
             }
         }
 

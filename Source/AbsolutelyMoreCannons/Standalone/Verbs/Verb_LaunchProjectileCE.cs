@@ -26,8 +26,27 @@ namespace AbsolutelyMoreCannons.Standalone
         /// </summary>
         protected int multiBarrelIndex;
 
+        /// <summary>
+        /// True while the verb aims an aimed burst: its turret's warm-up holds the aiming time, and the burst is fired when
+        /// that runs out (<see cref="WarmupComplete"/>). Saved. Read by name by test tools.
+        /// </summary>
+        protected bool isAiming;
+
+        // The target the aim is for (saved): the warm-up ending on another target starts a new aim.
+        private LocalTargetInfo aimTarget = LocalTargetInfo.Invalid;
+
+        // True once the verb has fired since it was last reset, the bearing (degrees) of its last shot, and the shots it
+        // tried in its last burst (fired or not: a burst cut short after its first shot still tried a second): a gun that
+        // has fired aims for less time in about the same direction (AimDelay.Repeated). Saved.
+        private bool hasFired;
+        private float lastShotBearing;
+        private int shotsTriedThisBurst;
+
         /// <summary>The gun's ammo comp, or null when the gun has none.</summary>
         public CompAmmoUser CompAmmo => EquipmentSource?.TryGetComp<CompAmmoUser>();
+
+        /// <summary>True while the verb aims an aimed burst (see <see cref="isAiming"/>).</summary>
+        internal bool IsAiming => isAiming;
 
         /// <summary>The target of the shot being fired and of the rest of the burst (vanilla's <c>currentTarget</c>).</summary>
         internal LocalTargetInfo ShotTarget
@@ -118,10 +137,68 @@ namespace AbsolutelyMoreCannons.Standalone
             return base.CanHitTarget(targ);
         }
 
+        /// <summary>
+        /// The end of the turret's warm-up. In aim mode Aimed Shot the burst is not fired yet: the aiming time is added to
+        /// the turret's warm-up (<see cref="TryBeginAiming"/>) and the burst fires when the warm-up ends again on the
+        /// same target. So the aiming time is taken once per burst. Otherwise the burst starts now.
+        /// </summary>
         public override void WarmupComplete()
         {
+            bool aimed = isAiming && currentTarget == aimTarget;
+            isAiming = false;
+            aimTarget = LocalTargetInfo.Invalid;
+            if (!aimed && TryBeginAiming())
+            {
+                return;
+            }
+
             numShotsFired = 0;
+            shotsTriedThisBurst = 0;
             base.WarmupComplete();
+        }
+
+        /// <summary>
+        /// Starts aiming when the caster is a kernel turret whose gun is in Aimed Shot and has a target: the turret's
+        /// warm-up grows by the aiming time for the distance from the turret's cell to the target's
+        /// (<see cref="AimDelay.Ticks"/>), shortened for a gun that has fired before by how little it turns from its last
+        /// shot (<see cref="AimDelay.Repeated"/>, with the shots its last burst tried). As with Combat Extended.
+        /// </summary>
+        private bool TryBeginAiming()
+        {
+            if (!(caster is Building_TurretGunCE turret) || !currentTarget.IsValid
+                || turret.CompFireModes?.CurrentAimMode != AimMode.AimedShot)
+            {
+                return false;
+            }
+
+            int ticks = AimDelay.Ticks((currentTarget.Cell - caster.Position).LengthHorizontal);
+            if (hasFired)
+            {
+                ticks = AimDelay.Repeated(ticks, Mathf.DeltaAngle(lastShotBearing, BearingTo(currentTarget)), shotsTriedThisBurst);
+            }
+
+            if (ticks <= 0)
+            {
+                return false;
+            }
+
+            turret.burstWarmupTicksLeft = Mathf.Max(0, turret.burstWarmupTicksLeft) + ticks;
+            isAiming = true;
+            aimTarget = currentTarget;
+            return true;
+        }
+
+        /// <summary>Drops the aim (its turret's warm-up was ended: the target was lost, fire was held, the turret stopped).</summary>
+        internal void CancelAiming()
+        {
+            isAiming = false;
+            aimTarget = LocalTargetInfo.Invalid;
+        }
+
+        // Bearing (degrees, as the turret top's rotation) from the caster's centre to the target.
+        private float BearingTo(LocalTargetInfo target)
+        {
+            return (target.CenterVector3 - caster.TrueCenter()).AngleFlat();
         }
 
         /// <summary>
@@ -152,6 +229,7 @@ namespace AbsolutelyMoreCannons.Standalone
         /// </summary>
         protected override bool TryCastShot()
         {
+            shotsTriedThisBurst++;
             if (!ShotHooks.BeforeShot(this))
             {
                 return false;
@@ -210,6 +288,15 @@ namespace AbsolutelyMoreCannons.Standalone
             }
 
             numShotsFired++;
+            hasFired = true;
+            lastShotBearing = BearingTo(currentTarget);
+            if (gunner != null && !HasAmmoForShot)
+            {
+                // A manned gun whose magazine cannot fire another shot starts afresh, as with Combat Extended: its next
+                // aim takes the whole time.
+                hasFired = false;
+            }
+
             ShotHooks.AfterShot(this);
             return true;
         }
@@ -218,12 +305,19 @@ namespace AbsolutelyMoreCannons.Standalone
         {
             base.Reset();
             numShotsFired = 0;
+            hasFired = false;
+            CancelAiming();
         }
 
         public override void ExposeData()
         {
             base.ExposeData();
             Scribe_Values.Look(ref numShotsFired, "numShotsFired");
+            Scribe_Values.Look(ref isAiming, "isAiming");
+            Scribe_TargetInfo.Look(ref aimTarget, "aimTarget");
+            Scribe_Values.Look(ref hasFired, "hasFired");
+            Scribe_Values.Look(ref lastShotBearing, "lastShotBearing");
+            Scribe_Values.Look(ref shotsTriedThisBurst, "shotsTriedThisBurst");
         }
     }
 }

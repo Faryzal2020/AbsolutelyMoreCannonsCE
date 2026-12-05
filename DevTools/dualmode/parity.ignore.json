@@ -242,5 +242,13 @@
   {
     "path": "dumpRecipeStandIn30Inc.tree.recipeUsers.*",
     "reason": "Plan decision 2: Combat Extended puts its own cartridges' recipes on its AmmoBench (plain CE_AutoEnableCrafting tag), which does not exist without it; in Standalone mode that tag means AMC's CNCmachine and the base game's TableMachining."
+  },
+  {
+    "path": "dumpFlakBase.tree.building.turretBurstWarmupTime.*",
+    "reason": "CE takes these from the gun; the kernel copies the gun's numbers onto the building (Standalone/Setup/WarmupSetup.cs sets the building's turretBurstWarmupTime to the gun verb's warmupTime at every play data load; Combat Extended's turret ignores the building's range)."
+  },
+  {
+    "path": "dumpHowitzerBase.tree.building.turretBurstWarmupTime.*",
+    "reason": "CE takes these from the gun; the kernel copies the gun's numbers onto the building (Standalone/Setup/WarmupSetup.cs sets the building's turretBurstWarmupTime to the gun verb's warmupTime at every play data load; Combat Extended's turret ignores the building's range)."
   }
 ]

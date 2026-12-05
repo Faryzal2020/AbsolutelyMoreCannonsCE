@@ -14,5 +14,6 @@
     <Compile Include="../AbsolutelyMoreCannons/Standalone/Setup/AmmoSetupRules.cs" Link="AmmoSetupRules.cs" />
     <Compile Include="../AbsolutelyMoreCannons/Standalone/Data/Enums.cs" Link="Enums.cs" />
     <Compile Include="../AbsolutelyMoreCannons/Standalone/Modes/FireModeRules.cs" Link="FireModeRules.cs" />
+    <Compile Include="../AbsolutelyMoreCannons/Standalone/Modes/AimDelay.cs" Link="AimDelay.cs" />
   </ItemGroup>
 </Project>

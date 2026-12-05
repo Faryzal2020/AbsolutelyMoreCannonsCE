@@ -116,6 +116,7 @@ namespace AbsolutelyMoreCannons.Standalone
             CompProperties_FireModes p = Props;
             availableFireModes = FireModeRules.AvailableFireModes(verb?.burstShotCount ?? 1, p?.aimedBurstShotCount ?? -1, p?.noSingleShot ?? false);
             availableAimModes = FireModeRules.AvailableAimModes(p?.noSnapshot ?? false);
+            // One mode the gun does not offer resets both on purpose: Combat Extended does the same (modes-save-load).
             if (newComp || !availableFireModes.Contains(currentFireMode) || !availableAimModes.Contains(currentAimMode))
             {
                 newComp = false;

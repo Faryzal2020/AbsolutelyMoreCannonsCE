@@ -835,6 +835,14 @@
           }
         },
         {
+          "as": "reloadUFlakBase",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_U20mmFlak38_Base",
+            "type": "ThingDef"
+          }
+        },
+        {
           "as": "setupErrors",
           "cmd": "log",
           "args": {
@@ -893,10 +901,12 @@
           "traderKind.tree.stockGenerators.length": 17,
           "setupErrors.entries.length": 0,
           "setupPatch.count": 1,
-          "dumpAmmo152HE.tree.description": "Ammunitions for 152.4mm 2A65 weapon type\n\nHigh explosive: Bursts on impact and throws fragments over a wide area.\n\nFired by: 2S19 Msta Gun, Auto 2S19 Msta Gun"
+          "dumpAmmo152HE.tree.description": "Ammunitions for 152.4mm 2A65 weapon type\n\nHigh explosive: Bursts on impact and throws fragments over a wide area.\n\nFired by: 2S19 Msta Gun, Auto 2S19 Msta Gun",
+          "reloadUFlakBase.tree.building.turretBurstWarmupTime.min": 3,
+          "reloadUFlakBase.tree.building.turretBurstWarmupTime.max": 3
         }
       },
-      "comment": "In-process play data reload (what a language change does). The translator runs again on the new pack (a second '[AMC] Standalone: translated' line), its prefix stays applied once. Counts before and after are pinned to the same numbers: 431 ThingDefs = the 409 of CE mode + 22 stand-in ThingDefs; 47 ammo sets = AMC's 46 + the 30x173mm stand-in. Since phase 4 Task 6 harmony is 59 and harmonyAccuracy 3 (were 60 and 4): the FCS range bonus, AccuracyControl's postfix on Verb.CanHitTargetFrom(IntVec3, LocalTargetInfo), is removed in both modes (the FCS shortens the pause between bursts instead, in the existing BurstComplete postfix: no new patch). Since phase 4 Task 8 harmony is 60 and harmonyBarrel 53: the kernel verb now has IncrementBarrelCount, so the shared postfix Postfix_Verb_LaunchProjectileCE_IncrementBarrelCount (projectiles leave from the barrel tip) lands on it. Since phase 4 Task 9 harmony is 61 and harmonyBarrel 54: the kernel turret now declares its own TryFindNewTarget (its own target choice), so the shared postfix Postfix_TurretGun_TryFindNewTarget, applied to the most-derived TryFindNewTarget of vanilla's turret and of each kernel turret type, lands on the override as well as on vanilla's."
+      "comment": "In-process play data reload (what a language change does). The translator runs again on the new pack (a second '[AMC] Standalone: translated' line), its prefix stays applied once. Counts before and after are pinned to the same numbers: 431 ThingDefs = the 409 of CE mode + 22 stand-in ThingDefs; 47 ammo sets = AMC's 46 + the 30x173mm stand-in. Since phase 4 Task 6 harmony is 59 and harmonyAccuracy 3 (were 60 and 4): the FCS range bonus, AccuracyControl's postfix on Verb.CanHitTargetFrom(IntVec3, LocalTargetInfo), is removed in both modes (the FCS shortens the pause between bursts instead, in the existing BurstComplete postfix: no new patch). Since phase 4 Task 8 harmony is 60 and harmonyBarrel 53: the kernel verb now has IncrementBarrelCount, so the shared postfix Postfix_Verb_LaunchProjectileCE_IncrementBarrelCount (projectiles leave from the barrel tip) lands on it. Since phase 4 Task 9 harmony is 61 and harmonyBarrel 54: the kernel turret now declares its own TryFindNewTarget (its own target choice), so the shared postfix Postfix_TurretGun_TryFindNewTarget, applied to the most-derived TryFindNewTarget of vanilla's turret and of each kernel turret type, lands on the override as well as on vanilla's. Since phase 4 Task 13 the case also dumps Turret_U20mmFlak38_Base after the reload: the building's warm-up range (turretBurstWarmupTime, vanilla's default 0.25-0.75 s in the XML) is exactly its gun's warmupTime, 3 s (Unmanned/U20mmFlak38.xml; def_dump does not show a ThingDef's verbs, so the gun's number is pinned from the XML, and modes_scenario.mjs first-shot-timing reads it from the live verb), set by Standalone/Setup/WarmupSetup.cs, which runs again after the reload (no new Harmony patch: it runs in the ammo setup's postfix)."
     },
     {
       "name": "standalone-switch-with-ce",

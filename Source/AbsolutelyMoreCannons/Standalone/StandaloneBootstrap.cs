@@ -20,12 +20,12 @@ namespace AbsolutelyMoreCannons.Standalone
     /// The same holds on an in-process play data reload, which runs <c>LoadAllActiveMods</c> again with documents freshly
     /// read from disk.
     ///
-    /// It also hooks <see cref="AmmoSetup"/>: a Harmony postfix on <c>StaticConstructorOnStartupUtility.CallAll</c>.
+    /// It also hooks <see cref="AmmoSetup"/> and <see cref="WarmupSetup"/>: a Harmony postfix on <c>StaticConstructorOnStartupUtility.CallAll</c>.
     /// Every play data load (<c>PlayDataLoader.DoPlayLoad</c>, at startup and on an in-process reload such as a language
     /// change) queues that call with <c>LongEventHandler.ExecuteWhenFinished</c>, so it runs on the main thread after
     /// every def is loaded, cross-referenced and resolved and after the language data is injected, before the player can
     /// open a bench. Class constructors themselves run once per process; the method that runs them is called on every
-    /// load, which is why the pass hangs on it and not on a class constructor.
+    /// load, which is why the passes hang on it and not on a class constructor.
     ///
     /// No settings category: AMC's settings stay on the shared mod class.
     /// </summary>
@@ -86,12 +86,19 @@ namespace AbsolutelyMoreCannons.Standalone
             }
         }
 
-        // Never throws (AmmoSetup.Run catches everything). The game calls CallAll on the main thread; should anything call
-        // it from another thread, the pass waits for the main thread.
+        // Never throws (AmmoSetup.Run and WarmupSetup.Run catch everything). The game calls CallAll on the main thread;
+        // should anything call it from another thread, the passes wait for the main thread.
         private static void Postfix_CallAll()
         {
-            if (UnityData.IsInMainThread) AmmoSetup.Run(CurrentOwnPack());
-            else LongEventHandler.ExecuteWhenFinished(() => AmmoSetup.Run(CurrentOwnPack()));
+            if (UnityData.IsInMainThread) RunSetup();
+            else LongEventHandler.ExecuteWhenFinished(RunSetup);
+        }
+
+        // The def passes of every play data load: the ammo setup, then the turrets' warm-up.
+        private static void RunSetup()
+        {
+            AmmoSetup.Run(CurrentOwnPack());
+            WarmupSetup.Run();
         }
 
         /// <summary>The pack whose XML is translated: the running pack with the constructed pack's packageId.</summary>

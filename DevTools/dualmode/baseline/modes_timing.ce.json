@@ -1,0 +1,50 @@
+{
+  "burst-pacing": {
+    "medians": {
+      "Turret_U20mmFlak38_Base": {
+        "toBegin": 194,
+        "toLaunch": 240,
+        "cooldownSet": 24
+      },
+      "Turret_20mmSPzMarder_Base": {
+        "toBegin": 119,
+        "toLaunch": 165,
+        "cooldownSet": 90
+      },
+      "Turret_152mmMsta_Base": {
+        "toBegin": 720,
+        "toLaunch": 743,
+        "cooldownSet": 540
+      }
+    },
+    "gaps": 5,
+    "distance": 30,
+    "recorded": "2026-12-05",
+    "recordedOnTree": "f134c7d"
+  },
+  "note": "recordedOnTree is the HEAD commit a part was recorded on; the scenario script may have been uncommitted then",
+  "command": "node DevTools/dualmode/modes_scenario.mjs --mode=ce --case=first-shot-timing,burst-pacing --record-reference",
+  "first-shot-timing": {
+    "medians": {
+      "Turret_U20mmFlak38_Base": {
+        "fresh": 264,
+        "Snapshot": 171,
+        "AimedShot": 217
+      },
+      "Turret_20mmSPzMarder_Base": {
+        "fresh": 123,
+        "Snapshot": 30,
+        "AimedShot": 76
+      },
+      "Turret_152mmMsta_Base": {
+        "fresh": 273,
+        "Snapshot": 180,
+        "AimedShot": 203
+      }
+    },
+    "trials": 5,
+    "distance": 30,
+    "recorded": "2026-12-05",
+    "recordedOnTree": "f134c7d"
+  }
+}

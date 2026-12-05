@@ -14,6 +14,13 @@ internal static class Program
         Console.WriteLine("FAIL: " + name + " expected [" + expected + "] got [" + actual + "]");
     }
 
+    private static void Near(int actual, int expected, int tolerance, string name)
+    {
+        if (Math.Abs(actual - expected) <= tolerance) return;
+        failures++;
+        Console.WriteLine("FAIL: " + name + " expected [" + expected + " +/- " + tolerance + "] got [" + actual + "]");
+    }
+
     private static void Eq(string actual, string expected, string name)
     {
         if (actual == expected) return;
@@ -207,6 +214,31 @@ internal static class Program
         {
             Seq(Names(FireModeRules.AvailableAimModes(false)), new[] { "AimedShot", "Snapshot", "SuppressFire" }, "AvailableAimModes(false)");
             Seq(Names(FireModeRules.AvailableAimModes(true)), new[] { "AimedShot" }, "AvailableAimModes(true)");
+        });
+
+        Test("aim_delay_ticks", () =>
+        {
+            Eq(AimDelay.Ticks(0f), 30, "AimDelay.Ticks(0)");
+            // Linear from 0 cells, truncated, as Combat Extended measured: 93 ticks at 30 cells.
+            Eq(AimDelay.Ticks(1f), 32, "AimDelay.Ticks(1)");
+            Eq(AimDelay.Ticks(30f), 93, "AimDelay.Ticks(30)");
+            Eq(AimDelay.Ticks(100f), 240, "AimDelay.Ticks(100)");
+            Eq(AimDelay.Ticks(250f), 240, "AimDelay.Ticks(250)");
+            Near(AimDelay.Ticks(50.5f), 135, 1, "AimDelay.Ticks(50.5)");
+        });
+
+        Test("aim_delay_repeated", () =>
+        {
+            // Facing the last shot's bearing: half the delay after a burst of several shots, a quarter after one shot.
+            Eq(AimDelay.Repeated(93, 0f, 3), 46, "AimDelay.Repeated(93, 0, 3)");
+            Eq(AimDelay.Repeated(93, 0f, 1), 23, "AimDelay.Repeated(93, 0, 1)");
+            Eq(AimDelay.Repeated(93, 0f, 0), 23, "AimDelay.Repeated(93, 0, 0)");
+            // A turn shortens it less: turn / 45 degrees of it when that is more than the floor, all of it from 45 on.
+            Eq(AimDelay.Repeated(93, 30f, 3), 62, "AimDelay.Repeated(93, 30, 3)");
+            Eq(AimDelay.Repeated(93, 10f, 1), 23, "AimDelay.Repeated(93, 10, 1)");
+            Eq(AimDelay.Repeated(93, 45f, 3), 93, "AimDelay.Repeated(93, 45, 3)");
+            Eq(AimDelay.Repeated(93, 120f, 3), 93, "AimDelay.Repeated(93, 120, 3)");
+            Eq(AimDelay.Repeated(93, -30f, 3), 62, "AimDelay.Repeated(93, -30, 3)");
         });
 
         if (failures > 0)
