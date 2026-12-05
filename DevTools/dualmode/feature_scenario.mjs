@@ -156,7 +156,10 @@
 //                  discipline off meanwhile, put back and checked): Turret_25mmSIDAM_Base (projectileSpawnOffset 1.5,
 //                  barrelAmount 2, barrelSpacing 1.35, sequentialFiring; all read from the loaded def), 4 shots: 1.5
 //                  +- 0.1 along, half the spacing +- 0.1 to the side, the side alternating shot by shot (steps of the
-//                  spacing). Control: Turret_106mmM40_Base, whose def has no CompTurretBarrel (the shared offset
+//                  spacing). The same gun again, ordered onto a ground cell on a diagonal (45 degrees, 8-12 cells
+//                  out): the same along and aside numbers against the diagonal line, so the offset turns with the
+//                  turret top, not with the building's rotation (always a cardinal). Control: Turret_106mmM40_Base,
+//                  whose def has no CompTurretBarrel (the shared offset
 //                  postfix needs it), 2 shots: at the centre (+- 0.1). No new errors. With CE, an attempt whose only
 //                  errors are Combat Extended's suppression error (docs/TODO.md 35; a 20 mm shell that kills the held
 //                  hostile) gets one recorded retry (standalone_fire.mjs withRetries, ceSuppressionRetry).
@@ -167,7 +170,23 @@
 //                  more than 2 shots a tick, every shot leaves from the barrel tip (5.5 +- 0.1 along, 0 +- 0.1
 //                  across), the two shots of a tick leave 0 +- 0.1 apart (the shared rule's pending distance for the
 //                  last of n shots is 0, and n is at most 2 here: Combat Extended does the same), each is its own
-//                  projectile, ends after its launch tick and not on the other shot. No new errors.
+//                  projectile, ends after its launch tick and not on the other shot. Then, still at 3900 RPM, three
+//                  shots are forced into single ticks (CompTurretBarrel.shotAccumulator set to 1.95 before each tick,
+//                  as above 7200 RPM): in 3 such ticks, read where each projectile stands right after the tick (no
+//                  flight step yet), the middle shot is pushed by the shared rule's d = 60 x speed / RPM (2.785 for
+//                  the 181-speed shell) along (sin r, cos r), r its shotRotation, within 0.1 cell (with CE: 0.001),
+//                  the other two stay at the muzzle (0 +- 0.1), never more than 3 a tick, each ends after its tick.
+//                  The push points backwards along a west/east line of fire with CE too (docs/TODO.md 48).
+//   muzzle-edge    (a) Turret_30mmGAU8Avenger_Base, manned, its centre 5 cells from a map edge on open ground,
+//                  ordered onto the ground cell 4 cells towards the edge (over its minimum range 3, under its 5.5
+//                  offset: the barrel tip is half a cell off the map), preserve ammo and spray discipline off
+//                  meanwhile (put back and checked): 2 shots; each ends (impact or destroy) and is gone 60 ticks after
+//                  the order is cleared; no new error. (b) Turret_U20mmFlak38_Base with a granite wall spawned in the
+//                  cell its barrel tip occupies when aimed at a held hostile 15 cells away: before the turret looks
+//                  for a target, and (another game) right after the burst's first shot. Every shot fired with the wall
+//                  standing ends; no new error. Parity with CE, asserted in both modes: (a) every shot is destroyed
+//                  within 2 ticks of its launch with no impact; (b) no shot leaves with the wall standing and the wall
+//                  is unharmed. Without CE both fail (Task 8 fix round 1; docs/TODO.md 51, 52).
 //
 // Prints one JSON line per case: {case, mode, backend, pass, checks, facts, errors, attempts, attemptOutcomes,
 // noLaunchSnapshots}; with --out also writes it to <out>/<mode>.<case>.json. Exit 0 when every case passed, 1 when one
@@ -1949,12 +1968,13 @@ async function muzzleDefOf(h, def) {
 /**
  * Switches a turret's preserve ammo and spray discipline off (those of the two comps it has), plus any `extra` member
  * settings ({root, path, value}),
- * removes the held hostile and orders the (manned) turret onto the hostile's ground cell; runs `fn(cell)`; then puts
+ * removes the held hostile (if any) and orders the (manned) turret onto the hostile's ground cell, or onto `at` when
+ * given; runs `fn(cell)`; then puts
  * every setting back and reads it again. With CE, preserve ammo ends a burst at a bare cell after one shot; a shell
  * fired at a pawn may kill it and throw Combat Extended's suppression error (docs/TODO.md 35). Returns
  * {result, cell, restored}.
  */
-async function atGroundCell(h, s, extra, fn) {
+async function atGroundCell(h, s, extra, fn, at = null) {
   const comps = (await h.thing(s.turretId)).comps;
   const settings = [
     ...[['CompTurretPreserveAmmo', 'preserveAmmo'], ['CompTurretSprayDiscipline', 'sprayDisciplineEnabled']]
@@ -1963,12 +1983,12 @@ async function atGroundCell(h, s, extra, fn) {
     ...extra,
   ];
   for (const t of settings) t.before = await read(h, t.root, t.path);
-  const t = await h.thing(s.target);
-  const cell = { x: t.x, z: t.z };
+  const t = s.target != null ? await h.thing(s.target) : null;
+  const cell = at ?? { x: t.x, z: t.z };
   let result;
   try {
     for (const x of settings) await h.call('set_member', { root: x.root, path: x.path, value: x.value });
-    await h.call('destroy_thing', { id: s.target });
+    if (t) await h.call('destroy_thing', { id: s.target });
     await h.call('turret_order_attack', { id: s.turretId, x: cell.x, z: cell.z });
     result = await fn(cell);
   } finally {
@@ -1999,8 +2019,32 @@ function muzzleSplit(e, centre) {
  * take a forced target) fires at the hostile, which is replaced at (or next to) its cell when it is killed or downed
  * (keepTarget), once every shot so far has ended.
  */
-async function muzzleShots(h, def, want) {
+const DIAGONAL_DISTANCES = [10, 9, 11, 8, 12];
+
+/**
+ * A ground cell on a diagonal from the turret (equal x and z steps: 45 degrees off every cardinal direction, so an
+ * offset turned with the building's rotation, always a cardinal, would not lie along the line of fire), 8-12 steps
+ * out, whose straight line from 3 steps out on is open (openCell). Throws a SetupError when none.
+ */
+async function diagonalCell(h, s) {
+  const t = await h.thing(s.turretId);
+  // Cells within 2 steps are the footprint of the 3x3 gun it is used for, or next to it.
+  const half = 2;
+  for (const k of DIAGONAL_DISTANCES) {
+    for (const [dx, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const c = { x: t.x + dx * k, z: t.z + dz * k };
+      const cells = [...lineCells(t, c).filter((x) => Math.max(Math.abs(x.x - t.x), Math.abs(x.z - t.z)) > half), c];
+      let open = true;
+      for (const x of cells) if (!(await openCell(h, x))) { open = false; break; }
+      if (open) return c;
+    }
+  }
+  throw new SetupError(`no open diagonal line from ${t.def} at (${t.x},${t.z})`);
+}
+
+async function muzzleShots(h, def, want, { diagonal = false } = {}) {
   const s = await setup(h, def, { loadAmmo: true, holdTicks: HOLD_TICKS });
+  const at = diagonal ? await diagonalCell(h, s) : null;
   const centre = vec(await read(h, `thing:${s.turretId}`, 'DrawPos'));
   const ours = (e) => e.other_id === s.turretId || (s.gunner != null && e.other_id === s.gunner);
   const fire = async (pick, between) => {
@@ -2019,7 +2063,7 @@ async function muzzleShots(h, def, want) {
   let cell;
   let targets = 1;
   if (s.gunner != null) {
-    const g = await atGroundCell(h, s, [], (c) => fire((e) => e.target_id === 0 && e.tx === c.x && e.tz === c.z, async () => {}));
+    const g = await atGroundCell(h, s, [], (c) => fire((e) => e.target_id === 0 && e.tx === c.x && e.tz === c.z, async () => {}), at);
     ({ result: run, cell, restored } = g);
   } else {
     const t = await h.thing(s.target);
@@ -2043,9 +2087,9 @@ async function muzzleOrigin({ port }) {
   const runs = {};
   const errors = [];
   const traces = [];
-  for (const [key, def, want] of [['single', UNMANNED_FLAK, MUZZLE_SINGLE_SHOTS], ['multi', MUZZLE_MULTI, MUZZLE_MULTI_SHOTS], ['control', MUZZLE_CONTROL, 2]]) {
+  for (const [key, def, want, diagonal] of [['single', UNMANNED_FLAK, MUZZLE_SINGLE_SHOTS], ['multi', MUZZLE_MULTI, MUZZLE_MULTI_SHOTS], ['diagonal', MUZZLE_MULTI, MUZZLE_MULTI_SHOTS, true], ['control', MUZZLE_CONTROL, 2]]) {
     const props = await muzzleDefOf(h, def);
-    const r = await muzzleShots(h, def, want);
+    const r = await muzzleShots(h, def, want, { diagonal });
     if (r.shots.length === 0) {
       return noLaunchResult(h, 'muzzle-origin', r.s.backend, r.s, r.ticked, { turret: def, ...Object.fromEntries(Object.entries(runs).map(([k, v]) => [k, v.facts])) });
     }
@@ -2057,28 +2101,40 @@ async function muzzleOrigin({ port }) {
   }
   const single = runs.single.facts;
   const multi = runs.multi.facts;
+  const diagonal = runs.diagonal.facts;
   const control = runs.control.facts;
-  const half = multi.def.barrelSpacing / 2;
-  const signs = multi.shots.map((x) => Math.sign(x.lateral));
+  // The twin gun's checks, for a line of fire `name`: tip along the line, half the spacing aside, alternating sides.
+  const twin = (name, f) => {
+    const half = f.def.barrelSpacing / 2;
+    const signs = f.shots.map((x) => Math.sign(x.lateral));
+    return {
+      [`${name}Shots`]: f.shots.length >= MUZZLE_MULTI_SHOTS,
+      [`${name}AlongBarrel`]: f.shots.every((x) => Math.abs(x.along - f.def.offset) <= MUZZLE_TOLERANCE),
+      [`${name}HalfSpacingAside`]: f.shots.every((x) => Math.abs(Math.abs(x.lateral) - half) <= MUZZLE_TOLERANCE),
+      [`${name}Alternates`]: signs.every((g, i) => i === 0 || g === -signs[i - 1]),
+      [`${name}StepIsSpacing`]: f.shots.every((x, i) => i === 0 || Math.abs(Math.abs(x.lateral - f.shots[i - 1].lateral) - f.def.barrelSpacing) <= MUZZLE_TOLERANCE),
+    };
+  };
+  // The diagonal line really is diagonal: the target cell is as many cells off in x as in z (45 degrees).
+  const dx = diagonal.targetCell.x - diagonal.centre.x;
+  const dz = diagonal.targetCell.z - diagonal.centre.z;
   const checks = {
     singleShots: single.shots.length >= MUZZLE_SINGLE_SHOTS,
     singleAlongBarrel: single.shots.every((x) => Math.abs(x.along - single.def.offset) <= MUZZLE_TOLERANCE),
     singleOnAxis: single.shots.every((x) => Math.abs(x.lateral) <= MUZZLE_TOLERANCE),
     multiDefAlternates: multi.def.barrelComp && multi.def.barrelAmount === 2 && multi.def.barrelSpacing > 0 && multi.def.sequentialFiring,
-    multiShots: multi.shots.length >= MUZZLE_MULTI_SHOTS,
-    multiAlongBarrel: multi.shots.every((x) => Math.abs(x.along - multi.def.offset) <= MUZZLE_TOLERANCE),
-    multiHalfSpacingAside: multi.shots.every((x) => Math.abs(Math.abs(x.lateral) - half) <= MUZZLE_TOLERANCE),
-    multiAlternates: signs.every((g, i) => i === 0 || g === -signs[i - 1]),
-    multiStepIsSpacing: multi.shots.every((x, i) => i === 0 || Math.abs(Math.abs(x.lateral - multi.shots[i - 1].lateral) - multi.def.barrelSpacing) <= MUZZLE_TOLERANCE),
+    ...twin('multi', multi),
+    diagonalLine: Math.abs(Math.abs(dx) - Math.abs(dz)) <= 1 && Math.abs(dx) >= 5,
+    ...twin('diagonal', diagonal),
     controlHasNoBarrelComp: !control.def.barrelComp,
     controlShots: control.shots.length >= 1,
     controlAtCentre: control.shots.every((x) => Math.hypot(x.along, x.lateral) <= MUZZLE_TOLERANCE),
-    settingsRestored: [single, multi, control].every((x) => x.settingsRestored !== false),
+    settingsRestored: [single, multi, diagonal, control].every((x) => x.settingsRestored !== false),
     noErrors: errors.length === 0,
   };
   // errorTraces and errorCount let withRetries tell Combat Extended's suppression error apart (ceSuppressionRetry).
-  return caseResult('muzzle-origin', runs.single.s.backend, checks, { single, multi, control }, errors, {
-    launches: single.shots.length + multi.shots.length + control.shots.length,
+  return caseResult('muzzle-origin', runs.single.s.backend, checks, { single, multi, diagonal, control }, errors, {
+    launches: single.shots.length + multi.shots.length + diagonal.shots.length + control.shots.length,
     errorCount: errors.length,
     errorTraces: errors.length <= MUZZLE_TRACES ? traces : null,
   });
@@ -2109,6 +2165,7 @@ async function highRpmSpacing({ port }) {
   const burstIndex = Math.floor(bursts.length / 2);
   let rpm;
   let launches = [];
+  let forced = null;
   const ends = [];
   const g = await atGroundCell(h, s, [{ root, path: 'selectedRPMIndex', value: rpms.length - 1 }, { root, path: 'selectedBurstCountIndex', value: burstIndex }], async (c) => {
     rpm = await read(h, root, 'GetMaxRPM()');
@@ -2119,6 +2176,7 @@ async function highRpmSpacing({ port }) {
       launches = (await gunShotsAt(h, s, c)).filter((e) => e.tick <= burst.completeTick);
       const ids = new Set(launches.map((e) => e.id));
       for (const type of ['impact', 'destroy']) ends.push(...(await h.call('events', { type, limit: 5000 })).events.filter((e) => ids.has(e.id)));
+      forced = await forcedTriples(h, s, root, c);
     }
     return burst;
   });
@@ -2152,7 +2210,269 @@ async function highRpmSpacing({ port }) {
     restored,
     noErrors: errors.length === 0,
   };
+  // The forced n = 3 step: the middle shot of a tick is pushed by d = 60 x speed / RPM along (sin r, cos r), r its
+  // shotRotation (the shared rule as Combat Extended runs it), the other two stay at the muzzle.
+  const triples = (forced?.groups ?? []).filter((x) => x.shots.length === 3).map((x) => forcedTriple(x, centre, cell, rpm));
+  Object.assign(facts, { forcedTickSizes: forced?.sizes ?? null, forcedTriples: triples.slice(0, 6) });
+  checks.forcedThreeShotTicks = triples.length >= FORCED_TRIPLES;
+  checks.forcedNeverMoreThanThree = (forced?.groups ?? []).every((x) => x.shots.length <= 3);
+  checks.forcedMiddlePushedByRule = triples.length > 0 && triples.every((x) => x.middleError <= MUZZLE_TOLERANCE && x.middleGap > MUZZLE_TOLERANCE);
+  checks.forcedOthersAtMuzzle = triples.length > 0 && triples.every((x) => x.lastGap <= MUZZLE_TOLERANCE);
+  checks.forcedEachFlies = (forced?.groups ?? []).every((x) => x.shots.every((y) => y.endTick !== null && y.endTick > x.tick));
   return caseResult('high-rpm-spacing', s.backend, checks, facts, errors, { launches: b.launches });
+}
+
+const FORCED_TRIPLES = 3;
+const FORCED_LIMIT = 600;
+// The comp's shot accumulator before a tick: with 3900 RPM's 1.083 shots a tick added, the tick fires 3 shots.
+const FORCED_ACCUMULATOR = 1.95;
+
+/**
+ * Forces three shots into single ticks at the def's RPM: before every tick, CompTurretBarrel.shotAccumulator (the
+ * fraction of a shot carried between ticks, private; ConsumeShotsForCurrentTick adds RPM / 3600 and fires its whole
+ * part) is set to FORCED_ACCUMULATOR, as if the gun ran above 7200 RPM. The turret keeps firing at the cell. After each
+ * tick, every projectile launched in it is read where it stands (ExactPosition: no flight step has run yet in either
+ * mode, a projectile spawned in a tick is ticked from the next one), with its shotRotation field and its launch event's
+ * speed.
+ * Stops after FORCED_TRIPLES ticks of 3 shots; then 120 ticks for the impacts. The accumulator is a running fraction
+ * the comp rewrites every shot (and resets at each warm-up), so nothing is put back.
+ */
+async function forcedTriples(h, s, root, cell) {
+  const groups = [];
+  const sizes = {};
+  for (let t = 0; t < FORCED_LIMIT && groups.filter((g) => g.shots.length >= 3).length < FORCED_TRIPLES; t++) {
+    await h.call('set_member', { root, path: 'shotAccumulator', value: FORCED_ACCUMULATOR });
+    const before = (await gunShotsAt(h, s, cell)).length;
+    await h.tick(1);
+    const all = await gunShotsAt(h, s, cell);
+    const fresh = all.slice(before).sort((x, y) => x.seq - y.seq);
+    if (fresh.length === 0) continue;
+    sizes[fresh.length] = (sizes[fresh.length] ?? 0) + 1;
+    if (fresh.length < 2) continue;
+    const shots = [];
+    for (const e of fresh) {
+      const p = vec(await read(h, `thing:${e.id}`, 'ExactPosition'));
+      const speed = Number(/speed=([\d.]+)/.exec(e.detail || '')?.[1]);
+      // The projectile's own shotRotation field (both backends: degrees counter-clockwise from north); the launch
+      // event's f2 is the probe's own heading, clockwise in the vanilla probe.
+      const rot = Number(await read(h, `thing:${e.id}`, 'shotRotation'));
+      shots.push({ id: e.id, tick: e.tick, x: round3(p.x), z: round3(p.z), originX: round3(e.x), originZ: round3(e.z), shotRotation: round3(rot), speed });
+    }
+    groups.push({ tick: fresh[0].tick, shots });
+  }
+  await h.tick(120);
+  const ids = new Set(groups.flatMap((g) => g.shots.map((x) => x.id)));
+  const ends = [];
+  for (const type of ['impact', 'destroy']) ends.push(...(await h.call('events', { type, limit: 5000 })).events.filter((e) => ids.has(e.id)));
+  for (const g of groups) for (const x of g.shots) x.endTick = ends.filter((e) => e.id === x.id).map((e) => e.tick).sort((a, b) => a - b)[0] ?? null;
+  return { groups, sizes };
+}
+
+// One forced tick of three shots (launch order a, b, c): b's displacement from a, against the rule's push, and split
+// along/across the line of fire (centre to the cell's centre); c's distance from a.
+function forcedTriple(g, centre, cell, rpm) {
+  const [a, b, c] = g.shots;
+  const d = (60 * b.speed) / rpm;
+  const r = (b.shotRotation * Math.PI) / 180;
+  const rule = { x: d * Math.sin(r), z: d * Math.cos(r) };
+  const disp = { x: b.x - a.x, z: b.z - a.z };
+  const aim = { x: cell.x + 0.5 - centre.x, z: cell.z + 0.5 - centre.z };
+  const len = Math.hypot(aim.x, aim.z);
+  const u = { x: aim.x / len, z: aim.z / len };
+  return {
+    tick: g.tick,
+    ruleDistance: round3(d),
+    middleGap: round3(Math.hypot(disp.x, disp.z)),
+    middleAlong: round3(disp.x * u.x + disp.z * u.z),
+    middleAcross: round3(disp.x * u.z - disp.z * u.x),
+    middleError: round3(Math.hypot(disp.x - rule.x, disp.z - rule.z)),
+    lastGap: round3(Math.hypot(c.x - a.x, c.z - a.z)),
+    shots: g.shots,
+  };
+}
+
+// ------------------------------------------------------------------ muzzle at the map edge, wall in the tip cell
+
+// The GAU-8 is 4x4: its centre lies on a cell corner, so a whole number of cells from an edge. At 5 the target cell 4
+// cells out lies 1 cell inside the map and the barrel tip (5.5) half a cell beyond the edge.
+const EDGE_CENTRE_DISTANCE = 5;
+const EDGE_TARGET_DISTANCE = 4;
+const EDGE_SHOTS = 2;
+const EDGE_LIMIT = 900;
+const EDGE_SETTLE = 60;
+// With CE an off-map shot is destroyed on its first tick (the launch tick + 1).
+const EDGE_DESTROY_TICKS = 2;
+const WALL_LIMIT = 900;
+const WALL_DEF = 'Wall';
+const WALL_STUFF = 'BlocksGranite';
+
+// The four map edges: the direction towards the edge and the distance of a point from it.
+const EDGES = [
+  { name: 'west', d: { x: -1, z: 0 }, dist: (p) => p.x },
+  { name: 'east', d: { x: 1, z: 0 }, dist: (p, m) => m.x - p.x },
+  { name: 'south', d: { x: 0, z: -1 }, dist: (p) => p.z },
+  { name: 'north', d: { x: 0, z: 1 }, dist: (p, m) => m.z - p.z },
+];
+
+// Whether a thing launched earlier is gone: no longer found, destroyed or not spawned.
+async function goneThing(h, id) {
+  const t = await h.thing(id).catch(() => null);
+  return !t || t.destroyed === true || t.spawned === false;
+}
+
+/**
+ * The GAU-8 (manned, 4x4) with its centre EDGE_CENTRE_DISTANCE cells from a map edge, on open ground (every cell from
+ * the edge to 8 cells in, 3 cells either side of its centre line, passes openCell), its gunner behind it. Returns
+ * {turret, gunner, centre, edge, cell}, cell = the ground cell EDGE_TARGET_DISTANCE cells from the centre towards the
+ * edge (over the gun's minimum range of 3, under its projectileSpawnOffset of 5.5: the barrel tip lies beyond the edge).
+ */
+async function edgeTurret(h) {
+  const st = await h.call('status');
+  const m = st.mapSize;
+  for (const f of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
+    for (const edge of EDGES) {
+      const across = edge.d.x === 0 ? { x: 1, z: 0 } : { x: 0, z: 1 };
+      const along = edge.d.x === 0 ? Math.floor(m.x * f) : Math.floor(m.z * f);
+      // Cells i = 0 .. 8 in from the edge, j = -3 .. 3 across.
+      const cellAt = (i, j) => (edge.d.x === -1 ? { x: i, z: along + j } : edge.d.x === 1 ? { x: m.x - 1 - i, z: along + j }
+        : edge.d.z === -1 ? { x: along + j, z: i } : { x: along + j, z: m.z - 1 - i });
+      let open = true;
+      for (let i = 0; i <= 8 && open; i++) for (let j = -3; j <= 3 && open; j++) open = await openCell(h, cellAt(i, j));
+      if (!open) continue;
+      // Spawn at the cell 4 in from the edge, then shift until the centre is EDGE_CENTRE_DISTANCE from it.
+      let at = cellAt(4, 0);
+      for (let tries = 0; tries < 3; tries++) {
+        const turret = await h.call('spawn_thing', { defName: HIGH_RPM, x: at.x, z: at.z, faction: 'player', power: true });
+        const centre = vec(await read(h, `thing:${turret.id}`, 'DrawPos'));
+        const e = edge.dist(centre, m);
+        if (Math.abs(e - EDGE_CENTRE_DISTANCE) < 0.01) {
+          const cell = { x: Math.floor(centre.x + edge.d.x * EDGE_TARGET_DISTANCE), z: Math.floor(centre.z + edge.d.z * EDGE_TARGET_DISTANCE) };
+          const behind = { x: Math.floor(centre.x - edge.d.x * 4), z: Math.floor(centre.z - edge.d.z * 4) };
+          const colonist = await spawnGunner(h, behind);
+          const man = await h.call('man_turret', { id: turret.id, pawnId: colonist.id, timeoutTicks: 1500 });
+          if (!man.manned) throw new SetupError(`man_turret did not man ${HIGH_RPM}: ${JSON.stringify(man)}`);
+          const tq = await h.thing(turret.id);
+          await h.call('turret_ammo', { id: turret.id, ammoDef: tq.turret.ammo.currentAmmo });
+          return { turret, gunner: man.pawnId, centre, edge: { name: edge.name, d: edge.d, distance: e }, cell };
+        }
+        await h.call('destroy_thing', { id: turret.id, mode: 'Vanish' });
+        const shift = e - EDGE_CENTRE_DISTANCE; // > 0: too far in, move towards the edge
+        at = { x: at.x + Math.round(edge.d.x * shift), z: at.z + Math.round(edge.d.z * shift) };
+      }
+    }
+  }
+  throw new SetupError(`no open ground at a map edge for ${HIGH_RPM}`);
+}
+
+async function muzzleEdgeRun(h) {
+  await freshGame(h);
+  const p = await edgeTurret(h);
+  const cursor = await logCursor(h);
+  await startTelemetry(h, 'muzzle-edge');
+  const s = { turretId: p.turret.id, gunner: p.gunner, target: null };
+  const props = await muzzleDefOf(h, HIGH_RPM);
+  const m = (await h.call('status')).mapSize;
+  const tip = { x: p.centre.x + p.edge.d.x * props.offset, z: p.centre.z + p.edge.d.z * props.offset };
+  const g = await atGroundCell(h, s, [], async (c) => {
+    let ticked = 0;
+    let launches = [];
+    while (ticked < EDGE_LIMIT && launches.length < EDGE_SHOTS) {
+      await h.tick(5);
+      ticked += 5;
+      launches = await gunShotsAt(h, s, c);
+    }
+    return { ticked, launches };
+  }, p.cell);
+  // The order is given up (atGroundCell put the settings back): the shots launched so far get time to end.
+  await h.call('turret_order_attack', { id: s.turretId, clear: true }).catch(() => {});
+  await h.tick(EDGE_SETTLE);
+  const launches = g.result.launches.slice(0, EDGE_SHOTS);
+  const shots = [];
+  for (const e of launches) {
+    const ends = [];
+    for (const type of ['impact', 'destroy']) ends.push(...(await h.call('events', { type, id: e.id, limit: 10 })).events);
+    ends.sort((a, b) => a.tick - b.tick);
+    shots.push({ id: e.id, tick: e.tick, x: round3(e.x), z: round3(e.z), inBounds: e.x >= 0 && e.z >= 0 && e.x < m.x && e.z < m.z, ...muzzleSplit(e, p.centre), endType: ends[0]?.type ?? null, endTick: ends[0]?.tick ?? null, endDetail: ends[0]?.detail ?? null, gone: await goneThing(h, e.id) });
+  }
+  const errors = await newErrors(h, cursor);
+  await h.call('telemetry_stop').catch(() => {});
+  return { s, cursor, errors, ticked: g.result.ticked, facts: { turret: HIGH_RPM, centre: { x: round3(p.centre.x), z: round3(p.centre.z) }, edge: p.edge, cell: p.cell, tip: { x: round3(tip.x), z: round3(tip.z) }, tipOffMap: !(tip.x >= 0 && tip.z >= 0 && tip.x < m.x && tip.z < m.z), settingsRestored: g.restored, shots } };
+}
+
+/**
+ * Turret_U20mmFlak38_Base (setup: FCS, ammo, a held hostile on a clear line) with a granite wall spawned in the cell
+ * its barrel tip occupies when aimed at the hostile (centre + projectileSpawnOffset along the line). Ticks until a
+ * shot has ended or WALL_LIMIT ticks; records what each shot hit, the wall's hit points and the hostile's state.
+ */
+async function muzzleWallRun(h, { midBurst }) {
+  const s = await setup(h, UNMANNED_FLAK, { loadAmmo: true, holdTicks: HOLD_TICKS });
+  const props = await muzzleDefOf(h, UNMANNED_FLAK);
+  const centre = vec(await read(h, `thing:${s.turretId}`, 'DrawPos'));
+  const tipCell = { x: Math.floor(centre.x + s.dir.x * props.offset), z: Math.floor(centre.z + s.dir.z * props.offset) };
+  const spawnWall = () => h.call('spawn_thing', { defName: WALL_DEF, stuff: WALL_STUFF, x: tipCell.x, z: tipCell.z, faction: 'player' });
+  let wall = midBurst ? null : await spawnWall();
+  let wallTick = null;
+  let hp0 = wall ? (await h.thing(wall.id)).hp : null;
+  let ticked = 0;
+  let launches = [];
+  let before = 0;
+  while (ticked < WALL_LIMIT) {
+    await h.tick(midBurst && !wall ? 1 : 5);
+    ticked += midBurst && !wall ? 1 : 5;
+    launches = await gunLaunches(h, s);
+    if (midBurst && !wall && launches.length) {
+      // The burst's first shot is out: the wall goes up in the tip cell before the next one.
+      wall = await spawnWall();
+      wallTick = (await h.call('status')).ticksGame;
+      hp0 = (await h.thing(wall.id)).hp;
+      before = launches.length;
+      continue;
+    }
+    if (wall && launches.length > before && (await goneThing(h, launches[launches.length - 1].id))) break;
+  }
+  await h.tick(EDGE_SETTLE);
+  // The shots fired with the wall standing: all of them, or those after the wall went up mid-burst.
+  launches = (await gunLaunches(h, s)).filter((e) => !midBurst || (wallTick !== null && e.tick > wallTick));
+  const ids = new Set(launches.map((e) => e.id));
+  const impacts = (await h.call('events', { type: 'impact', limit: 5000 })).events.filter((e) => ids.has(e.id));
+  const hitOf = (e) => (wall && e.other_id === wall.id ? 'wall' : e.other_id === s.target ? 'target' : e.other_id === -1 ? 'ground' : `other:${e.detail}`);
+  const wallNow = wall ? await h.thing(wall.id).catch(() => null) : null;
+  const errors = await newErrors(h, s.cursor);
+  await h.call('telemetry_stop').catch(() => {});
+  const shots = [];
+  for (const e of launches) shots.push({ id: e.id, tick: e.tick, x: round3(e.x), z: round3(e.z), hit: impacts.filter((i) => i.id === e.id).map(hitOf)[0] ?? null, gone: await goneThing(h, e.id) });
+  return { s, errors, ticked, facts: { turret: UNMANNED_FLAK, midBurst, centre: { x: round3(centre.x), z: round3(centre.z) }, dir: s.dir, tipCell, wallTick, wall: wall ? { id: wall.id, hpBefore: hp0, hpAfter: wallNow?.hp ?? null, standing: !!wallNow && wallNow.spawned !== false } : null, launchesWithWall: shots.length, shots: shots.slice(0, 8), hits: shots.reduce((acc, x) => { acc[x.hit ?? 'none'] = (acc[x.hit ?? 'none'] ?? 0) + 1; return acc; }, {}) } };
+}
+
+async function muzzleEdge({ port }) {
+  const h = client(port);
+  const edge = await muzzleEdgeRun(h);
+  if (edge.facts.shots.length === 0) return noLaunchResult(h, 'muzzle-edge', (await h.call('status')).backend, { ...edge.s, cursor: edge.cursor }, edge.ticked, { edge: edge.facts });
+  const wall = await muzzleWallRun(h, { midBurst: false });
+  const mid = await muzzleWallRun(h, { midBurst: true });
+  const backend = wall.s.backend;
+  const e = edge.facts;
+  const w = wall.facts;
+  const wm = mid.facts;
+  const checks = {
+    edgeTipOffMap: e.tipOffMap,
+    edgeShots: e.shots.length >= 1,
+    edgeEveryShotEnded: e.shots.every((x) => x.endType !== null),
+    edgeNoneLeftSpawned: e.shots.every((x) => x.gone),
+    edgeSettingsRestored: e.settingsRestored,
+    edgeNoErrors: edge.errors.length === 0,
+    wallNoErrors: wall.errors.length === 0,
+    wallEveryShotEnded: w.shots.every((x) => x.gone),
+    midNoErrors: mid.errors.length === 0,
+    midEveryShotEnded: wm.shots.every((x) => x.gone),
+    // Parity with the CE reference (Task 8 fix round 1). With CE a shot whose tip lies off the map flies on along the
+    // turret's aim (heading from the centre) and is destroyed on its first tick, with no impact; and no shot leaves
+    // while a wall stands in the tip cell (CE's line of sight from the turret is blocked), placed before the burst or
+    // during it. Without CE both differ (docs/TODO.md 51, 52): these two checks fail there until that is decided.
+    edgeOutcomeAsCE: e.shots.every((x) => x.endType === 'destroy' && x.endTick !== null && x.endTick - x.tick <= EDGE_DESTROY_TICKS),
+    wallOutcomeAsCE: w.launchesWithWall === 0 && wm.launchesWithWall === 0 && (w.wall?.hpAfter ?? 0) === w.wall?.hpBefore && (wm.wall?.hpAfter ?? 0) === wm.wall?.hpBefore,
+  };
+  return caseResult('muzzle-edge', backend, checks, { edge: e, wall: w, wallMidBurst: wm }, [...edge.errors, ...wall.errors, ...mid.errors], { launches: e.shots.length + w.launchesWithWall + wm.launchesWithWall });
 }
 
 // Launches by the turret or its gunner at a cell (the launch event's intended target cell; target_id 0).
@@ -2188,6 +2508,7 @@ export const CASES = {
   // A shell that kills its held hostile may throw Combat Extended's suppression error (docs/TODO.md 35): one retry.
   'muzzle-origin': { run: muzzleOrigin, modes: BOTH, ceSuppressionRetry: true },
   'high-rpm-spacing': { run: highRpmSpacing, modes: BOTH },
+  'muzzle-edge': { run: muzzleEdge, modes: BOTH },
 };
 
 /**

@@ -60,6 +60,13 @@ namespace AbsolutelyMoreCannons.Standalone
             }
         }
 
+        /// <summary>
+        /// Launch speed of a shot: the speed of the projectile the loaded ammo fires (0 when there is none). Shared code
+        /// reads it by name, as from Combat Extended's verb: the high-RPM postfix spaces the extra shots of a tick by
+        /// 60 x speed / RPM (without it the postfix falls back to 100).
+        /// </summary>
+        protected float ShotSpeed => Projectile?.projectile?.speed ?? 0f;
+
         /// <summary>True when the magazine holds the rounds of one shot (always, for a gun that takes no ammunition).</summary>
         public bool HasAmmoForShot
         {
