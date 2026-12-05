@@ -9,7 +9,7 @@ namespace AbsolutelyMoreCannons.Standalone
     /// shot or refuse it);</item>
     /// <item>after a shot that was fired: prioritize closest's notice, then spray discipline.</item>
     /// </list>
-    /// Of these, only prioritize closest's notice exists so far.
+    /// Of these, preserve ammo's step and prioritize closest's notice exist so far.
     /// </summary>
     public static class ShotHooks
     {
@@ -19,7 +19,8 @@ namespace AbsolutelyMoreCannons.Standalone
         /// </summary>
         public static bool BeforeShot(Verb_LaunchProjectileCE verb)
         {
-            return true;
+            // Spray discipline's step goes here, before preserve ammo's.
+            return PreserveAmmoGlue.BeforeShot(verb);
         }
 
         /// <summary>After a shot that was fired (a shot spent off the map's edge included).</summary>

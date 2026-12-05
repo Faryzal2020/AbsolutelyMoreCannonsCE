@@ -43,6 +43,9 @@ namespace AbsolutelyMoreCannons.Standalone
             set => burstShotsLeft = value;
         }
 
+        /// <summary>Shots fired so far in the current burst (0 before its first shot).</summary>
+        internal int ShotsFiredThisBurst => numShotsFired;
+
         /// <summary>The kernel turret that fires this verb, or null (a gun not mounted on one).</summary>
         internal Building_TurretGunCE Turret => caster as Building_TurretGunCE;
 
