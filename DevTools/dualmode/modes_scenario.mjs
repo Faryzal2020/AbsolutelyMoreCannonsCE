@@ -485,12 +485,21 @@ async function burstSizeRun(h, status, labels, cursor) {
   const b3 = c3 ? await burstLaunches(h, s, c2.tick, c3) : null;
   // When burst 3 is missing: how the turret and the hostile stand, and the turret's last state changes.
   const stuck = c2 && warm > 0 && !c3 ? {
-    pawn: (await h.thing(pawn.id))?.pawn ?? null,
+    pawn: (await h.thing(pawn.id).catch(() => null))?.pawn ?? null,
+    // The vanilla turret drops its target mid-burst only when it stops being active, manned or unstunned.
+    gunner: gunner === null ? null : await h.thing(gunner).catch(() => null),
+    manned: await read(h, compRoot(turretId, 'CompMannable'), 'MannedNow').catch(() => null),
+    active: await read(h, `thing:${turretId}`, 'Active').catch(() => null),
+    stunned: await read(h, `thing:${turretId}`, 'IsStunned').catch(() => null),
+    brokenDown: await read(h, compRoot(turretId, 'CompBreakdownable'), 'BrokenDown').catch(() => null),
+    verbState: await read(h, `thing:${turretId}`, 'AttackVerb.state').catch(() => null),
     target: await read(h, `thing:${turretId}`, 'CurrentTarget.Thing.thingIDNumber').catch(() => null),
     warmup: await read(h, `thing:${turretId}`, 'burstWarmupTicksLeft').catch(() => null),
     cooldown: await read(h, `thing:${turretId}`, 'burstCooldownTicksLeft').catch(() => null),
     timeline: await h.call('turret_timeline', { id: turretId, limit: 40, sinceTick: c2.tick }).catch((e) => String(e.message)),
   } : null;
+  // Read while the hostile still exists (it is removed below): standing, not downed.
+  const held = (await h.thing(pawn.id).catch(() => null))?.pawn?.downed === false;
   await h.call('telemetry_stop').catch(() => {});
   // Out of the way of the Flak 38 step that follows (it must not shoot at this hostile).
   for (const id of [pawn.id, turretId, gunner]) if (id != null) await h.call('destroy_thing', { id }).catch(() => {});
@@ -508,7 +517,7 @@ async function burstSizeRun(h, status, labels, cursor) {
     clickKeepsWarmup: warmAfter === warmBefore,
     autoAgainIsVerbCount: b3?.count === verbBurst,
   };
-  return { checks, facts: { ...facts, shotsLeftBefore, shotsLeftAfter, warmBefore, warmAfter, bursts: [b1, b2, b3], completes: [c1?.tick ?? null, c2?.tick ?? null, c3?.tick ?? null], stuck, held: (await h.thing(pawn.id))?.pawn?.downed === false } };
+  return { checks, facts: { ...facts, shotsLeftBefore, shotsLeftAfter, warmBefore, warmAfter, bursts: [b1, b2, b3], completes: [c1?.tick ?? null, c2?.tick ?? null, c3?.tick ?? null], stuck, held } };
 }
 
 // ------------------------------------------------------------------ modes-save-load
