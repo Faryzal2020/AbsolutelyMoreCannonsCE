@@ -23,7 +23,7 @@
     "recordedOnTree": "f134c7d"
   },
   "note": "recordedOnTree is the HEAD commit a part was recorded on; the scenario script may have been uncommitted then",
-  "command": "node DevTools/dualmode/modes_scenario.mjs --mode=ce --case=first-shot-timing,burst-pacing --record-reference",
+  "command": "node DevTools/dualmode/modes_scenario.mjs --mode=ce --case=first-shot-timing,burst-pacing,aim-after-turn,aim-distance --record-reference",
   "first-shot-timing": {
     "medians": {
       "Turret_U20mmFlak38_Base": {
@@ -46,5 +46,31 @@
     "distance": 30,
     "recorded": "2026-12-05",
     "recordedOnTree": "f134c7d"
+  },
+  "aim-after-turn": {
+    "medians": {
+      "Turret_U20mmFlak38_Base": {
+        "large": 92,
+        "mid": 64,
+        "small": 46
+      },
+      "Turret_U152mmMsta_Base": {
+        "large": 92,
+        "mid": 61,
+        "small": 23
+      }
+    },
+    "trials": 5,
+    "recorded": "2026-12-05",
+    "recordedOnTree": "cc3172a"
+  },
+  "aim-distance": {
+    "medians": {
+      "10": 51,
+      "65": 166
+    },
+    "trials": 5,
+    "recorded": "2026-12-05",
+    "recordedOnTree": "cc3172a"
   }
 }

@@ -239,6 +239,11 @@ internal static class Program
             Eq(AimDelay.Repeated(93, 45f, 3), 93, "AimDelay.Repeated(93, 45, 3)");
             Eq(AimDelay.Repeated(93, 120f, 3), 93, "AimDelay.Repeated(93, 120, 3)");
             Eq(AimDelay.Repeated(93, -30f, 3), 62, "AimDelay.Repeated(93, -30, 3)");
+            // After a one-shot burst the turn counts as after a longer burst (measured with CE: 30 and 50.4 degrees).
+            Eq(AimDelay.Repeated(93, 30f, 1), 62, "AimDelay.Repeated(93, 30, 1)");
+            Eq(AimDelay.Repeated(92, 50.4f, 1), 92, "AimDelay.Repeated(92, 50.4, 1)");
+            Eq(AimDelay.Repeated(93, 11.25f, 1), 23, "AimDelay.Repeated(93, 11.25, 1)");
+            Eq(AimDelay.Repeated(93, 22.5f, 1), 46, "AimDelay.Repeated(93, 22.5, 1)");
         });
 
         if (failures > 0)
