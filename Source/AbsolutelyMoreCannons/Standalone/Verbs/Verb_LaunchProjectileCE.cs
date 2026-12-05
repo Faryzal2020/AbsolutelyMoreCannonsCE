@@ -124,7 +124,8 @@ namespace AbsolutelyMoreCannons.Standalone
         /// extra shot that AMC's shared code fires in the same tick above 3600 RPM is then moved forward along its
         /// heading by the pending sub-tick distance, through the shared postfix of the 8-argument
         /// <see cref="ProjectileCE.Launch(Thing, Vector2, float, float, float, float, Thing, float)"/> (the kernel
-        /// launches through vanilla's <c>Launch</c>, which keeps a thing target as the thing). The projectile may hit the
+        /// launches through vanilla's <c>Launch</c>, which keeps a thing target as the thing). A shot whose barrel tip
+        /// lies off the map is spent and removed at once, as with Combat Extended. The projectile may hit the
         /// target and anything in its way. The launcher is the gunner of a manned turret (the turret then counts as the
         /// weapon), else the caster, as vanilla.
         /// </summary>
@@ -168,7 +169,14 @@ namespace AbsolutelyMoreCannons.Standalone
             origin.z += muzzle.y;
             var projectile = (Projectile)GenSpawn.Spawn(projectileDef, caster.Position, caster.Map);
             projectile.Launch(launcher, origin, currentTarget, currentTarget, ProjectileHitFlags.All, preventFriendlyFire, equipment);
-            if (projectile is ProjectileCE kernelProjectile)
+            if (!origin.InBounds(caster.Map))
+            {
+                // The barrel tip lies beyond the map's edge: the shot is spent and leaves the map at once, as with
+                // Combat Extended, whose shot flies on along the aim from a tip already off the map and is destroyed on
+                // its first tick. Removed here while it still stands on the turret's cell: no flight, no impact.
+                projectile.Destroy(DestroyMode.Vanish);
+            }
+            else if (projectile is ProjectileCE kernelProjectile)
             {
                 HarmonyPatches.Postfix_ProjectileCE_Launch_V2(kernelProjectile, launcher, new Vector2(origin.x, origin.z),
                     kernelProjectile.shotAngle, kernelProjectile.shotRotation, 0f, projectileDef.projectile.speed, equipment,

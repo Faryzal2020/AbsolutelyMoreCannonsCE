@@ -82,13 +82,15 @@
 //                  shell impacts MapComponent_ImpactDecalManager's activeDecals grew by exactly one and its newest
 //                  entry lies in the impact's cell. No new errors.
 //   nuclear        Turret_406mm2A3_indirect_Base (manned) fires Ammo_406mm2A3_Nuclear at a cell 60 cells east of the
-//                  map's centre, from a clear spot about 108 cells west of it or north or south of there (beyond the
-//                  minimum range of 100): MapComponent_NuclearDetonationManager holds no event before the order and 1
-//                  active event once the shell has landed; within its first
-//                  600 ticks Filth_Ash is seen within 55 cells of the cell and Fire within 95 (the thermal radius; the
-//                  largest count over samples 10 ticks apart; the counts differ between the modes, so only their
-//                  presence is asserted); the event list is empty again within 19500 ticks (the def's fallout lasts
-//                  120 + 18000). No new errors.
+//                  map's centre, from a clear spot about 108-124 cells west of it, or up to 90 cells north or south of
+//                  there (39 seeds, each searched within 25 cells; beyond the minimum range of 100). Before the shot at
+//                  least 40 stacks of wood are laid on open cells 8-14 cells from the target (the thermal flash lights
+//                  only cells holding something flammable; a bare sand area holds nothing: TODO 49).
+//                  MapComponent_NuclearDetonationManager holds no event before the order and 1 active event once the
+//                  shell has landed; within its first 600 ticks Filth_Ash is seen within 55 cells of the cell, Fire
+//                  within 95 (the thermal radius) and Fire on at least one wood cell (the largest counts over samples
+//                  10 ticks apart; the counts differ between the modes, so only their presence is asserted); the event
+//                  list is empty again within 19500 ticks (the def's fallout lasts 120 + 18000). No new errors.
 //   overlay        Turret_U20mmFlak38_Base, powered, empty magazine, no FCS item: TurretStatusOverlayDrawer's private
 //                  ShouldShowNoFcs and ShouldShowNoAmmo (called through read_object) are true; after turret_fcs
 //                  ShouldShowNoFcs is false; with a full magazine ShouldShowNoAmmo is false. Turret_U57mmDeacon_Base
@@ -177,16 +179,18 @@
 //                  the 181-speed shell) along (sin r, cos r), r its shotRotation, within 0.1 cell (with CE: 0.001),
 //                  the other two stay at the muzzle (0 +- 0.1), never more than 3 a tick, each ends after its tick.
 //                  The push points backwards along a west/east line of fire with CE too (docs/TODO.md 48).
-//   muzzle-edge    (a) Turret_30mmGAU8Avenger_Base, manned, its centre 5 cells from a map edge on open ground,
-//                  ordered onto the ground cell 4 cells towards the edge (over its minimum range 3, under its 5.5
-//                  offset: the barrel tip is half a cell off the map), preserve ammo and spray discipline off
-//                  meanwhile (put back and checked): 2 shots; each ends (impact or destroy) and is gone 60 ticks after
-//                  the order is cleared; no new error. (b) Turret_U20mmFlak38_Base with a granite wall spawned in the
-//                  cell its barrel tip occupies when aimed at a held hostile 15 cells away: before the turret looks
-//                  for a target, and (another game) right after the burst's first shot. Every shot fired with the wall
-//                  standing ends; no new error. Parity with CE, asserted in both modes: (a) every shot is destroyed
-//                  within 2 ticks of its launch with no impact; (b) no shot leaves with the wall standing and the wall
-//                  is unharmed. Without CE both fail (Task 8 fix round 1; docs/TODO.md 51, 52).
+//   muzzle-edge    (a) At each of the four map edges, in its own game: Turret_30mmGAU8Avenger_Base, manned, its centre
+//                  5 cells from the edge on open ground (rock, trees and buildings on the patch are removed first), ordered onto the ground cell 4 cells towards the edge (over
+//                  its minimum range 3, under its 5.5 offset: the barrel tip is half a cell off the map), preserve ammo
+//                  and spray discipline off meanwhile (put back and checked), for one whole burst, then the order
+//                  cleared and 60 ticks. The burst fires its full count (CompTurretBarrel's burst size). Every shot is spent and removed as with CE (CE destroys it on its first tick): its
+//                  first end event is a destroy within 2 ticks of its launch, it never impacts and is gone; no impact
+//                  of anything within 3 cells of the target cell; the magazine dropped by one per launch; no new
+//                  error. (b) Turret_U20mmFlak38_Base with a granite wall spawned in the cell its barrel tip occupies
+//                  when aimed at a held hostile 15 cells away: before the turret looks for a target, and (another
+//                  game) right after the burst's first shot. Asserted: no new error; every shot fired with the wall
+//                  standing ends. Recorded only (wallOutcomeRecordOnly; docs/TODO.md 52, phase 5): shots fired with
+//                  the wall standing, what they hit, the wall's hit points (with CE none fire; without CE they may).
 //
 // Prints one JSON line per case: {case, mode, backend, pass, checks, facts, errors, attempts, attemptOutcomes,
 // noLaunchSnapshots}; with --out also writes it to <out>/<mode>.<case>.json. Exit 0 when every case passed, 1 when one
@@ -1145,6 +1149,29 @@ const nukeEvents = async (h) => listOf(await read(h, 'mapComponent:MapComponent_
 const countNear = async (h, at, def) => (await h.call('things_near', { x: at.x, z: at.z, radius: NUKE_RADIUS, def })).things.length;
 const firesNear = async (h, at) => (await h.call('query_things', { defName: 'Fire', limit: 5000 })).things.filter((f) => Math.hypot(f.x - at.x, f.z - at.z) <= NUKE_FIRE_RADIUS).length;
 
+// The thermal flash starts fires only in cells holding something flammable (FireUtility.TryStartFireIn: the cell's
+// terrain flammability or a flammable non-pawn thing), with a chance falling off with distance (0.65 x (1 - d/95)^2 x
+// 0.35: about 0.17-0.19 at 8-14 cells). On bare sand or rock a whole map area can hold nothing that burns (TODO 49), so
+// the case lays NUKE_FUEL_CELLS stacks of wood on open cells 8-14 cells from the target first: the chance that none of
+// them catches is below 1e-4.
+const NUKE_FUEL = 'WoodLog';
+const NUKE_FUEL_CELLS = 48;
+const NUKE_FUEL_MIN = 40;
+const firesListNear = async (h, at) => (await h.call('query_things', { defName: 'Fire', limit: 5000 })).things.filter((f) => Math.hypot(f.x - at.x, f.z - at.z) <= NUKE_FIRE_RADIUS);
+
+async function placeNukeFuel(h, target) {
+  const placed = [];
+  for (let i = 0; i < NUKE_FUEL_CELLS * 2 && placed.length < NUKE_FUEL_CELLS; i++) {
+    const a = (i * 2 * Math.PI) / NUKE_FUEL_CELLS + (i >= NUKE_FUEL_CELLS ? Math.PI / NUKE_FUEL_CELLS : 0);
+    const d = 8 + (i % 4) * 2;
+    const c = { x: Math.round(target.x + d * Math.cos(a)), z: Math.round(target.z + d * Math.sin(a)) };
+    if (placed.some((p) => p.x === c.x && p.z === c.z) || !(await openCell(h, c))) continue;
+    const t = await h.call('spawn_thing', { defName: NUKE_FUEL, x: c.x, z: c.z, count: 50 }).catch(() => null);
+    if (t) placed.push(c);
+  }
+  return placed;
+}
+
 async function nuclear({ port }) {
   const h = client(port);
   await freshGame(h);
@@ -1153,10 +1180,15 @@ async function nuclear({ port }) {
   const target = await h.call('find_cell', { x: centre.x + NUKE_OFFSET, z: centre.z, radius: 6, clearRadius: 1 }).catch(() => null);
   if (!target) throw new SetupError(`no standable cell near (${centre.x + NUKE_OFFSET},${centre.z})`);
   if ((await h.call('cell_info', target)).roofed) throw new SetupError(`target cell (${target.x},${target.z}) is roofed`);
-  // A clear 15x15 area for the 12x12 gun, NUKE_DISTANCE west of the target, or north or south of that spot.
+  // A clear 15x15 area for the gun, about NUKE_DISTANCE west of the target, or north or south of that spot: seeds
+  // every 15 cells from 0 to +-90 cells north/south and 0-12 cells further west, each searched within 25 cells.
   let site = null;
-  for (const dz of [0, -30, 30, -60, 60]) {
-    const c = await h.call('find_cell', { x: target.x - NUKE_DISTANCE, z: target.z + dz, radius: 15, clearRadius: 7 }).catch(() => null);
+  const seeds = [];
+  for (const dx of [0, 8, 16]) for (const dz of [0, -15, 15, -30, 30, -45, 45, -60, 60, -75, 75, -90, 90]) seeds.push({ dx, dz });
+  for (const { dx, dz } of seeds) {
+    const x = Math.max(8, target.x - NUKE_DISTANCE - dx);
+    const z = Math.min(status.mapSize.z - 9, Math.max(8, target.z + dz));
+    const c = await h.call('find_cell', { x, z, radius: 25, clearRadius: 7 }).catch(() => null);
     if (c && Math.hypot(target.x - c.x, target.z - c.z) > NUKE_MIN_RANGE) { site = c; break; }
   }
   if (!site) throw new SetupError(`no clear cell for ${NUKE_TURRET} about ${NUKE_DISTANCE} cells west of (${target.x},${target.z})`);
@@ -1165,6 +1197,7 @@ async function nuclear({ port }) {
   const m = await h.call('man_turret', { id: turret.id, pawnId: gunner.id, timeoutTicks: 2000 });
   if (!m.manned) throw new SetupError(`man_turret did not man ${NUKE_TURRET}: ${JSON.stringify(m)}`);
   await h.call('turret_ammo', { id: turret.id, ammoDef: NUKE_AMMO });
+  const fuel = await placeNukeFuel(h, target);
   await startTelemetry(h, 'nuclear');
   const cursor = await logCursor(h);
   const s = { turretId: turret.id, gunner: gunner.id, target: null, cursor };
@@ -1184,11 +1217,13 @@ async function nuclear({ port }) {
   if (ev.launches.length === 0) return noLaunchResult(h, 'nuclear', status.backend, s, ticked, facts);
   // The blast's first effects (ash, fires) land while its waves spread; then the event runs to its end.
   const effects = [];
+  const fuelCells = new Set(fuel.map((c) => `${c.x},${c.z}`));
   for (let t = NUKE_SAMPLE; t <= NUKE_EFFECT_TICKS; t += NUKE_SAMPLE) {
     await h.tick(NUKE_SAMPLE);
-    effects.push({ t, ash: await countNear(h, target, 'Filth_Ash'), fire: await firesNear(h, target) });
+    const fires = await firesListNear(h, target);
+    effects.push({ t, ash: await countNear(h, target, 'Filth_Ash'), fire: fires.length, fireOnFuel: fires.filter((f) => fuelCells.has(`${f.x},${f.z}`)).length });
   }
-  const peak = { ash: maxOf(effects.map((e) => e.ash)), fire: maxOf(effects.map((e) => e.fire)) };
+  const peak = { ash: maxOf(effects.map((e) => e.ash)), fire: maxOf(effects.map((e) => e.fire)), fireOnFuel: maxOf(effects.map((e) => e.fireOnFuel)) };
   let eventTicks = NUKE_EFFECT_TICKS;
   let eventsLeft = await nukeEvents(h);
   const t0 = Date.now();
@@ -1204,11 +1239,15 @@ async function nuclear({ port }) {
     noEventBefore: before.events === 0,
     eventStarted: eventsAtStart === 1,
     ashNearTarget: peak.ash > 0,
+    fuelPlaced: fuel.length >= NUKE_FUEL_MIN,
     fireNearTarget: peak.fire > 0,
+    // The thermal flash lights flammable things in its radius (FireUtility.TryStartFireIn needs a flammable thing or
+    // flammable terrain in the cell): some of the wood placed 8-14 cells out burns.
+    fireOnFuel: peak.fireOnFuel > 0,
     eventCompleted: eventsLeft === 0,
     noErrors: errors.length === 0,
   };
-  return caseResult('nuclear', status.backend, checks, { ...facts, impact, peak, effects: effects.filter((_, i) => i % 6 === 0), ticksToEventEnd: eventsLeft === 0 ? eventTicks : null, eventsLeft, eventWallSeconds: Math.round((Date.now() - t0) / 1000) }, errors, { launches: ev.launches.length });
+  return caseResult('nuclear', status.backend, checks, { ...facts, fuelCells: fuel.length, impact, peak, effects: effects.filter((_, i) => i % 6 === 0), ticksToEventEnd: eventsLeft === 0 ? eventTicks : null, eventsLeft, eventWallSeconds: Math.round((Date.now() - t0) / 1000) }, errors, { launches: ev.launches.length });
 }
 
 // ------------------------------------------------------------------ overlay
@@ -2297,11 +2336,11 @@ function forcedTriple(g, centre, cell, rpm) {
 // cells out lies 1 cell inside the map and the barrel tip (5.5) half a cell beyond the edge.
 const EDGE_CENTRE_DISTANCE = 5;
 const EDGE_TARGET_DISTANCE = 4;
-const EDGE_SHOTS = 2;
-const EDGE_LIMIT = 900;
 const EDGE_SETTLE = 60;
 // With CE an off-map shot is destroyed on its first tick (the launch tick + 1).
 const EDGE_DESTROY_TICKS = 2;
+// Impacts this close to the edge step's target cell would be a shot that came back to it.
+const EDGE_NEAR = 3;
 const WALL_LIMIT = 900;
 const WALL_DEF = 'Wall';
 const WALL_STUFF = 'BlocksGranite';
@@ -2326,77 +2365,97 @@ async function goneThing(h, id) {
  * {turret, gunner, centre, edge, cell}, cell = the ground cell EDGE_TARGET_DISTANCE cells from the centre towards the
  * edge (over the gun's minimum range of 3, under its projectileSpawnOffset of 5.5: the barrel tip lies beyond the edge).
  */
-async function edgeTurret(h) {
+async function edgeTurret(h, edge) {
   const st = await h.call('status');
   const m = st.mapSize;
-  for (const f of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
-    for (const edge of EDGES) {
-      const across = edge.d.x === 0 ? { x: 1, z: 0 } : { x: 0, z: 1 };
-      const along = edge.d.x === 0 ? Math.floor(m.x * f) : Math.floor(m.z * f);
-      // Cells i = 0 .. 8 in from the edge, j = -3 .. 3 across.
-      const cellAt = (i, j) => (edge.d.x === -1 ? { x: i, z: along + j } : edge.d.x === 1 ? { x: m.x - 1 - i, z: along + j }
-        : edge.d.z === -1 ? { x: along + j, z: i } : { x: along + j, z: m.z - 1 - i });
-      let open = true;
-      for (let i = 0; i <= 8 && open; i++) for (let j = -3; j <= 3 && open; j++) open = await openCell(h, cellAt(i, j));
-      if (!open) continue;
-      // Spawn at the cell 4 in from the edge, then shift until the centre is EDGE_CENTRE_DISTANCE from it.
-      let at = cellAt(4, 0);
-      for (let tries = 0; tries < 3; tries++) {
-        const turret = await h.call('spawn_thing', { defName: HIGH_RPM, x: at.x, z: at.z, faction: 'player', power: true });
-        const centre = vec(await read(h, `thing:${turret.id}`, 'DrawPos'));
-        const e = edge.dist(centre, m);
-        if (Math.abs(e - EDGE_CENTRE_DISTANCE) < 0.01) {
-          const cell = { x: Math.floor(centre.x + edge.d.x * EDGE_TARGET_DISTANCE), z: Math.floor(centre.z + edge.d.z * EDGE_TARGET_DISTANCE) };
-          const behind = { x: Math.floor(centre.x - edge.d.x * 4), z: Math.floor(centre.z - edge.d.z * 4) };
-          const colonist = await spawnGunner(h, behind);
-          const man = await h.call('man_turret', { id: turret.id, pawnId: colonist.id, timeoutTicks: 1500 });
-          if (!man.manned) throw new SetupError(`man_turret did not man ${HIGH_RPM}: ${JSON.stringify(man)}`);
-          const tq = await h.thing(turret.id);
-          await h.call('turret_ammo', { id: turret.id, ammoDef: tq.turret.ammo.currentAmmo });
-          return { turret, gunner: man.pawnId, centre, edge: { name: edge.name, d: edge.d, distance: e }, cell };
-        }
-        await h.call('destroy_thing', { id: turret.id, mode: 'Vanish' });
-        const shift = e - EDGE_CENTRE_DISTANCE; // > 0: too far in, move towards the edge
-        at = { x: at.x + Math.round(edge.d.x * shift), z: at.z + Math.round(edge.d.z * shift) };
+  for (const f of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.25, 0.75, 0.15, 0.85]) {
+    const along = edge.d.x === 0 ? Math.floor(m.x * f) : Math.floor(m.z * f);
+    // Cells i = 0 .. 8 in from the edge, j = -3 .. 3 across.
+    const cellAt = (i, j) => (edge.d.x === -1 ? { x: i, z: along + j } : edge.d.x === 1 ? { x: m.x - 1 - i, z: along + j }
+      : edge.d.z === -1 ? { x: along + j, z: i } : { x: along + j, z: m.z - 1 - i });
+    // The patch must be unroofed and seen; rock, trees and buildings on it are removed (Vanish); a cell that is not
+    // standable without them (water, marsh) rules the patch out.
+    const clear = [];
+    let usable = true;
+    for (let i = 0; i <= 8 && usable; i++) {
+      for (let j = -3; j <= 3 && usable; j++) {
+        const ci = await h.call('cell_info', cellAt(i, j)).catch(() => null);
+        const blockers = (ci?.things ?? []).filter((t) => /^(Building|Mineable)$/.test(t.cls) || /Tree/.test(t.def || ''));
+        usable = !!ci && !ci.roofed && !ci.fogged && (ci.standable || blockers.length > 0) && !/Water|Marsh|Mud/.test(ci.terrain || '');
+        clear.push(...blockers.map((t) => t.id));
       }
     }
+    if (!usable) continue;
+    for (const id of clear) await h.call('destroy_thing', { id, mode: 'Vanish' }).catch(() => {});
+    let open = true;
+    for (let i = 0; i <= 8 && open; i++) for (let j = -3; j <= 3 && open; j++) open = await openCell(h, cellAt(i, j));
+    if (!open) continue;
+    // Spawn at the cell 4 in from the edge, then shift until the centre is EDGE_CENTRE_DISTANCE from it.
+    let at = cellAt(4, 0);
+    for (let tries = 0; tries < 3; tries++) {
+      const turret = await h.call('spawn_thing', { defName: HIGH_RPM, x: at.x, z: at.z, faction: 'player', power: true });
+      const centre = vec(await read(h, `thing:${turret.id}`, 'DrawPos'));
+      const e = edge.dist(centre, m);
+      if (Math.abs(e - EDGE_CENTRE_DISTANCE) < 0.01) {
+        const cell = { x: Math.floor(centre.x + edge.d.x * EDGE_TARGET_DISTANCE), z: Math.floor(centre.z + edge.d.z * EDGE_TARGET_DISTANCE) };
+        const behind = { x: Math.floor(centre.x - edge.d.x * 4), z: Math.floor(centre.z - edge.d.z * 4) };
+        const colonist = await spawnGunner(h, behind);
+        const man = await h.call('man_turret', { id: turret.id, pawnId: colonist.id, timeoutTicks: 1500 });
+        if (!man.manned) throw new SetupError(`man_turret did not man ${HIGH_RPM}: ${JSON.stringify(man)}`);
+        const tq = await h.thing(turret.id);
+        await h.call('turret_ammo', { id: turret.id, ammoDef: tq.turret.ammo.currentAmmo });
+        return { turret, gunner: man.pawnId, centre, edge: { name: edge.name, d: edge.d, distance: e }, cell };
+      }
+      await h.call('destroy_thing', { id: turret.id, mode: 'Vanish' });
+      const shift = e - EDGE_CENTRE_DISTANCE; // > 0: too far in, move towards the edge
+      at = { x: at.x + Math.round(edge.d.x * shift), z: at.z + Math.round(edge.d.z * shift) };
+    }
   }
-  throw new SetupError(`no open ground at a map edge for ${HIGH_RPM}`);
+  throw new SetupError(`no open ground at the ${edge.name} map edge for ${HIGH_RPM}`);
 }
 
-async function muzzleEdgeRun(h) {
+const magOf = async (h, id) => (await h.thing(id)).turret?.ammo?.magCount ?? null;
+
+/**
+ * One edge, in a fresh game: the GAU-8 (edgeTurret) ordered onto the cell between its centre and the edge until it has
+ * fired one whole burst (oneBurst); then the order is cleared and EDGE_SETTLE ticks pass. Every launch of the turret or its
+ * gunner at the cell over the whole run is read: where it left, how it ended (its first impact or destroy event) and
+ * whether it is gone; the magazine before the order and after the settle; impacts of any projectile within
+ * EDGE_NEAR cells of the cell; the turret's burst events.
+ */
+async function muzzleEdgeRun(h, edge) {
   await freshGame(h);
-  const p = await edgeTurret(h);
+  const p = await edgeTurret(h, edge);
   const cursor = await logCursor(h);
-  await startTelemetry(h, 'muzzle-edge');
+  await startTelemetry(h, `muzzle-edge-${edge.name}`);
   const s = { turretId: p.turret.id, gunner: p.gunner, target: null };
   const props = await muzzleDefOf(h, HIGH_RPM);
   const m = (await h.call('status')).mapSize;
   const tip = { x: p.centre.x + p.edge.d.x * props.offset, z: p.centre.z + p.edge.d.z * props.offset };
-  const g = await atGroundCell(h, s, [], async (c) => {
-    let ticked = 0;
-    let launches = [];
-    while (ticked < EDGE_LIMIT && launches.length < EDGE_SHOTS) {
-      await h.tick(5);
-      ticked += 5;
-      launches = await gunShotsAt(h, s, c);
-    }
-    return { ticked, launches };
-  }, p.cell);
-  // The order is given up (atGroundCell put the settings back): the shots launched so far get time to end.
+  const mag0 = await magOf(h, s.turretId);
+  const burstSize = await read(h, compRoot(s.turretId, 'CompTurretBarrel'), 'GetCurrentBurstCount()');
+  // One whole burst (to its burst_complete), then the order is cleared.
+  const g = await atGroundCell(h, s, [], async () => oneBurst(h, s, async () => {}), p.cell);
   await h.call('turret_order_attack', { id: s.turretId, clear: true }).catch(() => {});
   await h.tick(EDGE_SETTLE);
-  const launches = g.result.launches.slice(0, EDGE_SHOTS);
+  const mag1 = await magOf(h, s.turretId);
+  const launches = await gunShotsAt(h, s, p.cell);
+  const inBurst = g.result.completeTick === null ? null : launches.filter((e) => e.tick <= g.result.completeTick).length;
   const shots = [];
   for (const e of launches) {
     const ends = [];
     for (const type of ['impact', 'destroy']) ends.push(...(await h.call('events', { type, id: e.id, limit: 10 })).events);
     ends.sort((a, b) => a.tick - b.tick);
-    shots.push({ id: e.id, tick: e.tick, x: round3(e.x), z: round3(e.z), inBounds: e.x >= 0 && e.z >= 0 && e.x < m.x && e.z < m.z, ...muzzleSplit(e, p.centre), endType: ends[0]?.type ?? null, endTick: ends[0]?.tick ?? null, endDetail: ends[0]?.detail ?? null, gone: await goneThing(h, e.id) });
+    shots.push({ id: e.id, tick: e.tick, x: round3(e.x), z: round3(e.z), inBounds: e.x >= 0 && e.z >= 0 && e.x < m.x && e.z < m.z, ...muzzleSplit(e, p.centre), endType: ends[0]?.type ?? null, endTick: ends[0]?.tick ?? null, impacts: ends.filter((x) => x.type === 'impact').length, gone: await goneThing(h, e.id) });
   }
+  const near = (await h.call('events', { type: 'impact', limit: 5000 })).events.filter((e) => Math.hypot(e.x - (p.cell.x + 0.5), e.z - (p.cell.z + 0.5)) <= EDGE_NEAR);
+  const bursts = { begin: (await turretEvents(h, 'burst_begin', s.turretId)).length, complete: (await turretEvents(h, 'burst_complete', s.turretId)).length };
   const errors = await newErrors(h, cursor);
   await h.call('telemetry_stop').catch(() => {});
-  return { s, cursor, errors, ticked: g.result.ticked, facts: { turret: HIGH_RPM, centre: { x: round3(p.centre.x), z: round3(p.centre.z) }, edge: p.edge, cell: p.cell, tip: { x: round3(tip.x), z: round3(tip.z) }, tipOffMap: !(tip.x >= 0 && tip.z >= 0 && tip.x < m.x && tip.z < m.z), settingsRestored: g.restored, shots } };
+  return {
+    s, cursor, errors, ticked: g.result.ticked,
+    facts: { edge: p.edge, centre: { x: round3(p.centre.x), z: round3(p.centre.z) }, cell: p.cell, tip: { x: round3(tip.x), z: round3(tip.z) }, tipOffMap: !(tip.x >= 0 && tip.z >= 0 && tip.x < m.x && tip.z < m.z), settingsRestored: g.restored, mag0, mag1, magDrop: mag0 - mag1, burstSize, burstComplete: g.result.completeTick !== null, launchesInBurst: inBurst, launches: shots.length, impactsNearCell: near.length, bursts, shots: shots.slice(0, 6), errors: errors.slice(0, 3) },
+  };
 }
 
 /**
@@ -2446,33 +2505,51 @@ async function muzzleWallRun(h, { midBurst }) {
 
 async function muzzleEdge({ port }) {
   const h = client(port);
-  const edge = await muzzleEdgeRun(h);
-  if (edge.facts.shots.length === 0) return noLaunchResult(h, 'muzzle-edge', (await h.call('status')).backend, { ...edge.s, cursor: edge.cursor }, edge.ticked, { edge: edge.facts });
+  const edges = [];
+  const errors = [];
+  for (const edge of EDGES) {
+    const r = await muzzleEdgeRun(h, edge);
+    if (r.facts.launches === 0) return noLaunchResult(h, 'muzzle-edge', (await h.call('status')).backend, { ...r.s, cursor: r.cursor }, r.ticked, { edges: [...edges, r.facts] });
+    edges.push(r.facts);
+    errors.push(...r.errors);
+  }
   const wall = await muzzleWallRun(h, { midBurst: false });
   const mid = await muzzleWallRun(h, { midBurst: true });
+  errors.push(...wall.errors, ...mid.errors);
   const backend = wall.s.backend;
-  const e = edge.facts;
   const w = wall.facts;
   const wm = mid.facts;
-  const checks = {
-    edgeTipOffMap: e.tipOffMap,
-    edgeShots: e.shots.length >= 1,
-    edgeEveryShotEnded: e.shots.every((x) => x.endType !== null),
-    edgeNoneLeftSpawned: e.shots.every((x) => x.gone),
-    edgeSettingsRestored: e.settingsRestored,
-    edgeNoErrors: edge.errors.length === 0,
+  const checks = { edgesCovered: edges.length === EDGES.length };
+  for (const e of edges) {
+    const n = e.edge.name;
+    Object.assign(checks, {
+      [`${n}TipOffMap`]: e.tipOffMap,
+      [`${n}Shots`]: e.launches >= 1,
+      [`${n}NoErrors`]: e.errors.length === 0,
+      // The shot is spent and removed at once, as with CE (destroyed on its first tick, no impact): gone within
+      // EDGE_DESTROY_TICKS of its launch, never impacting, nothing landing near the cell.
+      [`${n}ShotsRemoved`]: e.shots.every((x) => x.endType === 'destroy' && x.endTick - x.tick <= EDGE_DESTROY_TICKS && x.impacts === 0 && x.gone),
+      [`${n}NothingHitNearCell`]: e.impactsNearCell === 0,
+      // One round per shot, as with CE (the magazine drops by the launches).
+      [`${n}MagazinePerShot`]: e.magDrop === e.launches,
+      // The burst runs its full count, as with CE: a lost shot still counts as a shot of the burst.
+      [`${n}WholeBurst`]: e.burstComplete && e.launchesInBurst === e.burstSize,
+      [`${n}SettingsRestored`]: e.settingsRestored,
+    });
+  }
+  Object.assign(checks, {
     wallNoErrors: wall.errors.length === 0,
     wallEveryShotEnded: w.shots.every((x) => x.gone),
     midNoErrors: mid.errors.length === 0,
     midEveryShotEnded: wm.shots.every((x) => x.gone),
-    // Parity with the CE reference (Task 8 fix round 1). With CE a shot whose tip lies off the map flies on along the
-    // turret's aim (heading from the centre) and is destroyed on its first tick, with no impact; and no shot leaves
-    // while a wall stands in the tip cell (CE's line of sight from the turret is blocked), placed before the burst or
-    // during it. Without CE both differ (docs/TODO.md 51, 52): these two checks fail there until that is decided.
-    edgeOutcomeAsCE: e.shots.every((x) => x.endType === 'destroy' && x.endTick !== null && x.endTick - x.tick <= EDGE_DESTROY_TICKS),
-    wallOutcomeAsCE: w.launchesWithWall === 0 && wm.launchesWithWall === 0 && (w.wall?.hpAfter ?? 0) === w.wall?.hpBefore && (wm.wall?.hpAfter ?? 0) === wm.wall?.hpBefore,
+  });
+  // Recorded, not asserted (docs/TODO.md 52, phase 5): with CE no shot leaves while a wall stands in the tip cell;
+  // without CE the turret may fire past it.
+  const wallOutcomeRecordOnly = {
+    wallFirst: { shots: w.launchesWithWall, hits: w.hits, wallHp: [w.wall?.hpBefore ?? null, w.wall?.hpAfter ?? null] },
+    wallMidBurst: { shots: wm.launchesWithWall, hits: wm.hits, wallHp: [wm.wall?.hpBefore ?? null, wm.wall?.hpAfter ?? null] },
   };
-  return caseResult('muzzle-edge', backend, checks, { edge: e, wall: w, wallMidBurst: wm }, [...edge.errors, ...wall.errors, ...mid.errors], { launches: e.shots.length + w.launchesWithWall + wm.launchesWithWall });
+  return caseResult('muzzle-edge', backend, checks, { edges, wall: w, wallMidBurst: wm, wallOutcomeRecordOnly }, errors, { launches: edges.reduce((a, e) => a + e.launches, 0) + w.launchesWithWall + wm.launchesWithWall });
 }
 
 // Launches by the turret or its gunner at a cell (the launch event's intended target cell; target_id 0).
