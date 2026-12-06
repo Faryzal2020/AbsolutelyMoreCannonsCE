@@ -33,7 +33,8 @@
 //                  currentBurstHeat rose above its value before the burst. No new errors.
 //   enclosed       Turret_30mmBMP2_Base, a closed enclosed turret (CompEnclosedTurret without seatOffset), manned by a
 //                  colonist: the gunner's draw position is the turret's true centre; damage_thing Bullet 20 (armour
-//                  penetration 2: no apparel deflects it) on the gunner costs him less health than the same call on a colonist standing outside (with the def's
+//                  penetration 2: no apparel deflects it) on the gunner deals him less damage (totalDamageDealt) than the same
+//                  call deals a colonist standing outside, who is the same seeded colonist every run (with the def's
 //                  bulletProtection 1: nothing, the damage absorbed); ignite_thing on the gunner leaves him not burning
 //                  (the colonist outside does catch fire: the control); the turret shows "Dismount Turret"; the gunner still
 //                  mans it. No new errors.
@@ -504,6 +505,11 @@ async function smoke({ port, mode }) {
 const BULLET = 20;
 // Armour penetration of both hits: above any apparel's armour, so no hit is deflected.
 const BULLET_PENETRATION = 2;
+// The colonist outside: spawn_pawn's seed, so the same colonist (body, health conditions, apparel) stands there every run.
+// 4605 has no health condition and wears no armour in either mode (Standalone: a shirt and pants; CE: the same and a
+// backpack). The seed does not fix where the hit lands: damage_thing picks the body part with the game's running random
+// state, so a nose or a heart can still be hit (docs/TODO.md 46).
+const OUTSIDE_SEED = 4605;
 
 async function enclosed({ port, mode }) {
   const h = client(port);
@@ -514,7 +520,7 @@ async function enclosed({ port, mode }) {
   const gunner = await spawnGunner(h, { x: c.x, z: c.z - 4 });
   const m = await h.call('man_turret', { id: turret.id, pawnId: gunner.id, timeoutTicks: 1500 });
   if (!m.manned) throw new SetupError(`man_turret did not man ${ENCLOSED}: ${JSON.stringify(m)}`);
-  const outside = await h.call('spawn_pawn', { kindDef: 'Colonist', faction: 'player', x: c.x + 5, z: c.z });
+  const outside = await h.call('spawn_pawn', { kindDef: 'Colonist', faction: 'player', x: c.x + 5, z: c.z, seed: OUTSIDE_SEED });
   await h.call('pawn_hold', { id: outside.id, ticks: HOLD_TICKS });
   const cursor = await logCursor(h);
   const root = compRoot(turret.id, 'CompEnclosedTurret');
@@ -529,19 +535,27 @@ async function enclosed({ port, mode }) {
   // Both hits pierce any armour (armorPenetration BULLET_PENETRATION): a random colonist's apparel deflected a plain
   // Bullet 20 in 5 of 30 colonists (Task 8 fix round 1), which left the outside colonist unhurt.
   const dGunner = await h.call('damage_thing', { id: gunner.id, def: 'Bullet', amount: BULLET, armorPenetration: BULLET_PENETRATION });
+  // The colonist outside is set on fire before his hit, not after: the hit kills him now and then (a heart or head hit,
+  // about 1 in 20; where it lands is not the seed's), and a dead pawn is no longer spawned for ignite_thing (TODO 46).
+  const fireOutside = await h.call('ignite_thing', { id: outside.id });
   const dOutside = await h.call('damage_thing', { id: outside.id, def: 'Bullet', amount: BULLET, armorPenetration: BULLET_PENETRATION });
   const fireGunner = await h.call('ignite_thing', { id: gunner.id });
   await h.tick(1);
   const gAfter = await h.thing(gunner.id);
   const gizmos = (await h.call('gizmos', { id: turret.id })).gizmos.map((g) => g.label);
-  const fireOutside = await h.call('ignite_thing', { id: outside.id });
   const errors = await newErrors(h, cursor);
   const loss = (d) => (d.healthBefore ?? 0) - (d.healthAfter ?? 0);
+  // "Hurt" is the damage the game's damage worker dealt (totalDamageDealt), not the summary health reading: that reading
+  // leaves out some injuries. A Bullet 20 that destroys the nose (10 hit points) deals 10 and adds a missing-part hediff
+  // whose SummaryHealthPercentImpact is 0 (a part with no tags and no child parts that does not bleed counts nothing), so
+  // the reading stays 1: 5 of 160 Standalone hits in a probe (2026-12-06), and the gate's failure that day. Both health
+  // readings stay in the facts.
+  const dealt = (d) => d.totalDamageDealt ?? 0;
   const checks = {
     closedTurret: props.hasSeat === false,
     drawPosAtTrueCentre: !!gq.drawPos && !!tq.trueCenter && near(gq.drawPos.x, tq.trueCenter.x) && near(gq.drawPos.z, tq.trueCenter.z),
-    outsideHurt: loss(dOutside) > 0,
-    gunnerHurtLess: loss(dGunner) < loss(dOutside),
+    outsideHurt: dealt(dOutside) > 0 && dOutside.deflected !== true,
+    gunnerHurtLess: dealt(dGunner) < dealt(dOutside),
     // The def's reduction: with bulletProtection 1 the bullet does nothing.
     fullProtectionAbsorbs: props.bulletProtection < 1 || (loss(dGunner) === 0 && dGunner.absorbed === true),
     // ignite_thing's `how` names the path it took (TryAttachFire for a pawn), not whether a fire took.
@@ -554,7 +568,7 @@ async function enclosed({ port, mode }) {
   return caseResult('enclosed', status.backend, checks, {
     turret: ENCLOSED, props, gunnerDrawPos: gq.drawPos, turretTrueCenter: tq.trueCenter,
     damageGunner: { absorbed: dGunner.absorbed, healthBefore: dGunner.healthBefore, healthAfter: dGunner.healthAfter, totalDamageDealt: dGunner.totalDamageDealt },
-    damageOutside: { absorbed: dOutside.absorbed, deflected: dOutside.deflected, healthBefore: dOutside.healthBefore, healthAfter: dOutside.healthAfter, totalDamageDealt: dOutside.totalDamageDealt },
+    damageOutside: { seed: OUTSIDE_SEED, absorbed: dOutside.absorbed, deflected: dOutside.deflected, downed: dOutside.downed, dead: dOutside.dead, healthBefore: dOutside.healthBefore, healthAfter: dOutside.healthAfter, totalDamageDealt: dOutside.totalDamageDealt },
     igniteGunner: fireGunner, igniteOutside: fireOutside, gunnerJob: gAfter?.pawn?.curJob, gizmos,
   }, errors);
 }
