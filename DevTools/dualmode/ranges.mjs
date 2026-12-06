@@ -9,16 +9,18 @@
 // save_game and copies the save to DevTools/dualmode/.ranges/<mode>/<key>/<name>.rws, with its manifest <name>.json
 // beside it, then quits. <key> is the first 16 hex digits of a SHA-256 over the contents (not the times) of the game's
 // Version.txt, Combat Extended's DLL (CE mode only), Payload/<CE|Standalone>/AbsolutelyMoreCannons.dll, Assemblies/*.dll,
-// the harness DLL and this file. With every range of the current key in the cache it does nothing (prints
+// the harness DLL, this file and ranges_cache.mjs (which holds the cache's code). With every range of the current key in the cache it does nothing (prints
 // `ranges up to date <key>`, exit 0); --force builds them again. Older keys of the mode are removed after a build.
 // A save loads cleanly only in the mode that made it (R-SPEED 2a), so each mode has its own cache; both modes build the
 // same content, and no range holds an AMC thing or a thing only one mode has.
 //
 // The ranges (C = the map's centre cell; offsets are cells, x east, z north):
 //   flat    the whole map is cleared (every roof and non-pawn thing; no terrain change), then the 200x200 area centred on
-//           C is set to Concrete. No pawn but 3 player colonists capable of violence, made with seeds, Shooting 10, 5
-//           and 0 (set_member), at C+(-1,-3), C+(0,-3), C+(1,-3). Named cell: centre (north/east/south/west below).
-//   colony  flat plus 3 more seeded colonists who accept Hauling (priority 1), at C+(-1..1,-5). No zone (no scenario
+//           C is set to Concrete. No pawn but 3 player colonists ("gunners") capable of violence, made with seeds, with
+//           no trait, no hediff (Sight, Manipulation, Consciousness 1), Shooting 10, 5 and 0 (set_member), at
+//           C+(-1,-3), C+(0,-3), C+(1,-3). Named cell: centre (north/east/south/west below).
+//   colony  flat plus 3 more seeded colonists ("haulers") capable of violence who accept Hauling (priority 1), at
+//           C+(-1..1,-5); their traits and health are their seed's. No zone (no scenario
 //           uses one and the harness cannot make one at fixed cells: ruling of 2026-12-06). Named cells: stacks (the
 //           south-west cell of a 10x10 open area east of the centre, C+(6,-4); manifest.stacksSize = 10) and bench C+(-10,0).
 //   walls   flat plus granite walls 5 long (x -2..2) at z+4, z+12 and z+30, a sandbag line 5 long at z+20, a 9x9 thin
@@ -33,38 +35,37 @@
 // a steam geyser, which clear_area cannot destroy) and every pawn but the range's colonists (wildlife walks in from the
 // edges) is destroyed, until a pass leaves nothing; only then is the range saved. Plants growing back on the natural
 // ground outside the range are left.
+// Every range colonist has no equipment and an empty inventory, in both modes (normalise below: a seed gives the same
+// pawn only in the same mod set, so without this CE and Standalone colonists differ in gear, traits and health).
 //
 // Manifest: {name, mode, key, mapSize, origin:{x,z} (south-west cell of the range), size (200), cells:{name:{x,z}},
 // colonists:[ids] (the gunners first: Shooting 10, 5, 0), gunners:[{id, shooting}], haulers:[ids], hostileFaction
-// ('Pirate', a FactionDef name for spawn_pawn), structures, stacksSize?}. north(m, n), east(m, n), south(m, n) and west(m, n)
+// ('Pirate', a FactionDef name for spawn_pawn), structures, stacksSize?, pawns:[{id, role ('gunner' | 'hauler'), shooting,
+// traits:[defs], equipment (def or null), inventory:[defs], capableOfViolence, capacities:{Sight, Manipulation,
+// Consciousness} (gunners)}] (read from the game before the save)}. north(m, n), east(m, n), south(m, n) and west(m, n)
 // give the cell n cells from the centre.
 //
 // --self-test: builds with --force, then in one fresh game loads each range 5 times with loadRange: 0 errors and 0
 // warnings logged by each load, paused on arrival, every named cell open (feature_scenario.mjs openCell), every wall,
-// sandbag and roof where the manifest says, the colonists there with Shooting 10, 5, 0. Then each range once more and
-// 600 ticks: still clean (no thing in the range but its colonists, structures, motes and the colonists' own filth),
-// structures in place, no AMC thing on the map; a spawn_pawn of faction Pirate is of FactionDef Pirate and hostile to the
-// player. Prints one JSON line with the median load time per range; exit 0 pass, 1 fail, 2 setup error.
+// sandbag and roof where the manifest says, every colonist read from the game as its manifest record says and as
+// required (all six capable of violence, no equipment, empty inventory; the gunners with no trait, Shooting 10, 5, 0 and
+// the three capacities at 1). Then each range once more and 600 ticks: still clean (no thing in the range but its
+// colonists, structures, motes and the colonists' own filth), structures and colonists as before, no AMC thing on the
+// map (from a non-empty set of AMC defs); a spawn_pawn of faction Pirate is of FactionDef Pirate and hostile to the
+// player. When the other mode's cache is current, the gunners' records (without ids) must equal its. Prints one JSON line with the median load time per range; exit 0 pass, 1 fail, 2 setup error.
 
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { SetupError, client, freshGame, waitPlaying, spawnGunner, loadRange, logCursor } from './standalone_fire.mjs';
-import { MODES, launchGame, quitGame, openCell, parseArgs } from './feature_scenario.mjs';
+import { launchGame, quitGame, openCell, parseArgs, listOf } from './feature_scenario.mjs';
+import { RANGES, BACKEND, SAVE_PREFIX, CacheError, rangeKey, cacheState, cachedManifest, copyRangeSave } from './ranges_cache.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const AMC = path.resolve(HERE, '../..');
-const RW = path.resolve(AMC, '../..');
-const HARNESS_DLL = path.resolve(AMC, '../RimTestHarness/Assemblies/RimTestHarness.dll');
-const CE_DLL = path.resolve(RW, '../../workshop/content/294100/2890901044/Assemblies/CombatExtended.dll');
-const CACHE = path.join(HERE, '.ranges');
+// The cache itself (key, folder, manifests, copying a save) is ranges_cache.mjs; re-exported here for convenience.
+export { RANGES, BACKEND, rangeKey, cacheState, cachedManifest, copyRangeSave };
+
 const DEFAULT_PORT = 18620;
-
-export const RANGES = ['flat', 'colony', 'walls'];
-export const BACKEND = Object.fromEntries(Object.entries(MODES).map(([m, v]) => [m, v.backend]));
-const PAYLOAD = { ce: 'CE', standalone: 'Standalone' };
 export const HOSTILE_FACTION = 'Pirate';
 const RANGE_SIZE = 200;
 const SHOOTING = [10, 5, 0];
@@ -74,54 +75,8 @@ const SEED_TRIES = 12;
 const WALL_STUFF = 'BlocksGranite';
 const SETTLE_TICKS = 300;
 const SETTLE_PASSES = 5;
-const SAVE_PREFIX = 'amc_range_';
-
-// ------------------------------------------------------------------ the cache
-
-function keyFiles(mode) {
-  const files = [path.join(RW, 'Version.txt')];
-  if (mode === 'ce') files.push(CE_DLL);
-  files.push(path.join(AMC, 'Payload', PAYLOAD[mode], 'AbsolutelyMoreCannons.dll'));
-  const asm = path.join(AMC, 'Assemblies');
-  for (const f of fs.readdirSync(asm).filter((f) => f.endsWith('.dll')).sort()) files.push(path.join(asm, f));
-  files.push(HARNESS_DLL, fileURLToPath(import.meta.url));
-  return files;
-}
-
-/** The cache key of `mode`: SHA-256 over the key files' names (relative) and contents, first 16 hex digits. */
-export function rangeKey(mode) {
-  if (!PAYLOAD[mode]) throw new SetupError(`unknown mode ${mode}; one of ${Object.keys(PAYLOAD).join(', ')}`);
-  const hash = createHash('sha256');
-  for (const f of keyFiles(mode)) {
-    if (!fs.existsSync(f)) throw new SetupError(`range key: ${f} is missing`);
-    hash.update(path.relative(RW, f)).update('\0').update(fs.readFileSync(f)).update('\0');
-  }
-  return hash.digest('hex').slice(0, 16);
-}
-
-/** {key, dir, ready, missing}: whether every range of the current key is in the cache. */
-export function cacheState(mode) {
-  const key = rangeKey(mode);
-  const dir = path.join(CACHE, mode, key);
-  const missing = RANGES.flatMap((n) => [`${n}.rws`, `${n}.json`]).filter((f) => !fs.existsSync(path.join(dir, f)));
-  return { key, dir, ready: missing.length === 0, missing };
-}
-
-/** The manifest of range `name` in the current cache of `mode`; a missing or stale cache is a SetupError. */
-export function cachedManifest(mode, name) {
-  if (!RANGES.includes(name)) throw new SetupError(`unknown range ${name}; one of ${RANGES.join(', ')}`);
-  const st = cacheState(mode);
-  if (!st.ready) throw new SetupError(`no ${mode} ranges for key ${st.key} (missing ${st.missing.join(', ')}): run node DevTools/dualmode/ranges.mjs --mode=${mode} first (it launches its own game)`);
-  return JSON.parse(fs.readFileSync(path.join(st.dir, `${name}.json`), 'utf8'));
-}
-
-/** Copies range `name`'s cached save into `<saveDataFolder>/Saves/`; returns the save's name for load_save. */
-export function copyRangeSave(mode, name, saveDataFolder) {
-  const saves = path.join(saveDataFolder, 'Saves');
-  fs.mkdirSync(saves, { recursive: true });
-  fs.copyFileSync(path.join(cacheState(mode).dir, `${name}.rws`), path.join(saves, `${SAVE_PREFIX}${name}.rws`));
-  return `${SAVE_PREFIX}${name}`;
-}
+const CAPACITIES = ['Sight', 'Manipulation', 'Consciousness'];
+const AMC_PACKAGE = 'Faryzal2020.AMCCE_copy'; // About.xml packageId (the harness's `defs` compares it ignoring case)
 
 // ------------------------------------------------------------------ layout
 
@@ -235,34 +190,106 @@ export async function shootingOf(h, id) {
   return (await h.call('read_object', { root: `thing:${id}`, path: `skills.skills[${i}].levelInt` })).value;
 }
 
-async function spawnGunners(h, cells) {
-  const gunners = [];
-  for (let i = 0; i < cells.length; i++) {
-    const p = await spawnGunner(h, cells[i], 'player', SEED_TRIES, { seed: GUNNER_SEEDS[i] });
-    const k = await shootingIndex(h, p.id);
-    await h.call('set_member', { root: `thing:${p.id}`, path: `skills.skills[${k}].levelInt`, value: SHOOTING[i] });
-    gunners.push({ id: p.id, shooting: await shootingOf(h, p.id) });
+// The range colonists are made the same in both modes: a seed gives the same pawn only in the same mod set, so CE and
+// Standalone draw different traits, health and gear from one seed. Every colonist loses its equipment and inventory
+// (CE's loadout ammo too); a gunner also loses every trait (the game's debug tool "Remove all traits") and every hediff
+// (Pawn_HealthTracker.RemoveAllHediffs). ThingOwner.Clear removes through the owner's notifications
+// (Notify_EquipmentRemoved, Notify_ItemRemoved); the things removed are held nowhere and are not saved. Apparel stays.
+async function normalise(h, id, role) {
+  const root = `thing:${id}`;
+  await h.call('read_object', { root, path: 'equipment.equipment.Clear()' });
+  await h.call('read_object', { root, path: 'inventory.innerContainer.Clear()' });
+  if (role === 'gunner') {
+    await h.call('debug_action', { path: 'Actions\\T: Remove all traits', pawnId: id });
+    await h.call('read_object', { root, path: 'health.RemoveAllHediffs()' });
   }
-  return gunners;
 }
 
-async function spawnHaulers(h, cells) {
+const defName = (ref) => (ref == null ? null : String(ref).split(':').pop());
+const defsAt = async (h, id, p) => listOf((await h.call('read_object', { root: `thing:${id}`, path: p, depth: 2 })).value).map((t) => defName(t.def));
+
+// Sight, Manipulation and Consciousness as the game has them cached (null: not computed). GetLevel takes an argument,
+// which read_object cannot pass, so members that compute them are read first: CanBeAwake (Consciousness), CanCrawl and
+// BookUtility.CanReadEver (Manipulation; CanCrawl only for a pawn awake), PawnUtility.IsBiologicallyBlind (Sight).
+async function capacitiesOf(h, id) {
+  const root = `thing:${id}`;
+  await h.call('read_object', { root, path: 'health.capacities.CanBeAwake' });
+  await h.call('read_object', { root, path: 'health.CanCrawl' });
+  await h.call('read_object', { call: 'Verse.BookUtility.CanReadEver', arg: root });
+  await h.call('read_object', { call: 'RimWorld.PawnUtility.IsBiologicallyBlind', arg: root });
+  const levels = listOf((await h.call('read_object', { root, path: 'health.capacities.cachedCapacityLevels', depth: 3 })).value);
+  return Object.fromEntries(CAPACITIES.map((c) => {
+    const e = levels.find((x) => defName(x.key) === c)?.value;
+    return [c, e?.status === 'Cached' ? e.value : null];
+  }));
+}
+
+/** What the manifest records of a colonist, read from the game: id, role, Shooting, traits, equipment, inventory. */
+export async function pawnRecord(h, id, role) {
+  const equipment = await defsAt(h, id, 'equipment.AllEquipmentListForReading');
+  const rec = {
+    id,
+    role,
+    shooting: await shootingOf(h, id),
+    traits: await defsAt(h, id, 'story.traits.allTraits'),
+    equipment: equipment.length === 0 ? null : equipment.length === 1 ? equipment[0] : equipment,
+    inventory: await defsAt(h, id, 'inventory.innerContainer.InnerListForReading'),
+    capableOfViolence: (await h.thing(id))?.pawn?.incapableOfViolence === false,
+  };
+  if (role === 'gunner') rec.capacities = await capacitiesOf(h, id);
+  return rec;
+}
+
+// What a record must hold: every colonist capable of violence with no equipment and an empty inventory; a gunner also
+// with no trait, Shooting SHOOTING[its index] and the three capacities at 1.
+function recordProblems(rec, gunnerIndex) {
+  const out = [];
+  const who = `${rec.role} ${rec.id}`;
+  if (!rec.capableOfViolence) out.push(`${who} is not capable of violence`);
+  if (rec.equipment !== null) out.push(`${who} has equipment ${JSON.stringify(rec.equipment)}`);
+  if (rec.inventory.length) out.push(`${who} carries ${rec.inventory.join(', ')}`);
+  if (rec.role === 'gunner') {
+    if (rec.traits.length) out.push(`${who} has traits ${rec.traits.join(', ')}`);
+    if (rec.shooting !== SHOOTING[gunnerIndex]) out.push(`${who} has Shooting ${rec.shooting}, not ${SHOOTING[gunnerIndex]}`);
+    for (const c of CAPACITIES) if (rec.capacities?.[c] == null || Math.abs(rec.capacities[c] - 1) > 1e-4) out.push(`${who} has ${c} ${rec.capacities?.[c]}, not 1`);
+  }
+  return out;
+}
+
+async function spawnGunners(h, cells) {
   const ids = [];
   for (let i = 0; i < cells.length; i++) {
-    let id = null;
-    for (let t = 0; t < SEED_TRIES && id === null; t++) {
-      const p = await h.call('spawn_pawn', { kindDef: 'Colonist', faction: 'player', x: cells[i].x, z: cells[i].z, seed: HAULER_SEEDS[i] + t });
-      try {
-        await h.call('work_priority', { pawnId: p.id, workType: 'Hauling', priority: 1 });
-        id = p.id;
-      } catch {
-        await h.call('destroy_thing', { id: p.id }); // Hauling disabled by the backstory
-      }
-    }
-    if (id === null) throw new SetupError(`no seeded colonist accepted Hauling from seed ${HAULER_SEEDS[i]}`);
-    ids.push(id);
+    const p = await spawnGunner(h, cells[i], 'player', SEED_TRIES, { seed: GUNNER_SEEDS[i] });
+    await normalise(h, p.id, 'gunner');
+    const k = await shootingIndex(h, p.id);
+    await h.call('set_member', { root: `thing:${p.id}`, path: `skills.skills[${k}].levelInt`, value: SHOOTING[i] });
+    ids.push(p.id);
   }
   return ids;
+}
+
+// Haulers: capable of violence like every range colonist, and accepting Hauling (priority 1; refused when the
+// backstory disables it).
+async function spawnHaulers(h, cells) {
+  const accept = async (p) => h.call('work_priority', { pawnId: p.id, workType: 'Hauling', priority: 1 }).then(() => true, () => false);
+  const ids = [];
+  for (let i = 0; i < cells.length; i++) {
+    const p = await spawnGunner(h, cells[i], 'player', SEED_TRIES, { seed: HAULER_SEEDS[i], accept });
+    await normalise(h, p.id, 'hauler');
+    ids.push(p.id);
+  }
+  return ids;
+}
+
+// The manifest's records of `gunners` and `haulers`, read from the game; a record that breaks recordProblems stops the
+// build (a setup error: the normalisation did not take).
+async function records(h, gunners, haulers) {
+  const recs = [];
+  for (const id of gunners) recs.push(await pawnRecord(h, id, 'gunner'));
+  for (const id of haulers) recs.push(await pawnRecord(h, id, 'hauler'));
+  const problems = recs.flatMap((r) => recordProblems(r, gunners.indexOf(r.id)));
+  if (problems.length) throw new SetupError(`range colonists not as required: ${problems.join('; ')}`);
+  return recs;
 }
 
 // Removes every pawn of the player's faction but `keep`.
@@ -301,23 +328,25 @@ async function buildRanges(h, mode, key, savedata, out) {
 
   await clearMap(h, mapSize, L.origin);
   report.flatClear = await settle(h, L.origin, { pawns: (await h.call('query_things', { class: 'Pawn', limit: 1000 })).things.map((t) => t.id) });
-  const gunners = await spawnGunners(h, L.gunnerCells);
-  await removeOtherColonists(h, gunners.map((g) => g.id));
-  const gunnerIds = gunners.map((g) => g.id);
+  const gunnerIds = await spawnGunners(h, L.gunnerCells);
+  await removeOtherColonists(h, gunnerIds);
   report.flat = await settle(h, L.origin, { pawns: gunnerIds });
-  const flat = { name: 'flat', ...base, cells: L.cells.flat, colonists: gunnerIds, gunners, haulers: [], structures: {} };
-  await saveRange(h, savedata, out, flat);
+  const flatPawns = await records(h, gunnerIds, []);
+  const gunners = flatPawns.map((r) => ({ id: r.id, shooting: r.shooting }));
+  await saveRange(h, savedata, out, { name: 'flat', ...base, cells: L.cells.flat, colonists: gunnerIds, gunners, haulers: [], pawns: flatPawns, structures: {} });
 
   const haulers = await spawnHaulers(h, L.haulerCells);
   report.colony = await settle(h, L.origin, { pawns: [...gunnerIds, ...haulers] });
-  await saveRange(h, savedata, out, { name: 'colony', ...base, cells: L.cells.colony, stacksSize: 10, colonists: [...gunnerIds, ...haulers], gunners, haulers, structures: {} });
+  const colonyPawns = await records(h, gunnerIds, haulers);
+  await saveRange(h, savedata, out, { name: 'colony', ...base, cells: L.cells.colony, stacksSize: 10, colonists: [...gunnerIds, ...haulers], gunners, haulers, pawns: colonyPawns, structures: {} });
 
   // walls: from the flat save again, so it holds the flat range's three colonists only.
   await h.call('load_save', { name: `${SAVE_PREFIX}flat` });
   await waitPlaying(h, { intervalMs: 25 });
   const structureIds = await buildStructures(h, L.structures);
   report.walls = await settle(h, L.origin, { pawns: gunnerIds, structureIds });
-  await saveRange(h, savedata, out, { name: 'walls', ...base, cells: L.cells.walls, colonists: gunnerIds, gunners, haulers: [], structures: L.structures });
+  const wallsPawns = await records(h, gunnerIds, []);
+  await saveRange(h, savedata, out, { name: 'walls', ...base, cells: L.cells.walls, colonists: gunnerIds, gunners, haulers: [], pawns: wallsPawns, structures: L.structures });
   return report;
 }
 
@@ -379,12 +408,13 @@ export async function checkRange(h, m) {
     const t = await h.thing(id);
     if (!t || t.spawned === false || t.pawn?.dead || t.pawn?.downed) problems.push(`colonist ${id} is not standing on the map`);
   }
-  for (let i = 0; i < m.gunners.length; i++) {
-    const g = m.gunners[i];
-    const t = await h.thing(g.id);
-    if (t?.pawn?.incapableOfViolence !== false) problems.push(`gunner ${g.id} is not capable of violence`);
-    const level = await shootingOf(h, g.id).catch(() => null);
-    if (level !== SHOOTING[i]) problems.push(`gunner ${g.id} has Shooting ${level}, not ${SHOOTING[i]}`);
+  // Every colonist read from the game: as the manifest recorded it, and as required (recordProblems).
+  if (JSON.stringify(m.pawns.map((p) => p.id)) !== JSON.stringify(m.colonists)) problems.push(`manifest pawns ${m.pawns.map((p) => p.id)} are not its colonists ${m.colonists}`);
+  for (const want of m.pawns) {
+    const got = await pawnRecord(h, want.id, want.role).catch((e) => ({ error: String(e.message) }));
+    if (got.error) { problems.push(`colonist ${want.id}: ${got.error}`); continue; }
+    problems.push(...recordProblems(got, m.gunners.findIndex((g) => g.id === want.id)));
+    if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(`colonist ${want.id} as loaded ${JSON.stringify(got)} differs from the manifest ${JSON.stringify(want)}`);
   }
   return problems;
 }
@@ -394,11 +424,16 @@ const median = (xs) => {
   return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
 };
 
+// AMC things on the map. The def set must not be empty, or the check would pass on nothing.
 async function amcThings(h) {
-  const defs = new Set((await h.call('defs', { type: 'ThingDef', mod: 'faryzal2020.amcce_copy', limit: 100000 })).defs.map((d) => d.defName ?? d));
+  const defs = new Set((await h.call('defs', { type: 'ThingDef', mod: AMC_PACKAGE, limit: 100000 })).defs.map((d) => d.defName));
+  if (defs.size === 0) throw new SetupError(`defs of mod ${AMC_PACKAGE}: none found, so AMC things cannot be looked for`);
   const all = (await h.call('query_things', { class: '.', limit: 200000 })).things;
-  return all.filter((t) => defs.has(t.def)).map((t) => `${t.def}#${t.id}`);
+  return { defs: defs.size, things: all.filter((t) => defs.has(t.def)).map((t) => `${t.def}#${t.id}`) };
 }
+
+// The gunners' records without their ids (which differ between games): equal across modes.
+const gunnerFields = (m) => m.pawns.filter((p) => p.role === 'gunner').map(({ id, ...rest }) => rest);
 
 async function selfTest(mode, port, out) {
   const result = { selfTest: 'ranges', mode, pass: false, failures: [], medianLoadMs: {}, loadMs: {} };
@@ -440,7 +475,8 @@ async function selfTest(mode, port, out) {
       if (s.length) fail(`${name} after 600 ticks: ${s.length} stray things in the range: ${s.slice(0, 10).map((t) => `${t.def}@${t.x},${t.z}`).join(', ')}`);
       for (const p of await checkRange(h, m)) fail(`${name} after 600 ticks: ${p}`);
       const amc = await amcThings(h);
-      if (amc.length) fail(`${name}: AMC things on the map: ${amc.slice(0, 5).join(', ')}`);
+      result.amcDefsChecked = amc.defs;
+      if (amc.things.length) fail(`${name}: AMC things on the map: ${amc.things.slice(0, 5).join(', ')}`);
       if (name === 'flat') {
         const p = await h.call('spawn_pawn', { faction: HOSTILE_FACTION, x: m.cells.centre.x, z: m.cells.centre.z + 20 });
         const def = (await h.call('read_object', { root: `thing:${p.id}`, path: 'Faction.def.defName' })).value;
@@ -452,6 +488,19 @@ async function selfTest(mode, port, out) {
   } finally {
     await quitGame(savedata);
     fs.rmSync(work, { recursive: true, force: true });
+  }
+  // The other mode's ranges, when its cache is current: the gunners must be recorded alike.
+  const other = mode === 'ce' ? 'standalone' : 'ce';
+  if (cacheState(other).ready) {
+    result.crossMode = { other, key: cacheState(other).key, ranges: [] };
+    for (const name of RANGES) {
+      const a = gunnerFields(cachedManifest(mode, name));
+      const b = gunnerFields(cachedManifest(other, name));
+      result.crossMode.ranges.push(name);
+      if (JSON.stringify(a) !== JSON.stringify(b)) fail(`${name}: gunners differ from the ${other} range: ${JSON.stringify(a)} against ${JSON.stringify(b)}`);
+    }
+  } else {
+    result.crossMode = { other, skipped: `no current ${other} cache (key ${cacheState(other).key})` };
   }
   result.pass = result.failures.length === 0;
   const st = cacheState(mode);
@@ -470,17 +519,15 @@ async function main() {
   const mode = String(args.mode || '');
   const port = Number(args.port || DEFAULT_PORT);
   try {
-    if (!PAYLOAD[mode]) throw new SetupError(`--mode must be one of ${Object.keys(PAYLOAD).join(', ')}`);
+    if (!BACKEND[mode]) throw new SetupError(`--mode must be one of ${Object.keys(BACKEND).join(', ')}`);
     if (args['self-test']) process.exit((await selfTest(mode, port, args.out ? path.resolve(String(args.out)) : null)) ? 0 : 1);
     await generate(mode, { force: args.force === true, port });
     process.exit(0);
   } catch (e) {
-    if (!(e instanceof SetupError)) throw e;
+    if (!(e instanceof SetupError || e instanceof CacheError)) throw e;
     console.log(JSON.stringify({ mode, setupError: String(e.message) }));
     process.exit(2);
   }
 }
 
-// Not awaited at the top level: loadRange (standalone_fire.mjs) imports this module, and a module still evaluating
-// a top-level await would hold that import until main() ends.
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main().catch((e) => { console.error(e); process.exit(2); });
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();

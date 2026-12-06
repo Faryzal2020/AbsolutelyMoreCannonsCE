@@ -56,6 +56,7 @@
 // loadRange(h, name, {mode}) loads a prepared range (ranges.mjs) where freshGame starts a random quicktest map.
 
 import { pathToFileURL } from 'node:url';
+import { BACKEND, CacheError, cachedManifest, copyRangeSave } from './ranges_cache.mjs';
 
 export class SetupError extends Error {}
 
@@ -124,18 +125,23 @@ export async function freshGame(h) {
 
 /**
  * Loads the prepared range `name` (flat, colony, walls; built by ranges.mjs into its cache) for the game's mode `mode`
- * (ce | standalone), as freshGame starts a quicktest map: the cached save is copied into the running game's
- * `<save data>/Saves/`, loaded with load_save (the harness pauses it on arrival), then the settings freshGame sets are set.
+ * (ce | standalone), as freshGame starts a quicktest map. The cache is read through ranges_cache.mjs, which imports no
+ * scenario script (so a case run from feature_scenario.mjs's command line can call this). The cached save is copied
+ * into the running game's `<save data>/Saves/`, loaded with load_save (the harness pauses it on arrival), then the settings freshGame sets are set.
  * A missing or stale cache is a setup error (run `node DevTools/dualmode/ranges.mjs --mode=<mode>` first: it launches a
  * game of its own, so it cannot run while this one does). Returns the range's manifest (ranges.mjs), plus
  * `load: {ms, paused, tick}`: the time from load_save until the game was playable, and the state it arrived in.
  */
 export async function loadRange(h, name, { mode } = {}) {
-  const ranges = await import('./ranges.mjs'); // imported here: ranges.mjs imports this file
-  const manifest = ranges.cachedManifest(mode, name); // throws the setup error above
+  let manifest;
+  try {
+    manifest = cachedManifest(mode, name);
+  } catch (e) {
+    throw e instanceof CacheError ? new SetupError(`loadRange ${name}: ${e.message}`) : e;
+  }
   const st = await h.call('status');
-  if (st.backend !== ranges.BACKEND[mode]) throw new SetupError(`loadRange ${name}: the game runs backend ${st.backend}, not ${ranges.BACKEND[mode]} (--mode=${mode})`);
-  const save = ranges.copyRangeSave(mode, name, st.saveDataFolder);
+  if (st.backend !== BACKEND[mode]) throw new SetupError(`loadRange ${name}: the game runs backend ${st.backend}, not ${BACKEND[mode]} (--mode=${mode})`);
+  const save = copyRangeSave(mode, name, st.saveDataFolder);
   const t0 = Date.now();
   await h.call('load_save', { name: save });
   const arrived = await waitPlaying(h, { intervalMs: 25 });
@@ -268,17 +274,18 @@ export async function placeTurret(h, def, { fcs = true } = {}) {
  * traits make it incapable of violence (4 of 30 in a harness test of 2026-12-05) never fires a manned turret with Combat Extended (CE's verb
  * refuses such a shooter; docs/TODO.md 5). Re-rolls up to `tries` pawns, destroying each one that is incapable
  * (RimTestHarness reports it as the pawn block's `incapableOfViolence`). Returns the spawn_pawn result. With `seed`, try i
- * spawns the pawn of seed + i (spawn_pawn's seed: the same pawn every time in the same mod set).
+ * spawns the pawn of seed + i (spawn_pawn's seed: the same pawn every time in the same mod set). With `accept`, an
+ * async predicate on the spawn_pawn result, a capable pawn it refuses is destroyed and re-rolled too.
  */
-export async function spawnGunner(h, at, faction = 'player', tries = 12, { seed } = {}) {
+export async function spawnGunner(h, at, faction = 'player', tries = 12, { seed, accept } = {}) {
   for (let i = 0; i < tries; i++) {
     const p = await h.call('spawn_pawn', { kindDef: 'Colonist', faction, x: at.x, z: at.z, ...(seed === undefined ? {} : { seed: seed + i }) });
     const incapable = (await h.thing(p.id))?.pawn?.incapableOfViolence;
     if (incapable === undefined) throw new SetupError('RimTestHarness reports no pawn.incapableOfViolence: rebuild or update the harness');
-    if (!incapable) return p;
+    if (!incapable && (!accept || await accept(p))) return p;
     await h.call('destroy_thing', { id: p.id });
   }
-  throw new SetupError(`no colonist capable of violence in ${tries} tries`);
+  throw new SetupError(`no colonist capable of violence${accept ? ' and accepted' : ''} in ${tries} tries`);
 }
 
 // ammoIndex: load the ammo at that index of the turret's ammo set (used when `ammo` is not given). fcs: false places a
