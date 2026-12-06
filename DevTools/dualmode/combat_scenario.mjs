@@ -20,6 +20,10 @@
 // gate does not run it there; `--case=all` without CE names it on stderr as pending; named explicitly it runs (and fails
 // while it is pending). Each later task removes the flag for its cases.
 //
+// Every shot, hit, shell or launch a case asks for must be measured (combatCase's `need`; fireAndCollect's counts):
+// checks.allCounted is false, facts.shortfall names each count that fell short, and the case neither passes nor records.
+// A shortfall (a turret that stops firing, a round that never hits) is a failure, not a setup error to retry.
+//
 // Every case starts from the prepared `flat` range of its mode (standalone_fire.mjs loadRange; build it first with
 // `node DevTools/dualmode/ranges.mjs --mode=<mode>`), drafts the range's colonists where they stand, and destroys every
 // range colonist it does not use (dropColonists), so a case may run longer than the game's 10000-tick auto-undraft. A
@@ -89,8 +93,11 @@
 //                        within 10%, distance x0.67-x1.5 or within 1, dud equal.
 //   ref-guided           Turret_76mmOtomelaraC_Base, manned, Ammo_76mmOtomelaraC_Guided, at a hostile walking to and
 //                        fro across the line 60 cells north (ordered between cells 5 east and 5 west), GUIDED_SHOTS
-//                        shots: share that hit it (impact on it, or damage to it within a tick of the shell's end).
-//                        Band +-0.15.
+//                        (100) shots: share that hit it (impact on it, or damage to it within a tick of the shell's
+//                        end). Band +-0.15. A floor and regression check only: at 60 cells the round flies ~21 ticks and
+//                        the walker moves less than a cell, so a round that does not steer hits about as often (the
+//                        kernel's, which does not steer today: 0.95 of 20); it cannot tell steering from none (R-CE
+//                        finding 9). Task 16 adds the case that can.
 //   ref-traverse         Turret_20mmFlak38_Base, Turret_155mmGCT_Base, Turret_600mmKarlGerat_indirect_Base, manned: the
 //                        turret is first ordered onto a ground cell north and left to fire there and settle (so its
 //                        state is the case's own, whatever an earlier turret of the same thing id left: docs/TODO.md
@@ -104,7 +111,8 @@
 //                        Bullet_AssaultRifle) launched at the gunner from 12 cells north (front), east (side) and south
 //                        (rear) (launch_projectile, the range's Pirate launcher), from height 1.0 at a height drawn in his box's 45-85% band (seeded),
 //                        until SHIELD_HITS rounds have hit him or the turret: share that hit the gunner. His wounds are
-//                        cleared after each hit (one body in the seat); a dead gunner is replaced. Band +-0.15.
+//                        cleared after each hit, he wears marine armour (rounds do not kill him), and he and any
+//                        replacement for a dead one are the same seeded colonist (one body in the seat). Band +-0.15.
 //   ref-indirect         Turret_155mmGCT_indirect_Base, manned, at ground cells 60, 150 and 220 cells away along the
 //                        range's diagonal (north-east; a 220-cell line does not fit straight north), INDIRECT_SHOTS
 //                        shells each: the launch speed (ShotSpeed), ticks of flight, along and cross SD. Band: speed
@@ -150,7 +158,7 @@ const BURSTS = scaled(100);
 const NO_DAMAGE_HITS = scaled(20);
 const ARMOUR_HITS = scaled(20);
 const AIRBURST_SHOTS = scaled(10);
-const GUIDED_SHOTS = scaled(20);
+const GUIDED_SHOTS = scaled(100);
 const SHIELD_HITS = scaled(60);
 const INDIRECT_SHOTS = scaled(60);
 const CHUNK = 60;
@@ -355,10 +363,12 @@ function errors(o, t, p) {
  * without an impact: the destroy position, impact null), end {x,z}, hit (thing id or null), hitTarget, cross, crossRaw,
  * along, flightTicks}. `target`: {cell} (a manned turret ordered onto the ground cell) or {cell, pawn: true} (a held
  * hostile on the cell, replaced when it is downed, dead or gone; a manned turret is ordered onto it). `shotGap`: the
- * ticks between shots of a burst (a longer gap starts a new burst). `limit` ticks at most (a setup error beyond).
+ * ticks between shots of a burst (a longer gap starts a new burst). `limit` ticks at most (400000: the 155 mm GCT's 200
+ * shots take ~92000 ticks, but twice a CE run's GCT fired at about half that rate; beyond it the turret is stopped and the
+ * shortfall counted, with the turret's and gunner's state in `stall`).
  * `onChunk(h, ticked)` runs after every CHUNK ticks. Returns {shots, ticked, targets (pawn ids), launches}.
  */
-export async function fireAndCollect(h, { turret, target, shots, mode = null, shotGap = 30, limit = 200000, onChunk = null, flightLimit = 1200, name = 'fire' }) {
+export async function fireAndCollect(h, { turret, target, shots, mode = null, shotGap = 30, limit = 400000, onChunk = null, flightLimit = 1200, name = 'fire' }) {
   void mode;
   await startTelemetry(h, name);
   const shooters = new Set([turret.id, turret.gunner].filter((x) => x !== null));
@@ -379,6 +389,7 @@ export async function fireAndCollect(h, { turret, target, shots, mode = null, sh
   let launches = [];
   let since = 0;
   let stopTick = null;
+  let stall = null;
   for (;;) {
     await h.tick(CHUNK);
     ticked += CHUNK;
@@ -399,8 +410,16 @@ export async function fireAndCollect(h, { turret, target, shots, mode = null, sh
       continue;
     }
     if (ticked > limit) {
-      const g = turret.gunner !== null ? (await h.thing(turret.gunner).catch(() => null))?.pawn : null;
-      throw new SetupError(`${turret.def}: ${launches.length} of ${shots} shots in ${ticked} ticks${g ? ` (gunner: job ${g.curJob}, mental state ${g.mentalState ?? 'none'}, downed ${g.downed})` : ''}`);
+      // Short of shots: a failure of the case (counted by needShots), not a setup error to retry away.
+      const g = turret.gunner !== null ? await h.thing(turret.gunner).catch(() => null) : null;
+      const t = (await h.thing(turret.id).catch(() => null))?.turret ?? null;
+      const lastShot = launches.length ? launches[launches.length - 1].tick : null;
+      stall = `${turret.def}: ${launches.length} of ${shots} shots in ${ticked} ticks; last shot at tick ${lastShot}; turret ${JSON.stringify(t)}; gunner ${JSON.stringify(g ? { spawned: g.spawned, pos: [g.x, g.z], pawn: g.pawn } : null)}`;
+      if (turret.gunner !== null) await h.call('turret_order_attack', { id: turret.id, clear: true }).catch(() => {});
+      if (pawn !== null) await h.call('destroy_thing', { id: pawn }).catch(() => {});
+      pawn = null;
+      stopTick = ticked;
+      continue;
     }
     await refill(h, turret);
     if (target.pawn && pawn !== null && (await pawnState(h, pawn)) !== 'up') {
@@ -426,7 +445,13 @@ export async function fireAndCollect(h, { turret, target, shots, mode = null, sh
     const hit = imp && imp.other_id >= 0 ? imp.other_id : null;
     return { id: l.id, def: defOf(l), tick: l.tick, burst, index, origin: { x: round(l.x), z: round(l.z), y: round(l.y) }, speed: speedOf(l), impact: imp ? { x: round(imp.x), z: round(imp.z) } : null, end: end ? { x: round(end.x), z: round(end.z) } : null, hit, hitTarget: hit !== null && pawns.includes(hit), ...e, flightTicks: end ? end.tick - l.tick : null };
   });
-  return { shots: out, ticked, targets: pawns, launches: launches.length };
+  return { shots: out, ticked, targets: pawns, launches: launches.length, wanted: shots, ended: out.filter((x) => x.end).length, stall };
+}
+
+/** The counts a fireAndCollect result must reach: every shot asked for launched and ended. */
+function needShots(need, label, r) {
+  need(`${label}: shots launched`, r.wanted, r.launches, r.stall);
+  need(`${label}: shots ended`, r.wanted, r.ended);
 }
 
 // ------------------------------------------------------------------ case frame
@@ -445,18 +470,24 @@ function combatCase(name, measure, bandOf) {
     }
     const cursor = await logCursor(h);
     const t0 = Date.now();
-    const { values, facts = {} } = await measure(h, { mode, name });
+    // Every shot, hit or shell a case asks for must be measured (need): a case short of one fails, and is not recorded,
+    // whatever its numbers (a round that never hit would otherwise read as "no damage").
+    const counts = [];
+    const need = (what, wanted, got, note = null) => counts.push({ what, wanted, got, ok: got >= wanted, ...(note ? { note } : {}) });
+    const { values, facts = {} } = await measure(h, { mode, name, need });
     const errs = await newErrors(h, cursor);
     const seconds = Math.round((Date.now() - t0) / 1000);
     await h.call('telemetry_stop').catch(() => {});
     const complete = Object.values(flatten(values)).every((v) => v !== null && v !== undefined && !(typeof v === 'number' && !Number.isFinite(v)));
-    const checks = { measured: complete, noErrors: errs.length === 0 };
+    const shortfall = counts.filter((c) => !c.ok);
+    const checks = { measured: complete, allCounted: counts.length > 0 && !shortfall.length, noErrors: errs.length === 0 };
     let rows = null;
     if (RECORD) {
       if (mode !== 'ce') throw new SetupError('--record-reference records CE mode only');
     if (SCALE !== 1) throw new SetupError(`--record-reference with AMC_COMBAT_SHOT_SCALE ${SCALE}: references are recorded at scale 1`);
-      if (complete && !errs.length) recordReference(name, values);
-      checks.recorded = complete && !errs.length;
+      const ok = complete && checks.allCounted && !errs.length;
+      if (ok) recordReference(name, values);
+      checks.recorded = ok;
     } else if (SCALE !== 1) {
       checks.fullScale = false;
     } else {
@@ -465,7 +496,7 @@ function combatCase(name, measure, bandOf) {
     }
     return {
       case: name, backend, pass: Object.values(checks).every(Boolean),
-      details: { checks, facts: { seconds, ...(SCALE !== 1 ? { shotScale: SCALE } : {}), values, compare: rows ? rows.filter((r) => !r.ok).concat(rows.filter((r) => r.ok)) : null, reference: ref ? { recorded: ref.recorded, amcCommit: ref.amcCommit, ceVersion: ref.ceVersion } : null, ...facts }, errors: errs.slice(0, 5) },
+      details: { checks, facts: { ...(shortfall.length ? { shortfall: shortfall.map((c) => `${c.what}: ${c.got} of ${c.wanted}${c.note ? ` (${c.note})` : ''}`) } : {}), counts, seconds, ...(SCALE !== 1 ? { shotScale: SCALE } : {}), values, compare: rows ? rows.filter((r) => !r.ok).concat(rows.filter((r) => r.ok)) : null, reference: ref ? { recorded: ref.recorded, amcCommit: ref.amcCommit, ceVersion: ref.ceVersion } : null, ...facts }, errors: errs.slice(0, 5) },
     };
   };
 }
@@ -484,7 +515,7 @@ async function dispersionRun(h, mode, def, { aim = null, fireMode = null, distan
   const st = stats(r.shots.map((x) => x.cross));
   return { st, r, turret, s };
 }
-async function refDispersion(h, { mode, name }) {
+async function refDispersion(h, { mode, name, need }) {
   const runs = {
     flak38Snapshot: [FLAK, { aim: 'Snapshot', fireMode: 'AutoFire', distance: 40, gap: 24 }],
     flak38Aimed: [FLAK, { aim: 'AimedShot', fireMode: 'AutoFire', distance: 40, gap: 24 }],
@@ -496,6 +527,7 @@ async function refDispersion(h, { mode, name }) {
   for (const [k, [def, o]] of Object.entries(runs)) {
     const t0 = Date.now();
     const { st, r } = await dispersionRun(h, mode, def, { ...o, name: `${name}-${k}` });
+    needShots(need, k, r);
     values[k] = { sd: st.sd, max: st.max };
     facts[k] = { mean: st.mean, n: st.n, ticks: r.ticked, seconds: Math.round((Date.now() - t0) / 1000), alongSd: stats(r.shots.map((x) => x.along)).sd };
   }
@@ -503,7 +535,7 @@ async function refDispersion(h, { mode, name }) {
 }
 
 // ref-burst-pattern
-async function refBurstPattern(h, { mode, name }) {
+async function refBurstPattern(h, { mode, name, need }) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, [s.gunner]);
   const at = rangeCell(s.m, SPOT);
@@ -512,6 +544,8 @@ async function refBurstPattern(h, { mode, name }) {
   const turret = await placeTurret(h, s, FLAK, { at, lines: [cell], aim: 'AimedShot', fireMode: 'AutoFire', burstIndex: 2 });
   const burstSize = 10;
   const r = await fireAndCollect(h, { turret, target: { cell, pawn: true }, shots: BURSTS * burstSize, shotGap: 24, name });
+  needShots(need, 'Flak 38', r);
+  for (let i = 1; i <= burstSize; i++) need(`shots at index ${i}`, BURSTS, r.shots.filter((x) => x.index === i && x.end).length);
   const byIndex = {};
   for (let i = 1; i <= burstSize; i++) {
     const xs = r.shots.filter((x) => x.index === i);
@@ -539,7 +573,7 @@ async function glow(h, cell) {
   const sky = Number(await read(h, 'static:Verse.Find', 'CurrentMap.skyManager.CurSkyGlow').catch(() => NaN));
   return round(sky, 3);
 }
-async function refDarkRain(h, { mode, name }) {
+async function refDarkRain(h, { mode, name, need }) {
   const values = {};
   const facts = {};
   const conditions = {
@@ -562,6 +596,7 @@ async function refDarkRain(h, { mode, name }) {
       aim: 'AimedShot', fireMode: 'AutoFire', distance: 40, gap: 24, name: `${name}-${k}`, onChunk: k === 'rain' ? keepRain : null,
       setup: async (hh, rs) => { hour = await prep(hh, rs.gunner); await hh.tick(60); sky = await glow(hh); weather = await read(hh, 'static:Verse.Find', 'CurrentMap.weatherManager.curWeather').catch(() => null); },
     });
+    needShots(need, k, r);
     values[k] = { sd: st.sd };
     facts[k] = { hour, sky, skyAfter: await glow(h), weather, weatherAfter: await read(h, 'static:Verse.Find', 'CurrentMap.weatherManager.curWeather').catch(() => null), mean: st.mean, max: st.max, n: st.n, ticks: r.ticked };
   }
@@ -582,11 +617,12 @@ async function withSettings(h, changes, fn) {
     for (const [k, v] of Object.entries(before)) await h.call('set_member', { root: SETTINGS, path: `settings.${k}`, value: v }).catch(() => {});
   }
 }
-async function refSpreadReduction(h, { mode, name }) {
+async function refSpreadReduction(h, { mode, name, need }) {
   const values = {};
   const facts = {};
   for (const spread of [0, 90]) {
     const { st, r } = await withSettings(h, { swayReductionPercent: 100, recoilReductionPercent: 100, spreadReductionPercent: spread }, () => dispersionRun(h, mode, GCT, { distance: 100, gap: 300, name: `${name}-${spread}` }));
+    needShots(need, `spread ${spread}`, r);
     values[`spread${spread}`] = { sd: st.sd };
     facts[`spread${spread}`] = { mean: st.mean, max: st.max, n: st.n, ticks: r.ticked };
   }
@@ -616,7 +652,7 @@ async function settle(h, ticks = 30) { await h.tick(ticks); }
 // The three rounds of R-CE finding 4, and a control: a bullet round (BulletCE with CE) that must deal damage in this
 // same set-up, so that "no damage" cannot come from the set-up.
 const NO_DAMAGE_ROUNDS = ['Bullet_20x138mm_AP', 'Bullet_150mmKC36_APHE', 'Bullet_203mmSKC34_APHE', 'Bullet_20x139mm_APDS'];
-async function refNoDamageRounds(h, { mode, name }) {
+async function refNoDamageRounds(h, { mode, name, need }) {
   const values = {};
   const facts = {};
   for (const round_ of NO_DAMAGE_ROUNDS) {
@@ -650,6 +686,7 @@ async function refNoDamageRounds(h, { mode, name }) {
       }
       const dmg = (await damageLog(h)).filter((d) => ids.includes(d.victim));
       for (const id of ids) await h.call('destroy_thing', { id }).catch(() => {});
+      need(`${round_} hits on the ${kind}`, NO_DAMAGE_HITS, hits);
       res[kind] = { hits, tries, damageEvents: dmg.length, damageDealt: round(dmg.reduce((t, d) => t + d.amount, 0), 1), byDef: Object.fromEntries([...new Set(dmg.map((d) => d.def))].map((d) => [d, dmg.filter((x) => x.def === d).length])) };
     }
     const key = round_.replace(/^Bullet_/, '');
@@ -661,7 +698,7 @@ async function refNoDamageRounds(h, { mode, name }) {
 
 // ref-speed
 const SPEED_ROUNDS = ['Bullet_20x138mm_AP', 'Bullet_155mmGCT_HE', 'Bullet_105mmL7A3_APFSDS'];
-async function refSpeed(h, { mode, name }) {
+async function refSpeed(h, { mode, name, need }) {
   const values = {};
   const facts = {};
   const s = await range(h, mode);
@@ -681,6 +718,7 @@ async function refSpeed(h, { mode, name }) {
         if (r.end) { ticks.push(r.end.tick - (await h.call('events', { type: 'launch', id: r.l.id })).events[0].tick); speeds.push(dist({ x: c.x + 0.5, z: c.z + 0.5 }, r.end) / Math.max(1, ticks[ticks.length - 1])); }
         await settle(h, 20);
       }
+      need(`${r_} at ${d} cells: rounds that ended`, 3, ticks.length);
       values[key][`ticks${d}`] = median(ticks);
       facts[key][`d${d}`] = { ticks, cellsPerTick: speeds.map((x) => round(x, 3)) };
     }
@@ -705,7 +743,7 @@ async function injuries(h, id) {
   }
   return counts;
 }
-async function refArmour(h, { mode, name }) {
+async function refArmour(h, { mode, name, need }) {
   const values = {};
   const facts = {};
   const available = new Set((await h.call('defs', { type: 'ThingDef', contains: '', limit: 100000 }).catch(() => ({ defs: [] }))).defs?.map((d) => d.defName ?? d) ?? []);
@@ -713,7 +751,7 @@ async function refArmour(h, { mode, name }) {
     const key = r_.replace(/^Bullet_/, '');
     values[key] = {};
     facts[key] = {};
-    if (available.size && !available.has(r_)) { values[key] = { unarmoured: { deflected: null, damage: null }, marine: { deflected: null, damage: null } }; facts[key] = { missing: `no ThingDef ${r_} in this mode` }; continue; }
+    if (available.size && !available.has(r_)) { need(`${r_}: a ThingDef in this mode`, 1, 0); values[key] = { unarmoured: { deflected: null, damage: null }, marine: { deflected: null, damage: null } }; facts[key] = { missing: `no ThingDef ${r_} in this mode` }; continue; }
     const s = await range(h, mode);
     await dropColonists(h, s.m, [s.gunner]);
     const c = rangeCell(s.m, SPOT);
@@ -745,6 +783,7 @@ async function refArmour(h, { mode, name }) {
         }
         await h.call('destroy_thing', { id: pawn }).catch(() => {});
       }
+      need(`${r_} hits on the ${target} pawn`, ARMOUR_HITS, per.length);
       values[key][target] = { deflected: per.length ? round(per.filter((x) => x.deflected).length / per.length, 3) : null, damage: mean(per.map((x) => x.dealt)) };
       facts[key][target] = { hits: per.length, tries, killed: per.filter((x) => x.killed).length, injuries: [...new Set(per.flatMap((x) => x.added))], outcomes: [...new Set(per.flatMap((x) => x.outcomes))] };
     }
@@ -757,7 +796,7 @@ async function refArmour(h, { mode, name }) {
 // then stand at their offsets from that point's cell, so their distances from the burst are the same in both modes.
 const EXPLOSION_SHELLS = ['Bullet_155mmGCT_HE', 'Bullet_76mmOtomelaraC_HE'];
 const WALL_OFFSETS = { d1: { x: 1, z: 0 }, d2: { x: -2, z: 0 }, d3: { x: 0, z: 3 }, d5: { x: 3, z: 4 } };
-async function refExplosion(h, { mode, name }) {
+async function refExplosion(h, { mode, name, need }) {
   const values = {};
   const facts = {};
   for (const shell of EXPLOSION_SHELLS) {
@@ -769,7 +808,8 @@ async function refExplosion(h, { mode, name }) {
     await openLine(h, from, add(aim, 0, 8), 0);
     await startTelemetry(h, `${name}-${key}-sighting`);
     const sight = await launchOne(h, { def: shell, x: from.x, z: from.z, launcherId: s.pirate, tx: aim.x, tz: aim.z, height: 1.0, targetHeight: 0 });
-    if (!sight.end) throw new SetupError(`ref-explosion: the sighting ${shell} did not end`);
+    need(`${shell}: the sighting shell ended`, 1, sight.end ? 1 : 0);
+    if (!sight.end) { values[key] = null; continue; }
     await settle(h, 60);
     const burst = { x: Math.floor(sight.end.x), z: Math.floor(sight.end.z) };
     const walls = {};
@@ -788,6 +828,7 @@ async function refExplosion(h, { mode, name }) {
       if (r.end) ends.push({ x: round(r.end.x, 2), z: round(r.end.z, 2), hit: r.impact?.other_id ?? null });
       await settle(h, 30);
     }
+    need(`${shell}: shells that ended`, shells, ends.length);
     const dmg = await damageLog(h);
     values[key] = {};
     // Each wall's distance from each shell's burst point (its end), centre to centre.
@@ -803,7 +844,7 @@ async function refExplosion(h, { mode, name }) {
 
 // ref-fragments
 const FRAGMENT_SHELLS = ['Bullet_155mmGCT_HE', 'Bullet_203mmSKC34_HE', 'Bullet_88mmFLAK41_HE', 'Bullet_76mmOtomelaraC_HE', 'Bullet_20x139mm_HE'];
-async function refFragments(h, { mode, name }) {
+async function refFragments(h, { mode, name, need }) {
   const values = {};
   const facts = {};
   for (const shell of FRAGMENT_SHELLS) {
@@ -831,6 +872,8 @@ async function refFragments(h, { mode, name }) {
       const d = launches.map((e) => (endsById.has(e.id) && at ? dist(endsById.get(e.id), at) : null));
       const counts = {};
       for (const e of launches) counts[defOf(e)] = (counts[defOf(e)] ?? 0) + 1;
+      need(`${shell} ${i + 1}: the shell ended`, 1, r.end ? 1 : 0);
+      need(`${shell} ${i + 1}: fragments that ended`, d.length, d.filter((x) => x !== null).length);
       per.push({ ids, counts, d });
     }
     const defs = [...new Set(per.flatMap((p) => Object.keys(p.counts)))];
@@ -843,7 +886,7 @@ async function refFragments(h, { mode, name }) {
 
 // ref-airburst. Fragments are counted in total, not per shell: with CE the shared spray throws them over several frames
 // after the burst, while the next shells are already flying.
-async function refAirburst(h, { mode, name }) {
+async function refAirburst(h, { mode, name, need }) {
   const values = {};
   const facts = {};
   {
@@ -853,6 +896,7 @@ async function refAirburst(h, { mode, name }) {
     const cell = add(at, 0, 40);
     const turret = await placeTurret(h, s, OTO, { at, lines: [cell], ammo: 'Ammo_76mmOtomelaraC_Airburst' });
     const r = await fireAndCollect(h, { turret, target: { cell, pawn: true }, shots: AIRBURST_SHOTS, shotGap: 60, name: `${name}-hostile`, flightLimit: 600 });
+    needShots(need, 'at a hostile', r);
     await frames(h);
     await h.tick(600);
     await frames(h);
@@ -890,6 +934,9 @@ async function refAirburst(h, { mode, name }) {
     }
     const frags = (await allEvents(h, 'launch')).filter((e) => /Fragment/.test(defOf(e)));
     const dmg = (await damageLog(h)).filter((d) => walls.includes(d.victim));
+    // A dud is a shell that ended and did nothing: every shell must have ended for "nothing" to mean anything.
+    need('on open ground: shells that ended', shells, ends.length);
+    need('on open ground: shells that impacted', shells, ends.filter((e) => e.impact).length);
     values.ground = { fragmentsPerShell: round(frags.length / shells, 2), dud: frags.length === 0 && dmg.length === 0 };
     facts.ground = { ends, wallDamageEvents: dmg.length };
   }
@@ -897,7 +944,7 @@ async function refAirburst(h, { mode, name }) {
 }
 
 // ref-guided
-async function refGuided(h, { mode, name }) {
+async function refGuided(h, { mode, name, need }) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, [s.gunner]);
   const at = rangeCell(s.m, SPOT);
@@ -929,7 +976,7 @@ async function refGuided(h, { mode, name }) {
     ticked += CHUNK;
     const shots = (await allEvents(h, 'launch')).filter((e) => (e.other_id === turret.id || e.other_id === turret.gunner) && pawns.includes(e.target_id));
     if (shots.length >= GUIDED_SHOTS) break;
-    if (ticked > 60000) throw new SetupError(`guided: ${shots.length} shots in ${ticked} ticks`);
+    if (ticked > 200000) break; // short of shots: counted below (a failure, not a setup error)
     await refill(h, turret, 3);
     const st = await pawnState(h, pawn);
     if (st !== 'up') { await h.call('destroy_thing', { id: pawn }).catch(() => {}); await engage(); continue; }
@@ -945,6 +992,8 @@ async function refGuided(h, { mode, name }) {
   const launches = (await allEvents(h, 'launch')).filter((e) => (e.other_id === turret.id || e.other_id === turret.gunner) && pawns.includes(e.target_id)).slice(0, GUIDED_SHOTS);
   const impacts = new Map([...(await allEvents(h, 'destroy')), ...(await allEvents(h, 'impact'))].map((e) => [e.id, e]));
   const dmg = await damageLog(h);
+  need('guided shots launched', GUIDED_SHOTS, launches.length);
+  need('guided shots ended', GUIDED_SHOTS, launches.filter((l) => impacts.has(l.id)).length);
   const hits = launches.map((l) => {
     const end = impacts.get(l.id);
     if (!end) return false;
@@ -984,8 +1033,10 @@ async function traverseOne(h, mode, def, distance) {
   // Settle on north: fire there, then the order cleared, and 120 ticks.
   await refill(h, turret, 100);
   await order(cells.north);
-  if (!await firstLaunchAt(cells.north, LIMIT)) throw new SetupError(`${def}: no launch at the north cell in ${LIMIT} ticks`);
-  const out = {};
+  // A turret that never fires at a cell is a failure of the case (counted: launches), not a setup error.
+  const out = { launches: {} };
+  out.launches.north = (await firstLaunchAt(cells.north, LIMIT)) ? 1 : 0;
+  if (!out.launches.north) return out;
   for (const [label, key, heading] of [['turn90', 'east', 90], ['turn180', 'west', 270]]) {
     // The burst at the last cell finished, the order cleared, the cooldown over, then 60 ticks: the turret idle.
     await h.call('tick_sample', { maxTicks: 3000, until: { event: 'burst_complete' } });
@@ -1013,7 +1064,8 @@ async function traverseOne(h, mode, def, distance) {
       const l = (await allEvents(h, 'launch')).find((e) => shooters.includes(e.other_id) && e.target_id === 0 && e.tx === cells[key].x && e.tz === cells[key].z && e.tick > t0);
       if (l) { r = l; break; }
     }
-    if (!r) throw new SetupError(`${def}: no launch at the ${key} cell in ${LIMIT} ticks`);
+    out.launches[key] = r ? 1 : 0;
+    if (!r) { out[label] = null; break; }
     const onTarget = rows.find((row) => Number.isFinite(Number(row.rot)) && angleDiff(Number(row.rot), heading) <= 1);
     const moved = rows.find((row) => Number.isFinite(Number(row.rot)) && angleDiff(Number(row.rot), rot0) > 0.05);
     out[label] = { ticksToHeading: onTarget ? onTarget.tick - t0 : null, ticksToFire: r.tick - t0, ticksTurning: onTarget && moved ? onTarget.tick - moved.tick : null };
@@ -1023,27 +1075,47 @@ async function traverseOne(h, mode, def, distance) {
   }
   return out;
 }
-async function refTraverse(h, { mode }) {
+async function refTraverse(h, { mode, need }) {
   const values = {};
   const facts = {};
   for (const [k, def, d] of [['flak38', FLAK, 30], ['gct155', GCT, 30], ['karl600', KARL, 60]]) {
     const o = await traverseOne(h, mode, def, d);
-    values[k] = { turn90: o.turn90, turn180: o.turn180 };
+    for (const cell of ['north', 'east', 'west']) need(`${def}: a launch at the ${cell} cell`, 1, o.launches[cell] ?? 0);
+    values[k] = { turn90: o.turn90 ?? null, turn180: o.turn180 ?? null };
     facts[k] = { startHeadings: { turn90: o.turn90Start, turn180: o.turn180Start }, headingPath: { turn90: o.turn90Path, turn180: o.turn180Path } };
   }
   return { values, facts };
 }
 
 // ref-shield
-async function refShield(h, { mode, name }) {
+const SHIELD_SEED = 7000;
+async function seededGunner(h, at) {
+  for (let i = 0; i < 12; i++) {
+    const p = await h.call('spawn_pawn', { kindDef: 'Colonist', faction: 'player', x: at.x, z: at.z, seed: SHIELD_SEED + i });
+    if (!(await h.thing(p.id))?.pawn?.incapableOfViolence) {
+      // Marine armour and helmet, so that a rifle round does not kill him (a replacement mans the turret anew); which
+      // body or turret a round meets does not depend on what he wears.
+      await h.call('pawn_apparel', { id: p.id, strip: true, wear: MARINE });
+      return { id: p.id, seed: SHIELD_SEED + i };
+    }
+    await h.call('destroy_thing', { id: p.id });
+  }
+  throw new SetupError('ref-shield: no seeded colonist capable of violence');
+}
+async function refShield(h, { mode, name, need }) {
   const values = {};
   const facts = {};
   const round_ = mode === 'ce' ? 'Bullet_556x45mmNATO_FMJ' : 'Bullet_AssaultRifle';
   const rand = seeded(7);
   for (const [dir, o] of Object.entries({ front: { x: 0, z: 12 }, side: { x: 12, z: 0 }, rear: { x: 0, z: -12 } })) {
     const s = await range(h, mode);
-    await dropColonists(h, s.m, [s.gunner]);
+    // The gunner is a seeded colonist (the first of seeds SHIELD_SEED.. capable of violence, which the burst north needs),
+    // and every replacement is the same seed's pawn: one body in the seat for the whole case. With the range's gunner
+    // and replacements of other seeds the side and rear shares moved from 0.65 to 0.83 between CE runs.
+    await dropColonists(h, s.m, []);
     const at = rangeCell(s.m, SPOT);
+    const seat = await seededGunner(h, add(at, -4, -3)); // off every line of the case
+    s.gunner = seat.id;
     const from = add(at, o.x, o.z);
     await openLine(h, at, from, 1);
     const north = add(at, 0, 30);
@@ -1057,7 +1129,8 @@ async function refShield(h, { mode, name }) {
     await h.call('turret_order_attack', { id: turret.id, clear: true }).catch(() => {});
     await h.tick(300);
     const rot = Number(await read(h, `thing:${turret.id}`, 'top.CurRotation'));
-    if (angleDiff(rot, 0) > 1) throw new SetupError(`ref-shield: the Flak 38's top faces ${rot} after its burst north`);
+    need(`${dir}: the top faces north after its burst north (it faced ${round(rot, 1)})`, 1, angleDiff(rot, 0) <= 1 ? 1 : 0);
+    if (angleDiff(rot, 0) > 1) { values[dir] = { gunnerShare: null }; continue; }
     await startTelemetry(h, `${name}-${dir}`);
     let gunner = turret.gunner;
     const gunners = [gunner];
@@ -1081,7 +1154,8 @@ async function refShield(h, { mode, name }) {
       if (gunners.includes(hit)) await read(h, `thing:${gunner}`, 'health.hediffSet.Clear()').catch(() => {});
       if ((await pawnState(h, gunner)) !== 'up') {
         await h.call('destroy_thing', { id: gunner }).catch(() => {});
-        const p = await h.call('spawn_pawn', { kindDef: 'Colonist', faction: 'player', x: at.x, z: at.z - 3, seed: 1000 + gunners.length });
+        const p = await h.call('spawn_pawn', { kindDef: 'Colonist', faction: 'player', x: at.x - 4, z: at.z - 3, seed: seat.seed });
+        await h.call('pawn_apparel', { id: p.id, strip: true, wear: MARINE });
         const m = await h.call('man_turret', { id: turret.id, pawnId: p.id, timeoutTicks: 1500 });
         if (!m.manned) throw new SetupError('ref-shield: the replacement gunner did not man the turret');
         gunner = p.id;
@@ -1090,6 +1164,7 @@ async function refShield(h, { mode, name }) {
         await h.call('set_member', { root: `thing:${turret.id}`, path: 'top.CurRotation', value: 0 }).catch(() => {});
       }
     }
+    need(`${dir}: rounds that hit the gunner or the turret`, SHIELD_HITS, toGunner + toTurret);
     values[dir] = { gunnerShare: round(toGunner / Math.max(1, toGunner + toTurret), 3) };
     facts[dir] = { toGunner, toTurret, other, tries, gunners: gunners.length, round: round_, topRotationAfter: round(Number(await read(h, `thing:${turret.id}`, 'top.CurRotation').catch(() => NaN)), 2) };
   }
@@ -1097,7 +1172,7 @@ async function refShield(h, { mode, name }) {
 }
 
 // ref-indirect: along the range's diagonal, from its south-west part.
-async function refIndirect(h, { mode, name }) {
+async function refIndirect(h, { mode, name, need }) {
   const values = {};
   const facts = {};
   for (const d of [60, 150, 220]) {
@@ -1110,6 +1185,7 @@ async function refIndirect(h, { mode, name }) {
     await openArea(h, cell, 1);
     const turret = await placeTurret(h, s, GCT_INDIRECT, { at, heading: 45, lines: [cell] });
     const r = await fireAndCollect(h, { turret, target: { cell }, shots: INDIRECT_SHOTS, shotGap: 300, name: `${name}-${d}`, flightLimit: 1500, limit: 120000 });
+    needShots(need, `${d} cells`, r);
     values[`d${d}`] = { speed: median(r.shots.map((x) => x.speed)), flightTicks: median(r.shots.map((x) => x.flightTicks)), alongSd: stats(r.shots.map((x) => x.along)).sd, crossSd: stats(r.shots.map((x) => x.crossRaw)).sd };
     facts[`d${d}`] = { distance: round(dist(at, cell), 1), n: r.shots.length, ended: r.shots.filter((x) => x.end).length, alongMean: stats(r.shots.map((x) => x.along)).mean, crossMean: stats(r.shots.map((x) => x.crossRaw)).mean, speeds: [...new Set(r.shots.map((x) => x.speed))], ticks: r.ticked };
   }
@@ -1122,7 +1198,7 @@ async function casingDefs(h, projectile) {
   const p = d.tree?.projectile ?? {};
   return { mote: p.casingMoteDefname ?? null, filth: p.casingFilthDefname ?? null, drops: p.dropsCasings ?? null };
 }
-async function refCasings(h, { mode, name }) {
+async function refCasings(h, { mode, name, need }) {
   const values = {};
   const facts = {};
   for (const [k, def, shots, gap] of [['flak38', FLAK, scaled(60), 24], ['oto76', OTO, scaled(60), 60]]) {
@@ -1132,6 +1208,7 @@ async function refCasings(h, { mode, name }) {
     const cell = add(at, 0, 30);
     const turret = await placeTurret(h, s, def, { at, lines: [cell] });
     const r = await fireAndCollect(h, { turret, target: { cell }, shots, shotGap: gap, name: `${name}-${k}` });
+    needShots(need, k, r);
     const projectile = r.shots[0]?.def;
     const cd = projectile ? await casingDefs(h, projectile) : {};
     const flecks = (await allEvents(h, 'fleck')).filter((e) => cd.mote && defOf(e) === cd.mote);
