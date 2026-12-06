@@ -707,6 +707,12 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Evidence:** wall damage per hit, CE / without CE: Fragment_Large 4.2 / 4.4, 20x102 Vulcan AP 11 / 44, 20x139 APDS 10.5 / 42, 40x365 AP 30.7 / 123, 105 mm APFSDS 45.7 / 182. Combat Extended gives vanilla's `Bullet` damage def a `buildingDamageFactor` of 0.25 (R-CE 3); without it vanilla's is 1. The `Fragment` stand-in carries CE's 0.125 (`Standalone/Defs/StandIns/Damages.xml`), so fragments agree. The tuning's `damageScale` acts on every target and cannot fix one kind; patching vanilla's `Bullet` would change every vanilla gun.
 - **Idea:** the owner decides: leave it, or let the kernel's projectiles scale their damage to buildings by CE's factor for their damage def (Bullet 0.25) when the hit thing is a building. Until then damage-buildings stays pending without CE.
 
+### 117. Without CE, `targeting_scenario.mjs forced-target`'s re-force step lands on its 128-tick bound
+
+- **Seen:** 2026-12-07, phase 5 Task 12, `run_phase5.sh --quick=damage,accuracy,flight,phase4`: `forced-target` failed `reforce: holdAtBEndsAndAIsShot` (first shot at A 130 ticks after the old hold's release; bound `afterReleaseBound` 128 = pause + warm-up + aim + 35).
+- **Evidence:** not Task 12's: the case turns damage off (`DebugSettings.enableDamage`), and the same case on the payload before Task 12 (`d3f2a09`'s Standalone DLL, its ranges rebuilt) gave 120, 130, 119, 120 ticks in four runs (one failure); on Task 12's payload 120 and 132 in two runs. The Vulcan turns from B back to A (about 29 degrees) under Task 11's inertial traverse and aims again (Task 11's repeated-aim term), which puts the shot 119-132 ticks after the release against a bound written before the traverse existed (TODO 64's step 4 numbers: 49 ticks without CE).
+- **Idea:** give the bound the traverse's turning time from B's bearing to A's (as `noShotOffTarget` does in ref-traverse), or measure from the top's arrival on A's bearing.
+
 ## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds
