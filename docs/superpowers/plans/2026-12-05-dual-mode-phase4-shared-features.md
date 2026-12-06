@@ -640,3 +640,11 @@ After the owner's decisions of 2026-12-06, on `ecf6b8e`:
 - **The gate, run by the controller:** `run_phase4.sh` printed `PHASE 4 GREEN` in 44 minutes; every case passed in every mode it declares. Six cases passed on a later attempt after a setup error; one Standalone attempt of `modes_scenario burst-pacing` launched nothing and passed on its one allowed retry (TODO 95).
 - **The CE payload** differs from `a62bb25`'s in one type, `Patch_Verb_LaunchProjectileCE_SprayDiscipline` (the forced-target rule), and so from `c4117db`'s in seven.
 - **The review of the change** approved it; what it left is recorded as TODO 94.
+
+After the "Reset reload" command and the owner's decisions on the phase 3 questions, on `6b0a6eb`:
+
+- **Two gate runs failed first, each on a test of its own.** On `2a7cf31`, `targeting_scenario` `closest-first` and `toggle-off` failed together without CE: the first was proven to be a gap in the layout check (a rock on a cell that only the game's sight walk crosses) and the check was fixed in `20ee0ab`; the second is not explained (TODO 96; its trials now record both hostiles, `e3b4a06`). On `e3b4a06`, `reload_scenario save-load-mid-reload` failed without CE on a reload that ended one tick after the tick the test had read for the load; its rule now compares with the tick at the first look (`6b0a6eb`, TODO 98). No pass condition was widened and none of the three touches the mod's code.
+- **The gate, run by the controller:** `run_phase4.sh` then printed `PHASE 4 GREEN` in 45 minutes; every case passed in every mode it declares, the new `reset-reload` among the 13 Standalone autoloader cases. Four cases passed on a second attempt after a setup error; one CE attempt of `modes_scenario aim-distance` launched nothing and passed on its one allowed retry; one known-flaky flip (`open_top front`) in the CE scenario regression.
+- **The CE payload** is unchanged by these commits (hash `f39a46e6…4ade`): the command is in the Standalone payload only.
+- **The review of the command** approved it; what it left is recorded as TODO 97.
+
