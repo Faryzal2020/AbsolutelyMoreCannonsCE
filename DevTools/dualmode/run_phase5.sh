@@ -58,14 +58,14 @@
 # --reuse-ce: skips the CE-mode steps (the CE ranges, step 7, step 8) when the CE key below equals the one the last full
 #   green run wrote, and also the matrices (steps 4 and 5) when the matrices key does; prints which steps it skipped and
 #   `PHASE 5 GREEN (CE steps reused from <key>)`. Without a matching key it runs everything and says why. The run
-#   before a merge is made without it. The keys (SHA-256 over file names and contents, first 16 hex digits; written to
+#   before a merge is made without it. The keys (reuse_keys.mjs, which lists what it hashes and how; written to
 #   DevTools/dualmode/.ranges/last_green_ce.key by a full run that printed PHASE 5 GREEN and ran every step):
-#     ce        the CE payload (Payload/CE), Common/Defs, Common/Languages, Languages/, Patches/, Assemblies/, About/,
-#               LoadFolders.xml, the harness DLL, Combat Extended's DLL, the game's Version.txt, and the scripts the
-#               CE steps run (every file under DevTools/dualmode/ but the ranges cache, DevTools/firing_accuracy.mjs,
-#               DevTools/open_top_scenario.mjs, the harness runner's runner.js and matrix-lib.js)
-#     matrices  the ce key's files and the Standalone payload (Payload/Standalone) and Standalone/ (defs, patches): the
-#               matrices also load AMC without CE
+#     ce        every file the CE steps' games load or their scripts read: the game (Version.txt, Data/Core, its
+#               assemblies), Harmony, Combat Extended, AMC (About, Assemblies, Common, Languages, Patches,
+#               LoadFolders.xml, Payload/CE), RimTestHarness (About, Assemblies, Native, runner), the scripts under
+#               DevTools/
+#     matrices  the ce key's files, AMC's Payload/Standalone and Standalone/ (loaded without CE) and the phase 5
+#               matrix's optional mods (Muzzle Flash, Vehicle Framework, Save Our Ship 2)
 #
 # Prints a table of cases per script and mode (pass / fail / skipped / retried, with each retry's kind) and the minutes
 # of each step at the end. Every report, case result and snapshot is kept in outDir, which must be new or empty
@@ -611,40 +611,8 @@ quick_pairs() {
   done
 }
 
-# ce_keys: two lines, "ce <key>" and "matrices <key>" (the inputs named at the top), from the files as they are now.
-ce_keys() {
-  node -e '
-    const fs = require("fs");
-    const path = require("path");
-    const crypto = require("crypto");
-    const [amc, rth, rw] = process.argv.slice(1);
-    const ceDll = path.resolve(rw, "../../workshop/content/294100/2890901044/Assemblies/CombatExtended.dll");
-    // Every file under a folder (sorted; the ranges cache excluded), or the file itself; a missing input is listed
-    // as missing, so that its appearance changes the key.
-    const walk = (p) => {
-      if (!fs.existsSync(p)) return [{ name: p, missing: true }];
-      const st = fs.statSync(p);
-      if (st.isFile()) return [{ name: p }];
-      return fs.readdirSync(p).sort().filter((n) => n !== ".ranges" && n !== ".DS_Store").flatMap((n) => walk(path.join(p, n)));
-    };
-    const key = (inputs) => {
-      const h = crypto.createHash("sha256");
-      for (const f of inputs.flatMap(walk)) {
-        h.update(path.relative(rw, f.name)).update("\0");
-        h.update(f.missing ? "(missing)" : fs.readFileSync(f.name)).update("\0");
-      }
-      return h.digest("hex").slice(0, 16);
-    };
-    const a = (p) => path.join(amc, p);
-    const ce = [a("Payload/CE"), a("Common/Defs"), a("Common/Languages"), a("Languages"), a("Patches"), a("Assemblies"), a("About"),
-      a("LoadFolders.xml"), path.join(rth, "Assemblies/RimTestHarness.dll"), ceDll, path.join(rw, "Version.txt"),
-      a("DevTools/dualmode"), a("DevTools/firing_accuracy.mjs"), a("DevTools/open_top_scenario.mjs"),
-      path.join(rth, "runner/runner.js"), path.join(rth, "runner/matrix-lib.js")];
-    const matrices = [...ce, a("Payload/Standalone"), a("Standalone")];
-    console.log(`ce ${key(ce)}`);
-    console.log(`matrices ${key(matrices)}`);
-  ' "$AMC" "$RTH" "$RW"
-}
+# ce_keys: two lines, "ce <key>" and "matrices <key>": reuse_keys.mjs over every file the skippable steps load or read.
+ce_keys() { node "$HERE/reuse_keys.mjs"; }
 
 MODE_LABEL="full"
 [ -z "$QUICK" ] || MODE_LABEL="quick ($QUICK)"

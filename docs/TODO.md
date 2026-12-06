@@ -215,6 +215,12 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Idea:** have `acquisitionTrial` record, per trial, A's and B's faction and hostility and whether the game sees each from the turret, so a repeat says which.
 - **Runs after the change (2026-12-06):** Standalone `--case=closest-first,toggle-off` three times: all pass on attempt 1 (B first 10 of 10 each time; A first 10, 10, 8 of 20); CE, the same two cases once: pass (B 10 of 10, A 7 of 20); Standalone `--case=all` once: 22 of 22 pass on attempt 1 (B 10 of 10, A 5 of 20).
 
+### 104. In the gate's shared games an error logged once can hide its repeat in a later script
+
+- **Seen:** 2026-12-06, phase 5 Task 6 (by reading; no case failed for it): `run_phase5.sh` runs the phase 4 scripts, the turret smoke and the phase 3 cases in one game per mode, where the phase 4 gate gave each phase 4 script its own game. A message the game or a mod logs with `Log.ErrorOnce` (or `WarningOnce`) is logged once per process: if an earlier script's case triggers it, a later script's case that triggers the same error again logs nothing, and its "no new errors" check passes. The chain over which that can happen is now about three times longer (R-SPEED 2c already named the risk; TODO 92 is the case that met it inside one script).
+- **Effect:** a regression that only repeats an error some earlier case of the same game already produced goes unseen in the gate; a case run alone (or in another order) would catch it.
+- **Idea:** clear the game's once-only keys at the start of each case (a harness command calling `Log.ResetMessageCount` and clearing the `Log` once-keys set, or reading them before and after each case and failing on a key that was already set when the case's own code path reaches it); or have the harness count `ErrorOnce` calls that were swallowed since a cursor, so a case's no-errors check can see them.
+
 ## Possible mod bugs
 
 ### 8. One hit reached the gunner from the front below the shield
