@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Standalone mode only. The conversion constants of AMC's combat model without Combat Extended: AMC's XML keeps Combat
+     Extended's units (armour penetration in mm RHA and MPa, speed in cells per second), and these turn them into
+     vanilla's. Starting values (phase 5 plan, question 5), to be tuned by playtest:
+       sharpPenetrationScale  vanilla armour penetration per mm RHA (vanilla power armour's 1.06 is about CE's 20 mm)
+       bluntPenetrationScale  vanilla armour penetration per MPa (power armour's blunt 0.45 is CE's 45 MPa)
+       damageScale            multiplier on every damage amount
+       spreadScale            multiplier on every shot's spread disc
+       speedIsCellsPerSecond  true: a projectile's speed is cells per second (CE's unit); false: cells per 100 ticks -->
+<Defs>
+
+	<AbsolutelyMoreCannons.Standalone.Combat.CombatTuningDef>
+		<defName>AMC_CombatTuning</defName>
+		<label>combat tuning</label>
+		<sharpPenetrationScale>0.05</sharpPenetrationScale>
+		<bluntPenetrationScale>0.01</bluntPenetrationScale>
+		<damageScale>1</damageScale>
+		<spreadScale>1</spreadScale>
+		<speedIsCellsPerSecond>true</speedIsCellsPerSecond>
+	</AbsolutelyMoreCannons.Standalone.Combat.CombatTuningDef>
+
+</Defs>

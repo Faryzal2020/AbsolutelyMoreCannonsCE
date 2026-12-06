@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AbsolutelyMoreCannons.Standalone;
 
-internal static class Program
+internal static partial class Program
 {
     private static int failures;
 
@@ -19,6 +19,28 @@ internal static class Program
         if (Math.Abs(actual - expected) <= tolerance) return;
         failures++;
         Console.WriteLine("FAIL: " + name + " expected [" + expected + " +/- " + tolerance + "] got [" + actual + "]");
+    }
+
+    private static void Near(float actual, float expected, float tolerance, string name)
+    {
+        if (Math.Abs(actual - expected) <= tolerance) return;
+        failures++;
+        Console.WriteLine("FAIL: " + name + " expected [" + expected + " +/- " + tolerance + "] got [" + actual + "]");
+    }
+
+    // Within a share of the expected value (0.02 = 2 %).
+    private static void Within(float actual, float expected, float share, string name)
+    {
+        if (Math.Abs(actual - expected) <= Math.Abs(expected) * share) return;
+        failures++;
+        Console.WriteLine("FAIL: " + name + " expected [" + expected + " +/- " + (share * 100f) + "%] got [" + actual + "]");
+    }
+
+    private static void True(bool condition, string name)
+    {
+        if (condition) return;
+        failures++;
+        Console.WriteLine("FAIL: " + name);
     }
 
     private static void Eq(string actual, string expected, string name)
@@ -245,6 +267,13 @@ internal static class Program
             Eq(AimDelay.Repeated(93, 11.25f, 1), 23, "AimDelay.Repeated(93, 11.25, 1)");
             Eq(AimDelay.Repeated(93, 22.5f, 1), 46, "AimDelay.Repeated(93, 22.5, 1)");
         });
+
+        AccuracyModelTests();
+        MountedRecoilTests();
+        GunnerSkillTests();
+        PenetrationTests();
+        ChargeTableTests();
+        FragmentSprayTests();
 
         if (failures > 0)
         {

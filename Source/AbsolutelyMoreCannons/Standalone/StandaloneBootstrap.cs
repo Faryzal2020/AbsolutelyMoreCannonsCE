@@ -27,6 +27,10 @@ namespace AbsolutelyMoreCannons.Standalone
     /// open a bench. Class constructors themselves run once per process; the method that runs them is called on every
     /// load, which is why the passes hang on it and not on a class constructor.
     ///
+    /// It also points the combat model's constants (<see cref="Combat.CombatTuning.Current"/>) at the
+    /// <c>AMC_CombatTuning</c> def (<see cref="Combat.CombatTuningDef.Lookup"/>, looked up on each read, so a play data
+    /// reload's new def is the one read).
+    ///
     /// No settings category: AMC's settings stay on the shared mod class.
     /// </summary>
     public class StandaloneBootstrap : Mod
@@ -44,6 +48,7 @@ namespace AbsolutelyMoreCannons.Standalone
 
         public StandaloneBootstrap(ModContentPack content) : base(content)
         {
+            Combat.CombatTuning.Source = Combat.CombatTuningDef.Lookup;
             try
             {
                 lock (gate)

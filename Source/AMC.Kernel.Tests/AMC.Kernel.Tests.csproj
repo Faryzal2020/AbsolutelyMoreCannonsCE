@@ -15,5 +15,13 @@
     <Compile Include="../AbsolutelyMoreCannons/Standalone/Data/Enums.cs" Link="Enums.cs" />
     <Compile Include="../AbsolutelyMoreCannons/Standalone/Modes/FireModeRules.cs" Link="FireModeRules.cs" />
     <Compile Include="../AbsolutelyMoreCannons/Standalone/Modes/AimDelay.cs" Link="AimDelay.cs" />
+    <!-- Phase 5: the pure combat rules (no game types) and their tests. -->
+    <Compile Include="../AbsolutelyMoreCannons/Standalone/Combat/*.cs" LinkBase="Combat" />
+    <Compile Include="AccuracyModelTests.cs" />
+    <Compile Include="MountedRecoilTests.cs" />
+    <Compile Include="GunnerSkillTests.cs" />
+    <Compile Include="PenetrationTests.cs" />
+    <Compile Include="ChargeTableTests.cs" />
+    <Compile Include="FragmentSprayTests.cs" />
   </ItemGroup>
 </Project>
