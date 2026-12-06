@@ -145,6 +145,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Seen:** 2026-12-05, phase 4 Task 9, once (the first of two runs of `RimTestHarness/runner/tests/action_commands.mjs`): in Standalone mode its `damage_thing` Bomb 50 on a loaded `Turret_U20mmFlak38_Base` returned `destroyed: true` with `hpBefore` 340 and `hpAfter` 270, so the test's `destroyed === false` assertion failed before the tests after it ran. The second run passed in both modes.
 - **Evidence:** the turret is not near its hit points' end after the hit; a magazine that cooks off destroys it (`CompTurretAmmoCookOff`, which `feature_scenario.mjs` `cook-off` covers). The test spawns the turret with a full magazine (it fired a burst before), so a random cook-off can take it.
 - **Idea:** in that harness test, empty the turret's magazine (`turret_ammo count 0`) before the Bomb hit, or hit another building; it tests `damage_thing`, not AMC's cook-off.
+- **Seen again:** 2026-12-06, phase 5 Task 6, step 9 of a full `run_phase5.sh --reuse-ce` run (on `1259f0a`, every other step green): the same result (`hpBefore` 340, `hpAfter` 270, `destroyed: true`, Standalone mode). It fails the gate when it comes; 1 of the 4 gate runs of the day that reached step 9 (another of the 4 failed there on TODO 103).
 
 ### 55. The Standalone turret smoke fails `Turret_406mm2A3_indirect_Base` on the harness's fleck cap (closed)
 
