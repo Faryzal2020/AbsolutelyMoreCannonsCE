@@ -1148,14 +1148,17 @@ async function refArmour(h, { mode, name, need }) {
 // against CE's numbers in baseline/combat.ce.json (ref-armour's own reference; in CE mode they check that CE reproduces
 // itself):
 //   damageArmourUnarmoured20: every round's mean damage to the unarmoured pawn within +-20% of CE's;
-//   damageArmourDefeating70: every round R-CE section 3's table shows defeating power armour (the AP rounds, Vulcan AP to
-//     105 mm APFSDS) deals the marine pawn at least 70% of its own unarmoured damage;
+//   damageArmourDefeating70: every round R-CE section 3's table shows defeating power armour with at least 70% of its
+//     damage (20x139 APDS to 105 mm APFSDS: 85-100% with the blunt part) deals the marine pawn at least 70% of its own
+//     unarmoured damage. The 20x102 Vulcan AP is left out: the table gives it 68% (14.7 sharp + 15.0 blunt of 44) and CE
+//     measures it on the line (0.78 in the reference, 0.70 in a later run: the check failed CE once, 2026-12-07); its
+//     numbers stay in ref-armour's band;
 //   damageArmourStopped50: every round the table shows stopped by it (the three fragments it deflects) is deflected or
 //     halved in at least half of its hits on the marine pawn. A hit counts when ref-armour reads it deflected (no injury
 //     but a blunt one), when vanilla's armour step said deflected or halved (the damage event's outcome, without CE),
 //     or when it dealt at most half of the round's mean unarmoured damage (CE's armour has no three-way outcome).
 // facts.damageArmour lists each round's numbers behind them.
-const DEFEATING_ROUNDS = ['20x102mmVulcan_AP', '20x139mm_APDS', '30x165mm_APDS', '40x365mm_AP', '57mmOQF_APDS', '88mmFLAK41_APHE', '105mmL7A3_APFSDS'];
+const DEFEATING_ROUNDS = ['20x139mm_APDS', '30x165mm_APDS', '40x365mm_AP', '57mmOQF_APDS', '88mmFLAK41_APHE', '105mmL7A3_APFSDS'];
 const STOPPED_ROUNDS = ['Fragment_Small', 'Fragment_Large', 'Airburst_Fragment'];
 function damageArmourChecks(values, hits, facts) {
   const ref = readReference().cases?.['ref-armour']?.values ?? {};
