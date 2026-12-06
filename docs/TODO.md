@@ -678,6 +678,12 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Evidence:** with CE a standing human's collision box is 0.5 cells wide (`GetCollisionBodyFactors` reads (0.5, 1) for a Drifter, measured in Task 10). The kernel's flight meets an intended pawn when its centre is within 0.5 × body size (at least 0.5) of the line: a band 1.0 wide for a human. Task 10 brought the pawn's height to CE's 1.0 (it was 1.5), which `ref-burst-pattern`'s shot 2 needs; the width was left: no accuracy case is at its edge (an aimed Flak 38's sideways error stays within 0.35 cells at 40), but a Snapshot burst or a Shooting-0 gunner hits a pawn more often without CE than with it.
 - **Idea:** halve the half width (0.25 × body size, as CE's box) when a case measures hit shares of a wider sideways spread, and say which cases move.
 
+### 114. With CE, `flight-own-turret`'s 127 mm Type C once stopped after 39 of 100 shots: its gunner, hurt by the shells' fragments, fled
+
+- **Seen:** 2026-12-07, phase 5 Task 10, `combat_scenario.mjs --mode=ce --case=all` (all CE cases in one game; the case ran after the accuracy cases).
+- **Evidence:** `typeC127: 39 of 100 shots in 400020 ticks; last shot at tick 23595`; the turret kept its forced target, 41 rounds and power, the gunner (health 0.79) was undrafted with job `FleeAndCower`; 231 fragment damage events on the turret and the gunner, and one shot counted as ending on its own turret (`typeC127NoShotOnItself` false). The same case alone in CE passed twice in a row (100/100 shots, none on its own turret; 460 and 560 fragment damage events). Task 10's CE change does not reach this turret (manned, no FCS item, spread slider 0: the spread scale is 1). With CE the 127 mm HE's fragments reach the turret at 10 cells (Task 9's note in the case header).
+- **Idea:** keep the gunner in the seat for this case (marine armour or `keepGunner` healing, as `ref-shield` does), or a target further out; the count frame correctly fails it, a retry would hide it.
+
 ## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds
