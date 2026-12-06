@@ -260,7 +260,8 @@ const REFERENCE = path.join(HERE, 'baseline', 'targeting_toggle_off.ce.json');
 const at = (c, o) => ({ x: c.x + o.x, z: c.z + o.z });
 
 // A turret cell from which every target cell (offsets from it) lies on the map and is open, and, with `lines`, so is
-// every cell between the turret's footprint and the target. Seeds over the map, centre first. With `rotate` the layout
+// every cell between the turret's footprint and the target, on the straight line and on the game's own sight walk
+// (sightCells). Seeds over the map, centre first. With `rotate` the layout
 // may also be turned by 90, 180 or 270 degrees (for a case where the barrel's heading does not matter); the offsets
 // used are returned as the cell's `offsets`. With `fine` the seeds lie on a 9 x 9 grid instead of 5 x 5 (long layouts).
 async function findLayout(h, def, offsets, { lines = true, rotate = false, fine = false } = {}) {
@@ -282,12 +283,42 @@ async function findLayout(h, def, offsets, { lines = true, rotate = false, fine 
   throw new SetupError(`no cell for ${def} with open cells at ${JSON.stringify(offsets)}${rotate ? ' (turned any way)' : ''}`);
 }
 
+// The cells the game's own sight check walks from the turret's centre cell `s` to the target cell `e`
+// (GenSight.PointsOnLineOfSight: one cell per step of either axis, |dx| + |dz| cells, `s` included, `e` not). Prioritize
+// closest's line-of-sight test (CompTurretPrioritizeClosest.CanHitTargetWithLoS) requires every one of them outside the
+// footprint to be seen over, and vanilla's finder (AttackTargetFinder.CanSee) walks the same cells (GenSight.LineOfSight
+// steps alike) from the centre. lineCells, one cell per step of the longer axis only, leaves out up to half of them on
+// a slanted line: one rock there hid B (5, 9) from the turret in a gate run while the layout passed (docs/TODO.md 96).
+function sightCells(s, e) {
+  const side = s.x !== e.x ? s.x < e.x : s.z < e.z;
+  const dx = Math.abs(e.x - s.x);
+  const dz = Math.abs(e.z - s.z);
+  const sx = e.x > s.x ? 1 : -1;
+  const sz = e.z > s.z ? 1 : -1;
+  let err = dx - dz;
+  let x = s.x;
+  let z = s.z;
+  const out = [];
+  for (let n = dx + dz; n > 0; n--) {
+    out.push({ x, z });
+    if (err > 0 || (err === 0 && side)) { x += sx; err -= 2 * dz; } else { z += sz; err += 2 * dx; }
+  }
+  return out;
+}
+
 async function layoutFits(h, mapSize, c, half, offsets, lines) {
+  const outside = (p) => Math.max(Math.abs(p.x - c.x), Math.abs(p.z - c.z)) > half;
   for (const o of offsets) {
     const t = at(c, o);
     if (t.x < 5 || t.z < 5 || t.x > mapSize.x - 6 || t.z > mapSize.z - 6) return false;
-    const cells = lines ? [...lineCells(c, t).filter((p) => Math.max(Math.abs(p.x - c.x), Math.abs(p.z - c.z)) > half), t] : [t];
-    for (const p of cells) if (!(await openCell(h, p))) return false;
+    const cells = lines ? [...lineCells(c, t), ...sightCells(c, t)].filter(outside) : [];
+    const seen = new Set();
+    for (const p of [...cells, t]) {
+      const key = `${p.x},${p.z}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (!(await openCell(h, p))) return false;
+    }
   }
   return true;
 }
