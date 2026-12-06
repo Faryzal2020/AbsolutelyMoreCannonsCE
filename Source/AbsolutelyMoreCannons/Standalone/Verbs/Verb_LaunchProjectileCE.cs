@@ -170,7 +170,9 @@ namespace AbsolutelyMoreCannons.Standalone
         /// Starts aiming when the caster is a kernel turret whose gun is in Aimed Shot and has a target: the turret's
         /// warm-up grows by the aiming time for the distance from the turret's cell to the target's
         /// (<see cref="AimDelay.Ticks"/>), shortened for a gun that has fired before by how little it turns from its last
-        /// shot (<see cref="AimDelay.Repeated"/>, with the shots its last burst tried). As with Combat Extended.
+        /// shot and how little recoil it took since (<see cref="AimDelay.Repeated(int, float, int, float)"/>, with the
+        /// shots its last burst tried and the up/down recoil of <see cref="ShotAccuracy.BurstRecoil.verticalSinceAim"/>).
+        /// As with Combat Extended.
         /// </summary>
         private bool TryBeginAiming()
         {
@@ -183,8 +185,12 @@ namespace AbsolutelyMoreCannons.Standalone
             int ticks = AimDelay.Ticks((currentTarget.Cell - caster.Position).LengthHorizontal);
             if (hasFired)
             {
-                ticks = AimDelay.Repeated(ticks, Mathf.DeltaAngle(lastShotBearing, BearingTo(currentTarget)), shotsTriedThisBurst);
+                // The up/down recoil the gun took since the aim was last worked out adds to the turn, as with Combat
+                // Extended; it is taken here (docs/TODO.md 66).
+                ticks = AimDelay.Repeated(ticks, Mathf.DeltaAngle(lastShotBearing, BearingTo(currentTarget)), shotsTriedThisBurst, burstRecoil.verticalSinceAim);
             }
+
+            burstRecoil.verticalSinceAim = 0f;
 
             if (ticks <= 0)
             {

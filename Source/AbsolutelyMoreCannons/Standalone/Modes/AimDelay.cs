@@ -37,12 +37,22 @@ namespace AbsolutelyMoreCannons.Standalone
         /// down. Nothing is stored between bursts: the caller keeps only the last shot's bearing and the shots tried
         /// (saved, and cleared when the gun is reset). Matches Combat Extended's turrets as measured
         /// (modes_scenario.mjs aim-after-turn: 30 cells, turns of 1.9, 30 and 50.4 degrees, one-shot and three-shot
-        /// bursts), except that CE also adds the gun's recoil since its last burst start to the turn.
+        /// bursts), without the recoil term (see the overload that takes it).
         /// </summary>
         public static int Repeated(int ticks, float turnDegrees, int lastBurstShotsTried)
+            => Repeated(ticks, turnDegrees, lastBurstShotsTried, 0f);
+
+        /// <summary>
+        /// As <see cref="Repeated(int, float, int)"/>, with Combat Extended's recoil term (docs/TODO.md 66): the up/down
+        /// recoil the gun took since this was last worked out (<paramref name="recoilDegrees"/>, degrees; its sign does not
+        /// matter) adds to the turn, so the share is the larger of the floor and (|turn| + |recoil|) / 45. With AMC's mounted
+        /// recoil a three-shot Flak 38 burst gives about 1.4 degrees: 64 ticks at a 30-degree turn at 30 cells, as CE measured,
+        /// where the turn alone gives 62.
+        /// </summary>
+        public static int Repeated(int ticks, float turnDegrees, int lastBurstShotsTried, float recoilDegrees)
         {
             float floor = lastBurstShotsTried <= 1 ? 0.25f : 0.5f;
-            float share = Math.Max(floor, Math.Abs(turnDegrees) / FullTurnDegrees);
+            float share = Math.Max(floor, (Math.Abs(turnDegrees) + Math.Abs(recoilDegrees)) / FullTurnDegrees);
             return share < 1f ? (int)(ticks * share) : ticks;
         }
     }

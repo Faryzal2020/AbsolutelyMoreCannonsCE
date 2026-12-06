@@ -27,7 +27,8 @@ namespace AbsolutelyMoreCannons.Standalone
         /// (<see cref="Enabled"/>), the gun is not in Suppress Fire (<see cref="FeatureGate.Suppressing"/>) and the
         /// shot's target is a downed pawn: if the target went down during this burst (a shot of it has been fired) and
         /// <see cref="TryRetargetNearLine"/> finds a standing hostile near the line of fire, the shot and the rest of the
-        /// burst go to it (the verb's and the turret's target both, the top turned to face it) and true is returned;
+        /// burst go to it (the verb's and the turret's target both; a top without a traverse speed turned to face it, a NonSnap
+        /// top left to the traverse, which turns it there when the turret tracks mid-burst) and true is returned;
         /// otherwise false, which aborts the shot before any round is taken (the verb then ends the burst and the turret
         /// starts its cooldown). A burst that begins at a downed pawn (a forced target) is aborted at its first shot and
         /// never redirected, as with Combat Extended, whose retarget does not act on a target that was already down
@@ -53,7 +54,12 @@ namespace AbsolutelyMoreCannons.Standalone
                 var redirected = new LocalTargetInfo(next);
                 verb.ShotTarget = redirected;
                 turret.SetCurrentTarget(redirected);
-                turret.NonSnapTurretRot = (next.DrawPos - turret.DrawPos).AngleFlat();
+                if (!turret.NonSnap)
+                {
+                    // A top without a traverse speed faces the new target at once (vanilla does not turn it during a
+                    // burst); a NonSnap top turns to it at its speed when the turret tracks mid-burst, else stays.
+                    turret.NonSnapTurretRot = (next.DrawPos - turret.DrawPos).AngleFlat();
+                }
                 if (TurretBarrelAnimationMod.settings?.logTurretTarget == true)
                 {
                     AMCLogger.LogTurretTarget($"[Preserve Ammo] {turret.LabelCap} @ {turret.Position} redirected its burst from downed {target.LabelCap} to {next.LabelCap}");

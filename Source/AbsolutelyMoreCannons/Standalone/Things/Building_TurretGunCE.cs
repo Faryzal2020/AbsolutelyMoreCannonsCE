@@ -22,8 +22,11 @@ namespace AbsolutelyMoreCannons.Standalone
     /// when it runs out; a manned turret orders its gunner to reload an empty magazine (<see cref="TryOrderReload"/>,
     /// which asks an adjacent autoloader first); colonists doing Hauling reload any turret whose magazine is not full
     /// (<see cref="WorkGiver_ReloadTurrets"/>). The player sees the magazine and chooses the ammo through its gizmos
-    /// (<see cref="AmmoGizmos"/>), and sets the gun's fire and aim modes through two more (<see cref="ModeGizmos"/>). The traverse speed comes in a later task; until then the top turns as
-    /// vanilla's does.
+    /// (<see cref="AmmoGizmos"/>), and sets the gun's fire and aim modes through two more (<see cref="ModeGizmos"/>).
+    /// A turret whose def gives its top a traverse speed (<see cref="NonSnap"/>) turns it with AMC's shared inertial
+    /// traverse, called as it is around vanilla's tick (<see cref="Tick"/>): at most that speed in degrees a tick, its
+    /// warm-up held until the top is on the target, during a burst toward the burst's target when the turret tracks
+    /// mid-burst and not at all otherwise; vanilla's snap of the top is undone. The top's rotation is saved.
     /// </summary>
     public class Building_TurretGunCE : Building_TurretGun
     {
@@ -38,6 +41,9 @@ namespace AbsolutelyMoreCannons.Standalone
         // Set on the first spawn, so the free magazine of a non-player or away turret is given once (minifying and
         // reinstalling does not refill it).
         private bool everSpawned;
+
+        // The top's rotation as saved (NaN: none saved), put back when the turret spawns after a load.
+        private float savedTopRotation = float.NaN;
 
         /// <summary>The turret's gun (vanilla's <c>gun</c>).</summary>
         public Thing Gun => gun;
@@ -73,12 +79,24 @@ namespace AbsolutelyMoreCannons.Standalone
             }
         }
 
-        /// <summary>Signed degrees the top still has to turn to face the current target; 0 without a target.</summary>
+        /// <summary>
+        /// Signed degrees the top still has to turn to face its target; 0 without a target. Its target is the turret's
+        /// current target, or during a burst the burst's own (the verb's current target, which continuous firing or
+        /// preserve ammo may move to another thing, and which a force-attack order given during the burst does not
+        /// change): the shared traverse turns the top toward it (docs/TODO.md 73), so the barrel points where the burst's
+        /// shots are aimed.
+        /// </summary>
         public float DeltaAngle
         {
             get
             {
                 LocalTargetInfo target = CurrentTarget;
+                Verb verb = AttackVerb;
+                if (verb != null && verb.state == VerbState.Bursting && verb.CurrentTarget.IsValid)
+                {
+                    target = verb.CurrentTarget;
+                }
+
                 if (!target.IsValid || top == null)
                 {
                     return 0f;
@@ -185,6 +203,14 @@ namespace AbsolutelyMoreCannons.Standalone
         public override void SpawnSetup(Map map, bool respawningAfterLoad)
         {
             base.SpawnSetup(map, respawningAfterLoad);
+            if (respawningAfterLoad && !float.IsNaN(savedTopRotation) && top != null)
+            {
+                // Vanilla does not save the top's rotation (a loaded top faces north until its next snap); a top that
+                // turns at a traverse speed must go on from where it was.
+                top.CurRotation = savedTopRotation;
+            }
+
+            ForgetTraverseState();
             if (!everSpawned)
             {
                 everSpawned = true;
@@ -205,6 +231,28 @@ namespace AbsolutelyMoreCannons.Standalone
             }
 
             base.DeSpawn(mode);
+            ForgetTraverseState();
+        }
+
+        // The shared traverse keeps each NonSnap turret's state (heading, turning speed) in a static dictionary keyed by
+        // thing id that it never clears (Shared/TurretTrackingUtility.cs), and thing ids repeat across loads of a save
+        // and new games in one process: a turret would start from another game's turret's heading and speed
+        // (docs/TODO.md 99). The kernel drops its own entry whenever it spawns or despawns, so a spawned kernel turret
+        // starts from its own top's rotation, at rest. The dictionary is private to shared code, which this task may not
+        // change without changing the CE payload; it is reached by reflection, once.
+        private static readonly Dictionary<int, TurretTrackingUtility.TurretTraverseState> sharedTraverseStates =
+            typeof(TurretTrackingUtility).GetField("traverseStates", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+                ?.GetValue(null) as Dictionary<int, TurretTrackingUtility.TurretTraverseState>;
+
+        private void ForgetTraverseState()
+        {
+            if (sharedTraverseStates == null)
+            {
+                Log.ErrorOnce("[AMC] TurretTrackingUtility.traverseStates not found: a kernel turret may start from another game's traverse state (docs/TODO.md 99).", 6620411);
+                return;
+            }
+
+            sharedTraverseStates.Remove(thingIDNumber);
         }
 
         public override void ExposeData()
@@ -212,6 +260,12 @@ namespace AbsolutelyMoreCannons.Standalone
             base.ExposeData();
             Scribe_Values.Look(ref isReloading, "isReloading");
             Scribe_Values.Look(ref everSpawned, "everSpawned");
+            if (Scribe.mode == LoadSaveMode.Saving)
+            {
+                savedTopRotation = top?.CurRotation ?? float.NaN;
+            }
+
+            Scribe_Values.Look(ref savedTopRotation, "topRotation", float.NaN);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 LinkGun();
@@ -236,7 +290,13 @@ namespace AbsolutelyMoreCannons.Standalone
         protected override void Tick()
         {
             KeepAimInStep();
+            // The shared inertial traverse (NonSnap turrets only; both calls check): one step before vanilla's tick, so a
+            // shot fired in it leaves along this tick's heading, and vanilla's snap of the top (TurretTopTick) undone
+            // after it, where the warm-up is also held until the top is on the target. Vanilla returns early while a
+            // burst runs; the step before it turns the top then too, when the turret tracks mid-burst.
+            TurretTrackingUtility.StepInertialTraversePreTick(this);
             base.Tick();
+            TurretTrackingUtility.EnforceAuthoritativeRotationPostTick(this);
             if (!Spawned || !this.IsHashIntervalTick(ReloadCheckIntervalTicks))
             {
                 return;

@@ -28,13 +28,18 @@ namespace AbsolutelyMoreCannons.Standalone
     public static class ShotAccuracy
     {
         /// <summary>The recoil state of a burst (CE's per-turret state, kept on the verb here): reset at a burst's first
-        /// shot, after a shot index that went down and after 120 ticks without a shot.</summary>
+        /// shot, after a shot index that went down and after 120 ticks without a shot. <see cref="verticalSinceAim"/> is
+        /// the up/down recoil (degrees, summed as magnitudes: jolt and vibration) of the shots since the burst's first,
+        /// which a repeated aim adds to its turn (<see cref="AimDelay.Repeated(int, float, int, float)"/>, as Combat
+        /// Extended's lastRecoilDeg with AMC's mounted recoil: docs/TODO.md 66); the verb clears it when it works the aim
+        /// out.</summary>
         public struct BurstRecoil
         {
             public int lastShotIndex;
             public int lastShotTick;
             public float prevLateral;
             public float prevVertical;
+            public float verticalSinceAim;
         }
 
         /// <summary>Ticks without a shot after which the recoil's smoothing starts again from rest.</summary>
@@ -165,7 +170,7 @@ namespace AbsolutelyMoreCannons.Standalone
             }
 
             (float lat, float vert) = MountedRecoil.Offset(r, shotIndex, prevLat, prevVert, Rand.Value, Rand.Value, out float vibration);
-            state = new BurstRecoil { lastShotIndex = shotIndex, lastShotTick = now, prevLateral = lat, prevVertical = vibration };
+            state = new BurstRecoil { lastShotIndex = shotIndex, lastShotTick = now, prevLateral = lat, prevVertical = vibration, verticalSinceAim = state.verticalSinceAim + Mathf.Abs(vert) };
             return (lat, vert);
         }
 

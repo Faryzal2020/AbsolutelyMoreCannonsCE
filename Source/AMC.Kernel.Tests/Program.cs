@@ -268,6 +268,20 @@ internal static partial class Program
             Eq(AimDelay.Repeated(93, 22.5f, 1), 46, "AimDelay.Repeated(93, 22.5, 1)");
         });
 
+        Test("aim_delay_repeated_recoil", () =>
+        {
+            // The recoil the gun took since the last reckoning (degrees, up/down) adds to the turn, as Combat Extended's
+            // lastRecoilDeg does (docs/TODO.md 66): the Flak 38's 30-degree turn with shots 2 and 3's 1.4 degrees, 64 as
+            // CE measured, not 62.
+            Eq(AimDelay.Repeated(93, 30f, 3, 1.4f), 64, "AimDelay.Repeated(93, 30, 3, 1.4)");
+            Eq(AimDelay.Repeated(93, 30f, 3, 0f), 62, "AimDelay.Repeated(93, 30, 3, 0)");
+            // The floor still holds when turn + recoil is small; the sign of either does not matter.
+            Eq(AimDelay.Repeated(93, 0f, 3, 5f), 46, "AimDelay.Repeated(93, 0, 3, 5)");
+            Eq(AimDelay.Repeated(93, -20f, 3, -5f), 51, "AimDelay.Repeated(93, -20, 3, -5)");
+            // Turn + recoil of 45 degrees or more keeps the whole time.
+            Eq(AimDelay.Repeated(93, 40f, 1, 5f), 93, "AimDelay.Repeated(93, 40, 1, 5)");
+        });
+
         AccuracyModelTests();
         MountedRecoilTests();
         GunnerSkillTests();
