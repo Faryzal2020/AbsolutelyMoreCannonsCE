@@ -110,6 +110,7 @@ phase4      feature_scenario.mjs       full
 flight      combat_scenario.mjs        ref-speed,flight-speed,flight-wall-at-tip,flight-cover-near-muzzle,flight-over,flight-short
 flight      combat_scenario.mjs        flight-target-gone,flight-map-edge,flight-own-turret,flight-save-load,flight-step-parity
 accuracy    combat_scenario.mjs        ref-dispersion,ref-burst-pattern,ref-dark-rain,ref-spread-reduction
+traverse    combat_scenario.mjs        ref-traverse,traverse-mid-burst,traverse-save-load,traverse-stale-state
 "
 
 # ------------------------------------------------------------------ what the full mode runs
