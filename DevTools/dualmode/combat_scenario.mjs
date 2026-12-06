@@ -170,11 +170,19 @@
 //                        and forced target) moves to a second wall 30 degrees east of it at the same distance, as a
 //                        burst moved to another target does (continuous firing, preserve ammo). Run twice: as the def
 //                        is (mid-burst tracking, TurretTrackingExtension) and with the def's enableMidBurstTracking set
-//                        false for the run (put back after; TurretTrackingUtility.CanTrackMidBurst is read each time).
-//                        Tracking: the top never turns more than the traverse speed in a tick, every later shot's
-//                        heading (the top's rotation on the launch tick) is nearer the second wall's bearing than the
-//                        one before, and the last is within 2 degrees of it. Not tracking: the top does not move during
-//                        the burst and every shot leaves on the first shot's heading.
+//                        false for the run (put back after, read back, and the script stops if it cannot be put back;
+//                        TurretTrackingUtility.CanTrackMidBurst is read each time). A third run (verbOnly, tracking)
+//                        moves only the verb's target: the top follows the burst's own target, not the turret's.
+//                        Tracking and verbOnly: the top never turns more than the traverse speed in a tick, every later
+//                        shot's heading (the top's rotation on the launch tick) is nearer the second wall's bearing than
+//                        the one before, and the last is within 2 degrees of it. Not tracking: the top does not move
+//                        during the burst and every shot leaves on the first shot's heading.
+//   aim-after-snapshot   (both modes; compared with CE's reference, band +-3 ticks; docs/TODO.md 66) Turret_20mmFlak38_Base,
+//                        manned, Snapshot, ordered onto a ground cell 30 north (A) for 30 bursts; on the last burst's end
+//                        its aim mode is set to Aimed Shot and it is ordered onto a cell 1.9 degrees east of A: the aim
+//                        of that burst (its burst_begin, where the aiming starts, to its first launch). With CE the
+//                        repeated aim's recoil term counts the recoil since the last burst start (every burst start
+//                        reckons it and clears it), so 30 Snapshot bursts do not add up.
 //   traverse-save-load   (without CE: with CE a loaded turret meets the traverse state its unsaved twin left under the
 //                        same thing id, docs/TODO.md 99) Turret_155mmGCT_Base, manned, idle facing north, ordered onto
 //                        a cell 30 east; saved 60 ticks into the turn; it turns on and fires (the unsaved twin), then
@@ -1497,10 +1505,40 @@ function largestStep(rows) {
 }
 const trackingOf = async (h, id) => (await h.call('read_object', { call: 'AbsolutelyMoreCannons.TurretTrackingUtility.CanTrackMidBurst', arg: `thing:${id}` })).value === true;
 
+// Puts the def's enableMidBurstTracking back after traverse-mid-burst's `fixed` run, as restoreRound does for
+// harmlessRound: the value read before, written raw, read back and CanTrackMidBurst asked again, through the case's
+// turret or, when it is gone or the call fails, a GCT spawned for the purpose and destroyed again. All cases of a mode
+// share one game in the gate, so a GCT left without tracking would quietly change every later case: a flag that does not
+// read back as it was throws (not a setup error: the script stops, loudly).
+async function restoreTrackingFlag(h, turret, flagPath, before) {
+  const put = async (id) => {
+    await h.call('set_member', { root: `thing:${id}`, path: flagPath, value: before });
+    return { flag: await read(h, `thing:${id}`, flagPath), canTrack: await trackingOf(h, id) };
+  };
+  let now = null;
+  let how = 'the case\'s turret';
+  try {
+    now = await put(turret.id);
+  } catch (e) {
+    how = `a spawned ${turret.def} (the case's turret: ${e.message})`;
+    try {
+      const t = await h.call('spawn_thing', { defName: turret.def, x: turret.cell.x, z: turret.cell.z, faction: 'player' });
+      try { now = await put(t.id); } finally { await h.call('destroy_thing', { id: t.id }).catch(() => {}); }
+    } catch (e2) {
+      throw new Error(`traverse-mid-burst: ${turret.def}'s enableMidBurstTracking could not be put back to ${JSON.stringify(before)} through ${how}: ${e2.message}. The def stays without mid-burst tracking in this game: every later case is wrong.`);
+    }
+  }
+  if (JSON.stringify(now.flag) !== JSON.stringify(before) || now.canTrack !== true) {
+    throw new Error(`traverse-mid-burst: ${turret.def}'s enableMidBurstTracking reads ${JSON.stringify(now.flag)} (CanTrackMidBurst ${now.canTrack}) after the restore through ${how}, not ${JSON.stringify(before)}. The def stays without mid-burst tracking in this game: every later case is wrong.`);
+  }
+}
+
 // traverse-mid-burst: see the header.
 async function traverseMidBurst(h, { mode, name, need }) {
   const runs = {};
-  for (const [label, tracking] of [['tracking', true], ['fixed', false]]) {
+  // `verbOnly`: only the verb's target moves (the turret's current and forced target stay on the first wall), so the top
+  // follows the burst's own target, not the turret's (Building_TurretGunCE.DeltaAngle during a burst).
+  for (const [label, tracking, moved] of [['tracking', true, ['AttackVerb.currentTarget', 'currentTargetInt', 'forcedTarget']], ['verbOnly', true, ['AttackVerb.currentTarget']], ['fixed', false, ['AttackVerb.currentTarget', 'currentTargetInt', 'forcedTarget']]]) {
     const s = await range(h, mode);
     await dropColonists(h, s.m, [s.gunner]);
     const at = rangeCell(s.m, SPOT);
@@ -1532,8 +1570,8 @@ async function traverseMidBurst(h, { mode, name, need }) {
       const first = await sampleTop(h, turret, { limit: 3000, match: (e) => e.target_id === walls[0] });
       need(`${label}: a first shot at the first wall`, 1, first.launch ? 1 : 0);
       if (!first.launch) { runs[label] = { error: 'no first shot' }; continue; }
-      // The burst's target moves 30 degrees: the verb's, the turret's current and its forced target.
-      for (const p of ['AttackVerb.currentTarget', 'currentTargetInt', 'forcedTarget']) {
+      // The burst's target moves 30 degrees: the verb's, and (but in verbOnly) the turret's current and its forced target.
+      for (const p of moved) {
         await h.call('set_member', { root: `thing:${turret.id}`, path: p, value: `thing:${walls[1]}` });
       }
       const moveTick = first.launch.tick;
@@ -1553,20 +1591,55 @@ async function traverseMidBurst(h, { mode, name, need }) {
         largestStep: largestStep(burstRows), topMovedInBurst: burstRows.length ? round(Math.max(...burstRows.map((r) => angleDiff(r.rot, shots[0]?.rot ?? r.rot))), 3) : null,
       };
     } finally {
-      await h.call('set_member', { root: `thing:${turret.id}`, path: flagPath, value: before === true || before === 'true' }).catch(() => {});
+      if (!tracking) await restoreTrackingFlag(h, turret, flagPath, before);
     }
   }
   const t = runs.tracking ?? {};
+  const v = runs.verbOnly ?? {};
   const f = runs.fixed ?? {};
-  const tOffs = t.offFromSecond ?? [];
+  const follows = (offs = []) => offs.length > 0 && offs.every((o, i) => i === 0 || o <= offs[i - 1] + 0.01) && offs[offs.length - 1] <= 2;
   return {
     checks: {
       trackingWithinSpeed: Number.isFinite(t.largestStep) && t.largestStep <= t.speed + 0.01,
-      trackingFollows: tOffs.length > 0 && tOffs.every((o, i) => i === 0 || o <= tOffs[i - 1] + 0.01) && tOffs[tOffs.length - 1] <= 2,
+      trackingFollows: follows(t.offFromSecond),
+      verbOnlyFollowsTheBurst: follows(v.offFromSecond) && Number.isFinite(v.largestStep) && v.largestStep <= v.speed + 0.01,
       fixedStays: Number.isFinite(f.topMovedInBurst) && f.topMovedInBurst <= 0.01 && (f.shots ?? []).length > 1 && f.shots.every((x) => angleDiff(x.rot, f.shots[0].rot) <= 0.01),
     },
     facts: runs,
   };
+}
+
+// aim-after-snapshot: see the header.
+const SNAPSHOT_BURSTS = 30;
+async function aimAfterSnapshot(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, [s.gunner]);
+  const at = rangeCell(s.m, SPOT);
+  const a = add(at, 0, 30);
+  const b = add(at, 1, 30); // 1.9 degrees east of A
+  const turret = await placeTurret(h, s, FLAK, { at, heading: 0, lines: [a, b], aim: 'Snapshot' });
+  await startTelemetry(h, name);
+  await h.call('turret_order_attack', { id: turret.id, x: a.x, z: a.z });
+  const shooters = [turret.id, turret.gunner];
+  let bursts = 0;
+  let ticked = 0;
+  while (bursts < SNAPSHOT_BURSTS && ticked < 40000) {
+    await refill(h, turret, 30);
+    const x = await h.call('tick_sample', { maxTicks: 3000, until: { event: 'burst_complete' } });
+    ticked += x.ticked;
+    bursts = (await allEvents(h, 'burst_complete')).filter((e) => e.id === turret.id).length;
+  }
+  need('Snapshot bursts at A', SNAPSHOT_BURSTS, bursts);
+  // On the last burst's end (its cooldown running), Aimed Shot and the order onto B: the next burst starts at B.
+  const aimShots = (await allEvents(h, 'launch')).filter((e) => shooters.includes(e.other_id) && e.target_id === 0 && e.tx === a.x && e.tz === a.z).length;
+  await h.call('turret_fire_mode', { id: turret.id, aimMode: 'AimedShot' });
+  const t0 = (await h.call('status')).ticksGame;
+  await h.call('turret_order_attack', { id: turret.id, x: b.x, z: b.z });
+  const r = await sampleTop(h, turret, { limit: 3000, match: (e) => e.target_id === 0 && e.tx === b.x && e.tz === b.z });
+  need('a shot at B', 1, r.launch ? 1 : 0);
+  const begin = (await allEvents(h, 'burst_begin')).find((e) => e.id === turret.id && e.tick > t0) ?? null;
+  const aim = r.launch && begin ? r.launch.tick - begin.tick : null;
+  return { values: { aimAfterSnapshotBursts: aim }, facts: { bursts, shotsAtA: aimShots, orderTick: t0, burstBegin: begin?.tick ?? null, launch: r.launch?.tick ?? null, fullAim: 93, note: 'share max(0.5, (turn 1.9 + recoil since the last reckoning) / 45) x 93: 46 when only the last Snapshot burst\'s recoil counts' } };
 }
 
 // traverse-save-load (without CE): see the header.
@@ -2301,6 +2374,7 @@ const TABLE = {
   'flight-save-load': P('flight-save-load', flightSaveLoad, ['standalone']),
   'flight-step-parity': P('flight-step-parity', flightStepParity, ['standalone']),
   'traverse-mid-burst': { ...P('traverse-mid-burst', traverseMidBurst), area: 'traverse' },
+  'aim-after-snapshot': C('aim-after-snapshot', 'traverse', aimAfterSnapshot, bands(() => ({ abs: 3 }))),
   'traverse-save-load': { ...P('traverse-save-load', traverseSaveLoad, ['standalone']), area: 'traverse' },
   'traverse-stale-state': { ...P('traverse-stale-state', traverseStaleState, ['standalone']), area: 'traverse' },
 };
