@@ -360,6 +360,23 @@ internal static partial class Program
             Console.WriteLine("  ends: " + string.Join(", ", ends));
         });
 
+        Test("shift_in_flight_keeps_the_distance_flown", () =>
+        {
+            // 10 cells flown north, then the line is shifted half a cell east (as shared code moves a shot in flight); a
+            // wall in the cell the shifted point stands in stops it where it stands: travelled stays 10, not 0.
+            var w = new FakeFlightWorld();
+            w.target = new FlightTarget { present = false };
+            Flight f = Flight.Launch(50.5f, 50.5f, 0f, 1f, 40f, 0f, 1, 50, 90);
+            var scratch = new List<FlightThing>();
+            for (int i = 0; i < 10; i++) FlightRules.Advance(ref f, w, 1, scratch);
+            Near(f.travelled, 10f, 1e-4f, "flown before the shift");
+            f.Shift(0.6f, 0f);
+            w.Add(51, 60, Wall(7));
+            FlightResult r = FlightRules.Advance(ref f, w, 1, scratch);
+            Eq(r.handle, 7, "the wall in the shifted point's cell");
+            Near(f.travelled, 10f, 1e-4f, "stopped where it stands after the shift");
+        });
+
         Test("rolls_are_fixed_by_seed_and_cell", () =>
         {
             Near(FlightRules.Hash01(7u, 3, 4, 0), FlightRules.Hash01(7u, 3, 4, 0), 0f, "same seed, cell and index");

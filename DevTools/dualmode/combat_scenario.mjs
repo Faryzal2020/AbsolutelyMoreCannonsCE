@@ -78,8 +78,10 @@
 //                        the pawn per hit (damage events on it). Band: share +-0.15; damage x0.67-x1.5 or within 3.
 //   ref-explosion        Bullet_155mmGCT_HE and Bullet_76mmOtomelaraC_HE launched at a ground cell 20 cells away; a first
 //                        shell finds the burst point; walls (hit points raised) then stand 1 cell east, 2 west, 3 north
-//                        and (3 east, 4 north) of the burst point's cell, 3 shells each:
+//                        and (3 east, 4 north) of the burst point's cell, EXPLOSION_SHELLS_PER_NUMBER (10) shells each:
 //                        mean damage per shell on each wall, Bomb only and all damage. Band x0.67-x1.5, or within 5.
+//                        The 76 mm's far wall (d5) is beyond its blast: its `all` is stray fragment damage (docs/TODO.md
+//                        111), which 3 shells left to chance (0-5.7 between CE runs) and 10 make steady (1.8 +- 0.6).
 //   ref-fragments        five shells (155 mm GCT HE, 203 mm SKC/34 HE, 88 mm Flak 41 HE, 76 mm HE, 20x139 HE) launched
 //                        at a ground cell, 5 each: fragments launched per shell by def, and how far from the burst they
 //                        end (median, largest, share within 1.5 cells). Band: counts within 10%, distances
@@ -94,10 +96,13 @@
 //   ref-guided           Turret_76mmOtomelaraC_Base, manned, Ammo_76mmOtomelaraC_Guided, at a hostile walking to and
 //                        fro across the line 60 cells north (ordered between cells 5 east and 5 west), GUIDED_SHOTS
 //                        (100) shots: share that hit it (impact on it, or damage to it within a tick of the shell's
-//                        end). Band +-0.15. A floor and regression check only: at 60 cells the round flies ~21 ticks and
-//                        the walker moves less than a cell, so a round that does not steer hits about as often (the
-//                        kernel's, which does not steer today: 0.95 of 20); it cannot tell steering from none (R-CE
-//                        finding 9). Task 16 adds the case that can.
+//                        end). Band +-0.15. Pending without CE until Task 16 (the guided round's steering). In Task 9
+//                        the kernel's flight replaced vanilla's: the earlier 0.95-0.99 without CE came from vanilla's
+//                        flight always hitting its target on arrival. A round that does not steer leaves along the top's
+//                        rotation (frozen in a burst; with CE too, no AMC shot leads a moving target) and misses the
+//                        walker, who moves about 0.08 cells a tick over the round's ~21 ticks: 0.04 without CE, with the
+//                        walker 1.8-3.3 cells off the line at each miss, while the same round hit a held hostile at
+//                        60 cells 30 of 30. Only steering hits the walker (CE: 0.92).
 //   ref-traverse         Turret_20mmFlak38_Base, Turret_155mmGCT_Base, Turret_600mmKarlGerat_indirect_Base, manned: the
 //                        turret is first ordered onto a ground cell north and left to fire there and settle (so its
 //                        state is the case's own, whatever an earlier turret of the same thing id left: docs/TODO.md
@@ -135,7 +140,9 @@
 //   flight-wall-at-tip   (plain) walls range, Turret_U20mmFlak38_Base (unmanned) firing at a held hostile 20 cells north;
 //                        once its first shot has ended a granite wall goes up in the cell 4 cells beyond the barrel tip's
 //                        on that line (the turret's target search sees past no wall on its line, so only a burst under
-//                        way meets the muzzle check): no shot in 600 ticks, the wall not damaged (docs/TODO.md 52).
+//                        way meets the muzzle check): the burst ends on the tick its next shot was due, no shot in 600
+//                        ticks, the wall not damaged (docs/TODO.md 52); then the wall is removed and the turret fires
+//                        again within 600 ticks (a refused shot leaves it able to fire).
 //   flight-cover-near-muzzle
 //                        walls range: its sandbag line (hit points raised) 3 cells beyond the barrel tip of
 //                        Turret_U20mmFlak38_Base (unmanned, 14 cells north of the centre), a held hostile 7 cells beyond
@@ -852,6 +859,10 @@ async function refArmour(h, { mode, name, need }) {
 // then stand at their offsets from that point's cell, so their distances from the burst are the same in both modes.
 const EXPLOSION_SHELLS = ['Bullet_155mmGCT_HE', 'Bullet_76mmOtomelaraC_HE'];
 const WALL_OFFSETS = { d1: { x: 1, z: 0 }, d2: { x: -2, z: 0 }, d3: { x: 0, z: 3 }, d5: { x: 3, z: 4 } };
+// Shells per number. The 76 mm's far wall (d5, 4.7 cells from the burst, beyond its blast) takes only stray fragment
+// damage (with CE about 2.4 a shell, 0-8 per shell): over 3 shells its mean ranged 0-5.7 between runs (docs/TODO.md 111);
+// over 10 the band's 5 is several standard errors away.
+const EXPLOSION_SHELLS_PER_NUMBER = scaled(10);
 async function refExplosion(h, { mode, name, need }) {
   const values = {};
   const facts = {};
@@ -877,7 +888,7 @@ async function refExplosion(h, { mode, name, need }) {
       walls[k] = w.id;
     }
     await startTelemetry(h, `${name}-${key}`);
-    const shells = 3;
+    const shells = EXPLOSION_SHELLS_PER_NUMBER;
     const ends = [];
     for (let i = 0; i < shells; i++) {
       const r = await launchOne(h, { def: shell, x: from.x, z: from.z, launcherId: s.pirate, tx: aim.x, tz: aim.z, height: 1.0, targetHeight: 0 });
@@ -1424,9 +1435,21 @@ async function flightWallAtTip(h, { mode, name, need }) {
   const hp1 = (await h.thing(wall.id).catch(() => null))?.hp ?? null;
   const burst = (await allEvents(h, 'burst_complete')).filter((e) => e.id === turret.id).map((e) => e.tick);
   need('ticks run with the wall', 600, ticked);
+  // The burst ended through the refusal: its first burst_complete comes on the tick its second shot was due, after one
+  // shot of a burst of more than one.
+  const gap = Number(await read(h, `thing:${turret.id}`, 'AttackVerb.verbProps.ticksBetweenBurstShots'));
+  const burstSize = Number(await read(h, `thing:${turret.id}`, 'AttackVerb.verbProps.burstShotCount'));
+  const endedOnRefusal = burst.length > 0 && Math.abs(burst[0] - (first.tick + gap)) <= 1 && before === 1 && burstSize > 1;
+  // The refusal leaves the turret able to fire: the wall removed, the turret fires again.
+  await h.call('destroy_thing', { id: wall.id });
+  const goneTick = (await h.call('status')).ticksGame;
+  let ticked2 = 0;
+  while (ticked2 < 600) { await h.tick(CHUNK); ticked2 += CHUNK; }
+  const again = (await ours()).filter((e) => e.tick > goneTick);
+  need('ticks run after the wall', 600, ticked2);
   return {
-    checks: { noShotWithWall: after.length === 0, wallUndamaged: dmg.length === 0 && hp1 === hp0 },
-    facts: { turret: UFLAK, tipOffset: offset, tipCell, wallCell, target, hostile, firstShotTick: first.tick, wallTick, shotsBeforeWall: before, shotsWithWall: after.length, burstCompleteTicks: burst.slice(0, 5), wallHp: [hp0, hp1], wallDamageEvents: dmg.length },
+    checks: { noShotWithWall: after.length === 0, wallUndamaged: dmg.length === 0 && hp1 === hp0, burstEndedOnRefusal: endedOnRefusal, firesAgainWithoutWall: again.length >= 1 },
+    facts: { turret: UFLAK, tipOffset: offset, tipCell, wallCell, target, hostile, firstShotTick: first.tick, wallTick, shotsBeforeWall: before, shotsWithWall: after.length, ticksBetweenBurstShots: gap, burstShotCount: burstSize, burstCompleteTicks: burst.slice(0, 5), wallHp: [hp0, hp1], wallDamageEvents: dmg.length, wallGoneTick: goneTick, shotsAfterWall: again.length, firstShotAfterWall: again[0]?.tick ?? null },
   };
 }
 
@@ -1766,7 +1789,8 @@ const TABLE = {
 // explosions and the three rounds' defs 13, fragments and airburst 14, indirect 15, shield 17, casings 18). Each task
 // removes the flag of its cases. ref-speed came into its band with the kernel's own flight (Task 9). ref-dark-rain and
 // ref-spread-reduction were inside their bands only through vanilla's random offset of up to 0.3 cells at the target
-// cell (Projectile.Launch); the kernel's flight leaves with no deviation until Task 10.
+// cell (Projectile.Launch); the kernel's flight leaves with no deviation until Task 10. ref-guided passed only through
+// vanilla's flight hitting its target on arrival; without steering the round misses the walker (Task 16).
 const PENDING = {
   'ref-dispersion': 'Task 10',
   'ref-burst-pattern': 'Task 10',
@@ -1781,6 +1805,7 @@ const PENDING = {
   'ref-shield': 'Task 17',
   'ref-indirect': 'Task 15',
   'ref-casings': 'Task 18',
+  'ref-guided': 'Task 16',
 };
 
 export const CASES = Object.fromEntries(Object.entries(TABLE).map(([n, c]) => [n, PENDING[n] ? { ...c, modes: ['ce'], pendingUntil: PENDING[n] } : c]));

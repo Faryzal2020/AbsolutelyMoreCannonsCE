@@ -236,10 +236,12 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             if (!f.started)
             {
                 f.started = true;
-                if (targetDue && along <= 0f)
+                // The first cell judged is the one the flight stands in: at launch, or after a shift in flight
+                // (Flight.Shift), which keeps the distance flown.
+                if (targetDue && along <= a)
                 {
                     targetDue = false;
-                    if (MeetsTarget(ref f, target, Math.Max(0f, along), out r)) return r;
+                    if (MeetsTarget(ref f, target, Math.Max(a, along), out r)) return r;
                 }
 
                 if (!world.InBounds(f.cellX, f.cellZ))
@@ -247,7 +249,7 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
                     return End(FlightEnd.LeftMap, -1);
                 }
 
-                if (JudgeCell(ref f, world, scratch, target, 0f, out r)) return r;
+                if (JudgeCell(ref f, world, scratch, target, a, out r)) return r;
             }
 
             int stepX = f.dirX > 0f ? 1 : -1;

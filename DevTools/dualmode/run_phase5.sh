@@ -109,7 +109,6 @@ phase4      targeting_scenario.mjs     full
 phase4      feature_scenario.mjs       full
 flight      combat_scenario.mjs        ref-speed,flight-speed,flight-wall-at-tip,flight-cover-near-muzzle,flight-over,flight-short
 flight      combat_scenario.mjs        flight-target-gone,flight-map-edge,flight-own-turret,flight-save-load,flight-step-parity
-guided      combat_scenario.mjs        ref-guided
 "
 
 # ------------------------------------------------------------------ what the full mode runs

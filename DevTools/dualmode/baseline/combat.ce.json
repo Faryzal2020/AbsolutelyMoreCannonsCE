@@ -216,7 +216,7 @@
     },
     "ref-explosion": {
       "recorded": "2026-12-06",
-      "amcCommit": "5a574b2",
+      "amcCommit": "d50d17a",
       "ceVersion": "16.7.4.0",
       "values": {
         "155mmGCT_HE": {
@@ -225,34 +225,34 @@
             "all": 2196
           },
           "d2": {
-            "bomb": 1646.7,
-            "all": 1646.7
+            "bomb": 1647.2,
+            "all": 1647.2
           },
           "d3": {
-            "bomb": 988,
-            "all": 988
+            "bomb": 988.4,
+            "all": 988.4
           },
           "d5": {
-            "bomb": 549.3,
-            "all": 549.3
+            "bomb": 549.2,
+            "all": 549.2
           }
         },
         "76mmOtomelaraC_HE": {
           "d1": {
             "bomb": 528,
-            "all": 542.3
+            "all": 538.3
           },
           "d2": {
             "bomb": 396,
-            "all": 404.7
+            "all": 402.9
           },
           "d3": {
-            "bomb": 236,
-            "all": 238.7
+            "bomb": 237.6,
+            "all": 239.7
           },
           "d5": {
             "bomb": 0,
-            "all": 0
+            "all": 1.2
           }
         }
       }

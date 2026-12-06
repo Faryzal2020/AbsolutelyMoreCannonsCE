@@ -504,8 +504,8 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>
         /// Applies this projectile's damage (<see cref="DamageInfo"/>) to <paramref name="hitThing"/> as vanilla's
         /// <c>Bullet.Impact</c> does: a combat log entry, the hit pawn's stagger, and for a shot that hit nothing (not
-        /// stopped by a shield) the miss sound and the dirt or water fleck; then the damage def's chance to set the cell
-        /// alight. (Vanilla's notice to things near the impact, <c>Notify_BulletImpactNearby</c>, takes a vanilla
+        /// stopped by a shield) the miss sound and the dirt or water fleck, and for a miss (shield or not) the damage def's
+        /// chance to set the cell alight. (Vanilla's notice to things near the impact, <c>Notify_BulletImpactNearby</c>, takes a vanilla
         /// <c>Bullet</c>, which the kernel's projectile is not: docs/TODO.md 108.)
         /// </summary>
         protected void DamageHitThing(Thing hitThing)
@@ -528,23 +528,28 @@ namespace AbsolutelyMoreCannons.Standalone
                     pawn.stances.stagger.StaggerFor(pawn.RaceProps.bulletStaggerDelayTicks ?? 95, pawn.RaceProps.bulletStaggerSpeedFactor ?? 0.17f);
                 }
             }
-            else if (!ImpactBlockedByShield && map != null && position.InBounds(map))
+            else if (map != null && position.InBounds(map))
             {
-                SoundDefOf.BulletImpact_Ground.PlayOneShot(new TargetInfo(position, map));
-                Vector3 at = base.ExactPosition;
-                if (position.GetTerrain(map).takeSplashes)
+                // A miss, as vanilla: the sound and fleck unless a shield stopped it, then (shield or not) the damage
+                // def's chance to set the cell alight. A hit never rolls it.
+                if (!ImpactBlockedByShield)
                 {
-                    FleckMaker.WaterSplash(at, map, Mathf.Sqrt(Mathf.Max(0f, DamageAmount)), 4f);
+                    SoundDefOf.BulletImpact_Ground.PlayOneShot(new TargetInfo(position, map));
+                    Vector3 at = base.ExactPosition;
+                    if (position.GetTerrain(map).takeSplashes)
+                    {
+                        FleckMaker.WaterSplash(at, map, Mathf.Sqrt(Mathf.Max(0f, DamageAmount)), 4f);
+                    }
+                    else
+                    {
+                        FleckMaker.Static(at, map, FleckDefOf.ShotHit_Dirt);
+                    }
                 }
-                else
-                {
-                    FleckMaker.Static(at, map, FleckDefOf.ShotHit_Dirt);
-                }
-            }
 
-            if (map != null && position.InBounds(map) && Rand.Chance(DamageDef.igniteCellChance))
-            {
-                FireUtility.TryStartFireIn(position, map, Rand.Range(0.55f, 0.85f), launcher);
+                if (Rand.Chance(DamageDef.igniteCellChance))
+                {
+                    FireUtility.TryStartFireIn(position, map, Rand.Range(0.55f, 0.85f), launcher);
+                }
             }
         }
 
