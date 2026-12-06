@@ -5,9 +5,12 @@
 //
 //   node DevTools/dualmode/fabricator_scenario.mjs --port=18620 --case=cycle
 //
-// Conventions as in reload_scenario.mjs (whose helpers this script imports): every case starts from a fresh quicktest
-// game; the fabricator belongs to the player and is powered (harness spawn_thing with power); "no errors" means no
-// error logged after the setup. Recipes, ingredients, batch sizes and work amounts are read from the fabricator's own
+// Conventions as in reload_scenario.mjs (whose helpers this script imports): every case starts from a prepared range of
+// the game's mode (ranges.mjs): `colony` for hauled-input (its hauler is the range's first; the other colonists stay
+// drafted), `flat` for the others (its colonists drafted); the fabricator stands at WORK_SPOTS[0] (checked open, not
+// searched for), belongs to the player and is powered (harness spawn_thing with power); "no errors" means no error
+// logged after the setup. The bridge sees the loaded range's things as it saw a quicktest game's (the cases' flow is
+// unchanged). Recipes, ingredients, batch sizes and work amounts are read from the fabricator's own
 // recipe list (bridge /capacitor/recipes), so the same case runs in CE mode, where the fuel ingredient is FSX, and in
 // Standalone mode, where it is Chemfuel. A bridge answer with ok:false, or a recipe the list lacks, is a failed check.
 //   cycle          the fabricator, powered, holding the recipe's ingredients of MakeAmmo_20x138mm_AP plus a margin
@@ -22,7 +25,8 @@
 //   standin-cycle  (Standalone only) cycle for MakeAmmo_20x102mmNATO_AP (a stand-in recipe, 200 cartridges, Steel only:
 //                  no fuel ingredient is required, and none may be FSX).
 //   hauled-input   the fabricator with a Steel target of 75 and nothing stored, every other Steel item removed from the
-//                  map, one stack of 75 Steel 6 cells away and one colonist with Hauling priority 1 (no other colonist):
+//                  map, one stack of 75 Steel 6 cells east and 4 south of its cell and one colonist with Hauling
+//                  priority 1 (the other colonists drafted):
 //                  within 6000 ticks the colonist was on AMC_Job_HaulToAmmoCapacitor, the capacitor holds 75 Steel, the
 //                  stack is gone and no Steel was lost or created; no errors.
 // Prints one JSON line {case, turret, backend, pass, attempts, details} (turret: the fabricator def); exit 0 pass,
@@ -30,7 +34,7 @@
 // for a gate script.
 
 import { pathToFileURL } from 'node:url';
-import { SetupError, client, freshGame, freeCell, newErrors, logCursor, withRetries } from './standalone_fire.mjs';
+import { SetupError, attachedRange, client, newErrors, logCursor, openArea, withRetries, workSpot } from './standalone_fire.mjs';
 import { colonists, pawnOf, result, stacksOf, sum } from './reload_scenario.mjs';
 
 const FABRICATOR = 'AMC_AmmoFabricator';
@@ -75,17 +79,18 @@ async function fabricatorRecipe(recipe) {
   return r.ok ? (r.recipes.find((x) => x.recipe === recipe) ?? null) : null;
 }
 
-// A fresh game with a powered player fabricator on a free cell. Returns {backend, fab, at}.
-async function world(h) {
-  await freshGame(h);
+// The range `range` of the game's mode with a powered player fabricator at WORK_SPOTS[0] (checked open). Returns
+// {backend, fab, at, m (the manifest)}.
+async function world(h, range = 'flat') {
+  const m = await attachedRange(h, range);
   const backend = (await h.call('status')).backend;
-  const at = await freeCell(h, []);
+  const at = await workSpot(h, m);
   const fab = await h.call('spawn_thing', { defName: FABRICATOR, x: at.x, z: at.z, faction: 'player', power: true });
   // The bridge names things by Thing.ThingID (def name and number), the harness by the number.
   const thingId = `${FABRICATOR}${fab.id}`;
   const c = await capacitor(thingId).catch(() => null);
   if (!c || c.id !== thingId) throw new SetupError(`the bridge does not see fabricator ${thingId}`);
-  return { backend, fab: { ...fab, thingId }, at };
+  return { backend, fab: { ...fab, thingId }, at, m };
 }
 
 // `needsFuel`: the recipe must have a fuel ingredient (MakeAmmo_20x138mm_AP has; the stand-in AP recipe, like CE's, has
@@ -179,13 +184,14 @@ export async function recipeList({ port }) {
 
 export async function hauledInput({ port }) {
   const h = client(port);
-  const { backend, fab, at } = await world(h);
+  const { backend, fab, at, m } = await world(h, 'colony');
   for (const s of await stacksOf(h, 'Steel')) await h.call('destroy_thing', { id: s.id });
   const target = await bridge('/capacitor/target', { id: fab.thingId, def: 'Steel', target: HAUL_TARGET });
   if (!target.ok) throw new SetupError(`/capacitor/target: ${target.error}`);
-  const [hauler] = await colonists(h, { x: at.x, z: at.z - 4 }, 1, 1);
-  const c = await h.call('find_cell', { x: at.x + 6, z: at.z - 4, radius: 4, clearRadius: 0 }).catch(() => null);
-  if (!c) throw new SetupError('no cell for the Steel stack');
+  const [hauler] = await colonists(h, m, 1);
+  // The Steel stack 6 cells east and 4 south of the fabricator's cell, checked open.
+  const c = { x: at.x + 6, z: at.z - 4 };
+  await openArea(h, c);
   const stack = await h.call('spawn_thing', { defName: 'Steel', x: c.x, z: c.z, count: HAUL_TARGET });
   if (stack.stackCount !== HAUL_TARGET) throw new SetupError(`Steel spawned as ${stack.stackCount}`);
   const before = await capacitor(fab.thingId);

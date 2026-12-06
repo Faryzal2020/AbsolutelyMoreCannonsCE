@@ -5,12 +5,16 @@
 //
 //   node DevTools/dualmode/crafting_scenario.mjs --port=18620 --case=bench-bill
 //
-// Conventions as in reload_scenario.mjs (whose helpers this script imports): every case starts from a fresh quicktest
-// game; buildings belong to the player and are powered; "no errors" means no error logged after the setup.
+// Conventions as in reload_scenario.mjs (whose helpers this script imports): a crafting case starts from the prepared
+// range `colony` of the game's mode, trader from `flat` (ranges.mjs); buildings belong to the player and are powered;
+// "no errors" means no error logged after the setup.
 // A crafting case finishes all research (debug action "Actions\Finish All Research", which covers the recipes'
 // CE_AdvancedAmmo), turns on the game's own fast-crafting debug setting (DebugSettings.fastCrafting: work goes 30 times
-// faster), spawns the bench and one colonist with Smithing priority 1 and Crafting skill 10 (debug action
-// "Actions\Set Skill...\Crafting\10"), and 300 of each ingredient next to the bench: the ingredient defs are read from
+// faster), spawns the bench at the range's `bench` cell (its area checked open), sets the first range colonist that
+// accepts Smithing priority 1 (haulers first, then gunners) to work with Crafting skill 10 (debug action
+// "Actions\Set Skill...\Crafting\10"; the other colonists stay drafted, so it is the only one at work, as the spawned
+// crafter that replaced the quicktest's colonists was), and puts 300 of each ingredient on the cells of the range's
+// `stacks` area, row by row from its south-west cell (each checked open): the ingredient defs are read from
 // the recipe with def_dump (the first allowed def of each ingredient filter), so the same case runs in CE mode, where the
 // fuel ingredient is FSX, and in Standalone mode, where it is Chemfuel. Recipe ingredient counts are private fields
 // def_dump cannot read; 300 covers every recipe these cases use (at most 168 of one def).
@@ -28,8 +32,8 @@
 // (CASES) for a gate script.
 
 import { pathToFileURL } from 'node:url';
-import { SetupError, client, freshGame, freeCell, newErrors, logCursor, withRetries } from './standalone_fire.mjs';
-import { colonists, defOf, result, stacksOf } from './reload_scenario.mjs';
+import { SetupError, attachedRange, client, newErrors, logCursor, openArea, unpark, withRetries } from './standalone_fire.mjs';
+import { defOf, result, stacksOf } from './reload_scenario.mjs';
 
 const AMC_PACKAGE = 'faryzal2020.amcce_copy';
 const INGREDIENT_STOCK = 300;
@@ -47,44 +51,49 @@ async function recipeOf(h, recipe) {
   return { ingredients, product: defOf(p.thingDef), count: p.count };
 }
 
-// One colonist with Smithing priority 1 and Crafting 10, the only colonist of the colony.
-async function crafter(h, at) {
-  for (let i = 0; i < 12; i++) {
-    const [p] = await colonists(h, at, 1, 0);
+// The crafter: the first colony range colonist (haulers, then gunners) that accepts Smithing priority 1, undrafted, with
+// Crafting 10; the others stay drafted, so it is the only colonist at work. None accepting is a setup error.
+async function crafter(h, m) {
+  for (const id of [...(m.haulers ?? []), ...(m.gunners ?? []).map((g) => g.id)]) {
     try {
-      await h.call('work_priority', { pawnId: p.id, workType: 'Smithing', priority: 1 });
+      await h.call('work_priority', { pawnId: id, workType: 'Smithing', priority: 1 });
     } catch {
-      continue; // Smithing disabled by the backstory: the next call replaces this colonist.
+      continue; // Smithing disabled by the backstory: the next colonist.
     }
-    await h.call('debug_action', { path: 'Actions\\Set Skill...\\Crafting\\10', pawnId: p.id });
-    return p;
+    await unpark(h, [id]);
+    await h.call('debug_action', { path: 'Actions\\Set Skill...\\Crafting\\10', pawnId: id });
+    return { id };
   }
-  throw new SetupError('no colonist accepted Smithing after 12 tries');
+  throw new SetupError(`no colonist of the ${m.name} range accepts Smithing`);
 }
 
-// `total` of `def` in stacks on free cells in a row east of `at`, starting `from` cells away.
-async function stock(h, def, total, at, from) {
+// The cells of the colony range's `stacks` area, row by row from its south-west cell.
+const stackCells = (m) => Array.from({ length: (m.stacksSize ?? 0) ** 2 }, (_, i) => ({ x: m.cells.stacks.x + (i % m.stacksSize), z: m.cells.stacks.z + Math.floor(i / m.stacksSize) }));
+
+// `total` of `def` in stacks on the cells of `cells` from index `from` on (each checked open); returns the next index.
+async function stock(h, def, total, cells, from) {
   let left = total;
-  let x = at.x + from;
+  let i = from;
   while (left > 0) {
-    const c = await h.call('find_cell', { x, z: at.z + 3, radius: 4, clearRadius: 0 }).catch(() => null);
-    if (!c) throw new SetupError(`no cell for ${def} near (${x},${at.z + 3})`);
+    const c = cells[i++];
+    if (!c) throw new SetupError(`the stacks area is full before ${def} is stocked`);
+    await openArea(h, c);
     const s = await h.call('spawn_thing', { defName: def, x: c.x, z: c.z, count: left });
     if (!s.stackCount) throw new SetupError(`${def} did not spawn: ${JSON.stringify(s)}`);
     left -= s.stackCount;
-    x++;
   }
-  return x - at.x;
+  return i;
 }
 
 async function craft(port, caseName, bench, recipe) {
   const h = client(port);
-  await freshGame(h);
+  const m = await attachedRange(h, 'colony');
   const status = await h.call('status');
   await h.call('debug_action', { path: 'Actions\\Finish All Research' });
   await h.call('set_debug', { field: 'fastCrafting', value: true });
   try {
-    const c = await freeCell(h, []);
+    const c = m.cells.bench;
+    await openArea(h, c, 4);
     const b = await h.call('spawn_thing', { defName: bench, x: c.x, z: c.z, faction: 'player', power: true });
     const offered = (await h.call('bench_recipes', { id: b.id })).recipes;
     if (!offered.includes(recipe)) {
@@ -93,9 +102,10 @@ async function craft(port, caseName, bench, recipe) {
       return result(caseName, bench, status.backend, checks, { recipe, offered });
     }
     const r = await recipeOf(h, recipe);
-    let next = 3;
-    for (const def of r.ingredients) next = await stock(h, def, INGREDIENT_STOCK, c, next);
-    const pawn = await crafter(h, { x: c.x - 3, z: c.z - 3 });
+    const cells = stackCells(m);
+    let next = 0;
+    for (const def of r.ingredients) next = await stock(h, def, INGREDIENT_STOCK, cells, next);
+    const pawn = await crafter(h, m);
     const before = (await stacksOf(h, r.product)).length;
     const cursor = await logCursor(h);
     await h.call('add_bill', { id: b.id, recipe, count: 1 });
@@ -127,7 +137,7 @@ const TRADER_SELLS = new Set(['All', 'Sellable']);
 
 export async function trader({ port }) {
   const h = client(port);
-  await freshGame(h);
+  await attachedRange(h, 'flat');
   const status = await h.call('status');
   const amcThingDefs = (await h.call('defs', { type: 'ThingDef', mod: AMC_PACKAGE, limit: 5000 })).defs.map((d) => d.defName);
   const amcAmmo = new Set(amcThingDefs.filter((n) => n.startsWith('Ammo_')));

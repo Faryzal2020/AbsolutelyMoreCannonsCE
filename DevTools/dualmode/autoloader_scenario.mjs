@@ -4,9 +4,11 @@
 //
 //   node DevTools/dualmode/autoloader_scenario.mjs --port=18620 --case=feeds
 //
-// Conventions as in reload_scenario.mjs (whose helpers this script imports): every case starts from a fresh quicktest
-// game; buildings belong to the player and are powered (the harness forces an unconnected power user on); a player
-// turret on a home map starts empty; "no errors" means no error logged after the setup. The autoloader is an
+// Conventions as in reload_scenario.mjs (whose helpers this script imports): every case starts from a prepared range of
+// the game's mode, `flat` (its colonists drafted), or `colony` for colonist-fills (whose hauler is the range's first;
+// the other colonists stay drafted); the turret (or the lone autoloader) stands at WORK_SPOTS[0], checked open, not
+// searched for; buildings belong to the player and are powered (the harness forces an unconnected power user on); a
+// player turret on a home map starts empty; "no errors" means no error logged after the setup. The autoloader is an
 // AMC_Autoloader_Small placed so that its footprint touches the turret's (east of it; diagonally for `diagonal`).
 // Its default ammo set (AmmoSet_20x138mm_Shells) is Turret_U20mmFlak38_Base's. A feeding cycle is under way while the
 // autoloader's TargetTurret is set (targetTurretId; its isReloading means a colonist is stocking it, in both modes).
@@ -64,8 +66,8 @@
 //                       reloading, its magazine and the autoloader's count are what they were, the autoloader feeds
 //                       nothing (no target turret, 0 ticks to complete), the command is gone. Over 450 more ticks
 //                       without power (the autoloader's "feed turrets" pressed half way) the turret stays not reloading
-//                       and the autoloader idle. Still without power, a hostile held on a clear line (HOSTILE_DISTANCES
-//                       cells away, not east): the turret launches at least one shot and its magazine falls
+//                       and the autoloader idle. Still without power, a hostile (the range's faction, Pirate) held
+//                       HOSTILE_DISTANCE cells straight north, on a line openLine checks open: the turret launches at least one shot and its magazine falls
 //                       (details.fire.shots, not `launches`, which withRetries would retry once at 0 as a no-launch: a
 //                       turret that does not fire here fails). The hostile removed and power back, the turret is fed to
 //                       full and is not reloading; no errors.
@@ -75,7 +77,7 @@
 // errors are retried by standalone_fire.mjs's withRetries. Each case is exported (CASES) for a gate script.
 
 import { pathToFileURL } from 'node:url';
-import { SetupError, clearLine, client, freshGame, freeCell, newErrors, logCursor, withRetries } from './standalone_fire.mjs';
+import { NORTH, SetupError, attachedRange, client, newErrors, logCursor, openLine, withRetries, workSpot } from './standalone_fire.mjs';
 import {
   colonists, closeMenus, defOf, keyText, near, pawnOf, reloadEvents, result, saveAndLoad,
   stackCount, stackNear, stacksOf, sum, telemetryCursor, turretOf,
@@ -124,14 +126,14 @@ async function loaderOf(h, id) {
 }
 
 /**
- * Fresh game; a player turret of `turretDef` on a free cell and a powered player autoloader touching it (east of it, or
- * at its north-east corner when `diagonal`). Telemetry on. Returns {backend, turret, loader, turretAmmo (the turret's
- * ammo block), magSize, loaderFp}.
+ * The flat range of the game's mode (its colonists drafted); a player turret of `turretDef` at WORK_SPOTS[0] (checked
+ * open) and a powered player autoloader touching it (east of it, or at its north-east corner when `diagonal`). Telemetry
+ * on. Returns {backend, turret, loader, turretAmmo (the turret's ammo block), magSize, loaderFp, m (the manifest)}.
  */
 async function world(h, { turretDef = TURRET, diagonal = false } = {}) {
-  await freshGame(h);
+  const m = await attachedRange(h, 'flat');
   const status = await h.call('status');
-  const c = await freeCell(h, []);
+  const c = await workSpot(h, m);
   const t = await h.call('spawn_thing', { defName: turretDef, x: c.x, z: c.z, faction: 'player', power: true });
   const turret = { ...t, x: t.x ?? c.x, z: t.z ?? c.z };
   const tq = await turretOf(h, turret.id);
@@ -147,7 +149,7 @@ async function world(h, { turretDef = TURRET, diagonal = false } = {}) {
   if (!lq?.ammo || !lq.autoloader) throw new SetupError(`${AUTOLOADER} did not spawn as an autoloader with an ammo comp: ${JSON.stringify(lq)}`);
   await h.call('telemetry_stop').catch(() => {});
   await h.call('telemetry_start', { runId: `autoloader_scenario-${Date.now()}` });
-  return { backend: status.backend, turret, loader, turretAmmo: tq.ammo, magSize: tq.ammo.magSize, loaderFp: footprint(loader, lSize) };
+  return { backend: status.backend, turret, loader, turretAmmo: tq.ammo, magSize: tq.ammo.magSize, loaderFp: footprint(loader, lSize), m };
 }
 
 // Loads the autoloader with `count` rounds of `ammoDef`.
@@ -218,15 +220,16 @@ export const diagonal = (opts) => feedOnce('diagonal', { ...opts, diagonal: true
 
 export async function colonistFills({ port }) {
   const h = client(port);
-  await freshGame(h);
+  // The colony range: its first hauler stocks the autoloader (at WORK_SPOTS[0]) from a stack 8 cells east of it.
+  const m = await attachedRange(h, 'colony');
   const status = await h.call('status');
-  const c = await freeCell(h, []);
+  const c = await workSpot(h, m);
   const l = await h.call('spawn_thing', { defName: AUTOLOADER, x: c.x, z: c.z, faction: 'player', power: true });
   const loader = { ...l, x: l.x ?? c.x, z: l.z ?? c.z };
   const before = await loaderOf(h, loader.id);
   if (!before?.ammo) throw new SetupError(`${AUTOLOADER} has no ammo comp`);
   const ammo = before.ammo.selectedAmmo;
-  const [hauler] = await colonists(h, { x: loader.x - 5, z: loader.z }, 1);
+  const [hauler] = await colonists(h, m, 1);
   const stack = await stackNear(h, loader, ammo, 8, LOADED);
   await h.call('telemetry_stop').catch(() => {});
   await h.call('telemetry_start', { runId: `autoloader_scenario-${Date.now()}` });
@@ -529,13 +532,14 @@ export async function gizmos({ port }) {
   });
 }
 
-// A powered player autoloader alone on a free cell of a fresh game, holding `count` rounds of its selected ammo; telemetry
-// on. Standalone only (AMC's commands). Returns {backend, loader, before (its ammo block after stocking), labels}.
+// A powered player autoloader alone at WORK_SPOTS[0] of the flat range (checked open), holding `count` rounds of its
+// selected ammo; telemetry on. Standalone only (AMC's commands). Returns {backend, loader, before (its ammo block after
+// stocking), labels}.
 async function loaderAlone(h, caseName, count) {
   const backend = (await h.call('status')).backend;
   if (backend === 'CE') throw new SetupError(`${caseName} is a Standalone-only case (CE mode shows CE's controls)`);
-  await freshGame(h);
-  const c = await freeCell(h, []);
+  const m = await attachedRange(h, 'flat');
+  const c = await workSpot(h, m);
   const l = await h.call('spawn_thing', { defName: AUTOLOADER, x: c.x, z: c.z, faction: 'player', power: true });
   const loader = { ...l, x: l.x ?? c.x, z: l.z ?? c.z };
   const lq = await loaderOf(h, loader.id);
@@ -615,26 +619,16 @@ export async function emptyCommand({ port }) {
 
 // Rounds in the turret's magazine at the start of reset-reload: part full, so it has rounds to fire once released.
 const RESET_ROUNDS = 40;
-// Distances tried for the hostile of reset-reload, preferred first (15 as standalone_fire.mjs's target; the gun's minimum
-// range is 2 cells, its range 70).
-const HOSTILE_DISTANCES = [15, 10, 20, 8];
-// Every direction but due east (the autoloader's).
-const NOT_EAST = [{ x: 0, z: 1 }, { x: 0, z: -1 }, { x: -1, z: 0 }, { x: -1, z: 1 }, { x: -1, z: -1 }, { x: 1, z: 1 }, { x: 1, z: -1 }];
+// Where the hostile of reset-reload stands: HOSTILE_DISTANCE cells straight north of the turret (15 as
+// standalone_fire.mjs's target; the gun's minimum range is 2 cells, its range 70; not east, the autoloader's side).
+const HOSTILE_DISTANCE = 15;
 
-// A cell for the hostile of reset-reload: HOSTILE_DISTANCES cells from the turret on a clear straight line in a direction
-// other than the autoloader's, without trees first, then with; null when there is none.
+// The hostile's cell of reset-reload, on a line from the turret that openLine finds open (no tree either, as the
+// search's first, strict pass required); a blocked cell is a setup error naming it.
 async function hostileCell(h, turret) {
-  const mapSize = (await h.call('status')).mapSize;
-  const skip = Math.floor((await sizeOf(h, TURRET)).w / 2) + 1;
-  for (const strict of [true, false]) {
-    for (const distance of HOSTILE_DISTANCES) {
-      for (const d of NOT_EAST) {
-        const cell = await clearLine(h, mapSize, turret, d, distance, strict, skip);
-        if (cell) return { ...cell, distance };
-      }
-    }
-  }
-  return null;
+  const cell = { x: turret.x + NORTH.x * HOSTILE_DISTANCE, z: turret.z + NORTH.z * HOSTILE_DISTANCE };
+  await openLine(h, turret, cell, Math.floor((await sizeOf(h, TURRET)).w / 2));
+  return { ...cell, distance: HOSTILE_DISTANCE };
 }
 
 // Launch events of the turret's own shots.
@@ -647,9 +641,8 @@ export async function resetReload({ port }) {
   const backend = (await h.call('status')).backend;
   if (backend === 'CE') throw new SetupError('reset-reload is a Standalone-only case (CE mode shows CE\'s controls)');
   const w = await world(h);
-  // The hostile's cell is found first, so a map without one is a setup error before anything is measured.
+  // The hostile's line is checked first, so a range where it is not open is a setup error before anything is measured.
   const cell = await hostileCell(h, w.turret);
-  if (!cell) throw new SetupError(`no clear line for a hostile from the turret at (${w.turret.x},${w.turret.z})`);
   // The turret takes an FCS and does not fire without one (as standalone_fire.mjs's placeTurret).
   await h.call('turret_fcs', { id: w.turret.id });
   const ammo = w.turretAmmo.selectedAmmo;
@@ -702,7 +695,7 @@ export async function resetReload({ port }) {
   // Still without power: a hostile in range.
   const magBeforeFire = tIdle?.ammo?.magCount;
   const launchesBefore = (await launchesOf(h, w.turret.id)).length;
-  const hostile = await h.call('spawn_pawn', { kindDef: 'Drifter', faction: 'hostile', x: cell.x, z: cell.z });
+  const hostile = await h.call('spawn_pawn', { kindDef: 'Drifter', faction: w.m.hostileFaction, x: cell.x, z: cell.z });
   await h.call('pawn_hold', { id: hostile.id, ticks: 3000 });
   let fired = 0;
   let reloadingWhileFiring = false;

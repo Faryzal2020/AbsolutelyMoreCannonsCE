@@ -4,9 +4,15 @@
 //
 //   node DevTools/dualmode/reload_scenario.mjs --port=18620 --case=hauler-reloads
 //
-// Every case starts from a fresh quicktest game whose own colonists are replaced by the case's (spawned next to the
-// turret; a hauler is a colonist that accepted Hauling priority 1). Turrets belong to the player and start empty, as a
-// player turret on a home map does. "No new errors" means no error logged after the setup.
+// Every case starts from a prepared range of the game's mode (ranges.mjs; standalone_fire.mjs attachedRange): `colony`
+// for a case whose colonists work (hauling, loading), `flat` for the others (gizmos-present, hostile-gunner, unload).
+// The case's colonists are the range's own (colonists(): its haulers, who accept Hauling priority 1, or its gunners,
+// Shooting 10 first); every other range colonist stays drafted where it stands, so the case's colonists are the only
+// ones at work, as when the case's spawned colonists replaced the quicktest's. The turret stands at WORK_SPOTS[0] and
+// its ammo stacks 6 or 8 cells east of it; each cell is checked open, not searched
+// for. Turrets belong to the player and start empty, as a player turret on a home map does; a hostile one belongs to
+// the range's hostile faction (Pirate). "No new errors" means no error logged after the setup. The save-and-load cases
+// save and load the case's own game, as before.
 // One reload job brings at most what the pawn can carry (a human carries 75 of these 20 mm rounds; less when hurt), as
 // in Combat Extended, so filling a 160-round magazine takes the hauler more than one trip.
 //   hauler-reloads        unmanned Turret_U20mmFlak38_Base, a stack of 200 of its selected ammo 8 cells away, one
@@ -25,8 +31,8 @@
 //                         "T: Damage Until Down" on the pawn): the turret stops reloading within 60 ticks, its magazine
 //                         is as it was, no round was lost (magazine + every stack of the ammo on the map, the rounds the
 //                         downed hauler dropped included, equals the magazine + the stack at the start), and a second
-//                         hauler spawned then loads it within 6000 ticks (nothing left reserved by the downed pawn's
-//                         job).
+//                         hauler set to work then (the range's second, drafted until then) loads it within 6000 ticks
+//                         (nothing left reserved by the downed pawn's job).
 //   save-load-mid-reload  as hauler-reloads; when the turret is first seen reloading the game is saved and loaded: the
 //                         hauler is still on the reload job right after the load and the turret was still reloading
 //                         when the game went on (flagKeptAcrossLoad: telemetry), the
@@ -69,7 +75,7 @@
 // errors are retried by standalone_fire.mjs's withRetries. Each case is exported (CASES) for a gate script.
 
 import { pathToFileURL } from 'node:url';
-import { SetupError, client, freshGame, freeCell, newErrors, logCursor, spawnGunner, waitPlaying, withRetries } from './standalone_fire.mjs';
+import { SetupError, attachedRange, client, newErrors, logCursor, openArea, spawnGunner, unpark, waitPlaying, withRetries, workSpot } from './standalone_fire.mjs';
 
 const UNMANNED = 'Turret_U20mmFlak38_Base';
 const MANNED = 'Turret_20mmFlak38_Base';
@@ -86,37 +92,29 @@ export async function turretOf(h, id) {
   return t?.turret ?? null;
 }
 
-// Spawns `n` player colonists next to `at` that accept `hauling` priority for Hauling (0 leaves it as it is), then
-// removes every other colonist of their faction (the quicktest's own), spawned first so the colony is never empty.
-// `gunner`: only colonists capable of violence (a turret's gunner; spawnGunner in standalone_fire.mjs explains why).
-export async function colonists(h, at, n, hauling = 1, { gunner = false } = {}) {
-  const pawns = [];
-  let tries = 0;
-  while (pawns.length < n) {
-    if (++tries > 12) throw new SetupError(`no colonist accepted Hauling${gunner ? ' and could fight' : ''} after ${tries - 1} tries`);
-    const p = gunner ? await spawnGunner(h, at) : await h.call('spawn_pawn', { kindDef: 'Colonist', faction: 'player', x: at.x, z: at.z });
-    if (hauling === 0) { pawns.push(p); continue; }
-    try {
-      await h.call('work_priority', { pawnId: p.id, workType: 'Hauling', priority: hauling });
-      pawns.push(p);
-    } catch {
-      // Hauling disabled by the backstory: try another colonist.
-      await h.call('destroy_thing', { id: p.id });
-    }
+/**
+ * The case's colonists, taken from the colony range (manifest `m`) instead of spawned: its first `n` haulers (who accept
+ * Hauling priority 1, set again here as the old spawned haulers' was), or with `gunner` its first `n` gunners (capable of
+ * violence, Shooting 10 first; Hauling left as it is). They are undrafted; every other range colonist stays drafted where
+ * it stands (attachedRange drafted them all), so only the case's colonists work, as when the case's spawned colonists
+ * replaced the quicktest's. Returns [{id}].
+ */
+export async function colonists(h, m, n, { gunner = false } = {}) {
+  const ids = gunner ? (m.gunners ?? []).map((g) => g.id) : (m.haulers ?? []);
+  if (ids.length < n) throw new SetupError(`the ${m.name} range has ${ids.length} ${gunner ? 'gunners' : 'haulers'}, the case needs ${n}`);
+  const pawns = ids.slice(0, n).map((id) => ({ id }));
+  for (const p of pawns) {
+    if (!gunner) await h.call('work_priority', { pawnId: p.id, workType: 'Hauling', priority: 1 });
   }
-  const faction = pawns[0].faction;
-  const keep = new Set(pawns.map((p) => p.id));
-  const all = (await h.call('query_things', { class: 'Pawn', limit: 500 })).things;
-  for (const t of all) {
-    if (t.def === 'Human' && t.faction === faction && !keep.has(t.id) && t.spawned !== false) await h.call('destroy_thing', { id: t.id });
-  }
+  await unpark(h, pawns.map((p) => p.id));
   return pawns;
 }
 
-// A stack of `count` rounds of `ammoDef` on a free cell about `distance` cells east of the turret.
+// A stack of `count` rounds of `ammoDef` on the cell `distance` cells east of the turret (open range ground east of
+// WORK_SPOTS[0]); a cell that is not open is a setup error.
 export async function stackNear(h, turret, ammoDef, distance, count = STACK) {
-  const c = await h.call('find_cell', { x: turret.x + distance, z: turret.z, radius: 3, clearRadius: 0 }).catch(() => null);
-  if (!c) throw new SetupError(`no cell for the ammo stack near (${turret.x + distance},${turret.z})`);
+  const c = { x: turret.x + distance, z: turret.z };
+  await openArea(h, c);
   const s = await h.call('spawn_thing', { defName: ammoDef, x: c.x, z: c.z, count });
   if (s.stackCount !== count) throw new SetupError(`ammo stack of ${count} spawned as ${s.stackCount}`);
   return s;
@@ -131,18 +129,20 @@ export async function reloadEvents(h, turretId) {
   return (await h.call('events', { type: 'reload', limit: 1000 })).events.filter((e) => e.id === turretId);
 }
 
-// Fresh game, a turret of `def` for `faction` on a free cell, telemetry on. Returns {backend, turret, ammoDef, magSize}.
-async function world(h, def, faction = 'player') {
-  await freshGame(h);
+// The range `range` (colony: a case with colonists at work; flat: one without) of the game's mode, a turret of `def` for
+// `faction` ('hostile': the range's hostile faction, Pirate) at WORK_SPOTS[0] (checked open), telemetry on. Returns
+// {backend, turret, ammoDef, magSize, m (the range's manifest)}.
+async function world(h, def, faction = 'player', range = 'colony') {
+  const m = await attachedRange(h, range);
   const status = await h.call('status');
-  const c = await freeCell(h, []);
-  const t = await h.call('spawn_thing', { defName: def, x: c.x, z: c.z, faction, power: true });
+  const c = await workSpot(h, m);
+  const t = await h.call('spawn_thing', { defName: def, x: c.x, z: c.z, faction: faction === 'hostile' ? m.hostileFaction : faction, power: true });
   const turret = { ...t, x: t.x ?? c.x, z: t.z ?? c.z };
   const tq = await turretOf(h, turret.id);
   if (!tq?.ammo) throw new SetupError(`${def} did not spawn as a turret with an ammo comp`);
   await h.call('telemetry_stop').catch(() => {});
   await h.call('telemetry_start', { runId: `reload_scenario-${Date.now()}` });
-  return { backend: status.backend, turret, ammoDef: tq.ammo.selectedAmmo, magSize: tq.ammo.magSize };
+  return { backend: status.backend, turret, ammoDef: tq.ammo.selectedAmmo, magSize: tq.ammo.magSize, m };
 }
 
 /**
@@ -188,7 +188,7 @@ export function result(caseName, turret, backend, checks, details) {
 export async function haulerReloads({ port }) {
   const h = client(port);
   const w = await world(h, UNMANNED);
-  const [hauler] = await colonists(h, { x: w.turret.x - 4, z: w.turret.z }, 1);
+  const [hauler] = await colonists(h, w.m, 1);
   const stack = await stackNear(h, w.turret, w.ammoDef, 8);
   const cursor = await logCursor(h);
   const expected = Math.min(STACK, w.magSize);
@@ -215,7 +215,7 @@ export async function gunnerReloads({ port }) {
   const h = client(port);
   const w = await world(h, MANNED);
   // The gunner stands 3 cells south; the interaction cell of a north-facing manned AMC turret is one cell south.
-  const [gunner] = await colonists(h, { x: w.turret.x, z: w.turret.z - 3 }, 1, 0, { gunner: true });
+  const [gunner] = await colonists(h, w.m, 1, { gunner: true });
   const m = await h.call('man_turret', { id: w.turret.id, pawnId: gunner.id, timeoutTicks: 1500 });
   if (!m.manned) throw new SetupError(`man_turret did not man ${MANNED}: ${JSON.stringify(m)}`);
   // Where the gunner mans the turret from (its interaction cell).
@@ -260,7 +260,7 @@ export async function topUp({ port }) {
   const w = await world(h, UNMANNED);
   const half = Math.floor(w.magSize / 2);
   await h.call('turret_ammo', { id: w.turret.id, count: half });
-  const [hauler] = await colonists(h, { x: w.turret.x - 4, z: w.turret.z }, 1);
+  const [hauler] = await colonists(h, w.m, 1);
   const stack = await stackNear(h, w.turret, w.ammoDef, 8);
   const cursor = await logCursor(h);
   const s = await watch(h, w.turret.id, [hauler.id], 6000, { done: (st) => full(st.turret) && !st.turret.isReloading });
@@ -295,7 +295,7 @@ async function setForbidden(h, id, forbidden) {
 export async function forbiddenAmmo({ port }) {
   const h = client(port);
   const w = await world(h, UNMANNED);
-  const [hauler] = await colonists(h, { x: w.turret.x - 4, z: w.turret.z }, 1);
+  const [hauler] = await colonists(h, w.m, 1);
   const stack = await stackNear(h, w.turret, w.ammoDef, 8);
   await setForbidden(h, stack.id, true);
   const cursor = await logCursor(h);
@@ -335,7 +335,7 @@ export async function interruptedReload({ port }) {
   const h = client(port);
   const w = await world(h, UNMANNED);
   await h.call('turret_ammo', { id: w.turret.id, ammoDef: w.ammoDef, count: INTERRUPTED_START });
-  const [first] = await colonists(h, { x: w.turret.x - 4, z: w.turret.z }, 1);
+  const [first] = await colonists(h, w.m, 1);
   await stackNear(h, w.turret, w.ammoDef, 8);
   const start = await roundsOf(h, w.turret.id, w.ammoDef);
   if (start.mag !== INTERRUPTED_START || start.onMap !== STACK) throw new SetupError(`start state: ${JSON.stringify(start)}, expected ${INTERRUPTED_START} loaded and ${STACK} on the map`);
@@ -365,8 +365,8 @@ export async function interruptedReload({ port }) {
   const atClear = await turretOf(h, w.turret.id);
   const roundsAtClear = await roundsOf(h, w.turret.id, w.ammoDef);
   const eventsBefore = (await reloadEvents(h, w.turret.id)).length;
-  // A second hauler, spawned now, finishes the job.
-  const [second] = await spawnHaulers(h, { x: w.turret.x - 4, z: w.turret.z + 2 }, 1);
+  // A second hauler, the range's second (drafted until now), finishes the job.
+  const second = await secondHauler(h, w.m);
   const s2 = await watch(h, w.turret.id, [second.id], 6000, { done: (st) => st.turret?.ammo?.magCount > magBefore && !st.turret.isReloading });
   const t = await turretOf(h, w.turret.id);
   const events = await reloadEvents(h, w.turret.id);
@@ -385,26 +385,19 @@ export async function interruptedReload({ port }) {
   });
 }
 
-// Spawns `n` more haulers without touching the other colonists.
-async function spawnHaulers(h, at, n) {
-  const out = [];
-  for (let tries = 0; out.length < n; tries++) {
-    if (tries > 12) throw new SetupError('no colonist accepted Hauling');
-    const p = await h.call('spawn_pawn', { kindDef: 'Colonist', faction: 'player', x: at.x, z: at.z });
-    try {
-      await h.call('work_priority', { pawnId: p.id, workType: 'Hauling', priority: 1 });
-      out.push(p);
-    } catch {
-      await h.call('destroy_thing', { id: p.id });
-    }
-  }
-  return out;
+// The colony range's second hauler, set to work (Hauling priority 1, undrafted) without touching the other colonists.
+async function secondHauler(h, m) {
+  const id = m.haulers?.[1];
+  if (id === undefined) throw new SetupError(`the ${m.name} range has no second hauler`);
+  await h.call('work_priority', { pawnId: id, workType: 'Hauling', priority: 1 });
+  await unpark(h, [id]);
+  return { id };
 }
 
 export async function saveLoadMidReload({ port }) {
   const h = client(port);
   const w = await world(h, UNMANNED);
-  const [hauler] = await colonists(h, { x: w.turret.x - 4, z: w.turret.z }, 1);
+  const [hauler] = await colonists(h, w.m, 1);
   await stackNear(h, w.turret, w.ammoDef, 8);
   const cursor = await logCursor(h);
   let saveCursor = null;
@@ -502,13 +495,14 @@ const resumed = (jobAtFirstLook, flag, ticks) =>
 const isManning = (p, turretId, cell) => p?.pawn?.curJob === 'ManTurret' && p?.pawn?.curJobTarget?.id === turretId && p.x === cell.x && p.z === cell.z;
 
 // A manned turret of `faction` with an empty magazine, its gunner (a colonist of that faction, given the ManTurret job
-// by man_turret) and a stack of its selected ammo 6 cells away. For the player, the quicktest's colonists are replaced by
-// the gunner. Returns {w, gunner, post (the cell it mans from), stack}.
+// by man_turret) and a stack of its selected ammo 6 cells away. For the player (colony range), the gunner is the range's
+// first gunner and the other colonists stay drafted; a hostile turret (flat range, its colonists drafted) gets a gunner
+// of its own faction from spawnGunner. Returns {w, gunner, post (the cell it mans from), stack}.
 async function mannedEmpty(h, faction) {
-  const w = await world(h, MANNED, faction);
+  const w = await world(h, MANNED, faction, faction === 'player' ? 'colony' : 'flat');
   let gunnerId;
   if (faction === 'player') {
-    const [g] = await colonists(h, { x: w.turret.x, z: w.turret.z - 3 }, 1, 0, { gunner: true });
+    const [g] = await colonists(h, w.m, 1, { gunner: true });
     gunnerId = g.id;
   } else {
     // The turret's own faction by name: each 'hostile' request may pick another hostile faction.
@@ -595,7 +589,7 @@ export async function hostileGunner({ port }) {
 export async function twoColonists({ port }) {
   const h = client(port);
   const w = await world(h, UNMANNED);
-  const pawns = await colonists(h, { x: w.turret.x - 4, z: w.turret.z }, 2);
+  const pawns = await colonists(h, w.m, 2);
   await stackNear(h, w.turret, w.ammoDef, 8);
   const cursor = await logCursor(h);
   const ids = pawns.map((p) => p.id);
@@ -726,7 +720,7 @@ async function selectThroughMenu(h, turretId, ammo, types) {
 
 export async function gizmosPresent({ port }) {
   const h = client(port);
-  const w = await world(h, SWITCH_UNMANNED);
+  const w = await world(h, SWITCH_UNMANNED, 'player', 'flat');
   const types = await ammoTypesOf(h, w.turret.id);
   const reloadLabel = await keyText('AMC_Standalone_ReloadLabel');
   const reloadDesc = await keyText('AMC_Standalone_ReloadDesc');
@@ -757,8 +751,8 @@ export async function gizmosPresent({ port }) {
   }
   const gNoGod = (await h.call('gizmos', { id: w.turret.id })).gizmos;
   // A hostile turret: no ammo gizmos without dev mode, both with it.
-  const c = await freeCell(h, [w.turret]);
-  const hostile = await h.call('spawn_thing', { defName: SWITCH_UNMANNED, x: c.x, z: c.z, faction: 'hostile', power: true });
+  const c = await workSpot(h, w.m, 1);
+  const hostile = await h.call('spawn_thing', { defName: SWITCH_UNMANNED, x: c.x, z: c.z, faction: w.m.hostileFaction, power: true });
   await h.call('dev_mode', { on: false });
   let gHostile;
   let gHostileDev;
@@ -769,7 +763,7 @@ export async function gizmosPresent({ port }) {
   }
   gHostileDev = (await h.call('gizmos', { id: hostile.id })).gizmos;
   // A set with two types of one category: every type has its own entry, and the second can be chosen.
-  const kc = await freeCell(h, [w.turret, c]);
+  const kc = await workSpot(h, w.m, 2);
   const karl = await h.call('spawn_thing', { defName: SHARED_CATEGORY_TURRET, x: kc.x, z: kc.z, faction: 'player', power: true });
   const karlTypes = await ammoTypesOf(h, karl.id);
   const karlExpected = await menuEntries(karlTypes);
@@ -802,7 +796,7 @@ export async function gizmosPresent({ port }) {
 async function switchAmmoOnce(h, how) {
   const w = await twoTypeWorld(h, SWITCH_UNMANNED);
   const { a, b } = w;
-  const [hauler] = await colonists(h, { x: w.turret.x - 4, z: w.turret.z }, 1);
+  const [hauler] = await colonists(h, w.m, 1);
   const stack = await stackNear(h, w.turret, b.ammo, 8, SWITCH_B_STACK);
   const cursor = await logCursor(h);
   let menu = null;
@@ -845,7 +839,7 @@ export async function switchNoStock({ port }) {
   const h = client(port);
   const w = await twoTypeWorld(h, SWITCH_UNMANNED);
   const { a, b } = w;
-  const [hauler] = await colonists(h, { x: w.turret.x - 4, z: w.turret.z }, 1);
+  const [hauler] = await colonists(h, w.m, 1);
   const cursor = await logCursor(h);
   await h.call('turret_select_ammo', { id: w.turret.id, ammoDef: b.ammo });
   const s = await watch(h, w.turret.id, [hauler.id], 2000);
@@ -867,10 +861,10 @@ export async function switchNoStock({ port }) {
 // the menu, which (manned, holding rounds) offers to empty the magazine. Standalone only (AMC's controls).
 export async function unload({ port }) {
   const h = client(port);
-  const w = await world(h, SWITCH_MANNED);
+  const w = await world(h, SWITCH_MANNED, 'player', 'flat');
   const types = await ammoTypesOf(h, w.turret.id);
   const a = types[0];
-  const [gunner] = await colonists(h, { x: w.turret.x, z: w.turret.z - 3 }, 1, 0, { gunner: true });
+  const [gunner] = await colonists(h, w.m, 1, { gunner: true });
   const m = await h.call('man_turret', { id: w.turret.id, pawnId: gunner.id, timeoutTicks: 1500 });
   if (!m.manned) throw new SetupError(`man_turret did not man ${SWITCH_MANNED}: ${JSON.stringify(m)}`);
   await h.call('turret_ammo', { id: w.turret.id, ammoDef: a.ammo, count: w.magSize });

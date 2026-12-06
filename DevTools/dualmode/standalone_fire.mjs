@@ -4,7 +4,8 @@
 //
 //   node DevTools/dualmode/standalone_fire.mjs --port=18620 --turret=Turret_20mmFlak38_Base --case=fire [--ammo=<AmmoDef>]
 //
-// Cases (each starts from a fresh quicktest game):
+// Cases (each starts from the prepared range `flat` of the game's mode, ranges.mjs; build it first with
+// `node DevTools/dualmode/ranges.mjs --mode=<ce|standalone>`, which needs no game of its mode running):
 //   fire             turret for the player with power (gunner if it has CompMannable, FCS if it takes one), full
 //                    magazine, a hostile pawn in front of it; up to 3000 ticks. Pass: >= 1 shot (a launch by the turret
 //                    or its gunner aimed at the pawn; CE's shell fragments are not shots), >= 1 impact of those shots, magazine dropped by launches x rounds per shot, the
@@ -22,7 +23,7 @@
 //                    second ammo is an airburst shell (Turret_152mmMsta_indirect_Base: Ammo_152mm2A65_AB): CE's airburst
 //                    shells burst in the air and record no impact, so the firing part fails `impacted`; the gate runs
 //                    it in CE mode on Turret_U20mmSPzMarder_Base (second ammo APDS), where it passes.
-//   magazine-rules   (Standalone mode; --turret is not used) the magazine's rules, on a quicktest home map: a player
+//   magazine-rules   (Standalone mode; --turret is not used) the magazine's rules, on the flat range (a home map): a player
 //                    turret (Turret_U20mmFlak38_Base) spawns with an empty magazine, one spawned for a hostile faction
 //                    spawns full; Turret_U20mmSPzMarder_Base (two ammo types) loads a stack of its loaded ammo into a
 //                    partial magazine, then a stack of the other ammo, which drops the old rounds as one stack and loads
@@ -43,10 +44,13 @@
 //
 // The target: a hostile Drifter given an ordered Wait job on its cell, so it stands still and does not attack, while
 // still being an active hostile pawn (auto-targetable by an unmanned turret; manned turrets also get it as a forced
-// target). Its distance is 15 cells, or the turret's minimum range + 5 when that is more. The turret stands on a cell
-// with a clear straight line to the target (only the ends of it for a line past 40 cells: indirect guns with a large
-// minimum range); a gunner, a colonist capable of violence (spawnGunner), is spawned just outside the footprint behind
-// it.
+// target). Its distance is 15 cells, or the turret's minimum range + 5 when that is more. On a range (fire,
+// empty-then-load, save-load: setup's `range`, the default of their `range` option) the turret stands at RANGE_SPOT with
+// its target straight north and the Drifter is of the range's faction (Pirate); placeOnRange checks the whole line open
+// (openLine). With `range: null` the case starts on a fresh quicktest map, as before ranges: the turret stands on a cell
+// it searched for with a clear straight line to the target (only the ends of it for a line past 40 cells: indirect guns
+// with a large minimum range) and the Drifter is of a random hostile faction. A gunner, a colonist capable of violence
+// (spawnGunner), is spawned just outside the footprint behind the turret. magazine-rules puts its turrets at WORK_SPOTS.
 //
 // fire() is exported for scripts that run every turret, with the retry rule:
 //   import { fire, withRetries } from './standalone_fire.mjs'; await withRetries(() => fire({ port, turret }))
@@ -179,6 +183,70 @@ export async function rangeGame(h, mode, name = 'flat') {
   return m;
 }
 
+// The mode (ranges_cache.mjs BACKEND's key) of a game by its harness backend.
+export const MODE_OF = Object.fromEntries(Object.entries(BACKEND).map(([mode, backend]) => [backend, mode]));
+
+/** The mode of the game the harness is attached to (`status.backend`); a backend that is neither is a setup error. */
+export async function gameMode(h) {
+  const backend = (await h.call('status')).backend;
+  if (!MODE_OF[backend]) throw new SetupError(`no prepared range for the game's backend ${backend}`);
+  return MODE_OF[backend];
+}
+
+/**
+ * rangeGame for the mode of the game the harness is attached to: what the scripts run against a running game (--port:
+ * turret_smoke.mjs, standalone_fire.mjs, the phase 3 scenarios) use instead of freshGame. Returns the manifest.
+ */
+export async function attachedRange(h, name = 'flat') {
+  return rangeGame(h, await gameMode(h), name);
+}
+
+/** Undrafts the range colonists `ids` (parkColonists drafted them), so they work: a case's haulers, gunner or crafter. */
+export async function unpark(h, ids) {
+  for (const id of ids) await h.call('draft', { pawnId: id, on: false });
+}
+
+// Where the phase 3 cases (reload, autoloader, crafting and fabricator scenarios, magazine-rules) put their buildings on
+// a range, as offsets from its centre. The range colonists are spawned at centre + (-1..1, -3) and (-1..1, -5) but walk
+// about before the range is saved: in the saved ranges they stand within centre + (-3..5, -10..1). WORK_SPOTS[0] is a
+// case's (first) turret, autoloader or fabricator: a footprint of up to 7x5 cells there, and the area within 4 cells
+// that workSpot checks, stay north of them, with open ground 6 and 8 cells east for a case's stacks and a line north
+// open for 90 cells. The others, for a case's second and third building, are 21+ cells from it and from each other
+// (room for the 8x8 Karl Gerat; the search these spots replace kept 12).
+export const WORK_SPOTS = [{ x: 4, z: 10 }, { x: 4, z: 31 }, { x: -30, z: 31 }, { x: 34, z: 31 }];
+
+/**
+ * The cell of WORK_SPOTS[i] on range `m`, after checking that every cell within `radius` of it is open (openArea): the
+ * fixed counterpart of the phase 3 cases' former search for a free cell (find_cell with clearRadius 4), so a range not as built or a thing an earlier
+ * step left there is a setup error naming the cell.
+ */
+export async function workSpot(h, m, i = 0, radius = 4) {
+  const c = rangeCell(m, WORK_SPOTS[i]);
+  await openArea(h, c, radius);
+  return c;
+}
+
+// What makes a cell not open for a fixed layout (openLine, openArea): null when it is open, else why.
+async function notOpen(h, c) {
+  const ci = await h.call('cell_info', c).catch(() => null);
+  const blocker = ci?.things?.find((t) => /^(Building|Mineable|Pawn)$/.test(t.cls) || /Tree|Chunk/.test(t.def || ''));
+  return !ci ? 'no cell_info' : !ci.standable ? `not standable (${ci.terrain})` : ci.roofed ? 'roofed' : ci.fogged ? 'fogged' : blocker ? `${blocker.def} (${blocker.cls}) on it` : null;
+}
+
+/**
+ * Throws a SetupError naming the first cell within `radius` cells of `c` (a square, `c` included) that is not open as
+ * openLine judges a cell: for a building or a stack put at a fixed cell of a range. One cell_info call per cell.
+ */
+export async function openArea(h, c, radius = 0) {
+  for (let dz = -radius; dz <= radius; dz++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      const p = { x: c.x + dx, z: c.z + dz };
+      const why = await notOpen(h, p);
+      if (why) throw new SetupError(`the area within ${radius} of (${c.x},${c.z}) is not open at (${p.x},${p.z}): ${why}`);
+    }
+  }
+}
+
 /**
  * Spawns `def` (the player's, power, an FCS when it takes one unless `fcs` is false) at `at` (default the range's
  * RANGE_SPOT) and puts its target cell `distance` cells away along `dir` (north by default): PREFERRED_DISTANCE, or the
@@ -250,9 +318,7 @@ export async function openLine(h, from, to, half = 0) {
     const key = `${c.x},${c.z}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const ci = await h.call('cell_info', c).catch(() => null);
-    const blocker = ci?.things?.find((t) => /^(Building|Mineable|Pawn)$/.test(t.cls) || /Tree|Chunk/.test(t.def || ''));
-    const why = !ci ? 'no cell_info' : !ci.standable ? `not standable (${ci.terrain})` : ci.roofed ? 'roofed' : ci.fogged ? 'fogged' : blocker ? `${blocker.def} (${blocker.cls}) on it` : null;
+    const why = await notOpen(h, c);
     if (why) throw new SetupError(`the line from (${from.x},${from.z}) to (${to.x},${to.z}) is not open at (${c.x},${c.z}): ${why}`);
   }
 }
@@ -579,21 +645,25 @@ function result(caseName, turret, backend, r) {
   return { case: caseName, turret, backend, pass: r.pass, details: r.details };
 }
 
+// setup()'s `range` option for a case of this script, run against a running game: the prepared range `name` (ranges.mjs)
+// of the game's mode, or null (a fresh quicktest map and a searched placement, the old start) when `name` is null.
+const rangeOption = async (h, name) => (name ? { mode: await gameMode(h), name } : null);
+
 /**
- * The `fire` case: fresh game, setup, fire. `ammo` (optional) is the ammo def to load, else the turret's current ammo.
- * Returns {case, turret, backend, pass, details}; throws SetupError.
+ * The `fire` case: the `flat` range (or a fresh quicktest game with `range: null`), setup, fire. `ammo` (optional) is
+ * the ammo def to load, else the turret's current ammo. Returns {case, turret, backend, pass, details}; throws SetupError.
  */
-export async function fire({ port, turret, ammo }) {
+export async function fire({ port, turret, ammo, range = 'flat' }) {
   const h = client(port);
-  const s = await setup(h, turret, { loadAmmo: true, ammo });
+  const s = await setup(h, turret, { loadAmmo: true, ammo, range: await rangeOption(h, range) });
   const r = await fireOn(h, s);
   await h.call('telemetry_stop').catch(() => {});
   return result('fire', turret, s.backend, r);
 }
 
-export async function emptyThenLoad({ port, turret, ammo }) {
+export async function emptyThenLoad({ port, turret, ammo, range = 'flat' }) {
   const h = client(port);
-  const s = await setup(h, turret, { loadAmmo: false, ammo });
+  const s = await setup(h, turret, { loadAmmo: false, ammo, range: await rangeOption(h, range) });
   await h.tick(600);
   const before = await shots(h, s);
   const errorsEmpty = await newErrors(h, s.cursor);
@@ -638,10 +708,10 @@ async function ammoOfSet(h, ammoSet) {
   return (d.tree?.ammoTypes || []).map((l) => String(l.ammo || '').replace(/^AmmoDef:/, '')).filter(Boolean);
 }
 
-export async function saveLoad({ port, turret, ammo }) {
+export async function saveLoad({ port, turret, ammo, range = 'flat' }) {
   const h = client(port);
   // Without --ammo, the second ammo of the turret's set: a save must keep a loaded ammo that is not the set's default.
-  const s = await setup(h, turret, { loadAmmo: true, ammo, ammoIndex: ammo ? undefined : 1 });
+  const s = await setup(h, turret, { loadAmmo: true, ammo, ammoIndex: ammo ? undefined : 1, range: await rangeOption(h, range) });
   const loaded = (await h.thing(s.turretId)).turret.ammo?.currentAmmo;
   const f = await fireOn(h, s);
   const before = (await h.thing(s.turretId)).turret.ammo;
@@ -694,16 +764,6 @@ export async function saveLoad({ port, turret, ammo }) {
 const RULES_TURRET = 'Turret_U20mmFlak38_Base';
 const RULES_TWO_TYPES = 'Turret_U20mmSPzMarder_Base';
 const DEBUG_LOAD = 'Actions\\Load selected ammo from nearest stack';
-
-// A spawn cell near the map centre with room around it; `avoid` lists cells already used (kept 12 cells apart).
-export async function freeCell(h, avoid) {
-  const st = await h.call('status');
-  for (const [fx, fz] of [[0.5, 0.5], [0.35, 0.5], [0.65, 0.5], [0.5, 0.35], [0.5, 0.65], [0.35, 0.35], [0.65, 0.65]]) {
-    const c = await h.call('find_cell', { x: Math.floor(st.mapSize.x * fx), z: Math.floor(st.mapSize.z * fz), radius: 20, clearRadius: 4 }).catch(() => null);
-    if (c && avoid.every((a) => Math.max(Math.abs(a.x - c.x), Math.abs(a.z - c.z)) >= 12)) return c;
-  }
-  throw new SetupError('no free cell for a turret');
-}
 
 // Item stacks of an ammo def within `radius` cells of a cell: [{id, x, z, count}].
 async function stacksNear(h, ammoDef, at, radius) {
@@ -763,14 +823,14 @@ export async function magazineRules({ port }) {
   const h = client(port);
   const backend = (await h.call('status')).backend;
   if (backend !== 'Standalone') throw new SetupError(`magazine-rules is Standalone-only (it drives the kernel's debug actions); this game's backend is ${backend}`);
-  await freshGame(h);
+  // The flat range; the three turrets at WORK_SPOTS 0-2 (each checked open), the hostile one of the range's faction.
+  const m = await attachedRange(h, 'flat');
   const status = await h.call('status');
   const cursor = status.logCount;
-  const used = [];
+  let used = 0;
   const spawn = async (def, faction) => {
-    const c = await freeCell(h, used);
-    used.push(c);
-    const t = await h.call('spawn_thing', { defName: def, x: c.x, z: c.z, faction, power: true });
+    const c = await workSpot(h, m, used++);
+    const t = await h.call('spawn_thing', { defName: def, x: c.x, z: c.z, faction: faction === 'hostile' ? m.hostileFaction : faction, power: true });
     return { ...t, x: t.x ?? c.x, z: t.z ?? c.z };
   };
   const ammoOf = async (t) => (await h.thing(t.id))?.turret?.ammo;

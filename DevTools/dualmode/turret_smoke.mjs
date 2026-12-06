@@ -6,8 +6,10 @@
 //        [--resume] [--expect=56]
 //
 // Lists AMC's turret building defs from the game (`defs` of AMC's pack, then `def_dump` -> the ThingDefs with
-// `building.turretGunDef`), sorted by name, and runs the `fire` case of standalone_fire.mjs for each in a fresh
-// quicktest game (a manned turret's gunner is a colonist capable of violence), with standalone_fire's retry rule
+// `building.turretGunDef`), sorted by name, and runs the `fire` case of standalone_fire.mjs for each on the prepared
+// range `flat` of the game's mode, loaded again for each turret and each attempt (ranges.mjs builds the ranges; build
+// them first, with no game of that mode running): the turret at RANGE_SPOT, its target straight north (a manned
+// turret's gunner is a colonist capable of violence), with standalone_fire's retry rule
 // (withRetries), the same in both modes: up to 3 attempts while a setup error; an attempt with 0 launches and no other
 // failed check gets ONE retry (one with 0 launches that also logged an error, a probe note, lost rounds or wrote a bad
 // telemetry row fails at once); and, in CE mode, an attempt whose only failure is Combat Extended's suppression error
