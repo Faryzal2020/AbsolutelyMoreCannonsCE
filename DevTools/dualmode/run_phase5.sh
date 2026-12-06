@@ -111,6 +111,7 @@ flight      combat_scenario.mjs        ref-speed,flight-speed,flight-wall-at-tip
 flight      combat_scenario.mjs        flight-target-gone,flight-map-edge,flight-own-turret,flight-save-load,flight-step-parity
 accuracy    combat_scenario.mjs        ref-dispersion,ref-burst-pattern,ref-dark-rain,ref-spread-reduction
 traverse    combat_scenario.mjs        ref-traverse,traverse-mid-burst,traverse-save-load,traverse-stale-state,aim-after-snapshot
+damage      combat_scenario.mjs        damage-secondary,damage-cookoff-scale
 "
 
 # ------------------------------------------------------------------ what the full mode runs
