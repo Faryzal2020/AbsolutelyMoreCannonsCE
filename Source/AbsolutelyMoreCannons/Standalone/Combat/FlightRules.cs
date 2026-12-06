@@ -174,8 +174,8 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
     /// factor; cover of fill over 0.2: 0.15 × fill (fill when next to the aimed cell; an open door 0.05); both × vanilla's
     /// distance ramp from the muzzle (0 within 5 cells, 1 from 12);</item>
     /// <item>the intended target, when the distance flown passes its distance along the line: met when its centre is within
-    /// its half width of the line (a building: when the line enters one of its cells) and |vertical| ≤ half its height;
-    /// otherwise the shot goes on;</item>
+    /// its half width of the line and |vertical| ≤ half its height (a building: when the line enters one of its cells and
+    /// the shot is not more than half its height above its centre: a low shot meets it); otherwise the shot goes on;</item>
     /// <item>the launcher's own things (<see cref="FlightThing.own"/>, its footprint): never.</item>
     /// </list>
     /// At <see cref="Flight.maxTravel"/> it comes down on the ground; a cell off the map ends it (removed). Chance rolls
@@ -319,8 +319,11 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
                 return false;
             }
 
+            // A target that is not a pawn (a building) stands from the ground up: a shot meets it where the line enters
+            // one of its cells unless it passes over its top (more than half its height above its centre). A low shot
+            // cannot pass under it: it meets it, or came down before it (FlightRules.MaxTravel).
             if (target.present && !target.isPawn && x >= target.minX && x <= target.maxX && z >= target.minZ && z <= target.maxZ
-                && Math.Abs(f.vertical) <= target.halfHeight)
+                && f.vertical <= target.halfHeight)
             {
                 f.travelled = t;
                 r = End(FlightEnd.Target, target.handle);

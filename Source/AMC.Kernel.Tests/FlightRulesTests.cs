@@ -388,5 +388,30 @@ internal static partial class Program
             True(inRange, "rolls in [0, 1)");
             Near((float)(sum / 10000), 0.5f, 0.02f, "mean roll");
         });
+        Test("wall_like_target_too_high_passes_over_too_low_meets_it", () =>
+        {
+            // A full-fill target (a wall, height 2, half 1) 20 cells north: a shot more than its half height above its
+            // centre passes over it; one below its centre, however far, meets it where the line enters its cell (it is
+            // a solid block from the ground up: a low shot cannot pass under it), unless it came down before.
+            var w = new FakeFlightWorld();
+            w.target = new FlightTarget { present = true, isPawn = false, handle = 7, x = 50.5f, z = 70.5f, halfHeight = 1f, minX = 50, minZ = 70, maxX = 50, maxZ = 70 };
+            w.Add(50, 70, new FlightThing { handle = 7, isTarget = true, fullFill = true, fillPercent = 1f });
+            Flight f = Flight.Launch(50.5f, 50.5f, 0f, 2.75f, FlightRules.MaxTravel(20f, 1.5f, false, 1f, 1.2f), 1.5f, 1, 50, 70);
+            FlightResult r = Fly(ref f, w, 1);
+            Eq(r.end.ToString(), "Ground", "1.5 above the centre of a 2-high wall: over it");
+            f = Flight.Launch(50.5f, 50.5f, 0f, 2.75f, FlightRules.MaxTravel(20f, 0.9f, false, 1f, 1.2f), 0.9f, 1, 50, 70);
+            Eq(Fly(ref f, w, 1).end.ToString(), "Target", "0.9 above: meets it");
+            // 1.1 below the centre: the line is still above the ground where it enters the cell (maxTravel given).
+            f = Flight.Launch(50.5f, 50.5f, 0f, 2.75f, 30f, -1.1f, 1, 50, 70);
+            r = Fly(ref f, w, 1);
+            Eq(r.end.ToString(), "Target", "1.1 below the centre: meets the wall, does not pass under it");
+            Eq(r.handle, 7, "the wall");
+            Near(f.travelled, 19.5f, 0.01f, "where the line enters its cell");
+            // Too low to reach it: comes down before (FlightRules.MaxTravel).
+            f = Flight.Launch(50.5f, 50.5f, 0f, 2.75f, FlightRules.MaxTravel(20f, -3f, false, 1f, 1.2f), -3f, 1, 50, 70);
+            r = Fly(ref f, w, 1);
+            Eq(r.end.ToString(), "Ground", "3 below: on the ground before it");
+            True(f.travelled < 19.5f, "short of the wall: " + f.travelled);
+        });
     }
 }

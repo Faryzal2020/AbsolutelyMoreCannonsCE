@@ -110,6 +110,19 @@ namespace AbsolutelyMoreCannons
                         postfix: new HarmonyMethod(typeof(HarmonyPatches_AccuracyControl), nameof(Postfix_ShiftVecReportFor))
                     );
                 }
+
+                // The spread reduction acts on the shot itself (the owner's answer to phase 5's question 2): a shot's
+                // spread comes from the report of the two-argument overload, which the one-argument one (the hit-chance
+                // tooltip) calls in turn, so the spread is scaled there, once for both. Combat Extended's verb only: the
+                // Standalone kernel's verb has no such method (its own accuracy model reads the same settings).
+                var shotReportMethod = AccessTools.Method(verbType, "ShiftVecReportFor", new Type[] { typeof(LocalTargetInfo), typeof(IntVec3) });
+                if (shotReportMethod != null)
+                {
+                    harmony.Patch(
+                        original: shotReportMethod,
+                        postfix: new HarmonyMethod(typeof(HarmonyPatches_AccuracyControl), nameof(Postfix_ShiftVecReportFor_Spread))
+                    );
+                }
             }
             catch (Exception ex)
             {
@@ -222,6 +235,10 @@ namespace AbsolutelyMoreCannons
             }
         }
 
+        /// <summary>
+        /// The one-argument report (Combat Extended's hit-chance tooltip): the sway reduction scales its sway. Its spread
+        /// was already scaled by the two-argument report it is built from (<see cref="Postfix_ShiftVecReportFor_Spread"/>).
+        /// </summary>
         public static void Postfix_ShiftVecReportFor(Verb __instance, ref object __result)
         {
             try
@@ -235,11 +252,44 @@ namespace AbsolutelyMoreCannons
 
                 if (fcsComp == null && accComp == null && !isTurret) return;
 
-                float spreadReductionPercent = GetSpreadReductionForVerb(__instance);
                 float swayReductionPercent = GetSwayReductionForVerb(__instance);
 
-                FieldInfo spreadField = AccessTools.Field(__result.GetType(), "spreadDegrees");
                 FieldInfo swayField = AccessTools.Field(__result.GetType(), "swayDegrees");
+
+                if (swayField != null && swayReductionPercent > 0f)
+                {
+                    float origSway = (float)swayField.GetValue(__result);
+                    float swayMult = Mathf.Max(0f, 1.0f - (swayReductionPercent / 100f));
+                    swayField.SetValue(__result, origSway * swayMult);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"[AMC] Error in Postfix_ShiftVecReportFor: {ex}");
+            }
+        }
+
+        /// <summary>
+        /// The two-argument report, the one a shot is built from (and the tooltip's, through the one-argument report):
+        /// the spread reduction (settings slider, the turret's override, the FCS item's spreadMultiplier) scales its
+        /// spread, so it reaches the shot's spread disc.
+        /// </summary>
+        public static void Postfix_ShiftVecReportFor_Spread(Verb __instance, ref object __result)
+        {
+            try
+            {
+                if (__instance == null || __instance.caster == null || __result == null) return;
+
+                Thing caster = __instance.caster;
+                var fcsComp = GetFCSCompFromCaster(caster);
+                var accComp = caster.TryGetComp<Comp_AccuracyOverride>();
+                bool isTurret = caster is Building_Turret || (caster.ParentHolder is Building_Turret);
+
+                if (fcsComp == null && accComp == null && !isTurret) return;
+
+                float spreadReductionPercent = GetSpreadReductionForVerb(__instance);
+
+                FieldInfo spreadField = AccessTools.Field(__result.GetType(), "spreadDegrees");
 
                 if (spreadField != null && spreadReductionPercent > 0f)
                 {
@@ -254,17 +304,10 @@ namespace AbsolutelyMoreCannons
                         AMCLogger.LogFCS($"ACCURACY REPORT | Shooter: {caster.LabelCap} | FCS Installed: '{fcsLabel}' | Spread Mult: {spreadMult:F2} | Base Spread: {origSpread:F3}° -> Final Spread: {newSpread:F3}° ({spreadReductionPercent:F1}% reduction)");
                     }
                 }
-
-                if (swayField != null && swayReductionPercent > 0f)
-                {
-                    float origSway = (float)swayField.GetValue(__result);
-                    float swayMult = Mathf.Max(0f, 1.0f - (swayReductionPercent / 100f));
-                    swayField.SetValue(__result, origSway * swayMult);
-                }
             }
             catch (Exception ex)
             {
-                Log.Error($"[AMC] Error in Postfix_ShiftVecReportFor: {ex}");
+                Log.Error($"[AMC] Error in Postfix_ShiftVecReportFor_Spread: {ex}");
             }
         }
 

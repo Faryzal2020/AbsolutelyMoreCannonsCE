@@ -137,6 +137,29 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             return (lat + spread, vert + spread);
         }
 
+        /// <summary>Bottom and top of the band of a pawn's height a shot is aimed at (shares of its height).</summary>
+        public const float AimBandLow = 0.45f;
+        public const float AimBandHigh = 0.85f;
+
+        /// <summary>
+        /// Where in a pawn's height a shot is aimed, as an offset from its centre (cells, + up): a height in the band from
+        /// 45 % to 85 % of the pawn's <paramref name="height"/> (R-CE section 2, "aim height"; with CE a Flak 38's first
+        /// shots pass a standing hostile 1.0 tall at 0.43-0.76, measured in Task 10), <paramref name="u"/> in [0, 1]
+        /// picking it (0 the band's bottom). The flat flight meets a pawn when the shot's height at it lies within half
+        /// its height of its centre (<see cref="FlightRules"/>), so the aim's offset is part of the shot's
+        /// <see cref="VerticalAtTarget"/>.
+        /// </summary>
+        public static float PawnAimOffset(float height, float u)
+            => Math.Max(0f, height) * (AimBandLow + (AimBandHigh - AimBandLow) * Math.Clamp(u, 0f, 1f) - 0.5f);
+
+        /// <summary>
+        /// Cells above (+) or below (-) the target's centre where a shot reaches the target's distance: the aim's offset
+        /// from the centre plus <paramref name="distance"/> × tan(<paramref name="verticalDeg"/>), the shot's up/down
+        /// deviation (the "2.5D" flight's height test at the target).
+        /// </summary>
+        public static float VerticalAtTarget(float distance, float verticalDeg, float aimOffset)
+            => aimOffset + Math.Max(0f, distance) * (float)Math.Tan(verticalDeg * CombatMath.Deg2Rad);
+
         private static float Limit(float max) => float.IsNaN(max) || max < 0f ? float.PositiveInfinity : max;
 
         private static float Clamp(float v, float max)

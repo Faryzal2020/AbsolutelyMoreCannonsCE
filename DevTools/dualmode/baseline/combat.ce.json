@@ -143,20 +143,24 @@
     },
     "ref-burst-pattern": {
       "recorded": "2026-12-06",
-      "amcCommit": "5a574b2",
+      "amcCommit": "2e437e0",
       "ceVersion": "16.7.4.0",
       "values": {
         "hitShare": {
-          "shot1": 0.99,
+          "shot1": 1,
           "shot2": 0.06,
-          "shot3": 0.99,
-          "shot4": 0.96,
-          "shot5": 0.98,
-          "shot6": 0.95,
-          "shot7": 0.98,
-          "shot8": 0.96,
-          "shot9": 0.97,
+          "shot3": 0.97,
+          "shot4": 0.97,
+          "shot5": 0.99,
+          "shot6": 0.96,
+          "shot7": 0.97,
+          "shot8": 0.95,
+          "shot9": 0.96,
           "shot10": 0.98
+        },
+        "missShare2to4": 0.333,
+        "recoil90": {
+          "missShare2to4": 0
         }
       }
     },
@@ -193,24 +197,52 @@
     },
     "ref-dispersion": {
       "recorded": "2026-12-06",
-      "amcCommit": "5a574b2",
+      "amcCommit": "2e437e0",
       "ceVersion": "16.7.4.0",
       "values": {
         "flak38Snapshot": {
-          "sd": 0.819,
-          "max": 1.2266
+          "sd": 0.8202,
+          "max": 1.2187
         },
         "flak38Aimed": {
-          "sd": 0.1702,
-          "max": 0.3066
+          "sd": 0.1676,
+          "max": 0.3121
+        },
+        "flak38S5Snapshot": {
+          "sd": 1.0277,
+          "max": 1.4948
+        },
+        "flak38S5Aimed": {
+          "sd": 0.4108,
+          "max": 0.6332
+        },
+        "flak38S0Snapshot": {
+          "sd": 1.4386,
+          "max": 2.0735
+        },
+        "flak38S0Aimed": {
+          "sd": 1.15,
+          "max": 1.6946
+        },
+        "flak38SnapshotSway90": {
+          "sd": 0.0917,
+          "max": 0.1824
         },
         "gct155Aimed": {
-          "sd": 0.213,
-          "max": 0.4322
+          "sd": 0.2034,
+          "max": 0.4261
         },
         "uflak38": {
-          "sd": 0.0178,
-          "max": 0.075
+          "sd": 0.0327,
+          "max": 0.0861
+        },
+        "uflak38Advanced": {
+          "sd": 0.0203,
+          "max": 0.0473
+        },
+        "uflak38Spacer": {
+          "sd": 0.0075,
+          "max": 0.0204
         }
       }
     },
@@ -407,16 +439,16 @@
     },
     "ref-spread-reduction": {
       "recorded": "2026-12-06",
-      "amcCommit": "5a574b2",
+      "amcCommit": "2e437e0",
       "ceVersion": "16.7.4.0",
       "values": {
         "spread0": {
-          "sd": 0.2097
+          "sd": 0.2118
         },
         "spread90": {
-          "sd": 0.2024
+          "sd": 0.0209
         },
-        "ratio90over0": 0.965
+        "ratio90over0": 0.099
       }
     },
     "ref-traverse": {

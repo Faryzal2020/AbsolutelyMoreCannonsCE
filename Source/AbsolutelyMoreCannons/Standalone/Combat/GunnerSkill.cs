@@ -4,7 +4,8 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
 {
     /// <summary>
     /// A gunner's weapon handling and aiming accuracy from his Shooting level, as Combat Extended's stats give them to a
-    /// healthy pawn (R-CE "Reference numbers"). A turret without a gunner uses its own stats instead.
+    /// healthy pawn (R-CE "Reference numbers", and the aiming stat's curve measured in Task 10). A turret without a gunner
+    /// uses its own stats instead.
     /// </summary>
     public static class GunnerSkill
     {
@@ -22,8 +23,35 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             return Math.Min(MaxHandling, Curve(raw));
         }
 
-        /// <summary>Aiming accuracy: 0.2 + 0.1 × Shooting, capped at 1.5 (0.2 at 0, 1.0 at 8, 1.2 at 10).</summary>
-        public static float Aiming(int shooting) => Math.Min(MaxAiming, 0.2f + 0.1f * Math.Max(0, shooting));
+        /// <summary>
+        /// Aiming accuracy: the raw 0.2 + 0.1 × Shooting through the stat's curve (<see cref="AimingCurve"/>), capped at
+        /// 1.5: 0.2 at 0, 0.6 at 5, 0.75 at 8, 0.8 at 10 (measured with CE, phase 5 Task 10: a Shooting-10 gunner's
+        /// aiming accuracy reads 0.8 on a turret's verb; R-CE's 1.2 left the curve out).
+        /// </summary>
+        public static float Aiming(int shooting) => Math.Min(MaxAiming, AimingCurve(0.2f + 0.1f * Math.Max(0, shooting)));
+
+        // The aiming accuracy stat's curve over its raw value (Combat Extended's stat def, a list of points; the
+        // Standalone stand-in StatDef AimingAccuracy carries the same, so a building's own value reads as with CE).
+        private static readonly float[] AimX = { 0f, 0.5f, 1f, 1.5f, 2f, 6.5f };
+        private static readonly float[] AimY = { 0f, 0.5f, 0.75f, 0.875f, 0.9375f, 1.5f };
+
+        /// <summary>
+        /// The aiming accuracy stat's curve: (0, 0), (0.5, 0.5), (1, 0.75), (1.5, 0.875), (2, 0.9375), (6.5, 1.5),
+        /// straight between its points and flat beyond them. A raw 0.9 (the unmanned U-Flak 38's) reads 0.7, as with CE.
+        /// </summary>
+        public static float AimingCurve(float raw)
+        {
+            if (!(raw > AimX[0])) return AimY[0];
+            for (int k = 1; k < AimX.Length; k++)
+            {
+                if (raw <= AimX[k])
+                {
+                    float t = (raw - AimX[k - 1]) / (AimX[k] - AimX[k - 1]);
+                    return AimY[k - 1] + t * (AimY[k] - AimY[k - 1]);
+                }
+            }
+            return AimY[AimY.Length - 1];
+        }
 
         private static float Curve(float x)
         {

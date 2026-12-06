@@ -5,7 +5,9 @@
   AMC's own. Stat parts of vanilla classes (quality, health) are kept with Combat Extended's values; Combat Extended's
   own stat parts and workers are left out (their classes do not exist without it). ReloadSpeed carries Combat
   Extended's Shooting skill factors, Manipulation weight and post-process curve (the reload job divides its duration
-  by it); AimingAccuracy's skill and capacity factors are left out until a mechanic reads it.
+  by it). AimingAccuracy carries Combat Extended's post-process curve (phase 5 Task 10: the kernel's accuracy model
+  reads an unmanned turret's own value); its skill and capacity factors are left out (a manned turret's gunner's
+  aiming comes from his Shooting level, Standalone/Combat/GunnerSkill.cs).
 -->
 <Defs>
 
@@ -106,6 +108,18 @@
 		<maxValue>6.5</maxValue>
 		<toStringStyle>PercentTwo</toStringStyle>
 		<showOnAnimals>false</showOnAnimals>
+		<!-- Combat Extended's curve (phase 5 Task 10: the kernel's accuracy model reads an unmanned turret's own value;
+		     with CE the U-Flak 38's 0.9 reads 0.7, measured). -->
+		<postProcessCurve>
+			<points>
+				<li>(0.0, 0.0)</li>
+				<li>(0.5, 0.5)</li>
+				<li>(1.0, 0.75)</li>
+				<li>(1.5, 0.875)</li>
+				<li>(2.0, 0.9375)</li>
+				<li>(6.5, 1.5)</li>
+			</points>
+		</postProcessCurve>
 	</StatDef>
 
 	<StatDef>

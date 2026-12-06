@@ -1533,7 +1533,7 @@
         "probes": {
           "mode.value": "CE",
           "amcDefs.count": 409,
-          "harmony.count": 120,
+          "harmony.count": 121,
           "info.mods.0.assemblies": {
             "contains": "Payload/CE/AbsolutelyMoreCannons.dll"
           },
@@ -1559,7 +1559,7 @@
           "setupPatch.count": 0
         }
       },
-      "comment": "Copied from phase1.matrix.json, plus the parity probes (par*, dump*) that def_parity.mjs compares with standalone-load. loadFolders.length 2: '/' and 'Common', no 'Standalone'. The stand-in drift probes (dumpShell ... dumpAmmoCatGrenadeHE) dump Combat Extended's own defs here. harmony.count is pinned to 120 since phase 4 Task 6 (it was only required to be at least 1): baseline/ce_regression.report.json recorded 121 AMC patches with CE, and Task 6 removes one, AccuracyControl's postfix on Verb.CanHitTargetFrom(IntVec3, LocalTargetInfo) (the FCS range bonus, which never acted on CE's verb)."
+      "comment": "Copied from phase1.matrix.json, plus the parity probes (par*, dump*) that def_parity.mjs compares with standalone-load. loadFolders.length 2: '/' and 'Common', no 'Standalone'. The stand-in drift probes (dumpShell ... dumpAmmoCatGrenadeHE) dump Combat Extended's own defs here. harmony.count is pinned to 120 since phase 4 Task 6 (it was only required to be at least 1): baseline/ce_regression.report.json recorded 121 AMC patches with CE, and Task 6 removes one, AccuracyControl's postfix on Verb.CanHitTargetFrom(IntVec3, LocalTargetInfo) (the FCS range bonus, which never acted on CE's verb). Since phase 5 Task 10 it is 121: AccuracyControl also patches the two-argument Verb_LaunchProjectileCE.ShiftVecReportFor(LocalTargetInfo, IntVec3) (postfix Postfix_ShiftVecReportFor_Spread), so the spread reduction reaches the shot (the owner's answer to phase 5's question 2); without CE nothing is patched there (the kernel verb has no such method)."
     },
     {
       "name": "standalone-trader",

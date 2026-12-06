@@ -277,6 +277,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Seen:** 2026-12-04, whole-branch review of phase 2. Inferred from the def fields, not seen in a windowed game.
 - **Evidence:** the stand-in StatDefs `Bulk`, `AimingAccuracy` and `ReloadSpeed` (`Standalone/Defs/StandIns/Stats.xml`) have no hide flag (`showIfUndefined`, `alwaysHide`, `hideAtValue`), so in a Standalone game they would appear on every item and pawn of every mod. The design's mapping table says Bulk is "not shown".
 - **Idea:** hide them (for example `alwaysHide` on `Bulk`, `showIfUndefined false` where that fits), once the owner has looked at the info card in a windowed Standalone game.
+- **Update 2026-12-07 (phase 5 Task 10):** `AimingAccuracy` now has a meaning without CE on unmanned turrets: the kernel's accuracy model reads an unmanned turret's own value (Aimed Shot leaves max(0, 1 − aiming) / sights of the sway), and the stand-in now carries Combat Extended's post-process curve, so the value reads as with CE (the U-Flak 38's 0.90 shows 70 %). Where it shows: the info card of the six unmanned turrets that set it (`Unmanned/U20mmFlak38.xml`, `U20mmSPzMarder.xml`, `U40mmDCA40.xml`, `U57mmDeacon.xml`, `U127mmMark16.xml`, `U152mmMsta.xml`, 0.90-1.10 before the curve), and, since the stand-in still has no hide flag, every pawn's (as the curve's value at 1.0: 75 %), where nothing reads it (a gunner's aiming comes from his Shooting level). Hiding it on pawns, or on everything, is the owner's decision; nothing was changed for it.
 
 ### 28. Two Karl-Gerät HE types share one ammo category (note, nothing to fix)
 
@@ -665,6 +666,18 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Measured** (ref-explosion 10 times in one CE game): at 3 shells per number `d5.bomb` was 0 in every run (the wall is beyond the 76 mm's blast) and `d5.all` (Fragment damage only) was 0, 4, 2.7, 1.3, 0.7, 1.3, 2.7, 4, 3, 4.3: a stray-fragment number, mean about 2.4, against a reference of 0 recorded from a run in which no fragment hit that wall. Every other number moved by under 2 (Bomb damage within 0.2%). At 10 shells, 10 more runs: `d5.all` 1.8 +- 0.61 (0.8-2.6); the other `.all` numbers of the 76 mm 538.5 +- 1.6, 399.6 +- 1.5, 241.7 +- 1.2; the 155 mm's all within 1.
 - **Closed:** 2026-12-07 by the Task 9 concerns round (`test: combat scenario concerns round: ...`): `EXPLOSION_SHELLS_PER_NUMBER` = 10 in both modes, the CE reference recorded again at 10 (`d5.all` 1.2, `d5.bomb` 0). The band is unchanged; a chance failure of `d5.all` needs a difference of 5 against a standard deviation of the difference of about 0.9, so it is negligible. The far wall's `all` still measures stray fragments, not the explosion (its `bomb` is the explosion's: 0); the case's meaning is kept, as more shells were enough.
 
+### 112. Without CE, a shell's `aimHeightOffset` is not added to the aim's height
+
+- **Seen:** 2026-12-07, phase 5 Task 10 (code reading while building the up/down half of the accuracy model).
+- **Evidence:** R-CE section 2: with CE a projectile's `aimHeightOffset` is added to the height it is aimed at (capped at 2 under a roof). Four AMC shells set it, all airburst rounds at 1.4 (`Common/Defs/Ammo/76mmOtomelaraC.xml`, `203mmSKC34.xml`, `122mm2A12.xml`, `152mm2A65.xml`). The kernel's shot (`Verb_LaunchProjectileCE.TryCastShot`) aims a pawn target at a height in its body's 45-85 % band and adds nothing for the shell, so without CE those rounds are aimed 1.4 cells lower than with CE.
+- **Idea:** add the offset to the aim's offset (`ShotAccuracy.AimOffset`) when the airburst model is built (phase 5 Task 14), and measure the airburst cases with it; left out now because it would make the airburst rounds pass over pawns before their proximity fuse exists without CE.
+
+### 113. Without CE, a pawn target is twice as wide for the kernel's flight as for Combat Extended's
+
+- **Seen:** 2026-12-07, phase 5 Task 10 (reading R-CE section 2 beside `FlightRules.TargetHalfWidth`).
+- **Evidence:** with CE a standing human's collision box is 0.5 cells wide (`GetCollisionBodyFactors` reads (0.5, 1) for a Drifter, measured in Task 10). The kernel's flight meets an intended pawn when its centre is within 0.5 × body size (at least 0.5) of the line: a band 1.0 wide for a human. Task 10 brought the pawn's height to CE's 1.0 (it was 1.5), which `ref-burst-pattern`'s shot 2 needs; the width was left: no accuracy case is at its edge (an aimed Flak 38's sideways error stays within 0.35 cells at 40), but a Snapshot burst or a Shooting-0 gunner hits a pawn more often without CE than with it.
+- **Idea:** halve the half width (0.25 × body size, as CE's box) when a case measures hit shares of a wider sideways spread, and say which cases move.
+
 ## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds
@@ -771,7 +784,9 @@ Items that must be settled before a public release, whatever else is parked. "Be
 
 - **Task 9 (2026-12-05):** the kernel keeps CE's behaviour: while prioritize closest decides, the same comp chooses from the turret's own position (`CompTurretPrioritizeClosest.TryEvaluateSmartTarget`, the turret as searcher); with it off, the kernel's search (`Standalone/Targeting/TurretTargeting.cs`) uses vanilla's searcher, the gunner of a manned turret, through vanilla's own `TargSearcher` (so view transfer applies). Whether the comp should ask the gunner stays open, for both modes.
 
-### 45. Without CE the accuracy settings and the accuracy inspect line are hidden; show them again once they act
+### 45. Without CE the accuracy settings and the accuracy inspect line are hidden; show them again once they act (closed)
+
+- **Closed:** 2026-12-07 by phase 5 Task 10 (`feat: sway, mounted recoil, spread and aim modes act without CE`): without CE the kernel's accuracy model (`Standalone/Verbs/ShotAccuracy.cs`) reads the sway, recoil and spread sliders, the per-turret overrides and the FCS item's multipliers by the arithmetic of `HarmonyPatches_AccuracyControl`, so the three sliders and "Show Accuracy Override Info" are drawn in both modes (`Shared/AMCSettings.cs`) and `Comp_AccuracyOverride` shows its inspect line in both (`feature_scenario.mjs overlay`: `accuracyLineShown`, both modes; `settings` round-trips the four values in both). The spread slider is among them because the owner answered the plan's question 2 with "make it act in both modes": with CE it now scales the shot's spread too (`Postfix_ShiftVecReportFor_Spread`, the one approved change to the CE build in that task).
 
 - **Seen:** 2026-12-05, phase 4 Task 4 (fix round 1), hiding the settings window's CE-only rows (`Shared/AMCSettings.cs`).
 - **Evidence:** the sway, recoil and spread reduction sliders and per-turret overrides act only through `HarmonyPatches_AccuracyControl`'s patches on Combat Extended's `GetSwayVec`, `GetRecoilVec` and `ShiftVecReportFor`, which the kernel verb does not have (the Standalone payload's `harmony_patches` lists none of them; the CE payload's does). Without CE they change no shot, so the three sliders, "Show Accuracy Override Info" and `Comp_AccuracyOverride`'s inspect line ("AMC Accuracy Overrides") are hidden there behind `Backend.IsCE` (the `overlay` scenario checks the inspect line: shown with CE, absent without).

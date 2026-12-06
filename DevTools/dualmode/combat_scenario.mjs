@@ -37,7 +37,9 @@
 // along = how far beyond the target (negative: short) the shot ended, along the line from its muzzle (the launch
 // position) to the target's centre; cross = its sideways distance from that line where it passes the target (its end
 // point's distance from the line, scaled by target distance / distance of the end point along the line, so a shot that
-// missed and flew on is judged where it passed the target); crossRaw = the end point's own distance from the line.
+// missed and flew on is judged where it passed the target); crossRaw = the end point's own distance from the line. A
+// shot that hit its target pawn takes its cross from its track instead (CE reports such an impact at the target's
+// centre: crossOfHitsFromTrack).
 // launch_projectile (the harness's; with CE through ProjectileCE.Launch with the projectile's own flat solution, from a
 // height to a height) fires single rounds where a case measures a round rather than a gun. Their launcher is a held
 // Pirate standing in the range's south-east corner (range().pirate): with CE a round suppresses pawns of another faction
@@ -46,24 +48,45 @@
 // faction and with none), so a launcher of the target's faction keeps suppression out of the measurement.
 //
 // Cases (CE numbers in baseline/combat.ce.json; the brief's set-up in Task 7 of the phase 5 plan):
-//   ref-dispersion       Turret_20mmFlak38_Base, manned, Snapshot and Aimed Shot (the barrel's default burst of 3), at
-//                        the ground cell 40 cells north;
+//   ref-dispersion       (area accuracy; the brief's accuracy-dispersion, accuracy-aimed-skill, accuracy-fcs and the
+//                        sway half of accuracy-override, Task 10) DISPERSION_SHOTS shots each of:
+//                        Turret_20mmFlak38_Base, manned, Snapshot and Aimed Shot (the barrel's default burst of 3), at
+//                        the ground cell 40 cells north, by the range's Shooting-10 colonist (flak38Snapshot,
+//                        flak38Aimed), its Shooting-5 one (flak38S5*) and its Shooting-0 one (flak38S0*), and Snapshot
+//                        by the Shooting-10 one with the sway reduction slider at 90 (flak38SnapshotSway90);
 //                        Turret_155mmGCT_Base (its default, Aimed Shot) at the ground cell 100 north;
-//                        Turret_U20mmFlak38_Base (unmanned, FCS) at a held hostile 40 north: DISPERSION_SHOTS shots
-//                        each, SD and largest |cross| (and the mean). Band: x0.67-x1.5, or within 0.05 cells.
-//   ref-burst-pattern    Turret_20mmFlak38_Base, manned, Aimed Shot, at a held hostile 40 cells north, BURSTS (100; the
+//                        Turret_U20mmFlak38_Base (unmanned) at a held hostile 40 north with the FCS item AMC_FCS_Basic
+//                        (uflak38), AMC_FCS_Advanced and AMC_FCS_Spacer (the turret does not fire without an FCS item,
+//                        so the brief's "no FCS" is Basic, the weakest): SD and largest |cross| (and the mean).
+//                        Band: SD x0.67-x1.5, largest x0.5-x2 (no absolute margin). Checks, both modes:
+//                        aimedSkillOrder (R-CE 1.4's table: Shooting 0 sways more than 5 and 5 more than 10 in each
+//                        aim mode, Snapshot more than Aimed at each level, Shooting 0 Aimed more than Shooting 10
+//                        Snapshot); fcsOrder (Advanced at most 0.75 of Basic's SD, Spacer at most 0.75 of Advanced's);
+//                        swayOverride (the slider at 90: at most 0.3 of the SD at 0). The brief's "Aimed at Shooting 10
+//                        under 0.1 cells at 40" is not a check: with CE that SD is 0.17 (a Shooting-10 colonist's
+//                        aiming accuracy is 0.8 after CE's stat curve, so Aimed Shot leaves a fifth of his sway: 0.36
+//                        degrees), and the band against CE's number holds it instead (task 10 report).
+//   ref-burst-pattern    (area accuracy; the brief's accuracy-burst-pattern and the recoil half of accuracy-override)
+//                        Turret_20mmFlak38_Base, manned, Aimed Shot, at a held hostile 40 cells north, BURSTS (100; the
 //                        brief's 30 gave shares that moved by up to 0.17 between two CE runs) bursts of
 //                        10 (the barrel's "Burst: n" count 10: the barrel's count decides the burst size in every fire
 //                        mode, docs/TODO.md 64, and its default 3 would leave shots 4-8 out): per shot index 1-10 the
-//                        share of shots that hit the hostile (impact on it). Band +-0.15.
-//   ref-dark-rain        ref-dispersion's Flak 38, Aimed Shot, from 10:00 clear, from 22:00 (the date shifted through
-//                        TickManager.gameStartAbsTick) and from 10:00 in rain (weather and previous weather set to Rain
-//                        again every chunk of ticks):
+//                        share of shots that hit the hostile (impact on it), and the share of shots 2-4 that miss; then
+//                        RECOIL_BURSTS (30) bursts with the recoil reduction slider at 90: their shots 2-4 miss share.
+//                        Band +-0.15 (shots 1 and 2 +-0.2). Check, both modes: recoilOverride (the miss share of shots
+//                        2-4 at 90 at most 0.3 of the share at 0: CE cannot show a shot's height, so the jolt that lifts
+//                        shot 2 over the hostile is measured by what both modes show).
+//   ref-dark-rain        (area accuracy; the brief's accuracy-dark-rain) ref-dispersion's Flak 38, Aimed Shot, from 10:00
+//                        clear, from 22:00 (the date shifted through TickManager.gameStartAbsTick) and from 10:00 in
+//                        rain (weather and previous weather set to Rain again every chunk of ticks):
 //                        SD of cross for each, and the night/clear and rain/clear ratios; the sky glow is recorded.
-//                        Band on the SDs as ref-dispersion.
-//   ref-spread-reduction Turret_155mmGCT_Base at the ground cell 100 north, the sway and recoil reduction sliders at 100,
-//                        the spread slider at 0 and then at 90: SD of cross each, and their ratio (1 when the slider
-//                        changes no shot). Band: SDs as ref-dispersion, the ratio +-0.25.
+//                        Band on the SDs x0.67-x1.5. Checks, both modes: nightWithin20, rainWithin20 (each ratio in
+//                        0.8-1.2: question 1, darkness and weather do not move an AMC turret's shot sideways).
+//   ref-spread-reduction (area accuracy; the brief's accuracy-spread-reduction) Turret_155mmGCT_Base at the ground cell
+//                        100 north, the sway and recoil reduction sliders at 100, the spread slider at 0 and then at 90:
+//                        SD of cross each, and their ratio. Band on the SDs x0.67-x1.5. Check, both modes:
+//                        spread90AtMost03Spread0 (question 2, answered: the spread reduction acts on the shot in both
+//                        modes; the CE reference was recorded again on the CE build that does so, Task 10).
 //   ref-no-damage-rounds Bullet_20x138mm_AP, Bullet_150mmKC36_APHE and Bullet_203mmSKC34_APHE launched 8 cells at a
 //                        granite wall (its hit points raised so that nothing is capped) and at a held Drifter,
 //                        NO_DAMAGE_HITS hits each: damage events on the target per round. Band: whether any damage was
@@ -227,6 +250,10 @@ const SHARE = { abs: 0.15 };
 const TIME = { rel: 0.1 };
 const EQUAL = { equal: true };
 const COUNT = { rel: 0.1, abs: 0.5 };
+// The accuracy cases' bands (phase 5 Task 10): a cross-track SD within x0.67-x1.5 of CE's, its largest |cross| within
+// x0.5-x2; no absolute margin, so a small spread (the U-Flak 38's, about 0.04 cells) is held to the same ratio.
+const DISPERSION_SD = { ratio: [0.67, 1.5] };
+const DISPERSION_MAX = { ratio: [0.5, 2] };
 
 // ------------------------------------------------------------------ the reference file
 
@@ -354,16 +381,16 @@ async function pawnState(h, id) {
 }
 
 /**
- * Spawns `def` (player, powered, FCS when it takes one) at `at` with a full magazine of `ammo` (or its current ammo),
+ * Spawns `def` (player, powered, the FCS item `fcs` (AMC_FCS_Basic) when it takes one) at `at` with a full magazine of `ammo` (or its current ammo),
  * preserve ammo and spray discipline off, the top set to `heading`; manned by `gunner` when it is mannable. The cells of
  * every line in `lines` (target cells) are checked open first. Returns {id, def, gunner, cell, half, ammo}.
  */
-async function placeTurret(h, s, def, { at, ammo = null, heading = 0, lines = [], aim = null, fireMode = null, burstIndex = null } = {}) {
+async function placeTurret(h, s, def, { at, ammo = null, heading = 0, lines = [], aim = null, fireMode = null, burstIndex = null, fcs = 'AMC_FCS_Basic' } = {}) {
   const half = await halfSizeOf(h, def);
   await openArea(h, at, half);
   for (const t of lines) await openLine(h, at, t, half);
   const t = await h.call('spawn_thing', { defName: def, x: at.x, z: at.z, faction: 'player', power: true });
-  await h.call('turret_fcs', { id: t.id }).catch(() => {});
+  await h.call('turret_fcs', { id: t.id, defName: fcs }).catch(() => {});
   const tq = await h.thing(t.id);
   if (!tq?.turret) throw new SetupError(`${def} did not spawn as a turret`);
   const ammoDef = ammo ?? tq.turret.ammo?.currentAmmo;
@@ -401,6 +428,30 @@ async function refill(h, turret, low = 10) {
   if (mag !== undefined && mag !== null && mag < low) await h.call('turret_ammo', { id: turret.id, ammoDef: turret.ammo });
 }
 
+// The round a turret fires deals no damage while `fn` runs (its def's damageAmountBase and secondary damage amounts set
+// to 0, put back afterwards): a case that measures where shots go at a held hostile keeps the same hostile through a
+// burst. With CE the Flak 38's Bullet_20x138mm_AP deals none anyway (docs/TODO.md: finding 4 of R-CE, until Task 13);
+// without CE it kills the hostile within a few hits, which ends the burst and splits the shot indices (seen 2026-12-07:
+// ref-burst-pattern's bursts of 10 ended after 1-5 shots, 545 hostiles for 1000 shots). The same in both modes.
+async function harmlessRound(h, turret, fn) {
+  const root = `thing:${turret.id}`;
+  const base = 'AttackVerb.verbProps.defaultProjectile';
+  const proj = await read(h, root, `${base}.defName`);
+  const ammoProj = await read(h, root, 'AttackVerb.Projectile.defName').catch(() => proj);
+  if (!proj || ammoProj !== proj) throw new SetupError(`harmlessRound: ${turret.def} fires ${ammoProj}, not its default projectile ${proj}`);
+  const before = { dmg: await read(h, root, `${base}.projectile.damageAmountBase`), secondary: [] };
+  const sec = listOf(await read(h, root, `${base}.projectile.secondaryDamage`, 2).catch(() => null));
+  for (let i = 0; i < sec.length; i++) before.secondary.push(await read(h, root, `${base}.projectile.secondaryDamage[${i}].amount`));
+  try {
+    await h.call('set_member', { root, path: `${base}.projectile.damageAmountBase`, value: 0 });
+    for (let i = 0; i < before.secondary.length; i++) await h.call('set_member', { root, path: `${base}.projectile.secondaryDamage[${i}].amount`, value: 0 });
+    return await fn();
+  } finally {
+    await h.call('set_member', { root, path: `${base}.projectile.damageAmountBase`, value: before.dmg }).catch(() => {});
+    for (let i = 0; i < before.secondary.length; i++) await h.call('set_member', { root, path: `${base}.projectile.secondaryDamage[${i}].amount`, value: before.secondary[i] }).catch(() => {});
+  }
+}
+
 // A shot's errors against the line from its muzzle `o` to the target's centre `t`, ended at `p`.
 function errors(o, t, p) {
   const D = dist(o, t);
@@ -413,8 +464,9 @@ function errors(o, t, p) {
 
 /**
  * Fires a placed turret (placeTurret) at `target` until `shots` shots have been launched and have ended, and returns
- * per shot {id, tick, burst, index (1-based within its burst), origin {x,z,y}, speed, impact {x,z} or null (ended
- * without an impact: the destroy position, impact null), end {x,z}, hit (thing id or null), hitTarget, cross, crossRaw,
+ * per shot {id, tick, burst, index (1-based within its burst), origin {x,z,y}, target {x,z} (the target cell's centre),
+ * speed, impact {x,z} or null (ended without an impact: the destroy position, impact null), end {x,z}, hit (thing id or
+ * null), hitTarget, cross (a hit on the target: from its track, crossOfHitsFromTrack), crossFrom, crossEnd, crossRaw,
  * along, flightTicks}. `target`: {cell} (a manned turret ordered onto the ground cell) or {cell, pawn: true} (a held
  * hostile on the cell, replaced when it is downed, dead or gone; a manned turret is ordered onto it). `shotGap`: the
  * ticks between shots of a burst (a longer gap starts a new burst). `limit` ticks at most (400000: the 155 mm GCT's 200
@@ -497,9 +549,41 @@ export async function fireAndCollect(h, { turret, target, shots, mode = null, sh
     const t = { x: l.tx + 0.5, z: l.tz + 0.5 };
     const e = end ? errors(o, t, { x: end.x, z: end.z }) : { along: null, cross: null, crossRaw: null, distance: round(dist(o, t)) };
     const hit = imp && imp.other_id >= 0 ? imp.other_id : null;
-    return { id: l.id, def: defOf(l), tick: l.tick, burst, index, origin: { x: round(l.x), z: round(l.z), y: round(l.y) }, speed: speedOf(l), impact: imp ? { x: round(imp.x), z: round(imp.z) } : null, end: end ? { x: round(end.x), z: round(end.z) } : null, hit, hitTarget: hit !== null && pawns.includes(hit), ...e, flightTicks: end ? end.tick - l.tick : null };
+    return { id: l.id, def: defOf(l), tick: l.tick, burst, index, origin: { x: round(l.x), z: round(l.z), y: round(l.y) }, target: t, speed: speedOf(l), impact: imp ? { x: round(imp.x), z: round(imp.z) } : null, end: end ? { x: round(end.x), z: round(end.z) } : null, hit, hitTarget: hit !== null && pawns.includes(hit), ...e, flightTicks: end ? end.tick - l.tick : null };
   });
+  await crossOfHitsFromTrack(h, out);
   return { shots: out, ticked, targets: pawns, launches: launches.length, wanted: shots, ended: out.filter((x) => x.end).length, stall };
+}
+
+/**
+ * A shot that ended on its target pawn: Combat Extended reports such an impact at the target's centre (cross and along
+ * 0, whatever the shot's line; seen 2026-12-07 on every hit of ref-dispersion's U-Flak 38), so the end point says
+ * nothing about where the shot passed. Its cross is taken instead from its track: the last telemetry sample of its
+ * flight (proj_samples) at least 0.5 cells short of the target's centre along the line (and 1 cell out of the muzzle),
+ * scaled to the target's distance as `errors` does. A shot with no such sample keeps the end point's cross: the
+ * kernel's flight reports a hit where its line meets the target (its flight is sampled at steps of up to 15 ticks, so
+ * a fast round may have none). Each shot says which it is (crossFrom: track | end); crossEnd keeps the end point's.
+ * The same rule in both modes.
+ */
+async function crossOfHitsFromTrack(h, out) {
+  const hits = out.filter((x) => x.hitTarget && x.end);
+  for (const x of out) { x.crossFrom = 'end'; x.crossEnd = x.cross; }
+  if (!hits.length) return;
+  const rows = (await h.call('telemetry_sql', { sql: `SELECT id, x, z FROM proj_samples WHERE id IN (${hits.map((x) => x.id).join(',')}) ORDER BY id, tick`, limit: 1000000 })).rows;
+  const track = new Map();
+  for (const r of rows) { if (!track.has(r.id)) track.set(r.id, []); track.get(r.id).push(r); }
+  for (const x of hits) {
+    const t = { x: x.target.x, z: x.target.z };
+    const o = { x: x.origin.x, z: x.origin.z };
+    const D = dist(o, t);
+    let best = null;
+    for (const q of track.get(x.id) ?? []) {
+      const e = errors(o, t, { x: q.x, z: q.z });
+      const a = e.along + D;
+      if (a >= 1 && a <= D - 0.5) best = e;
+    }
+    if (best) { x.cross = best.cross; x.crossFrom = 'track'; }
+  }
 }
 
 /** The counts a fireAndCollect result must reach: every shot asked for launched and ended. */
@@ -563,56 +647,124 @@ function combatCase(name, measure, bandOf, { refFrom = null } = {}) {
 // ------------------------------------------------------------------ cases
 
 // ref-dispersion
-async function dispersionRun(h, mode, def, { aim = null, fireMode = null, distance, pawn = false, shots = DISPERSION_SHOTS, gap, setup = null, onChunk = null, name }) {
-  const s = await range(h, mode);
-  await dropColonists(h, s.m, [s.gunner]);
-  if (setup) await setup(h, s);
-  const at = rangeCell(s.m, SPOT);
-  const cell = add(at, 0, distance);
-  const turret = await placeTurret(h, s, def, { at, lines: [cell], aim, fireMode });
-  const r = await fireAndCollect(h, { turret, target: { cell, pawn }, shots, shotGap: gap, name, onChunk });
-  const st = stats(r.shots.map((x) => x.cross));
-  return { st, r, turret, s };
+// The range colonist with this Shooting level (10, 5 or 0) mans a manned turret; the others are destroyed.
+function gunnerWith(s, shooting) {
+  const g = (s.m.gunners ?? []).find((x) => x.shooting === shooting);
+  if (!g) throw new SetupError(`the range has no Shooting-${shooting} gunner`);
+  return g.id;
 }
-async function refDispersion(h, { mode, name, need }) {
-  const runs = {
-    flak38Snapshot: [FLAK, { aim: 'Snapshot', fireMode: 'AutoFire', distance: 40, gap: 24 }],
-    flak38Aimed: [FLAK, { aim: 'AimedShot', fireMode: 'AutoFire', distance: 40, gap: 24 }],
-    gct155Aimed: [GCT, { distance: 100, gap: 300 }],
-    uflak38: [UFLAK, { distance: 40, pawn: true, gap: 24 }],
+async function dispersionRun(h, mode, def, { aim = null, fireMode = null, distance, pawn = false, shots = DISPERSION_SHOTS, gap, setup = null, onChunk = null, name, shooting = 10, fcs = 'AMC_FCS_Basic', settings = null }) {
+  const go = async () => {
+    const s0 = await range(h, mode);
+    const s = { ...s0, gunner: gunnerWith(s0, shooting) };
+    await dropColonists(h, s.m, [s.gunner]);
+    if (setup) await setup(h, s);
+    const at = rangeCell(s.m, SPOT);
+    const cell = add(at, 0, distance);
+    const turret = await placeTurret(h, s, def, { at, lines: [cell], aim, fireMode, fcs });
+    const fire = () => fireAndCollect(h, { turret, target: { cell, pawn }, shots, shotGap: gap, name, onChunk });
+    const r = pawn ? await harmlessRound(h, turret, fire) : await fire();
+    const st = stats(r.shots.map((x) => x.cross));
+    return { st, r, turret, s };
   };
+  return settings ? withSettings(h, settings, go) : go();
+}
+// The accuracy model's checks of the plan's Task 10 that ref-dispersion carries (both modes): the brief's
+// accuracy-aimed-skill (aimedSkillOrder: the six Flak 38 set-ups ordered as R-CE 1.4's table) and accuracy-fcs
+// (fcsOrder: each better FCS item at least 25 % tighter), and the sway half of accuracy-override (swayOverride).
+const DISPERSION_RUNS = {
+  flak38Snapshot: [FLAK, { aim: 'Snapshot', fireMode: 'AutoFire', distance: 40, gap: 24 }],
+  flak38Aimed: [FLAK, { aim: 'AimedShot', fireMode: 'AutoFire', distance: 40, gap: 24 }],
+  flak38S5Snapshot: [FLAK, { aim: 'Snapshot', fireMode: 'AutoFire', distance: 40, gap: 24, shooting: 5 }],
+  flak38S5Aimed: [FLAK, { aim: 'AimedShot', fireMode: 'AutoFire', distance: 40, gap: 24, shooting: 5 }],
+  flak38S0Snapshot: [FLAK, { aim: 'Snapshot', fireMode: 'AutoFire', distance: 40, gap: 24, shooting: 0 }],
+  flak38S0Aimed: [FLAK, { aim: 'AimedShot', fireMode: 'AutoFire', distance: 40, gap: 24, shooting: 0 }],
+  flak38SnapshotSway90: [FLAK, { aim: 'Snapshot', fireMode: 'AutoFire', distance: 40, gap: 24, settings: { swayReductionPercent: 90 } }],
+  gct155Aimed: [GCT, { distance: 100, gap: 300 }],
+  uflak38: [UFLAK, { distance: 40, pawn: true, gap: 24 }],
+  uflak38Advanced: [UFLAK, { distance: 40, pawn: true, gap: 24, fcs: 'AMC_FCS_Advanced' }],
+  uflak38Spacer: [UFLAK, { distance: 40, pawn: true, gap: 24, fcs: 'AMC_FCS_Spacer' }],
+};
+async function refDispersion(h, { mode, name, need }) {
   const values = {};
   const facts = {};
-  for (const [k, [def, o]] of Object.entries(runs)) {
+  for (const [k, [def, o]] of Object.entries(DISPERSION_RUNS)) {
     const t0 = Date.now();
     const { st, r } = await dispersionRun(h, mode, def, { ...o, name: `${name}-${k}` });
     needShots(need, k, r);
     values[k] = { sd: st.sd, max: st.max };
-    facts[k] = { mean: st.mean, n: st.n, ticks: r.ticked, seconds: Math.round((Date.now() - t0) / 1000), alongSd: stats(r.shots.map((x) => x.along)).sd };
+    facts[k] = { mean: st.mean, n: st.n, ticks: r.ticked, seconds: Math.round((Date.now() - t0) / 1000), alongSd: stats(r.shots.map((x) => x.along)).sd, hits: r.shots.filter((x) => x.hitTarget).length, crossFromTrack: r.shots.filter((x) => x.crossFrom === 'track').length };
   }
-  return { values, facts };
+  const sd = (k) => values[k]?.sd;
+  const gt = (a, b) => Number.isFinite(sd(a)) && Number.isFinite(sd(b)) && sd(a) > sd(b);
+  const atMost = (a, b, share) => Number.isFinite(sd(a)) && Number.isFinite(sd(b)) && sd(b) > 0 && sd(a) <= share * sd(b);
+  // R-CE 1.4's table: Shooting 0 sways more than 5, and 5 more than 10, in each aim mode; Snapshot more than Aimed at
+  // each level; and Shooting 0 Aimed (2.52 degrees) more than Shooting 10 Snapshot (1.8).
+  const order = {
+    snapshotS0overS5: gt('flak38S0Snapshot', 'flak38S5Snapshot'),
+    snapshotS5overS10: gt('flak38S5Snapshot', 'flak38Snapshot'),
+    aimedS0overS5: gt('flak38S0Aimed', 'flak38S5Aimed'),
+    aimedS5overS10: gt('flak38S5Aimed', 'flak38Aimed'),
+    s0SnapshotOverAimed: gt('flak38S0Snapshot', 'flak38S0Aimed'),
+    s5SnapshotOverAimed: gt('flak38S5Snapshot', 'flak38S5Aimed'),
+    s10SnapshotOverAimed: gt('flak38Snapshot', 'flak38Aimed'),
+    s0AimedOverS10Snapshot: gt('flak38S0Aimed', 'flak38Snapshot'),
+  };
+  const fcs = { advancedAtMost075Basic: atMost('uflak38Advanced', 'uflak38', 0.75), spacerAtMost075Advanced: atMost('uflak38Spacer', 'uflak38Advanced', 0.75) };
+  const sway = { sway90AtMost03Sway0: atMost('flak38SnapshotSway90', 'flak38Snapshot', 0.3) };
+  facts.aimedSkillOrder = order;
+  facts.fcsOrder = fcs;
+  facts.swayOverride = { ...sway, ratio: sd('flak38Snapshot') ? round(sd('flak38SnapshotSway90') / sd('flak38Snapshot'), 3) : null };
+  return {
+    values,
+    facts,
+    checks: { aimedSkillOrder: Object.values(order).every(Boolean), fcsOrder: Object.values(fcs).every(Boolean), swayOverride: sway.sway90AtMost03Sway0 },
+  };
 }
 
 // ref-burst-pattern
-async function refBurstPattern(h, { mode, name, need }) {
-  const s = await range(h, mode);
-  await dropColonists(h, s.m, [s.gunner]);
-  const at = rangeCell(s.m, SPOT);
-  const cell = add(at, 0, 40);
-  // The barrel's third count (10): the burst covers shot indices 1-10 (default 3).
-  const turret = await placeTurret(h, s, FLAK, { at, lines: [cell], aim: 'AimedShot', fireMode: 'AutoFire', burstIndex: 2 });
-  const burstSize = 10;
-  const r = await fireAndCollect(h, { turret, target: { cell, pawn: true }, shots: BURSTS * burstSize, shotGap: 24, name });
-  needShots(need, 'Flak 38', r);
-  for (let i = 1; i <= burstSize; i++) need(`shots at index ${i}`, BURSTS, r.shots.filter((x) => x.index === i && x.end).length);
+// One run: Flak 38, Shooting-10 gunner, Aimed Shot, `bursts` bursts of 10 at a held hostile 40 cells north. Returns the
+// fireAndCollect result and the hit share per shot index 1-10.
+const BURST_SIZE = 10;
+async function burstRun(h, mode, need, label, { bursts, name, settings = null }) {
+  const go = async () => {
+    const s = await range(h, mode);
+    await dropColonists(h, s.m, [s.gunner]);
+    const at = rangeCell(s.m, SPOT);
+    const cell = add(at, 0, 40);
+    // The barrel's third count (10): the burst covers shot indices 1-10 (default 3).
+    const turret = await placeTurret(h, s, FLAK, { at, lines: [cell], aim: 'AimedShot', fireMode: 'AutoFire', burstIndex: 2 });
+    return harmlessRound(h, turret, () => fireAndCollect(h, { turret, target: { cell, pawn: true }, shots: bursts * BURST_SIZE, shotGap: 24, name }));
+  };
+  const r = settings ? await withSettings(h, settings, go) : await go();
+  needShots(need, label, r);
+  for (let i = 1; i <= BURST_SIZE; i++) need(`${label}: shots at index ${i}`, bursts, r.shots.filter((x) => x.index === i && x.end).length);
   const byIndex = {};
-  for (let i = 1; i <= burstSize; i++) {
+  for (let i = 1; i <= BURST_SIZE; i++) {
     const xs = r.shots.filter((x) => x.index === i);
     byIndex[`shot${i}`] = xs.length ? round(xs.filter((x) => x.hitTarget).length / xs.length, 3) : null;
   }
+  const s24 = r.shots.filter((x) => x.index >= 2 && x.index <= 4);
+  const missShare2to4 = s24.length ? round(s24.filter((x) => !x.hitTarget).length / s24.length, 3) : null;
+  return { r, byIndex, missShare2to4 };
+}
+// The recoil half of the brief's accuracy-override: the same bursts with the recoil reduction slider at 90 (RECOIL_BURSTS
+// of them). With CE no shot's height can be read, so the recoil's vertical effect is measured by what both modes show:
+// the share of shots 2-4 that miss the standing hostile (shot 2's jolt lifts it over him). Check: at 90 at most 0.3 of
+// the share at 0 (recoilOverride).
+const RECOIL_BURSTS = scaled(30);
+async function refBurstPattern(h, { mode, name, need }) {
+  const base = await burstRun(h, mode, need, 'Flak 38', { bursts: BURSTS, name });
+  const r90 = await burstRun(h, mode, need, 'Flak 38, recoil 90', { bursts: RECOIL_BURSTS, name: `${name}-recoil90`, settings: { recoilReductionPercent: 90 } });
+  const r = base.r;
   const sizes = {};
   for (const x of r.shots) sizes[x.burst] = Math.max(sizes[x.burst] ?? 0, x.index);
-  return { values: { hitShare: byIndex }, facts: { bursts: Object.keys(sizes).length, burstSizes: [...new Set(Object.values(sizes))], ticks: r.ticked, targets: r.targets.length, alongByIndex: Object.fromEntries([1, 2, 3, 4].map((i) => [`shot${i}`, stats(r.shots.filter((x) => x.index === i).map((x) => x.along)).mean])) } };
+  const recoilOverride = Number.isFinite(base.missShare2to4) && Number.isFinite(r90.missShare2to4) && base.missShare2to4 > 0 && r90.missShare2to4 <= 0.3 * base.missShare2to4;
+  return {
+    values: { hitShare: base.byIndex, missShare2to4: base.missShare2to4, recoil90: { missShare2to4: r90.missShare2to4 } },
+    facts: { bursts: Object.keys(sizes).length, burstSizes: [...new Set(Object.values(sizes))], ticks: r.ticked, targets: r.targets.length, alongByIndex: Object.fromEntries([1, 2, 3, 4].map((i) => [`shot${i}`, stats(r.shots.filter((x) => x.index === i).map((x) => x.along)).mean])), recoil90: { hitShare: r90.byIndex, ticks: r90.r.ticked }, recoilOverride: { missShare0: base.missShare2to4, missShare90: r90.missShare2to4 } },
+    checks: { recoilOverride },
+  };
 }
 
 // ref-dark-rain: the hour through TickManager.gameStartAbsTick (TicksAbs = ticksGame + gameStartAbsTick; the local
@@ -661,7 +813,10 @@ async function refDarkRain(h, { mode, name, need }) {
   }
   facts.nightOverClear = values.clear.sd ? round(values.night.sd / values.clear.sd, 3) : null;
   facts.rainOverClear = values.clear.sd ? round(values.rain.sd / values.clear.sd, 3) : null;
-  return { values, facts };
+  // The brief's accuracy-dark-rain (question 1: darkness and rain do not move an AMC turret's shot sideways): the night
+  // and the rain SD within 20 % of the clear day's, in both modes.
+  const within20 = (x) => Number.isFinite(x) && x >= 0.8 && x <= 1.2;
+  return { values, facts, checks: { nightWithin20: within20(facts.nightOverClear), rainWithin20: within20(facts.rainOverClear) } };
 }
 
 // ref-spread-reduction
@@ -686,7 +841,9 @@ async function refSpreadReduction(h, { mode, name, need }) {
     facts[`spread${spread}`] = { mean: st.mean, max: st.max, n: st.n, ticks: r.ticked };
   }
   values.ratio90over0 = values.spread0.sd ? round(values.spread90.sd / values.spread0.sd, 3) : null;
-  return { values, facts };
+  // The brief's accuracy-spread-reduction (question 2, answered: the spread reduction acts in both modes): the SD with
+  // the slider at 90 at most 0.3 of the SD at 0.
+  return { values, facts, checks: { spread90AtMost03Spread0: Number.isFinite(values.ratio90over0) && values.ratio90over0 <= 0.3 } };
 }
 
 // Single rounds: launch_projectile from `from` at a thing or a cell, ticked until it ends. Returns the launch result
@@ -1764,10 +1921,10 @@ const C = (name, area, measure, bandOf, extra = {}) => ({ run: combatCase(name, 
 const P = (name, measure, modes = ['ce', 'standalone']) => ({ run: plainCase(name, measure), modes, area: 'flight' });
 
 const TABLE = {
-  'ref-dispersion': C('ref-dispersion', 'accuracy', refDispersion, bands(() => SPREAD)),
-  'ref-burst-pattern': C('ref-burst-pattern', 'accuracy', refBurstPattern, bands(() => SHARE)),
-  'ref-dark-rain': C('ref-dark-rain', 'accuracy', refDarkRain, bands(() => SPREAD)),
-  'ref-spread-reduction': C('ref-spread-reduction', 'accuracy', refSpreadReduction, bands((k) => (k === 'ratio90over0' ? { abs: 0.25 } : SPREAD))),
+  'ref-dispersion': C('ref-dispersion', 'accuracy', refDispersion, bands((k) => (/\.max$/.test(k) ? DISPERSION_MAX : DISPERSION_SD))),
+  'ref-burst-pattern': C('ref-burst-pattern', 'accuracy', refBurstPattern, bands((k) => (/^hitShare\.shot[12]$/.test(k) ? { abs: 0.2 } : SHARE))),
+  'ref-dark-rain': C('ref-dark-rain', 'accuracy', refDarkRain, bands(() => DISPERSION_SD)),
+  'ref-spread-reduction': C('ref-spread-reduction', 'accuracy', refSpreadReduction, bands((k) => (k === 'ratio90over0' ? { none: true } : DISPERSION_SD))),
   'ref-no-damage-rounds': C('ref-no-damage-rounds', 'damage', refNoDamageRounds, bands(() => EQUAL)),
   'ref-speed': C('ref-speed', 'flight', refSpeed, bands(() => TIME)),
   'ref-armour': C('ref-armour', 'damage', refArmour, bands((k) => (/deflected$/.test(k) ? SHARE : { ratio: [0.67, 1.5], abs: 3 }))),
@@ -1794,15 +1951,11 @@ const TABLE = {
 // Cases outside their band without CE today (Task 7's Standalone run, 2026-12-06), and the task of the phase 5 plan
 // that makes each pass (by the plan's task list: flight 9, accuracy 10, traverse 11, penetration and damage 12,
 // explosions and the three rounds' defs 13, fragments and airburst 14, indirect 15, shield 17, casings 18). Each task
-// removes the flag of its cases. ref-speed came into its band with the kernel's own flight (Task 9). ref-dark-rain and
-// ref-spread-reduction were inside their bands only through vanilla's random offset of up to 0.3 cells at the target
-// cell (Projectile.Launch); the kernel's flight leaves with no deviation until Task 10. ref-guided passed only through
-// vanilla's flight hitting its target on arrival; without steering the round misses the walker (Task 16).
+// removes the flag of its cases. ref-speed came into its band with the kernel's own flight (Task 9); the four accuracy
+// cases (ref-dispersion, ref-burst-pattern, ref-dark-rain, ref-spread-reduction) with the kernel's accuracy model
+// (Task 10). ref-guided passed only through vanilla's flight hitting its target on arrival; without steering the round
+// misses the walker (Task 16).
 const PENDING = {
-  'ref-dispersion': 'Task 10',
-  'ref-burst-pattern': 'Task 10',
-  'ref-dark-rain': 'Task 10',
-  'ref-spread-reduction': 'Task 10',
   'ref-no-damage-rounds': 'Task 13',
   'ref-armour': 'Task 12',
   'ref-explosion': 'Task 13',

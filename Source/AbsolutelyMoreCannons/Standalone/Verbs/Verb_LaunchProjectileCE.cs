@@ -9,10 +9,11 @@ namespace AbsolutelyMoreCannons.Standalone
     /// <summary>
     /// The kernel's projectile-launching verb, on vanilla's <see cref="Verb_LaunchProjectile"/>. A shot takes
     /// <see cref="AmmoPerShot"/> rounds from the gun's magazine and launches one projectile of the loaded ammo from the
-    /// barrel tip along the turret top's rotation, once its line of fire is clear at the muzzle (<see cref="TryCastShot"/>);
+    /// barrel tip along the turret top's rotation turned by the shot's deviation (<see cref="ShotAccuracy"/>: sway, mounted
+    /// recoil, spread and the aim mode), once its line of fire is clear at the muzzle (<see cref="TryCastShot"/>);
     /// the verb is not <see cref="Available"/> while the magazine holds fewer rounds than a shot takes or its
-    /// turret is being reloaded, which stops a turret from starting a burst and ends a burst that empties the magazine. The spread model comes in a later
-    /// phase. It declares its own <c>TryCastShot</c>, <c>WarmupComplete</c>, <c>Reset</c>, <c>TryStartCastOn</c> and
+    /// turret is being reloaded, which stops a turret from starting a burst and ends a burst that empties the magazine.
+    /// It declares its own <c>TryCastShot</c>, <c>WarmupComplete</c>, <c>Reset</c>, <c>TryStartCastOn</c> and
     /// <c>CanHitTarget</c> so that the patches shared code applies to "the backend verb's" methods land on kernel verbs
     /// only, as they land on CE's verbs only in the CE build, rather than on vanilla's methods, which every pawn's gun runs.
     /// </summary>
@@ -43,6 +44,12 @@ namespace AbsolutelyMoreCannons.Standalone
         private bool hasFired;
         private float lastShotBearing;
         private int shotsTriedThisBurst;
+
+        // The burst's recoil state (ShotAccuracy): not saved, as Combat Extended keeps its own in memory only.
+        private ShotAccuracy.BurstRecoil burstRecoil;
+
+        /// <summary>The burst's recoil state, read and written by <see cref="ShotAccuracy"/>.</summary>
+        internal ref ShotAccuracy.BurstRecoil BurstRecoilState => ref burstRecoil;
 
         /// <summary>The gun's ammo comp, or null when the gun has none.</summary>
         public CompAmmoUser CompAmmo => EquipmentSource?.TryGetComp<CompAmmoUser>();
@@ -224,7 +231,10 @@ namespace AbsolutelyMoreCannons.Standalone
         /// from it (<see cref="MuzzleBlocked"/>: a wall in the tip's cell or within 5 cells beyond it refuses the shot,
         /// as with Combat Extended); a refused shot ends the burst, as <c>stopBurstWithoutLos</c> does, and costs no
         /// round. Then the rounds are taken from the magazine and one projectile of the loaded ammo is launched from the
-        /// tip along the turret top's rotation (<see cref="ShotHeading"/>; the kernel's own flight,
+        /// tip along the turret top's rotation (<see cref="ShotHeading"/>) turned by the shot's sideways deviation, and
+        /// passing the target's distance as high above or below the target's centre as its aim point's offset
+        /// (<see cref="ShotAccuracy.AimOffset"/>) plus distance × tan(its up/down deviation) say
+        /// (<see cref="ShotAccuracy.For"/>, <see cref="AccuracyModel.VerticalAtTarget"/>; the kernel's own flight,
         /// <see cref="ProjectileCE.LaunchKernel"/>), aimed at the target. An extra shot that AMC's shared code fires in
         /// the same tick above 3600 RPM is then moved along by the pending sub-tick distance, through the shared postfix
         /// of the 8-argument <see cref="ProjectileCE.Launch(Thing, Vector2, float, float, float, float, Thing, float)"/>,
@@ -288,12 +298,14 @@ namespace AbsolutelyMoreCannons.Standalone
 
             Vector3 aim = currentTarget.HasThing ? currentTarget.Thing.DrawPos : currentTarget.Cell.ToVector3Shifted();
             float distance = (aim - origin).Yto0().magnitude;
+            ShotDeviation deviation = ShotAccuracy.For(this, numShotsFired);
+            float vertical = AccuracyModel.VerticalAtTarget(distance, deviation.verticalDeg, ShotAccuracy.AimOffset(currentTarget));
             Thing spawned = GenSpawn.Spawn(projectileDef, caster.Position, caster.Map);
             var projectile = spawned as ProjectileCE;
             if (projectile != null)
             {
-                projectile.LaunchKernel(launcher, origin, ShotHeading(origin, aim), CombatMath.CellsPerTick(projectileDef.projectile.speed),
-                    currentTarget, distance, 0f, -1f, equipment, preventFriendlyFire);
+                projectile.LaunchKernel(launcher, origin, ShotHeading(origin, aim) + deviation.lateralDeg, CombatMath.CellsPerTick(projectileDef.projectile.speed),
+                    currentTarget, distance, vertical, -1f, equipment, preventFriendlyFire);
             }
             else
             {
@@ -331,7 +343,7 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>
         /// The heading a shot leaves the barrel tip on, in degrees clockwise from north: the rotation of the turret's
         /// top (Combat Extended's shot leaves along the barrel too: docs/TODO.md 51), or, for a caster without a top, the
-        /// bearing from the tip to the aim point. No deviation yet (accuracy comes in a later task).
+        /// bearing from the tip to the aim point. The shot's deviation is added by <see cref="TryCastShot"/>.
         /// </summary>
         protected virtual float ShotHeading(Vector3 tip, Vector3 aim)
         {

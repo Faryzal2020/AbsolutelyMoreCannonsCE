@@ -103,7 +103,8 @@
 //                  ShouldShowNoFcs and ShouldShowNoAmmo (called through read_object) are true; after turret_fcs
 //                  ShouldShowNoFcs is false; with a full magazine ShouldShowNoAmmo is false. Turret_U57mmDeacon_Base
 //                  (per-turret accuracy overrides), with "Show Accuracy Override Info" on (the default): its inspect
-//                  text holds the "AMC Accuracy Overrides" line with CE and not without CE. No new errors.
+//                  text holds the "AMC Accuracy Overrides" line in both modes (without CE the overrides act through the
+//                  kernel's accuracy model since phase 5 Task 10; docs/TODO.md 45). No new errors.
 //   fabricator-bubbles
 //                  AMC_AmmoFabricator, powered: 310 ticks after it spawns (its first-tick "power restored" bubble and
 //                  the 300-tick cooldown after it are over) its thought timer (CompFabricatorThoughts.nextThoughtTicks)
@@ -111,12 +112,14 @@
 //                  after the cut. The same for one spawned without power (unlimited power off while it spawns, so it
 //                  never sees a power change): no bubble, and its timer fired (it re-armed above 5). No new errors.
 //   settings       (launches its own games; never through --port) game A, in its own savedata folder: the mod's
-//                  settings file is written through ModSettings.Write(), then swayReductionPercent 37, the field of
-//                  logTurretBarrel true and enableFabricatorBubbles false are set and written again; the file is the
-//                  one Config/Mod_*_TurretBarrelAnimationMod.xml inside that folder and holds the three values. A
+//                  settings file is written through ModSettings.Write(), then swayReductionPercent 37,
+//                  recoilReductionPercent 41, spreadReductionPercent 23, showAccuracyOverrideInspect false (the
+//                  accuracy rows, shown in both modes since phase 5 Task 10), the field of logTurretBarrel true and
+//                  enableFabricatorBubbles false are set and written again; the file is the
+//                  one Config/Mod_*_TurretBarrelAnimationMod.xml inside that folder and holds the six values. A
 //                  relaunch (a one-case matrix through swap_check_lib.mjs's runWithChange, whose savedata holds the
 //                  file game A wrote; no error beyond its control's, the same mods launched without the file) reads the
-//                  three values as set, puts the defaults back and writes them; the undo
+//                  six values as set, puts the defaults back and writes them; the undo
 //                  puts game A's file back to its defaults. The settings file of a game run without a savedata
 //                  folder (the owner's) has the same hash before and after. No new errors in game A.
 //   swap-carry     Mode swap (turret_mode_swap: AMC's TrySwapMode). Turret_127mmMark16_Base, manned, a held hostile
@@ -1300,7 +1303,7 @@ async function nuclear({ port, mode }) {
 
 const OVERLAY = 'AbsolutelyMoreCannons.TurretStatusOverlayDrawer';
 // A turret with per-turret accuracy overrides (CompProperties_AccuracyOverride, 0.5 each): its inspect text carries
-// the overrides' line while "Show Accuracy Override Info" is on, with CE only (without CE they change no shot).
+// the overrides' line while "Show Accuracy Override Info" is on, in both modes (phase 5 Task 10: they act without CE too).
 const ACCURACY_TURRET = 'Turret_U57mmDeacon_Base';
 const ACCURACY_LINE = 'AMC Accuracy Overrides';
 const overlayCall = async (h, method, id) => (await h.call('read_object', { call: `${OVERLAY}.${method}`, arg: `thing:${id}` })).value;
@@ -1331,8 +1334,8 @@ async function overlay({ port, mode }) {
     noAmmoWhenEmpty: empty.magCount === 0 && empty.noAmmo === true,
     noAmmoGoneWhenLoaded: loaded.magCount > 0 && loaded.noAmmo === false,
     accuracyInspectOn: accuracy.inspectOn === true,
-    // With CE the overrides' line is shown; without CE it is not (it would show values that change no shot).
-    accuracyLineOnlyWithCe: accuracy.lineShown === (status.backend === 'CE'),
+    // The overrides act in both modes (without CE through the kernel's accuracy model): the line is shown in both.
+    accuracyLineShown: accuracy.lineShown === true,
     noErrors: errors.length === 0,
   };
   return caseResult('overlay', status.backend, checks, { turret: UNMANNED_FLAK, empty, withFcs, loaded, accuracy }, errors);
@@ -1410,10 +1413,14 @@ const SETTINGS_TYPE = 'AbsolutelyMoreCannons.TurretBarrelAnimationMod';
 const SETTINGS_ROOT = `static:${SETTINGS_TYPE}`;
 // The game writes Config/Mod_<mod folder name>_<Mod class name>.xml; found by its ending, so the folder name is not assumed.
 const SETTINGS_FILE = /^Mod_.+_TurretBarrelAnimationMod\.xml$/;
-// One reduction percent, one logging flag (the field behind logTurretBarrel; the property reads false while the master
+// The three accuracy reduction percents and the accuracy inspect switch (the settings rows shown in both modes since
+// phase 5 Task 10), one logging flag (the field behind logTurretBarrel; the property reads false while the master
 // logging switch is off) and the fabricator bubbles switch. `tag`: the element ExposeData writes it as.
 const SETTINGS_CHANGES = [
   { member: 'swayReductionPercent', value: 37, tag: 'swayReductionPercent', xml: '37' },
+  { member: 'recoilReductionPercent', value: 41, tag: 'recoilReductionPercent', xml: '41' },
+  { member: 'spreadReductionPercent', value: 23, tag: 'spreadReductionPercent', xml: '23' },
+  { member: 'showAccuracyOverrideInspect', value: false, tag: 'showAccuracyOverrideInspect', xml: 'False' },
   { member: '_logTurretBarrel', value: true, tag: 'logTurretBarrel', xml: 'True' },
   { member: 'enableFabricatorBubbles', value: false, tag: 'enableFabricatorBubbles', xml: 'False' },
 ];
@@ -1423,10 +1430,11 @@ const OWNER_CONFIG = process.platform === 'darwin' ? path.join(os.homedir(), 'Li
 const sha256 = (file) => (fs.existsSync(file) ? createHash('sha256').update(fs.readFileSync(file)).digest('hex') : null);
 
 /**
- * Runs in games of its own (never through --port): game A, in a fresh savedata folder, reads the three settings,
- * writes them through the mod's own ModSettings.Write(), sets them, writes again and quits; then runWithChange
+ * Runs in games of its own (never through --port): game A, in a fresh savedata folder, reads the settings it changes
+ * (SETTINGS_CHANGES), writes them through the mod's own ModSettings.Write(), sets them, writes again and quits; then
+ * runWithChange
  * (swap_check_lib.mjs) runs a one-case matrix: a new game whose savedata holds the file game A wrote, which reads the
- * three values, puts the defaults back and writes them. runWithChange's undo puts game A's settings file back to the
+ * values, puts the defaults back and writes them. runWithChange's undo puts game A's settings file back to the
  * defaults it wrote first, also when the run is interrupted. The owner's own settings file (OWNER_CONFIG) must have
  * the same hash before and after.
  */

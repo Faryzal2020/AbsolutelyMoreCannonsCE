@@ -586,3 +586,20 @@ Each phase ends with its tests green; CE mode must pass its regression at every 
 
 Questions open for the owner: none. The three left from phase 3 (TODO 40, 35, 22) were answered on 2026-12-06 (7 to 9
 above).
+
+- 2026-12-07 (phase 5 Task 10, accuracy on the shot; decisions as built):
+  1. Without CE a kernel turret's shot leaves along the barrel turned by its own deviation (sway, AMC's mounted recoil,
+     the clamp, spread, the aim mode), from the same XML numbers, gunner's Shooting level or unmanned turret's stats,
+     settings sliders, per-turret overrides and FCS items as with CE (`Standalone/Verbs/ShotAccuracy.cs`). Darkness,
+     weather, smoke and lead do not move it sideways (plan question 1, answered: as with CE).
+  2. The spread reduction (slider, override, FCS `spreadMultiplier`) acts on the shot in both modes (plan question 2,
+     answered: make it act). With CE this is the fourth approved change to the CE build: AMC's accuracy patches also
+     postfix Combat Extended's two-argument `ShiftVecReportFor`, the report a shot is built from; the payload diff names
+     only `HarmonyPatches_AccuracyControl`. The accuracy settings rows and the override's inspect line are shown in both
+     modes (TODO 45 closed).
+  3. A gunner's aiming accuracy follows Combat Extended's stat curve (measured: a Shooting-10 colonist reads 0.8, not
+     the 1.2 of the research), so Aimed Shot leaves a fifth of his sway; the Standalone stand-in `AimingAccuracy` stat
+     carries the same curve, so an unmanned turret's own value reads as with CE (the U-Flak 38's 0.9 reads 0.7).
+  4. The up/down part: a pawn target is aimed at a height in its body's 45-85 % band, and a standing human is 1.0 cell
+     tall without CE as with CE (it was 1.5), so the Flak 38's second-shot jolt lifts the round over a standing hostile
+     as with CE. A building target is met unless the shot passes over its top; a low shot cannot pass under it.

@@ -197,12 +197,16 @@ internal static partial class Program
             float h10 = GunnerSkill.Handling(10), a10 = GunnerSkill.Aiming(10);
             float h0 = GunnerSkill.Handling(0), a0 = GunnerSkill.Aiming(0);
             Row("Flak 38, Shooting 10, Snapshot", h10, a10, 0.9f, 1f, AimMode.Snapshot, 1f, 1.8f);
-            Row("Flak 38, Shooting 10, Aimed", h10, a10, 0.9f, 1f, AimMode.AimedShot, 1f, 0f);
+            // R-CE's table has 0 here (aiming 1.2 without the stat's curve); with CE the verb reads aiming 0.8 and a
+            // sway amplitude of 0.36 (Task 10, measured), which the shots show: a sine of 0.346 degrees fitted to 60 of them.
+            Row("Flak 38, Shooting 10, Aimed", h10, a10, 0.9f, 1f, AimMode.AimedShot, 1f, 0.36f);
             Row("Flak 38, Shooting 0, Snapshot", h0, a0, 0.9f, 1f, AimMode.Snapshot, 1f, 3.15f);
             Row("Flak 38, Shooting 0, Aimed", h0, a0, 0.9f, 1f, AimMode.AimedShot, 1f, 2.52f);
-            Row("U-Flak 38 (2.2 / 0.9), Aimed", 2.2f, 0.9f, 0.9f, 1f, AimMode.AimedShot, 1f, 0.21f);
+            // R-CE's row used the manned Flak 38's gun (sway 0.9, sights 1): 0.21. The U-Flak 38's own gun has sway
+            // 0.18 and sights 3.5, and its aiming 0.9 reads 0.7 after the curve; CE's verb reads 0.03548572 (measured).
+            Row("U-Flak 38 (2.2 / 0.9 -> 0.7, gun 0.18 / 3.5), Aimed", 2.2f, GunnerSkill.AimingCurve(0.9f), 0.18f, 3.5f, AimMode.AimedShot, 1f, 0.0354857f);
             Row("155 mm direct, Shooting 10, Snapshot", h10, a10, 0.18f, 5f, AimMode.Snapshot, 1f, 0.36f);
-            Row("155 mm direct, Shooting 10, Aimed", h10, a10, 0.18f, 5f, AimMode.AimedShot, 1f, 0f);
+            Row("155 mm direct, Shooting 10, Aimed", h10, a10, 0.18f, 5f, AimMode.AimedShot, 1f, 0.0144f);
             Row("88 mm Flak 41 (override 50 %), Shooting 10, Snapshot", h10, a10, 0.18f, 4f, AimMode.Snapshot, 0.5f, 0.18f);
 
             // The wander's periods: 286 ticks sideways, 381 up and down; the shooter's id shifts the phase.
@@ -282,6 +286,51 @@ internal static partial class Program
             Near(inside / 20000f, 0.5f, 0.02f, "half the disc's area within radius sqrt(0.5)");
             // CE's unit: a 165-speed round flies 2.75 cells per tick (measured with CE: 15 ticks to 40 cells).
             Near(CombatMath.CellsPerTick(165f), 2.75f, 1e-5f, "CellsPerTick(165)");
+        });
+        Test("vertical_at_target_and_aim_band", () =>
+        {
+            // A pawn is aimed at a height drawn in the band from 45 % to 85 % of its height (R-CE 2, "aim height"; with
+            // CE a Flak 38's first shots pass a standing hostile 1.0 tall at 0.43-0.76, measured): the offset from its
+            // centre is -0.05 to +0.35 of its height.
+            Near(AccuracyModel.PawnAimOffset(1f, 0f), -0.05f, 1e-6f, "band's bottom");
+            Near(AccuracyModel.PawnAimOffset(1f, 1f), 0.35f, 1e-6f, "band's top");
+            Near(AccuracyModel.PawnAimOffset(1f, 0.5f), 0.15f, 1e-6f, "band's middle: 0.65 of the height");
+            Near(AccuracyModel.PawnAimOffset(0.3f, 1f), 0.105f, 1e-6f, "a lying pawn's band is its own height's");
+            // Up/down deviation at the target: distance x tan(angle), plus the aim's offset.
+            Near(AccuracyModel.VerticalAtTarget(37f, 0f, 0.15f), 0.15f, 1e-6f, "no deviation: the aim's offset");
+            Near(AccuracyModel.VerticalAtTarget(37f, 0.8341f, 0f), 37f * (float)Math.Tan(0.8341 * Math.PI / 180), 1e-5f, "the Flak 38's jolt at 37 cells");
+            Near(AccuracyModel.VerticalAtTarget(37f, 0.8341f, 0f), 0.5386f, 1e-3f, "about 0.54 cells");
+            Near(AccuracyModel.VerticalAtTarget(10f, -1f, -0.05f), -0.05f - 10f * (float)Math.Tan(Math.PI / 180), 1e-5f, "down");
+            Near(AccuracyModel.VerticalAtTarget(0f, 5f, 0.2f), 0.2f, 1e-6f, "at distance 0");
+            // A standing hostile 1.0 tall (half 0.5): shot 2's jolt (0.54) passes over unless the aim was at the band's
+            // bottom: the share it hits is small (CE: 0.06 of 100 bursts).
+            int hits = 0;
+            for (int k = 0; k < 1000; k++)
+            {
+                float v = AccuracyModel.VerticalAtTarget(37f, 0.8341f, AccuracyModel.PawnAimOffset(1f, k / 999f));
+                if (Math.Abs(v) <= 0.5f) hits++;
+            }
+            True(hits < 100, "shot 2 hits under a tenth of the time with no other deviation: " + hits);
+        });
+
+        Test("accuracy_scales_follow_amcs_arithmetic", () =>
+        {
+            // HarmonyPatches_AccuracyControl's arithmetic: base = slider, or with an override slider + override x
+            // (1 - slider/100); reduction = 100 - (100 - base) x the FCS item's multiplier; scale = 1 - reduction/100
+            // when the reduction is above 0 (none otherwise), never below 0.
+            Near(AccuracyScales.Reduction(0f, null, 1f), 0f, 1e-5f, "nothing set");
+            Near(AccuracyScales.Reduction(90f, null, 1f), 90f, 1e-5f, "slider 90");
+            Near(AccuracyScales.Reduction(0f, 50f, 1f), 50f, 1e-5f, "override 50 % alone");
+            Near(AccuracyScales.Reduction(20f, 50f, 1f), 60f, 1e-5f, "slider 20 and override 50 %: 20 + 50 x 0.8");
+            Near(AccuracyScales.Reduction(0f, null, 0.85f), 15f, 1e-5f, "FCS Basic's 0.85 alone");
+            Near(AccuracyScales.Reduction(20f, 50f, 0.5f), 80f, 1e-5f, "slider 20, override 50 %, FCS 0.5");
+            Near(AccuracyScales.Scale(0f), 1f, 1e-6f, "no reduction");
+            Near(AccuracyScales.Scale(90f), 0.1f, 1e-6f, "90 %");
+            Near(AccuracyScales.Scale(100f), 0f, 1e-6f, "100 %");
+            Near(AccuracyScales.Scale(150f), 0f, 1e-6f, "never below 0");
+            Near(AccuracyScales.Scale(-20f), 1f, 1e-6f, "a negative reduction (an FCS multiplier above 1) changes nothing, as with CE");
+            Near(AccuracyScales.ScaleFor(90f, null, 1f), 0.1f, 1e-6f, "ScaleFor: slider 90");
+            Near(AccuracyScales.ScaleFor(0f, null, 0.15f), 0.15f, 1e-5f, "ScaleFor: FCS Spacer's 0.15");
         });
     }
 }
