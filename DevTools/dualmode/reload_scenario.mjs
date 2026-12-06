@@ -7,8 +7,10 @@
 // Every case starts from a prepared range of the game's mode (ranges.mjs; standalone_fire.mjs attachedRange): `colony`
 // for a case whose colonists work (hauling, loading), `flat` for the others (gizmos-present, hostile-gunner, unload).
 // The case's colonists are the range's own (colonists(): its haulers, who accept Hauling priority 1, or its gunners,
-// Shooting 10 first); every other range colonist stays drafted where it stands, so the case's colonists are the only
-// ones at work, as when the case's spawned colonists replaced the quicktest's. The turret stands at WORK_SPOTS[0] and
+// Shooting 10 first); every other range colonist is destroyed then (standalone_fire.mjs dropColonists), so the case's
+// colonists are the only ones that can work, as when the case's spawned colonists replaced the quicktest's. A case
+// with no colonist of its own (gizmos-present, hostile-gunner) leaves the range's colonists parked (drafted, at most
+// 1500 ticks: well inside the game's 10000-tick auto-undraft, PARK_TICKS). The turret stands at WORK_SPOTS[0] and
 // its ammo stacks 6 or 8 cells east of it; each cell is checked open, not searched
 // for. Turrets belong to the player and start empty, as a player turret on a home map does; a hostile one belongs to
 // the range's hostile faction (Pirate). "No new errors" means no error logged after the setup. The save-and-load cases
@@ -31,8 +33,8 @@
 //                         "T: Damage Until Down" on the pawn): the turret stops reloading within 60 ticks, its magazine
 //                         is as it was, no round was lost (magazine + every stack of the ammo on the map, the rounds the
 //                         downed hauler dropped included, equals the magazine + the stack at the start), and a second
-//                         hauler set to work then (the range's second, drafted until then) loads it within 6000 ticks
-//                         (nothing left reserved by the downed pawn's job).
+//                         hauler set to work then (the range's second, drafted until then: checked, it did no work
+//                         before) loads it within 6000 ticks (nothing left reserved by the downed pawn's job).
 //   save-load-mid-reload  as hauler-reloads; when the turret is first seen reloading the game is saved and loaded: the
 //                         hauler is still on the reload job right after the load and the turret was still reloading
 //                         when the game went on (flagKeptAcrossLoad: telemetry), the
@@ -75,7 +77,7 @@
 // errors are retried by standalone_fire.mjs's withRetries. Each case is exported (CASES) for a gate script.
 
 import { pathToFileURL } from 'node:url';
-import { SetupError, attachedRange, client, newErrors, logCursor, openArea, spawnGunner, unpark, waitPlaying, withRetries, workSpot } from './standalone_fire.mjs';
+import { SetupError, attachedRange, client, dropColonists, newErrors, logCursor, openArea, spawnGunner, unpark, waitPlaying, withRetries, workSpot } from './standalone_fire.mjs';
 
 const UNMANNED = 'Turret_U20mmFlak38_Base';
 const MANNED = 'Turret_20mmFlak38_Base';
@@ -93,16 +95,18 @@ export async function turretOf(h, id) {
 }
 
 /**
- * The case's colonists, taken from the colony range (manifest `m`) instead of spawned: its first `n` haulers (who accept
+ * The case's colonists, taken from the range (manifest `m`) instead of spawned: its first `n` haulers (who accept
  * Hauling priority 1, set again here as the old spawned haulers' was), or with `gunner` its first `n` gunners (capable of
- * violence, Shooting 10 first; Hauling left as it is). They are undrafted; every other range colonist stays drafted where
- * it stands (attachedRange drafted them all), so only the case's colonists work, as when the case's spawned colonists
- * replaced the quicktest's. Returns [{id}].
+ * violence, Shooting 10 first; Hauling left as it is). They are undrafted; every other range colonist is destroyed
+ * (dropColonists), so only the case's colonists can work, as when the case's spawned colonists replaced the quicktest's,
+ * except the colonists of `held` (ids), which stay drafted for a later step of the case (interrupted-reload's second
+ * hauler). Returns [{id}].
  */
-export async function colonists(h, m, n, { gunner = false } = {}) {
+export async function colonists(h, m, n, { gunner = false, held = [] } = {}) {
   const ids = gunner ? (m.gunners ?? []).map((g) => g.id) : (m.haulers ?? []);
   if (ids.length < n) throw new SetupError(`the ${m.name} range has ${ids.length} ${gunner ? 'gunners' : 'haulers'}, the case needs ${n}`);
   const pawns = ids.slice(0, n).map((id) => ({ id }));
+  await dropColonists(h, m, [...pawns.map((p) => p.id), ...held]);
   for (const p of pawns) {
     if (!gunner) await h.call('work_priority', { pawnId: p.id, workType: 'Hauling', priority: 1 });
   }
@@ -335,7 +339,8 @@ export async function interruptedReload({ port }) {
   const h = client(port);
   const w = await world(h, UNMANNED);
   await h.call('turret_ammo', { id: w.turret.id, ammoDef: w.ammoDef, count: INTERRUPTED_START });
-  const [first] = await colonists(h, w.m, 1);
+  // The range's second hauler is kept, drafted, for the second part; the other colonists are destroyed.
+  const [first] = await colonists(h, w.m, 1, { held: w.m.haulers.slice(1, 2) });
   await stackNear(h, w.turret, w.ammoDef, 8);
   const start = await roundsOf(h, w.turret.id, w.ammoDef);
   if (start.mag !== INTERRUPTED_START || start.onMap !== STACK) throw new SetupError(`start state: ${JSON.stringify(start)}, expected ${INTERRUPTED_START} loaded and ${STACK} on the map`);
@@ -376,6 +381,7 @@ export async function interruptedReload({ port }) {
     reloadingCleared: clearedAfter !== null,
     magazineUnchanged: atClear?.ammo?.magCount === magBefore && magBefore === INTERRUPTED_START && eventsBefore === 0,
     noRoundLost: roundsAtClear.mag + roundsAtClear.onMap === start.mag + start.onMap,
+    secondHeldUntilNeeded: second.wasDrafted,
     secondLoads: events.length >= 1 && t?.ammo?.magCount > magBefore && s2.jobs[second.id].some(isReloadJob),
     noErrors: errors.length === 0,
   };
@@ -385,13 +391,15 @@ export async function interruptedReload({ port }) {
   });
 }
 
-// The colony range's second hauler, set to work (Hauling priority 1, undrafted) without touching the other colonists.
+// The colony range's second hauler (held drafted by colonists() until now), set to work (Hauling priority 1,
+// undrafted). Returns {id, wasDrafted}: whether it was still drafted, i.e. did no work before this step.
 async function secondHauler(h, m) {
   const id = m.haulers?.[1];
   if (id === undefined) throw new SetupError(`the ${m.name} range has no second hauler`);
+  const wasDrafted = (await h.thing(id))?.pawn?.drafted === true;
   await h.call('work_priority', { pawnId: id, workType: 'Hauling', priority: 1 });
   await unpark(h, [id]);
-  return { id };
+  return { id, wasDrafted };
 }
 
 export async function saveLoadMidReload({ port }) {
@@ -496,7 +504,7 @@ const isManning = (p, turretId, cell) => p?.pawn?.curJob === 'ManTurret' && p?.p
 
 // A manned turret of `faction` with an empty magazine, its gunner (a colonist of that faction, given the ManTurret job
 // by man_turret) and a stack of its selected ammo 6 cells away. For the player (colony range), the gunner is the range's
-// first gunner and the other colonists stay drafted; a hostile turret (flat range, its colonists drafted) gets a gunner
+// first gunner and the other colonists are destroyed; a hostile turret (flat range, its colonists drafted) gets a gunner
 // of its own faction from spawnGunner. Returns {w, gunner, post (the cell it mans from), stack}.
 async function mannedEmpty(h, faction) {
   const w = await world(h, MANNED, faction, faction === 'player' ? 'colony' : 'flat');

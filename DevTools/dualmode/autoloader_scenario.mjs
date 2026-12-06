@@ -6,7 +6,7 @@
 //
 // Conventions as in reload_scenario.mjs (whose helpers this script imports): every case starts from a prepared range of
 // the game's mode, `flat` (its colonists drafted), or `colony` for colonist-fills (whose hauler is the range's first;
-// the other colonists stay drafted); the turret (or the lone autoloader) stands at WORK_SPOTS[0], checked open, not
+// the other colonists are destroyed: reload_scenario.mjs colonists()); the turret (or the lone autoloader) stands at WORK_SPOTS[0], checked open, not
 // searched for; buildings belong to the player and are powered (the harness forces an unconnected power user on); a
 // player turret on a home map starts empty; "no errors" means no error logged after the setup. The autoloader is an
 // AMC_Autoloader_Small placed so that its footprint touches the turret's (east of it; diagonally for `diagonal`).

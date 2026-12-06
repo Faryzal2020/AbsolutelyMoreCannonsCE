@@ -6,8 +6,8 @@
 //   node DevTools/dualmode/fabricator_scenario.mjs --port=18620 --case=cycle
 //
 // Conventions as in reload_scenario.mjs (whose helpers this script imports): every case starts from a prepared range of
-// the game's mode (ranges.mjs): `colony` for hauled-input (its hauler is the range's first; the other colonists stay
-// drafted), `flat` for the others (its colonists drafted); the fabricator stands at WORK_SPOTS[0] (checked open, not
+// the game's mode (ranges.mjs): `colony` for hauled-input (its hauler is the range's first; the other colonists are
+// destroyed), `flat` for the others (its colonists drafted); the fabricator stands at WORK_SPOTS[0] (checked open, not
 // searched for), belongs to the player and is powered (harness spawn_thing with power); "no errors" means no error
 // logged after the setup. The bridge sees the loaded range's things as it saw a quicktest game's (the cases' flow is
 // unchanged). Recipes, ingredients, batch sizes and work amounts are read from the fabricator's own
@@ -26,7 +26,7 @@
 //                  no fuel ingredient is required, and none may be FSX).
 //   hauled-input   the fabricator with a Steel target of 75 and nothing stored, every other Steel item removed from the
 //                  map, one stack of 75 Steel 6 cells east and 4 south of its cell and one colonist with Hauling
-//                  priority 1 (the other colonists drafted):
+//                  priority 1 (the other colonists destroyed):
 //                  within 6000 ticks the colonist was on AMC_Job_HaulToAmmoCapacitor, the capacitor holds 75 Steel, the
 //                  stack is gone and no Steel was lost or created; no errors.
 // Prints one JSON line {case, turret, backend, pass, attempts, details} (turret: the fabricator def); exit 0 pass,

@@ -35,19 +35,22 @@
 // a steam geyser, which clear_area cannot destroy) and every pawn but the range's colonists (wildlife walks in from the
 // edges) is destroyed, until a pass leaves nothing; only then is the range saved. Plants growing back on the natural
 // ground outside the range are left.
+// Every range colonist is drafted the moment it is placed and stays drafted through the settle ticks and the save, so in
+// every build and both modes it stands on its layout cell (manifest pawns[].cell), drafted, when a range is loaded;
+// checkRange asserts the cell. A case undrafts the colonists it sets to work (standalone_fire.mjs parkColonists/unpark).
 // Every range colonist has no equipment and an empty inventory, in both modes (normalise below: a seed gives the same
 // pawn only in the same mod set, so without this CE and Standalone colonists differ in gear, traits and health).
 //
 // Manifest: {name, mode, key, mapSize, origin:{x,z} (south-west cell of the range), size (200), cells:{name:{x,z}},
 // colonists:[ids] (the gunners first: Shooting 10, 5, 0), gunners:[{id, shooting}], haulers:[ids], hostileFaction
-// ('Pirate', a FactionDef name for spawn_pawn), structures, stacksSize?, pawns:[{id, role ('gunner' | 'hauler'), shooting,
+// ('Pirate', a FactionDef name for spawn_pawn), structures, stacksSize?, pawns:[{id, role ('gunner' | 'hauler'), cell:{x,z}, shooting,
 // traits:[defs], equipment (def or null), inventory:[defs], capableOfViolence, capacities:{Sight, Manipulation,
 // Consciousness} (gunners)}] (read from the game before the save)}. north(m, n), east(m, n), south(m, n) and west(m, n)
 // give the cell n cells from the centre.
 //
 // --self-test: builds with --force, then in one fresh game loads each range 5 times with loadRange: 0 errors and 0
 // warnings logged by each load, paused on arrival, every named cell open (feature_scenario.mjs openCell), every wall,
-// sandbag and roof where the manifest says, every colonist read from the game as its manifest record says and as
+// sandbag and roof where the manifest says, every colonist on its manifest cell and read from the game as its record says and as
 // required (all six capable of violence, no equipment, empty inventory; the gunners with no trait, Shooting 10, 5, 0 and
 // the three capacities at 1). Then each range once more and 600 ticks: still clean (no thing in the range but its
 // colonists, structures, motes and the colonists' own filth), structures and colonists as before, no AMC thing on the
@@ -224,17 +227,19 @@ async function capacitiesOf(h, id) {
   }));
 }
 
-/** What the manifest records of a colonist, read from the game: id, role, Shooting, traits, equipment, inventory. */
+/** What the manifest records of a colonist, read from the game: id, role, cell, Shooting, traits, equipment, inventory. */
 export async function pawnRecord(h, id, role) {
   const equipment = await defsAt(h, id, 'equipment.AllEquipmentListForReading');
+  const t = await h.thing(id);
   const rec = {
     id,
     role,
+    cell: { x: t?.x ?? null, z: t?.z ?? null },
     shooting: await shootingOf(h, id),
     traits: await defsAt(h, id, 'story.traits.allTraits'),
     equipment: equipment.length === 0 ? null : equipment.length === 1 ? equipment[0] : equipment,
     inventory: await defsAt(h, id, 'inventory.innerContainer.InnerListForReading'),
-    capableOfViolence: (await h.thing(id))?.pawn?.incapableOfViolence === false,
+    capableOfViolence: t?.pawn?.incapableOfViolence === false,
   };
   if (role === 'gunner') rec.capacities = await capacitiesOf(h, id);
   return rec;
@@ -256,10 +261,22 @@ function recordProblems(rec, gunnerIndex) {
   return out;
 }
 
+/**
+ * Drafts a range colonist the moment it is placed, so it stands still on its layout cell through the settle ticks and
+ * the save (a drafted pawn with no order stands where it is; the drafted state is saved, so a loaded range has its
+ * colonists drafted on those cells too). A pawn that spawn_pawn put elsewhere (its cell was blocked) is a setup error.
+ */
+async function holdOn(h, id, cell) {
+  await h.call('draft', { pawnId: id, on: true });
+  const t = await h.thing(id);
+  if (t?.x !== cell.x || t?.z !== cell.z) throw new SetupError(`colonist ${id} stands at (${t?.x},${t?.z}), not on its cell (${cell.x},${cell.z})`);
+}
+
 async function spawnGunners(h, cells) {
   const ids = [];
   for (let i = 0; i < cells.length; i++) {
     const p = await spawnGunner(h, cells[i], 'player', SEED_TRIES, { seed: GUNNER_SEEDS[i] });
+    await holdOn(h, p.id, cells[i]);
     await normalise(h, p.id, 'gunner');
     const k = await shootingIndex(h, p.id);
     await h.call('set_member', { root: `thing:${p.id}`, path: `skills.skills[${k}].levelInt`, value: SHOOTING[i] });
@@ -275,19 +292,22 @@ async function spawnHaulers(h, cells) {
   const ids = [];
   for (let i = 0; i < cells.length; i++) {
     const p = await spawnGunner(h, cells[i], 'player', SEED_TRIES, { seed: HAULER_SEEDS[i], accept });
+    await holdOn(h, p.id, cells[i]);
     await normalise(h, p.id, 'hauler');
     ids.push(p.id);
   }
   return ids;
 }
 
-// The manifest's records of `gunners` and `haulers`, read from the game; a record that breaks recordProblems stops the
-// build (a setup error: the normalisation did not take).
-async function records(h, gunners, haulers) {
+// The manifest's records of `gunners` and `haulers`, read from the game; a record that breaks recordProblems, or a
+// colonist not on its layout cell (L.gunnerCells, L.haulerCells, in order), stops the build (a setup error).
+async function records(h, gunners, haulers, L) {
   const recs = [];
   for (const id of gunners) recs.push(await pawnRecord(h, id, 'gunner'));
   for (const id of haulers) recs.push(await pawnRecord(h, id, 'hauler'));
+  const cells = [...L.gunnerCells.slice(0, gunners.length), ...L.haulerCells.slice(0, haulers.length)];
   const problems = recs.flatMap((r) => recordProblems(r, gunners.indexOf(r.id)));
+  recs.forEach((r, i) => { if (r.cell.x !== cells[i].x || r.cell.z !== cells[i].z) problems.push(`${r.role} ${r.id} at (${r.cell.x},${r.cell.z}), not on its layout cell (${cells[i].x},${cells[i].z})`); });
   if (problems.length) throw new SetupError(`range colonists not as required: ${problems.join('; ')}`);
   return recs;
 }
@@ -331,13 +351,13 @@ async function buildRanges(h, mode, key, savedata, out) {
   const gunnerIds = await spawnGunners(h, L.gunnerCells);
   await removeOtherColonists(h, gunnerIds);
   report.flat = await settle(h, L.origin, { pawns: gunnerIds });
-  const flatPawns = await records(h, gunnerIds, []);
+  const flatPawns = await records(h, gunnerIds, [], L);
   const gunners = flatPawns.map((r) => ({ id: r.id, shooting: r.shooting }));
   await saveRange(h, savedata, out, { name: 'flat', ...base, cells: L.cells.flat, colonists: gunnerIds, gunners, haulers: [], pawns: flatPawns, structures: {} });
 
   const haulers = await spawnHaulers(h, L.haulerCells);
   report.colony = await settle(h, L.origin, { pawns: [...gunnerIds, ...haulers] });
-  const colonyPawns = await records(h, gunnerIds, haulers);
+  const colonyPawns = await records(h, gunnerIds, haulers, L);
   await saveRange(h, savedata, out, { name: 'colony', ...base, cells: L.cells.colony, stacksSize: 10, colonists: [...gunnerIds, ...haulers], gunners, haulers, pawns: colonyPawns, structures: {} });
 
   // walls: from the flat save again, so it holds the flat range's three colonists only.
@@ -345,7 +365,7 @@ async function buildRanges(h, mode, key, savedata, out) {
   await waitPlaying(h, { intervalMs: 25 });
   const structureIds = await buildStructures(h, L.structures);
   report.walls = await settle(h, L.origin, { pawns: gunnerIds, structureIds });
-  const wallsPawns = await records(h, gunnerIds, []);
+  const wallsPawns = await records(h, gunnerIds, [], L);
   await saveRange(h, savedata, out, { name: 'walls', ...base, cells: L.cells.walls, colonists: gunnerIds, gunners, haulers: [], pawns: wallsPawns, structures: L.structures });
   return report;
 }
@@ -407,6 +427,9 @@ export async function checkRange(h, m) {
   for (const id of m.colonists) {
     const t = await h.thing(id);
     if (!t || t.spawned === false || t.pawn?.dead || t.pawn?.downed) problems.push(`colonist ${id} is not standing on the map`);
+    // Each colonist stands on its manifest cell (drafted from its spawn on, so it never walks).
+    const want = m.pawns.find((p) => p.id === id)?.cell;
+    if (!want || t?.x !== want.x || t?.z !== want.z) problems.push(`colonist ${id} stands at (${t?.x},${t?.z}), not on its manifest cell ${want ? `(${want.x},${want.z})` : '(none recorded)'}`);
   }
   // Every colonist read from the game: as the manifest recorded it, and as required (recordProblems).
   if (JSON.stringify(m.pawns.map((p) => p.id)) !== JSON.stringify(m.colonists)) problems.push(`manifest pawns ${m.pawns.map((p) => p.id)} are not its colonists ${m.colonists}`);

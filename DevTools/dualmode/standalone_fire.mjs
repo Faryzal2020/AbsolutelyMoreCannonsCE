@@ -168,12 +168,40 @@ export const NORTH = { x: 0, z: 1 };
 export const rangeCell = (m, o) => ({ x: m.cells.centre.x + o.x, z: m.cells.centre.z + o.z });
 const onRange = (m, c, margin) => c.x >= m.origin.x + margin && c.z >= m.origin.z + margin && c.x < m.origin.x + m.size - margin && c.z < m.origin.z + m.size - margin;
 
+// The game's auto-undraft rule (RimWorld.AutoUndrafter, read from the decompiled game): a drafted pawn that has only
+// waited (no job but the drafted wait, no active hostile threat on its map) for PARK_TICKS since it was drafted or last
+// did something is undrafted, checked every 100 ticks; drafting an already drafted pawn does not restart that count,
+// and the count is saved with the pawn (a range's colonists are saved drafted, with their build's count).
+export const PARK_TICKS = 10000;
+
 /**
  * Drafts the range's colonists (all of them but `keep`) where they stand, so that none wanders into a case's line of
- * fire: a range colonist is idle, unarmed and hungry over a long case. A colonist that cannot be drafted is left as it is.
+ * fire: a range colonist is idle, unarmed and hungry over a long case. Each is undrafted and drafted again, so the
+ * game's auto-undraft count starts now: a parked colonist stays drafted for PARK_TICKS game ticks from here (with no
+ * hostile threat; longer with one). A case that needs only its own colonists at work for longer than that removes the
+ * others (dropColonists). A colonist that cannot be drafted is left as it is.
  */
 export async function parkColonists(h, m, keep = []) {
-  for (const id of m.colonists ?? []) if (!keep.includes(id)) await h.call('draft', { pawnId: id, on: true }).catch(() => {});
+  for (const id of m.colonists ?? []) {
+    if (keep.includes(id)) continue;
+    await h.call('draft', { pawnId: id, on: false }).catch(() => {});
+    await h.call('draft', { pawnId: id, on: true }).catch(() => {});
+  }
+}
+
+/**
+ * Destroys every colonist of range `m` but `keep` (ids), so that only the case's colonists can work, whatever the
+ * case's length: what the phase 3 cases did with a quicktest's own colonists before ranges (destroying, not drafting,
+ * which the game undoes after PARK_TICKS). Throws a SetupError when one is left on the map. Returns the ids destroyed.
+ */
+export async function dropColonists(h, m, keep) {
+  const gone = (m.colonists ?? []).filter((id) => !keep.includes(id));
+  for (const id of gone) await h.call('destroy_thing', { id });
+  for (const id of gone) {
+    const t = await h.thing(id).catch(() => null);
+    if (t && t.spawned !== false && !t.destroyed) throw new SetupError(`range colonist ${id} is still on the map after destroy_thing`);
+  }
+  return gone;
 }
 
 /** loadRange `name` for `mode`, then parkColonists. Returns the manifest. */
@@ -207,11 +235,11 @@ export async function unpark(h, ids) {
 }
 
 // Where the phase 3 cases (reload, autoloader, crafting and fabricator scenarios, magazine-rules) put their buildings on
-// a range, as offsets from its centre. The range colonists are spawned at centre + (-1..1, -3) and (-1..1, -5) but walk
-// about before the range is saved: in the saved ranges they stand within centre + (-3..5, -10..1). WORK_SPOTS[0] is a
+// a range, as offsets from its centre. The range colonists stand, drafted, on their manifest cells (pawns[].cell, the
+// same in every build and both modes, ranges.mjs): centre + (-1..1, -3) and, on colony, (-1..1, -5). WORK_SPOTS[0] is a
 // case's (first) turret, autoloader or fabricator: a footprint of up to 7x5 cells there, and the area within 4 cells
-// that workSpot checks, stay north of them, with open ground 6 and 8 cells east for a case's stacks and a line north
-// open for 90 cells. The others, for a case's second and third building, are 21+ cells from it and from each other
+// that workSpot checks, stay 9+ cells north of them, with open ground 6 and 8 cells east for a case's stacks and a line
+// north open for 90 cells. The others, for a case's second and third building, are 21+ cells from it and from each other
 // (room for the 8x8 Karl Gerat; the search these spots replace kept 12).
 export const WORK_SPOTS = [{ x: 4, z: 10 }, { x: 4, z: 31 }, { x: -30, z: 31 }, { x: 34, z: 31 }];
 

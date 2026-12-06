@@ -12,7 +12,7 @@
 // CE_AdvancedAmmo), turns on the game's own fast-crafting debug setting (DebugSettings.fastCrafting: work goes 30 times
 // faster), spawns the bench at the range's `bench` cell (its area checked open), sets the first range colonist that
 // accepts Smithing priority 1 (haulers first, then gunners) to work with Crafting skill 10 (debug action
-// "Actions\Set Skill...\Crafting\10"; the other colonists stay drafted, so it is the only one at work, as the spawned
+// "Actions\Set Skill...\Crafting\10"; the other colonists are destroyed, so it is the only one that can work, as the spawned
 // crafter that replaced the quicktest's colonists was), and puts 300 of each ingredient on the cells of the range's
 // `stacks` area, row by row from its south-west cell (each checked open): the ingredient defs are read from
 // the recipe with def_dump (the first allowed def of each ingredient filter), so the same case runs in CE mode, where the
@@ -32,7 +32,7 @@
 // (CASES) for a gate script.
 
 import { pathToFileURL } from 'node:url';
-import { SetupError, attachedRange, client, newErrors, logCursor, openArea, unpark, withRetries } from './standalone_fire.mjs';
+import { SetupError, attachedRange, client, dropColonists, newErrors, logCursor, openArea, unpark, withRetries } from './standalone_fire.mjs';
 import { defOf, result, stacksOf } from './reload_scenario.mjs';
 
 const AMC_PACKAGE = 'faryzal2020.amcce_copy';
@@ -52,7 +52,8 @@ async function recipeOf(h, recipe) {
 }
 
 // The crafter: the first colony range colonist (haulers, then gunners) that accepts Smithing priority 1, undrafted, with
-// Crafting 10; the others stay drafted, so it is the only colonist at work. None accepting is a setup error.
+// Crafting 10; the others are destroyed (dropColonists), so it is the only colonist that can work. None accepting is a
+// setup error.
 async function crafter(h, m) {
   for (const id of [...(m.haulers ?? []), ...(m.gunners ?? []).map((g) => g.id)]) {
     try {
@@ -60,6 +61,7 @@ async function crafter(h, m) {
     } catch {
       continue; // Smithing disabled by the backstory: the next colonist.
     }
+    await dropColonists(h, m, [id]);
     await unpark(h, [id]);
     await h.call('debug_action', { path: 'Actions\\Set Skill...\\Crafting\\10', pawnId: id });
     return { id };
