@@ -418,9 +418,12 @@ async function acquisitionTrial(h, name, c, { toggleOff }) {
   const committed = await read(h, compRoot(turretId, PC), 'committedTargetThingID');
   const impactTick = await firstImpactTick(h);
   await h.call('telemetry_stop').catch(() => {});
+  // Evidence for a trial that goes an unexpected way (docs/TODO.md 96): each hostile as the turret left it.
+  const brief = (s) => ({ onCell: s.onCell, hostile: s.hostile, dead: s.dead, downed: s.downed, job: s.job });
+  const held = { a: brief(await heldState(h, a)), b: brief(await heldState(h, b)) };
   await destroyAll(h, [turretId, a.id, b.id]);
   const label = !first ? 'none' : first.id === a.id ? 'A' : first.id === b.id ? 'B' : `other:${first.id}`;
-  return { first: label, tick: first?.tick ?? null, ticked, beforeImpact: !first || impactTick === null || first.tick <= impactTick, flag, committed };
+  return { first: label, tick: first?.tick ?? null, ticked, beforeImpact: !first || impactTick === null || first.tick <= impactTick, flag, committed, held };
 }
 
 async function trials(h, name, n, opts) {

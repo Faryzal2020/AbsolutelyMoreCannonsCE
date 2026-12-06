@@ -734,7 +734,7 @@ export async function resetReload({ port }) {
     autoloaderKeptRounds: !!click && lReset?.ammo?.magCount === stuck.loaderCount,
     autoloaderNotFeeding: !!click && !feeding(lReset) && lReset?.autoloader?.ticksToComplete === 0,
     goneAfterReset: !!click && offeredAfter === false,
-    staysReleasedWithoutPower: !!click && releasedThroughout && idleThroughout && tIdle?.ammo?.magCount === stuck.mag && lIdle?.ammo?.magCount === stuck.loaderCount,
+    staysReleasedWithoutPower: !!click && feedClick?.clicked === true && releasedThroughout && idleThroughout && tIdle?.ammo?.magCount === stuck.mag && lIdle?.ammo?.magCount === stuck.loaderCount,
     firesWithoutPower: !!click && fired >= 1 && (tFired?.ammo?.magCount ?? magBeforeFire) < magBeforeFire && !reloadingWhileFiring && !feeding(lFired),
     fedWithPowerBack: fullOf(tEnd) && tEnd.isReloading === false && tEnd.ammo.currentAmmo === ammo,
     noErrors: errors.length === 0,

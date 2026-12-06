@@ -553,6 +553,13 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Not established:** why the target search found nothing (sight line, fog, the pawn's faction not hostile to the player in that game, or the search itself). Not seen in the two earlier gate runs of the same day or in the task's own runs.
 - **Idea:** have the no-launch snapshot record the hostility of the target's faction and the result of a sight-line check from the turret, so a repeat says which.
 
+### 97. The "Reset reload" command: what the review left (Standalone)
+
+- **Seen:** 2026-12-06, review of `bce6cee` (approved; nothing Critical or Important).
+- **A comment says too much:** `Standalone/Things/Building_AutoloaderCE.cs` (class summary) says that after the reset "no cycle starts again" before the power is back. That holds for the unpowered autoloader only: a turret that touches a second autoloader with power is fed by that one at its next ask. The plan's Outcome says it correctly. Not changed now (a source change, for the next build).
+- **Not tested:** several stuck turrets selected and one click (it rests on vanilla's grouping of `Command_Action`s: the harness selects one thing at a time); another faction's turret in dev mode; a colonist's own reload not showing the command (the code requires an autoloader in a cycle on the turret).
+- **Test robustness:** `autoloader_scenario.mjs reset-reload` samples "absent during a powered cycle" in a 6-tick cycle caught at first sight, which relies on the game staying paused between harness calls; and a rare kernel no-shot (entry 30) would fail its firing check, with no retry. Either would be a false failure, never a false pass.
+
 ## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds
