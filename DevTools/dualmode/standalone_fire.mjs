@@ -1044,7 +1044,7 @@ export const outcomeKind = (o) => String(o).split(':')[0];
  *     (`fail: … (no launch)`), not retried. AMC's kernel fired nothing in about 1 of 112 turret attempts in phases
  *     2-3, cause unknown (docs/TODO.md 30); CE's frequent no-shot of earlier runs was a gunner incapable of violence,
  *     gone since spawnGunner (docs/TODO.md 5). A gate that failed on a rare no-shot at random would teach nothing, so it
- *     retries once, records the snapshot and limits how many turrets may need it (run_phase3.sh);
+ *     retries once, records the snapshot and limits how many turrets may need it (run_phase5.sh);
  *   - with `ceSuppressionRetry` (turret_smoke.mjs), a CE-mode result whose only failed check is noErrors and whose
  *     every new error is Combat Extended's suppression error (CE_SUPPRESSION_TRACE; docs/TODO.md 35) gets ONE retry
  *     the same way (`ce-suppression-error: …`); a second one is final, a failure. Without the option it is a failure.

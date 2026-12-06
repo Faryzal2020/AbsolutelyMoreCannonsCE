@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The CE turret smoke's verdict for run_phase3.sh step 7.
+// The CE turret smoke's verdict for the gate (run_phase5.sh step 7; it was run_phase3.sh's step 7).
 //
 //   node DevTools/dualmode/ce_smoke_check.mjs <smoke.ce.jsonl> <ce_smoke_known_failures.json> <no-launch dir>
 //

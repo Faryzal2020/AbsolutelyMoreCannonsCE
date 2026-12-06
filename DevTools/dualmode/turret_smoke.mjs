@@ -23,7 +23,7 @@
 // noLaunchSnapshots is [{attempt, snapshot}] for every attempt that fired nothing (standalone_fire's noLaunchSnapshot).
 // Then a final summary line {summary: true, backend, total, passed, failed: [{turret, reason, stalled}], missing,
 // attempts: {n: count}, outcomes: {kind: count over every attempt}, noLaunch: [turrets that fired nothing in some
-// attempt], ceSuppressionRetried: [turrets with an attempt of outcome `ce-suppression-error`]}. run_phase3.sh limits
+// attempt], ceSuppressionRetried: [turrets with an attempt of outcome `ce-suppression-error`]}. run_phase5.sh limits
 // how many turrets may need each kind of retry.
 //   --only=<def>         just that turret (comma-separated list allowed)
 //   --from=<i> --count=<n>  a slice of the sorted list (0-based)

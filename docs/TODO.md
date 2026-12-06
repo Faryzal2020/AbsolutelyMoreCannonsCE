@@ -557,6 +557,13 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Not established:** why the target search found nothing (sight line, fog, the pawn's faction not hostile to the player in that game, or the search itself). Not seen in the two earlier gate runs of the same day or in the task's own runs.
 - **Idea:** have the no-launch snapshot record the hostility of the target's faction and the result of a sight-line check from the turret, so a repeat says which.
 
+### 102. `modes_scenario burst-pacing` (CE): the 152 mm Msta once fired no fifth burst
+
+- **Seen:** 2026-12-06, phase 5 Task 6, the first full `run_phase5.sh` run (step 7, the shared CE game, where `modes_scenario.mjs` runs first, so nothing had run in that game process before it): `Turret_152mmMsta_Base.fiveGaps` false. Its first four bursts completed on ticks 4067, 4810, 5553 and 6296, the same ticks as in every earlier CE run of the case on the `flat` range, and the fifth burst never began within the case's 6000-tick budget (gap 4: `toBegin` and `toLaunch` null). No new error; the other two turrets of the case gave their five gaps.
+- **Not reproduced:** right after, 4 of 4 runs of the whole script in CE mode passed with the same ticks and the fifth burst on 7039: twice in its own process (`--case=all`, no `--port`), twice attached to a game launched the gate's way (runner launch, quicktest, then `--port`). So neither a shared game nor the case order explains it; earlier own-process runs on ranges (phase 5 Tasks 4 and 5) passed every time too.
+- **Not established:** why the turret stopped: the gunner leaving it, the magazine, or the held hostile. The case records no snapshot when some bursts came.
+- **Idea:** when fiveGaps fails, record the turret's ammo, its gunner's job and position and the held hostile's state, as the no-launch snapshot does.
+
 ### 98. `reload_scenario save-load-mid-reload` failed once on a reload that ended one tick after the load (test timing)
 
 - **Seen:** 2026-12-06, the gate run on `e3b4a06` (Standalone, step 6): `jobResumed` false, every other check true.
@@ -646,6 +653,12 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Seen:** 2026-12-05, the reviews of phase 4 Tasks 1, 2 and 11; listed again by the phase 4 final review (2026-12-06).
 - **Evidence:** `read_object` given both a root and a call ignores the root without saying so; `things_near` accepts a negative radius; `set_member`'s conversions are tested for a few kinds only (bool, target, list), and nothing tests the fleck cap or a setter that throws; `damage_thing`'s `absorbed` flag can be reset by nested damage; a damage-worker patch that failed is remembered as done (not retried); `ignite_thing`'s `attached` path is unverified; a `launch_projectile` that fails leaves its projectile spawned; in `ActionCommands.cs` the doc comment of `PawnHold` sits above `PawnKeptDown`.
 - **Idea:** one small harness tidy-up pass with a test per item.
+
+### 103. The harness's `action_commands.mjs` test once found no cell with a clear line on its random map (CE mode)
+
+- **Seen:** 2026-12-06, phase 5 Task 6, the first `run_phase5.sh --reuse-ce` run (step 9): `RimTestHarness/runner/tests/action_commands.mjs` passed in Standalone mode, then in CE mode threw "no cell 12 away from (130, 130) with a clear line" (its `cellInSight`, line 64, from line 188) before its checks ran. Not seen in the gate's other runs of the day (5 full or quick runs that ran it, each green) nor in phase 4's.
+- **Evidence:** the test starts a fresh quicktest game (a random 250x250 map) and looks for its layout around the map's centre; a rock or wall on every candidate line is the same class of setup failure as the scenario scripts had on random maps before the prepared ranges (R-SPEED 1.6, TODO 96). The harness test has no setup-error retry, so it fails the gate.
+- **Idea:** move the harness tests onto a cleared area (`clear_area` around the centre first, or a range save), or give them one printed retry on a setup error, as the scenario scripts have.
 
 ## Other
 
