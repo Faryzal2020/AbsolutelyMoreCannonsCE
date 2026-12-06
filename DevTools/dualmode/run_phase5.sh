@@ -499,6 +499,7 @@ run_script() {
       if (!r.pass && r.checks) console.log(`  failed checks: ${JSON.stringify(Object.fromEntries(Object.entries(r.checks).filter(([, v]) => v !== true)))}`);
       if (!r.pass && r.errors?.length) console.log(`  errors: ${JSON.stringify(r.errors).slice(0, 2000)}`);
       if (r.facts?.stuck) console.log(`  facts.stuck (docs/TODO.md 67): ${JSON.stringify(r.facts.stuck).slice(0, 4000)}`);
+      for (const [t, f] of Object.entries(r.facts?.turrets || {})) if (f?.stall) console.log(`  facts.turrets.${t}.stall (docs/TODO.md 102): ${JSON.stringify(f.stall).slice(0, 4000)}`);
       if ((r.noLaunchSnapshots || []).length) {
         const f = `${snapDir}/${mode}.${name}.${r.case}.json`;
         fs.writeFileSync(f, JSON.stringify(r.noLaunchSnapshots, null, 1) + "\n");

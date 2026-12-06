@@ -146,6 +146,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Evidence:** the turret is not near its hit points' end after the hit; a magazine that cooks off destroys it (`CompTurretAmmoCookOff`, which `feature_scenario.mjs` `cook-off` covers). The test spawns the turret with a full magazine (it fired a burst before), so a random cook-off can take it.
 - **Idea:** in that harness test, empty the turret's magazine (`turret_ammo count 0`) before the Bomb hit, or hit another building; it tests `damage_thing`, not AMC's cook-off.
 - **Seen again:** 2026-12-06, phase 5 Task 6, step 9 of a full `run_phase5.sh --reuse-ce` run (on `1259f0a`, every other step green): the same result (`hpBefore` 340, `hpAfter` 270, `destroyed: true`, Standalone mode). It fails the gate when it comes; 1 of the 4 gate runs of the day that reached step 9 (another of the 4 failed there on TODO 103).
+- **Changed:** 2026-12-06, phase 5 Task 6 concerns round: the test empties the turret's magazine (`turret_ammo count 0`, asserted) right before the Bomb hit, so AMC's cook-off cannot roll (it needs rounds loaded); its damage assertions are unchanged. 12 runs of the test alone after the change (6 per mode): all passed, each Bomb 50 -> 70. The entry stays open until the failure has not been seen for a while.
 
 ### 55. The Standalone turret smoke fails `Turret_406mm2A3_indirect_Base` on the harness's fleck cap (closed)
 
@@ -564,6 +565,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Not reproduced:** right after, 4 of 4 runs of the whole script in CE mode passed with the same ticks and the fifth burst on 7039: twice in its own process (`--case=all`, no `--port`), twice attached to a game launched the gate's way (runner launch, quicktest, then `--port`). So neither a shared game nor the case order explains it; earlier own-process runs on ranges (phase 5 Tasks 4 and 5) passed every time too.
 - **Not established:** why the turret stopped: the gunner leaving it, the magazine, or the held hostile. The case records no snapshot when some bursts came.
 - **Idea:** when fiveGaps fails, record the turret's ammo, its gunner's job and position and the held hostile's state, as the no-launch snapshot does.
+- **Changed:** 2026-12-06, phase 5 Task 6 concerns round: when a turret's five gaps are not all there, `burst-pacing` records `facts.turrets.<def>.stall` (standalone_fire.mjs noLaunchSnapshot, read before anything is removed: the turret with its magazine, ammo, reloading, current and forced target, warm-up and cooldown; the gunner's job, position and draft; the held hostile; the turret's telemetry tail and burst events; new errors), and run_phase5.sh prints it. No check, budget or tolerance changed. The entry stays open until a repeat has been read.
 
 ### 98. `reload_scenario save-load-mid-reload` failed once on a reload that ended one tick after the load (test timing)
 
@@ -660,6 +662,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Seen:** 2026-12-06, phase 5 Task 6, the first `run_phase5.sh --reuse-ce` run (step 9): `RimTestHarness/runner/tests/action_commands.mjs` passed in Standalone mode, then in CE mode threw "no cell 12 away from (130, 130) with a clear line" (its `cellInSight`, line 64, from line 188) before its checks ran. Not seen in the gate's other runs of the day (5 full or quick runs that ran it, each green) nor in phase 4's.
 - **Evidence:** the test starts a fresh quicktest game (a random 250x250 map) and looks for its layout around the map's centre; a rock or wall on every candidate line is the same class of setup failure as the scenario scripts had on random maps before the prepared ranges (R-SPEED 1.6, TODO 96). The harness test has no setup-error retry, so it fails the gate.
 - **Idea:** move the harness tests onto a cleared area (`clear_area` around the centre first, or a range save), or give them one printed retry on a setup error, as the scenario scripts have.
+- **Changed:** 2026-12-06, phase 5 Task 6 concerns round: before its line search the test clears a 10x5 strip from 5 to 14 cells east of its 9x9 area (`clear_area`, Concrete, pawns kept), so the east line is clear on any map; `cellInSight` still checks the line it takes. 12 runs of the test alone after the change (6 per mode): all passed. The entry stays open until the failure has not been seen for a while.
 
 ## Other
 

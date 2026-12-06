@@ -86,7 +86,9 @@
 //   burst-pacing   (both) The same three turrets in their starting aim mode (Aimed), each firing at one held hostile
 //                  for 5 pauses between bursts: ticks from each burst_complete to the next burst_begin (with an aimed
 //                  burst that is the warm-up's end, where the aiming starts) and to the next launch; medians within 20
-//                  of CE's, and the cooldown each burst_complete sets equal to CE's. No new errors.
+//                  of CE's, and the cooldown each burst_complete sets equal to CE's. No new errors. A turret whose five
+//                  gaps are not all there also records `stall` in its facts (docs/TODO.md 102: the turret, its gunner,
+//                  its target, magazine and reloading, telemetry tail), a diagnostic only.
 //   aim-save-load  (Standalone; Review Focus 4) The unmanned Flak 38 in Aimed: saved 20 ticks into its aiming time,
 //                  loaded: it fires at that hostile exactly the saved warm-up left (+-2 ticks) after the save, so the
 //                  aim was kept (a lost aim would aim again, a lost warm-up fire at once), which is within the remaining
@@ -119,7 +121,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { SetupError, client, newErrors, logCursor, spawnGunner, halfSizeOf, rangeGame, placeOnRange, NORTH, openLine } from './standalone_fire.mjs';
+import { SetupError, client, newErrors, logCursor, spawnGunner, halfSizeOf, rangeGame, placeOnRange, NORTH, openLine, noLaunchSnapshot } from './standalone_fire.mjs';
 import { read, compRoot, caseResult, noLaunchResult, spawnHeldHostile, startTelemetry, runCli, parseArgs, listOf, lineCells, openCell, spot, SPOTS, HOSTILE } from './feature_scenario.mjs';
 import { saveAndLoad } from './reload_scenario.mjs';
 
@@ -927,19 +929,26 @@ async function burstPacing({ port, mode }) {
         const l = shots.find((e) => e.tick > c.tick);
         return { complete: c.tick, cooldownSet: c.f1, toBegin: b ? b.tick - c.tick : null, toLaunch: l ? l.tick - c.tick : null };
       });
+      const allGaps = gaps.length === PACING_GAPS && gaps.every((g) => g.toBegin !== null && g.toLaunch !== null);
+      // A turret that stopped before its last gap (docs/TODO.md 102): what it, its gunner and its target were doing at
+      // the end, read before anything is removed (standalone_fire.mjs noLaunchSnapshot: the turret's magazine, ammo,
+      // reloading, current and forced target, warm-up and cooldown, the gunner's job, position and draft, the held
+      // hostile, the turret's last telemetry rows and burst events, new errors). Diagnostics only: it changes no check.
+      const stall = allGaps ? null : await noLaunchSnapshot(h, s, ticked,
+        await h.call('turret_timeline', { id: p.turretId, limit: 200 }).catch(() => null), await newErrors(h, cursor).catch(() => []));
       await h.call('telemetry_stop').catch(() => {});
       await h.call('destroy_thing', { id: pawn.id }).catch(() => {});
       await removeTurret(h, s);
       const toBegin = median(gaps.map((g) => g.toBegin));
       const toLaunch = median(gaps.map((g) => g.toLaunch));
       medians[def] = { toBegin, toLaunch, cooldownSet: median(gaps.map((g) => g.cooldownSet)) };
-      checks[`${def}.fiveGaps`] = gaps.length === PACING_GAPS && gaps.every((g) => g.toBegin !== null && g.toLaunch !== null);
+      checks[`${def}.fiveGaps`] = allGaps;
       if (ref) {
         checks[`${def}.completeToBeginNearCe`] = within(toBegin, ref.medians?.[def]?.toBegin, TIMING_TOLERANCE);
         checks[`${def}.completeToLaunchNearCe`] = within(toLaunch, ref.medians?.[def]?.toLaunch, TIMING_TOLERANCE);
         checks[`${def}.sameCooldownAsCe`] = medians[def].cooldownSet === ref.medians?.[def]?.cooldownSet;
       }
-      facts.turrets[def] = { aimMode: aim, numbers, medians: medians[def], gaps, ticked };
+      facts.turrets[def] = { aimMode: aim, numbers, medians: medians[def], gaps, ticked, ...(stall ? { stall } : {}) };
     }
     facts.ceReference = ref?.medians ?? null;
     if (status.backend === 'CE' && ARGS['record-reference'] && Object.values(checks).every(Boolean)) {
