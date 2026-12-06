@@ -241,7 +241,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
-import { SetupError, client, freshGame, newErrors, logCursor, spawnGunner, setup, noLaunchSnapshot, withRetries, rangeGame, placeOnRange, rangeCell, RANGE_SPOT, ceKnownErrorsIn, CE_KNOWN, outcomeKind } from './standalone_fire.mjs';
+import { SetupError, client, freshGame, newErrors, logCursor, spawnGunner, setup, noLaunchSnapshot, withRetries, rangeGame, placeOnRange, rangeCell, RANGE_SPOT, ceKnownErrorsIn, CE_KNOWN, outcomeKind, openLine } from './standalone_fire.mjs';
 import { runWithChange } from './swap_check_lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -572,10 +572,12 @@ const WALL_OFFSETS = [{ x: 2, z: -1 }, { x: 2, z: -2 }, { x: 2, z: -3 }, { x: 1,
 const VIEW_SWITCHES = ['transferViewOrigin', 'ignoreSelfOcclusion'];
 const add = (a, b) => ({ x: a.x + b.x, z: a.z + b.z });
 
-// On the flat range: C is the case's spot (the range is clear, so the line north is open; the walls are the case's own,
-// spawned around the gunner: the walls range's lines do not stand where the layout needs them).
-function viewLayout(m) {
+// On the flat range: C is the case's spot, the line north to the hostile checked open (openLine; the 3x3 footprint left
+// out); the walls are the case's own, spawned around the gunner: the walls range's lines do not stand where the layout
+// needs them.
+async function viewLayout(h, m) {
   const c = spot(m);
+  await openLine(h, c, add(c, HOSTILE_OFFSET), 1);
   return { c, hostile: add(c, HOSTILE_OFFSET), gunnerCell: add(c, GUNNER_OFFSET), walls: WALL_OFFSETS.map((o) => add(c, o)) };
 }
 
@@ -588,7 +590,7 @@ function viewLayout(m) {
 async function viewRun(h, mode, ticks, { stopAtLaunch, viewOff }) {
   const range = await rangeGame(h, mode);
   const status = await h.call('status');
-  const L = viewLayout(range);
+  const L = await viewLayout(h, range);
   const turret = await h.call('spawn_thing', { defName: VIEW_TRANSFER, x: L.c.x, z: L.c.z, faction: 'player', power: true, rot: 'north' });
   const gunner = await spawnGunner(h, { x: L.c.x - 3, z: L.c.z - 4 });
   const m = await h.call('man_turret', { id: turret.id, pawnId: gunner.id, timeoutTicks: 1500 });
@@ -838,6 +840,8 @@ async function fcsNoRange({ port, mode }) {
   const c = spot(rng);
   const d = NORTH;
   if (c.z + distance > rng.origin.z + rng.size - 5) throw new SetupError(`fcs-no-range: a ${distance}-cell line north of (${c.x},${c.z}) leaves the range`);
+  // The whole line, the control's cell on it included, is open (openLine; the 3x3 footprint left out).
+  await openLine(h, c, { x: c.x + d.x * distance, z: c.z + d.z * distance }, 1);
   const turret = await h.call('spawn_thing', { defName: NO_RANGE_TURRET, x: c.x, z: c.z, faction: 'player', power: true });
   await h.call('turret_ammo', { id: turret.id });
   const installed = await h.call('turret_fcs', { id: turret.id, defName: FCS_SPACER });
@@ -1939,6 +1943,7 @@ async function sparks({ port, mode }) {
   } else {
     from = spot(rng);
     to = { x: from.x, z: from.z + SPARKS_DISTANCE };
+    await openLine(h, from, to, 0);
   }
   const { terrain, solid } = await groundAt(h, to);
   if (!solid) throw new SetupError(`sparks: target cell (${to.x},${to.z}) is on ${terrain}`);
@@ -2102,6 +2107,8 @@ const DIAGONAL_OFFSET = { x: 10, z: 10 };
 async function muzzleShots(h, mode, def, want, { diagonal = false } = {}) {
   const s = await setup(h, def, { loadAmmo: true, holdTicks: HOLD_TICKS, range: { mode } });
   const at = diagonal ? add(s.turretCell, DIAGONAL_OFFSET) : null;
+  // Cells within 2 steps are the footprint of the 3x3 gun the diagonal is used for, or next to it.
+  if (at) await openLine(h, s.turretCell, at, 2);
   const centre = vec(await read(h, `thing:${s.turretId}`, 'DrawPos'));
   const ours = (e) => e.other_id === s.turretId || (s.gunner != null && e.other_id === s.gunner);
   const fire = async (pick, between) => {

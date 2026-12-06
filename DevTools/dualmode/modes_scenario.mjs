@@ -119,7 +119,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { SetupError, client, newErrors, logCursor, spawnGunner, halfSizeOf, rangeGame, placeOnRange, NORTH } from './standalone_fire.mjs';
+import { SetupError, client, newErrors, logCursor, spawnGunner, halfSizeOf, rangeGame, placeOnRange, NORTH, openLine } from './standalone_fire.mjs';
 import { read, compRoot, caseResult, noLaunchResult, spawnHeldHostile, startTelemetry, runCli, parseArgs, listOf, lineCells, openCell, spot, SPOTS, HOSTILE } from './feature_scenario.mjs';
 import { saveAndLoad } from './reload_scenario.mjs';
 
@@ -727,7 +727,8 @@ function ceReference(caseName) {
 
 /**
  * Places `def` (the player's, powered, FCS, a full magazine of its current ammo) at the case's spot on the range (its
- * first: the cell is clear and so is the line `distance` cells north of it), its top turned to face north along that
+ * first; the line `distance` cells north of it is checked open first: openLine, a setup error naming the cell if
+ * not), its top turned to face north along that
  * line, and mans it with a colonist from behind when it is mannable. Returns {turretId, gunner, target (cell), dir,
  * cell, half}. Each caller removes its turret (and gunner) before it places the next.
  */
@@ -737,6 +738,7 @@ async function placeForTiming(h, def, distance) {
   const d = NORTH;
   const target = { x: c.x + d.x * distance, z: c.z + d.z * distance };
   if (target.z >= range.origin.z + range.size - 5) throw new SetupError(`${def}: a ${distance}-cell line north of (${c.x},${c.z}) leaves the range`);
+  await openLine(h, c, target, half);
   const turretId = await spawnTurret(h, def, c);
   await h.call('turret_fcs', { id: turretId }).catch(() => {});
   const ammo = (await h.thing(turretId))?.turret?.ammo?.currentAmmo;

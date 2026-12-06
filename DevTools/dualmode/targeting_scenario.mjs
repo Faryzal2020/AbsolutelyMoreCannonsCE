@@ -151,7 +151,8 @@
 //                  burst count, 20). Shots are launches by the turret or its gunner at a thing. The game is ticked one
 //                  tick at a time from the first shot, reading the verb's burstShotsLeft and state, the barrel's
 //                  currentRPM and the turret's burstCooldownTicksLeft after every tick.
-//   spray-hold     (both) preserve ammo also set on. 240 ticks of hold, then P0..P4 are downed 4 ticks apart: the burst
+//   spray-hold     (both) preserve ammo also set on. 360 ticks of hold (SD_HOLD_TICKS: past CE's 240-tick hunker
+//                  window, docs/TODO.md 91; spray-chain and spray-outside-cone hold as long), then P0..P4 are downed 4 ticks apart: the burst
 //                  holding the first shot has more shots than the selected burst count; burstShotsLeft is above 0 on
 //                  every tick up to the last downing; that burst ends after the last downing (one burst through all of
 //                  them) and its burst_complete comes within two shot intervals (mean of its last 10) of it; no shot at a
@@ -166,7 +167,7 @@
 //                  three switches, one on the quota and one on a downing. (CE alternates between the two nearest
 //                  pawns, 10 shots each: the next cone target is the one nearest the turret, the current one left out.)
 //   spray-outside-cone (both) P0..P2 only; right after the first shot a held hostile C is spawned at (19, 23), about 40
-//                  degrees off: no shot at C until the held burst's burst_complete (240 ticks of hold, then P0..P2
+//                  degrees off: no shot at C until the held burst's burst_complete (360 ticks of hold, then P0..P2
 //                  downed), and C is shot at within 900 ticks after it.
 //   spray-ineffective (both) A alone at (0, 30); right after the first shot at A a held hostile B at (23, 28), outside the
 //                  cone and clearly farther than A (36.2 cells against 30: unfiltered, the finder mostly takes A). A (no damage) is put on the comp's ignore list (ineffectiveTargets) no sooner than
@@ -218,7 +219,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { SetupError, client, newErrors, logCursor, spawnGunner, halfSizeOf, rangeGame } from './standalone_fire.mjs';
+import { SetupError, client, newErrors, logCursor, spawnGunner, halfSizeOf, rangeGame, sightCells } from './standalone_fire.mjs';
 import { read, compRoot, caseResult, noLaunchResult, lineCells, openCell, spawnHeldHostile, startTelemetry, runCli, parseArgs, listOf, spot, TARGET_KIND, HOLD_TICKS, HOSTILE } from './feature_scenario.mjs';
 import { saveAndLoad } from './reload_scenario.mjs';
 import { clickModeTo, modeLabels, aimDelayTicks } from './modes_scenario.mjs';
@@ -288,29 +289,6 @@ async function rangeLayout(h, def, offsets, { lines = true, spot: i = 0 } = {}) 
   const c = spot(range, i);
   if (!(await layoutFits(h, range, c, half, offsets, lines))) throw new SetupError(`the ${range.name} range is not open at ${JSON.stringify(offsets)} from (${c.x},${c.z}) for ${def}`);
   return { ...c, offsets };
-}
-
-// The cells the game's own sight check walks from the turret's centre cell `s` to the target cell `e`
-// (GenSight.PointsOnLineOfSight: one cell per step of either axis, |dx| + |dz| cells, `s` included, `e` not). Prioritize
-// closest's line-of-sight test (CompTurretPrioritizeClosest.CanHitTargetWithLoS) requires every one of them outside the
-// footprint to be seen over, and vanilla's finder (AttackTargetFinder.CanSee) walks the same cells (GenSight.LineOfSight
-// steps alike) from the centre. lineCells, one cell per step of the longer axis only, leaves out up to half of them on
-// a slanted line: one rock there hid B (5, 9) from the turret in a gate run while the layout passed (docs/TODO.md 96).
-function sightCells(s, e) {
-  const side = s.x !== e.x ? s.x < e.x : s.z < e.z;
-  const dx = Math.abs(e.x - s.x);
-  const dz = Math.abs(e.z - s.z);
-  const sx = e.x > s.x ? 1 : -1;
-  const sz = e.z > s.z ? 1 : -1;
-  let err = dx - dz;
-  let x = s.x;
-  let z = s.z;
-  const out = [];
-  for (let n = dx + dz; n > 0; n--) {
-    out.push({ x, z });
-    if (err > 0 || (err === 0 && side)) { x += sx; err -= 2 * dz; } else { z += sz; err += 2 * dx; }
-  }
-  return out;
 }
 
 async function layoutFits(h, m, c, half, offsets, lines) {
@@ -1480,7 +1458,12 @@ const SD_FAR_B_AT = { x: 23, z: 28 };
 // filter gone would take a per-call chance of B near 1.
 const SD_FIND_CALLS = 10;
 const SD_FIRST_LIMIT = 1500;
-const SD_HOLD_TICKS = 240;
+// The hold before the cone pawns are downed. 360, not the 240 it was: with CE the pawns hunker about 20-60 ticks into
+// the burst, and a pawn downed with CE's hunker counter (ticksHunkered) still under 240 and then suppressed again by a
+// shot beside it makes CE log "is hunkering without suppression" (docs/TODO.md 91; 5 of 16 attempts on the flat range
+// with 240, the counter at 180-225 when the pawns were downed). After 360 the counter is past 240 for every pawn that
+// hunkered; the case's assertions do not depend on the hold's length (at least 240 of it).
+const SD_HOLD_TICKS = 360;
 const SD_FALL_GAP = 4;
 const SD_END_LIMIT = 120;
 const SD_BURST_LIMIT = 900;
@@ -1616,6 +1599,15 @@ function sprayCase(name, body) {
  * straight on to the first burst_complete. With `outside`, C is spawned held right after the first shot, and after the
  * release the run goes on until a shot at C. Returns the facts the cases judge.
  */
+// With CE: a pawn's suppression state (Combat Extended's CompSuppressable, read by name): its hunker counter, whether
+// it is suppressed and how much (docs/TODO.md 91: a downed pawn suppressed again while its counter is between 1 and 239
+// makes CE log "is hunkering without suppression").
+async function suppressionOf(h, id) {
+  const root = compRoot(id, 'CompSuppressable');
+  const v = async (p) => read(h, root, p).catch(() => null);
+  return { ticksHunkered: await v('ticksHunkered'), isSuppressed: await v('isSuppressed'), suppression: await v('currentSuppression') };
+}
+
 async function holdRun(h, status, name, { cone = SD_CONE_AT, outside = false, untilComplete = false, off = false, mag = null, preserve = false } = {}) {
   const c = await sprayLayout(h, [...cone, ...(outside ? [SD_C_AT] : [])]);
   const half = c.half;
@@ -1649,9 +1641,10 @@ async function holdRun(h, status, name, { cone = SD_CONE_AT, outside = false, un
     for (const p of [...pawns, ...(cPawn ? [cPawn] : [])]) heldBeforeFall.push(await heldState(h, p));
     for (let i = 0; i < pawns.length; i++) {
       const tick = (await h.call('status')).ticksGame;
+      const supp = status.backend === 'CE' ? await suppressionOf(h, pawns[i].id) : null;
       const down = await downPawn(h, pawns[i].id);
       if (down.downed !== true) throw new SetupError(`pawn_down did not down ${pawns[i].id}: ${JSON.stringify(down)}`);
-      falls.push({ id: pawns[i].id, tick });
+      falls.push({ id: pawns[i].id, tick, supp });
       if (i < pawns.length - 1) await sprayTicks(h, turretId, samples, SD_FALL_GAP);
     }
     await sprayTicks(h, turretId, samples, SD_END_LIMIT, async () => (await completeAfter(first.tick)) !== null);
@@ -1678,7 +1671,7 @@ async function holdRun(h, status, name, { cone = SD_CONE_AT, outside = false, un
     turret: VULCAN, cell: c, cone, outside: outside ? SD_C_AT : null, spray: t.spray, preserve: t.preserve, pcActive: t.pcActive,
     numbers: t.numbers, mag0: t.mag0, firstShotTick: first.tick, burstBeginTick: begins.length ? begins[begins.length - 1].tick : null,
     burstCompleteTick: complete?.tick ?? null, burstCompleteMag: complete?.f2 ?? null, cooldownAtComplete: atComplete?.cooldown ?? null,
-    magAtComplete, launchesInBurst: inBurst.length, shotInterval: r.interval, falls: falls.map((f) => ({ pawn: names[f.id], tick: f.tick })),
+    magAtComplete, launchesInBurst: inBurst.length, shotInterval: r.interval, falls: falls.map((f) => ({ pawn: names[f.id], tick: f.tick, ...(f.supp ? { suppression: f.supp } : {}) })),
     ticksFromLastFallToComplete: complete && lastFall != null ? complete.tick - lastFall : null,
     minShotsLeftWhileStanding: Math.min(...samples.filter((s) => lastFall == null || s.tick <= lastFall).map((s) => s.shotsLeft)),
     rpmBefore: t.rpm0, rpmMax: Math.max(...samples.map((s) => s.rpm)),

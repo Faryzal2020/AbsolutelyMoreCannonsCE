@@ -182,8 +182,8 @@ export async function rangeGame(h, mode, name = 'flat') {
 /**
  * Spawns `def` (the player's, power, an FCS when it takes one unless `fcs` is false) at `at` (default the range's
  * RANGE_SPOT) and puts its target cell `distance` cells away along `dir` (north by default): PREFERRED_DISTANCE, or the
- * gun's minimum range + 5 when that is more, read from the spawned turret. The range is clear, so no line is searched;
- * a target cell off the range (within 5 cells of its edge) is a setup error. Returns what placeTurret returns.
+ * gun's minimum range + 5 when that is more, read from the spawned turret. No line is searched; a target cell off the
+ * range (within 5 cells of its edge) or a line to it that is not open (openLine) is a setup error. Returns what placeTurret returns.
  */
 export async function placeOnRange(h, m, def, { fcs = true, at = null, dir = NORTH } = {}) {
   const c = at ?? rangeCell(m, RANGE_SPOT);
@@ -195,6 +195,7 @@ export async function placeOnRange(h, m, def, { fcs = true, at = null, dir = NOR
   const distance = distanceFor(minRange);
   const target = { x: c.x + dir.x * distance, z: c.z + dir.z * distance };
   if (!onRange(m, target, 5)) throw new SetupError(`${def} at (${c.x},${c.z}): its target cell ${distance} cells out (${target.x},${target.z}) is off the ${m.name} range`);
+  await openLine(h, c, target, half);
   return { turret: { ...turret, x: turret.x ?? c.x, z: turret.z ?? c.z }, target, distance, dir, half };
 }
 
@@ -210,6 +211,50 @@ function lineCells(a, b) {
   const out = [];
   for (let i = 1; i < n; i++) out.push({ x: Math.round(a.x + ((b.x - a.x) * i) / n), z: Math.round(a.z + ((b.z - a.z) * i) / n) });
   return out;
+}
+
+// The cells the game's own sight check walks from the turret's centre cell `s` to the target cell `e`
+// (GenSight.PointsOnLineOfSight: one cell per step of either axis, |dx| + |dz| cells, `s` included, `e` not). Prioritize
+// closest's line-of-sight test (CompTurretPrioritizeClosest.CanHitTargetWithLoS) requires every one of them outside the
+// footprint to be seen over, and vanilla's finder (AttackTargetFinder.CanSee) walks the same cells (GenSight.LineOfSight
+// steps alike) from the centre. lineCells, one cell per step of the longer axis only, leaves out up to half of them on
+// a slanted line: one rock there hid B (5, 9) from the turret in a gate run while the layout passed (docs/TODO.md 96).
+export function sightCells(s, e) {
+  const side = s.x !== e.x ? s.x < e.x : s.z < e.z;
+  const dx = Math.abs(e.x - s.x);
+  const dz = Math.abs(e.z - s.z);
+  const sx = e.x > s.x ? 1 : -1;
+  const sz = e.z > s.z ? 1 : -1;
+  let err = dx - dz;
+  let x = s.x;
+  let z = s.z;
+  const out = [];
+  for (let n = dx + dz; n > 0; n--) {
+    out.push({ x, z });
+    if (err > 0 || (err === 0 && side)) { x += sx; err -= 2 * dz; } else { z += sz; err += 2 * dx; }
+  }
+  return out;
+}
+
+/**
+ * Throws a SetupError naming the first cell that is not open between `from` (a turret's cell; its footprint, the cells
+ * within `half` of it, left out) and `to` (included): every cell on the straight line (lineCells) and on the game's own
+ * sight walk (sightCells) must be standable, unroofed, unfogged and hold no building, rock, tree, chunk or pawn. For the
+ * fixed layouts on a range, at placement time, so a range not as built or a thing an earlier case left on it is a setup
+ * error, not a case that passes because something stood in the way. One cell_info call per cell (about 0.5 ms each).
+ */
+export async function openLine(h, from, to, half = 0) {
+  const outside = (p) => Math.max(Math.abs(p.x - from.x), Math.abs(p.z - from.z)) > half;
+  const seen = new Set();
+  for (const c of [...lineCells(from, to), ...sightCells(from, to), to].filter(outside)) {
+    const key = `${c.x},${c.z}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const ci = await h.call('cell_info', c).catch(() => null);
+    const blocker = ci?.things?.find((t) => /^(Building|Mineable|Pawn)$/.test(t.cls) || /Tree|Chunk/.test(t.def || ''));
+    const why = !ci ? 'no cell_info' : !ci.standable ? `not standable (${ci.terrain})` : ci.roofed ? 'roofed' : ci.fogged ? 'fogged' : blocker ? `${blocker.def} (${blocker.cls}) on it` : null;
+    if (why) throw new SetupError(`the line from (${from.x},${from.z}) to (${to.x},${to.z}) is not open at (${c.x},${c.z}): ${why}`);
+  }
 }
 
 const BLOCKING = /^(Building|Mineable)$/;
