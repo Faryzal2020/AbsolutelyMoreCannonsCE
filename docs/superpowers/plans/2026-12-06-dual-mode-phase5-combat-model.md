@@ -164,7 +164,7 @@ Source/AMC.Kernel.Tests/                + one test file per $K/Combat class
 | Range | Content | Named cells |
 |---|---|---|
 | `flat` | cleared 200×200 area of `Concrete` centred on the map, no pawn but 3 colonists capable of violence (Shooting 10, 5, 0; made with seeds), wildlife and visitors destroyed | `centre`, and `north(n)`, `east(n)`… are computed from it |
-| `colony` | `flat` plus a stockpile zone 10×10 east of the centre and 6 colonists (the three above plus three haulers), no AMC thing | `stockpile`, `bench` |
+| `colony` | `flat` plus 6 colonists (the three above plus three haulers), no AMC thing. No stockpile zone: no scenario uses one and the harness has no command to make one at fixed cells (ruling during execution, 2026-12-06) | `stacks` (a 10×10 open area east of the centre where cases put their ammo and material stacks), `bench` |
 | `walls` | `flat` plus, at fixed offsets north of the centre: a wall line 5 long at 4 cells, one at 12 cells, one at 30 cells; a sandbag line at 20 cells; a 9×9 roofed square (thin roof) at 40 cells east; a 9×9 thick-roofed, walled room at 40 cells west | `wallNear`, `wallMid`, `wallFar`, `sandbags`, `thinRoof`, `thickRoofRoom` |
 
   No range holds an AMC thing (cases spawn turrets and ammo), so AMC def changes do not stale it beyond the key. The hostile faction every case uses is `Pirate`, by name.
