@@ -79,8 +79,9 @@
 //                  is acquired within 600 ticks (the control: only its guest status changed).
 //                  Turret_U127mmMark16_indirect_Base (unmanned, FCS, its shells fly overhead) with only a held hostile
 //                  at (0, 35) whose cell has a thick roof (set_roof RoofRockThick): no target and no launch in 600
-//                  ticks; with the roof taken off (set_roof none) it is acquired within 600 ticks (the control). Either
-//                  layout may be turned by a multiple of 90 degrees to fit the map. No new errors. Which mechanism
+//                  ticks; with the roof taken off (set_roof none) it is acquired within 600 ticks (the control). The
+//                  roof is the case's own on the flat range (the walls range's thick-roofed room is walled in, so its
+//                  control could not see the pawn either). No new errors. Which mechanism
 //                  keeps each target out is recorded as a fact (`excludedBy`), read from the code and the def: the
 //                  game's finder (AttackTargetFinder) asks HostileTo before it calls the kernel's validator
 //                  (TurretTargeting.IsValid), and its NeedThreat flag (Pawn.ThreatDisabled) and NeedNotUnderThickRoof
@@ -145,8 +146,7 @@
 //                  Damage is off (pawn_down turns it on for its own call only), so a held hostile falls only when the
 //                  case downs it and loses no health from the gun. The cone: five held hostiles 30 cells ahead at
 //                  (0, 30), (-1, 30), (1, 30), (-2, 30), (2, 30) (within 4 degrees of the bearing; P0..P4 in that order).
-//                  The layout may be turned by a multiple of 90 degrees to fit the map (the cell's `offsets` and
-//                  `heading` are recorded). The numbers are read from the comp (ShotsPerTarget, CycleConeDegrees,
+//                  The layout faces north (the cell's `offsets` and `heading` are recorded). The numbers are read from the comp (ShotsPerTarget, CycleConeDegrees,
 //                  IneffectiveTimeTicks, IneffectiveMinShots, ...) and the barrel (GetCurrentBurstCount(): the selected
 //                  burst count, 20). Shots are launches by the turret or its gunner at a thing. The game is ticked one
 //                  tick at a time from the first shot, reading the verb's burstShotsLeft and state, the barrel's
@@ -201,7 +201,15 @@
 //                  logged exactly once in the case (Log.ErrorOnce: run 2 does not log run 1's again); no other error.
 //                  Without the guards (RED, 2026-12-06): run 1 launched 901 times in 900 ticks, one shot every tick,
 //                  with no burst_complete, the verb still Bursting and an error every tick; run 2 never fired (the
-//                  search threw every 15 ticks).
+//                  search threw every 15 ticks). The case runs after every other case, in a game process that has
+//                  logged no kernel step error yet; a retry after an attempt that logged one gets a newly launched game
+//                  (docs/TODO.md 92).
+//
+// Every case starts from the prepared `flat` range of its mode (standalone_fire.mjs rangeGame; build the ranges first
+// with `node DevTools/dualmode/ranges.mjs --mode=<mode>`): the turret stands at feature_scenario.mjs's spot (30 west and
+// 60 south of the range's centre; finder-rules' overhead turret at the next spot), the positions above are fixed
+// offsets from it, never turned or searched for (rangeLayout only checks that they are open), and every held hostile is
+// of the Pirate faction (finder-rules' other faction excepted). No case needs a fresh quicktest game.
 //
 // Held hostiles: the commitment and forced-target cases also check that every held hostile is still on its spawn cell
 // and still hostile to the player at the end (pawn_hold's first long use with several pawns).
@@ -210,8 +218,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { SetupError, client, freshGame, newErrors, logCursor, spawnGunner, halfSizeOf } from './standalone_fire.mjs';
-import { read, compRoot, caseResult, noLaunchResult, lineCells, openCell, spawnHeldHostile, startTelemetry, runCli, parseArgs, listOf, TARGET_KIND, HOLD_TICKS } from './feature_scenario.mjs';
+import { SetupError, client, newErrors, logCursor, spawnGunner, halfSizeOf, rangeGame } from './standalone_fire.mjs';
+import { read, compRoot, caseResult, noLaunchResult, lineCells, openCell, spawnHeldHostile, startTelemetry, runCli, parseArgs, listOf, spot, TARGET_KIND, HOLD_TICKS, HOSTILE } from './feature_scenario.mjs';
 import { saveAndLoad } from './reload_scenario.mjs';
 import { clickModeTo, modeLabels, aimDelayTicks } from './modes_scenario.mjs';
 
@@ -259,28 +267,27 @@ const REFERENCE = path.join(HERE, 'baseline', 'targeting_toggle_off.ce.json');
 
 const at = (c, o) => ({ x: c.x + o.x, z: c.z + o.z });
 
-// A turret cell from which every target cell (offsets from it) lies on the map and is open, and, with `lines`, so is
-// every cell between the turret's footprint and the target, on the straight line and on the game's own sight walk
-// (sightCells). Seeds over the map, centre first. With `rotate` the layout
-// may also be turned by 90, 180 or 270 degrees (for a case where the barrel's heading does not matter); the offsets
-// used are returned as the cell's `offsets`. With `fine` the seeds lie on a 9 x 9 grid instead of 5 x 5 (long layouts).
-async function findLayout(h, def, offsets, { lines = true, rotate = false, fine = false } = {}) {
-  const st = await h.call('status');
+// The range the running case loaded (startRange); every layout of the case is on it.
+let range = null;
+
+/** Loads the flat range of `mode` (standalone_fire.mjs rangeGame) for the case; returns its manifest. */
+async function startRange(h, mode) {
+  range = await rangeGame(h, mode);
+  return range;
+}
+
+// The turret cell of a layout on the case's range: the spot SPOTS[`spot`] (feature_scenario.mjs; RANGE_SPOT by default),
+// with the target cells at `offsets` from it, as given (on the clear range a layout is never turned and no cell is
+// searched for). Checked, not searched: every target cell lies on the range and is open, and, with `lines`, so is every
+// cell between the turret's footprint and the target, on the straight line and on the game's own sight walk
+// (sightCells); a cell that is not is a setup error (a range that is not as ranges.mjs builds it). The offsets are
+// returned as the cell's `offsets`.
+async function rangeLayout(h, def, offsets, { lines = true, spot: i = 0 } = {}) {
+  if (!range) throw new SetupError('rangeLayout: no range loaded for this case (startRange)');
   const half = await halfSizeOf(h, def);
-  const fractions = fine ? [6, 4, 8, 2, 10, 3, 9, 5, 7].map((f) => f / 12) : [3, 2, 4, 1, 5].map((f) => f / 6);
-  const turns = rotate ? [0, 1, 2, 3] : [0];
-  const turned = (o, k) => (k === 0 ? o : turned({ x: o.z, z: -o.x }, k - 1));
-  for (const fx of fractions) {
-    for (const fz of fractions) {
-      const c = await h.call('find_cell', { x: Math.floor(st.mapSize.x * fx), z: Math.floor(st.mapSize.z * fz), radius: 20, clearRadius: Math.max(5, half + 1) }).catch(() => null);
-      if (!c) continue;
-      for (const k of turns) {
-        const used = offsets.map((o) => turned(o, k));
-        if (await layoutFits(h, st.mapSize, c, half, used, lines)) return { ...c, offsets: used };
-      }
-    }
-  }
-  throw new SetupError(`no cell for ${def} with open cells at ${JSON.stringify(offsets)}${rotate ? ' (turned any way)' : ''}`);
+  const c = spot(range, i);
+  if (!(await layoutFits(h, range, c, half, offsets, lines))) throw new SetupError(`the ${range.name} range is not open at ${JSON.stringify(offsets)} from (${c.x},${c.z}) for ${def}`);
+  return { ...c, offsets };
 }
 
 // The cells the game's own sight check walks from the turret's centre cell `s` to the target cell `e`
@@ -306,11 +313,11 @@ function sightCells(s, e) {
   return out;
 }
 
-async function layoutFits(h, mapSize, c, half, offsets, lines) {
+async function layoutFits(h, m, c, half, offsets, lines) {
   const outside = (p) => Math.max(Math.abs(p.x - c.x), Math.abs(p.z - c.z)) > half;
   for (const o of offsets) {
     const t = at(c, o);
-    if (t.x < 5 || t.z < 5 || t.x > mapSize.x - 6 || t.z > mapSize.z - 6) return false;
+    if (t.x < m.origin.x || t.z < m.origin.z || t.x >= m.origin.x + m.size || t.z >= m.origin.z + m.size) return false;
     const cells = lines ? [...lineCells(c, t), ...sightCells(c, t)].filter(outside) : [];
     const seen = new Set();
     for (const p of [...cells, t]) {
@@ -426,20 +433,20 @@ async function acquisitionTrial(h, name, c, { toggleOff }) {
   return { first: label, tick: first?.tick ?? null, ticked, beforeImpact: !first || impactTick === null || first.tick <= impactTick, flag, committed, held };
 }
 
-async function trials(h, name, n, opts) {
-  await freshGame(h);
+async function trials(h, mode, name, n, opts) {
+  await startRange(h, mode);
   await h.call('pause');
   const status = await h.call('status');
-  const c = await findLayout(h, FLAK, [A_AT, B_AT]);
+  const c = await rangeLayout(h, FLAK, [A_AT, B_AT]);
   const cursor = await logCursor(h);
   const out = [];
   for (let i = 0; i < n; i++) out.push(await acquisitionTrial(h, name, c, opts));
   return { status, c, cursor, out };
 }
 
-async function closestFirst({ port }) {
+async function closestFirst({ port, mode }) {
   const h = client(port);
-  const { status, c, cursor, out } = await trials(h, 'closest-first', CLOSEST_TRIALS, { toggleOff: false });
+  const { status, c, cursor, out } = await trials(h, mode, 'closest-first', CLOSEST_TRIALS, { toggleOff: false });
   const errors = await newErrors(h, cursor);
   const checks = {
     prioritizeOn: out.every((t) => t.flag === true),
@@ -460,10 +467,10 @@ function gitCommit() {
   try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: HERE, encoding: 'utf8' }).trim(); } catch { return null; }
 }
 
-async function toggleOff({ port }) {
+async function toggleOff({ port, mode }) {
   const h = client(port);
   const ref = readReference();
-  const { status, c, cursor, out } = await trials(h, 'toggle-off', TOGGLE_TRIALS, { toggleOff: true });
+  const { status, c, cursor, out } = await trials(h, mode, 'toggle-off', TOGGLE_TRIALS, { toggleOff: true });
   const errors = await newErrors(h, cursor);
   const aFirst = out.filter((t) => t.first === 'A').length;
   const checks = {
@@ -496,12 +503,12 @@ async function toggleOff({ port }) {
 
 // ------------------------------------------------------------------ commitment
 
-async function commitment({ port }) {
+async function commitment({ port, mode }) {
   const h = client(port);
-  await freshGame(h);
+  await startRange(h, mode);
   await h.call('pause');
   const status = await h.call('status');
-  const c = await findLayout(h, FLAK, [A_AT, B_COMMIT_AT]);
+  const c = await rangeLayout(h, FLAK, [A_AT, B_COMMIT_AT]);
   const cursor = await logCursor(h);
   let restored = null;
   let r;
@@ -575,13 +582,13 @@ async function commitmentRun(h, c, status, cursor) {
 
 // ------------------------------------------------------------------ forced target
 
-async function forcedTarget({ port }) {
+async function forcedTarget({ port, mode }) {
   const h = client(port);
-  await freshGame(h);
+  await startRange(h, mode);
   await h.call('pause');
   const status = await h.call('status');
   const half = await halfSizeOf(h, VULCAN);
-  const c = await findLayout(h, VULCAN, [A_AT, B_AT, { x: 0, z: -(half + 2) }, FORCED_CONE_AT, FORCED_DOWN_CONE_AT]);
+  const c = await rangeLayout(h, VULCAN, [A_AT, B_AT, { x: 0, z: -(half + 2) }, FORCED_CONE_AT, FORCED_DOWN_CONE_AT]);
   const cursor = await logCursor(h);
   let restored = null;
   let r;
@@ -934,9 +941,9 @@ const EXCLUDED_BY = {
   thickRoof: { by: 'validator rule', how: "TurretTargeting.IsValid refuses a pawn under a thick roof when the gun's shells fly overhead; the finder calls the validator before its NeedNotUnderThickRoof test, which Find sets only when building.IsMortar (recorded as isMortar)" },
 };
 
-async function finderRules({ port }) {
+async function finderRules({ port, mode }) {
   const h = client(port);
-  await freshGame(h);
+  await startRange(h, mode);
   await h.call('pause');
   const status = await h.call('status');
   const cursor = await logCursor(h);
@@ -978,17 +985,17 @@ async function otherHostileFaction(h, pawnId, cell) {
 }
 
 async function finderFlak(h) {
-  const c = await findLayout(h, FLAK, [DOWNED_AT, PRISONER_AT, OTHER_PRISONER_AT], { rotate: true });
+  const c = await rangeLayout(h, FLAK, [DOWNED_AT, PRISONER_AT, OTHER_PRISONER_AT]);
   const [downedAt, prisonerAt, otherAt] = c.offsets;
   await h.call('pause');
-  const d = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction: 'hostile', ...at(c, downedAt) });
+  const d = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction: HOSTILE, ...at(c, downedAt) });
   const downed = await h.call('pawn_down', { id: d.id });
-  const p = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction: 'hostile', ...at(c, prisonerAt) });
+  const p = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction: HOSTILE, ...at(c, prisonerAt) });
   const prisoner = await h.call('set_guest_status', { id: p.id, status: 'Prisoner', faction: 'player' });
   await h.call('pawn_hold', { id: p.id, ticks: HOLD_TICKS });
   // A prisoner of another faction that is hostile to the player: hostile to the player itself, so the finder passes it
   // to the validator, whose prisoner rule must keep it out.
-  const o = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction: 'hostile', ...at(c, otherAt) });
+  const o = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction: HOSTILE, ...at(c, otherAt) });
   const factions = await otherHostileFaction(h, o.id, at(c, otherAt));
   const otherPrisoner = await h.call('set_guest_status', { id: o.id, status: 'Prisoner', faction: factions.other });
   await h.call('pawn_hold', { id: o.id, ticks: HOLD_TICKS });
@@ -1014,7 +1021,7 @@ async function finderFlak(h) {
 }
 
 async function finderOverhead(h) {
-  const c = await findLayout(h, OVERHEAD, [ROOFED_AT], { lines: false, rotate: true });
+  const c = await rangeLayout(h, OVERHEAD, [ROOFED_AT], { lines: false, spot: 1 });
   await h.call('pause');
   const t = at(c, c.offsets[0]);
   const roof = await h.call('set_roof', { x: t.x, z: t.z, roof: 'RoofRockThick' });
@@ -1039,13 +1046,13 @@ async function finderOverhead(h) {
 
 // ------------------------------------------------------------------ gizmo state
 
-async function gizmoState({ port }) {
+async function gizmoState({ port, mode }) {
   const h = client(port);
-  await freshGame(h);
+  await startRange(h, mode);
   await h.call('pause');
   const status = await h.call('status');
   const half = await halfSizeOf(h, VULCAN);
-  const c = await findLayout(h, VULCAN, [{ x: 0, z: half + 2 }], { lines: false });
+  const c = await rangeLayout(h, VULCAN, [{ x: 0, z: half + 2 }], { lines: false });
   const cursor = await logCursor(h);
   const id = (await h.call('spawn_thing', { defName: VULCAN, x: c.x, z: c.z, faction: 'player', power: true })).id;
   const look = async () => {
@@ -1091,14 +1098,14 @@ async function gizmoState({ port }) {
 
 const BEHIND_AT = { x: 8, z: -18 };
 
-async function fireArcDefault({ port }) {
+async function fireArcDefault({ port, mode }) {
   const h = client(port);
-  await freshGame(h);
+  await startRange(h, mode);
   await h.call('pause');
   const status = await h.call('status');
   const half = await halfSizeOf(h, BS3);
   const gunnerAt = { x: 0, z: -(half + 2) };
-  const c = await findLayout(h, BS3, [BEHIND_AT, gunnerAt]);
+  const c = await rangeLayout(h, BS3, [BEHIND_AT, gunnerAt]);
   const cursor = await logCursor(h);
   const pawn = await spawnHeldHostile(h, at(c, BEHIND_AT));
   const turretId = await spawnTurret(h, BS3, c);
@@ -1147,8 +1154,8 @@ const SPACER = 'AMC_FCS_Spacer';
 // AMC_FCS_Spacer shortens the pause after a burst to 0.75 of the def's (fcs-cooldown); applied twice it would be 0.56.
 const SPACER_COOLDOWN_RANGE = [0.70, 0.80];
 
-// A held pawn of `faction` (a faction's name, or `hostile` for a random enemy faction).
-async function heldPawn(h, cell, faction = 'hostile') {
+// A held pawn of `faction` (a faction's name or def name; `hostile` for a random enemy faction), Pirate by default.
+async function heldPawn(h, cell, faction = HOSTILE) {
   const pawn = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction, x: cell.x, z: cell.z });
   const held = await h.call('pawn_hold', { id: pawn.id, ticks: HOLD_TICKS });
   if (!held.held) throw new SetupError(`pawn_hold did not hold ${pawn.id}: ${JSON.stringify(held)}`);
@@ -1201,7 +1208,7 @@ async function clickPreserveOff(h, id) {
 // case's checks. Damage is off throughout (put back by the caller's finally).
 async function preserveRun(h, name, { off = false, aimMode = null, beside = null, follow = false, fcs = null }) {
   const status = await h.call('status');
-  const c = await findLayout(h, MARDER, [PA_A_AT, ...(beside ? [beside] : []), ...(follow ? [PA_F_AT] : [])]);
+  const c = await rangeLayout(h, MARDER, [PA_A_AT, ...(beside ? [beside] : []), ...(follow ? [PA_F_AT] : [])]);
   const cursor = await logCursor(h);
   const a = await heldPawn(h, at(c, PA_A_AT));
   const turretId = await spawnTurret(h, MARDER, c);
@@ -1294,9 +1301,9 @@ async function preserveRun(h, name, { off = false, aimMode = null, beside = null
 
 // Runs a preserve-ammo case with damage off (restored and checked in finally); `judge(run)` gives its checks.
 function preserveCase(name, opts, judge) {
-  return async ({ port }) => {
+  return async ({ port, mode }) => {
     const h = client(port);
-    await freshGame(h);
+    await startRange(h, mode);
     await h.call('pause');
     let restored = null;
     let r;
@@ -1373,13 +1380,13 @@ const preserveSuppress = preserveCase('preserve-suppress', { aimMode: 'SuppressF
   fullBurstAtDownedA: fullAt(r, r.a.id),
 }));
 
-async function preserveForcedDown({ port }) {
+async function preserveForcedDown({ port, mode }) {
   const h = client(port);
-  await freshGame(h);
+  await startRange(h, mode);
   await h.call('pause');
   const status = await h.call('status');
   const half = await halfSizeOf(h, VULCAN);
-  const c = await findLayout(h, VULCAN, [A_AT, FD_B_AT, { x: 0, z: -(half + 2) }]);
+  const c = await rangeLayout(h, VULCAN, [A_AT, FD_B_AT, { x: 0, z: -(half + 2) }]);
   const cursor = await logCursor(h);
   let restored = null;
   let r;
@@ -1578,12 +1585,12 @@ function runsOf(shots) {
   return runs;
 }
 
-// Runs a spray case with damage off (restored and checked in finally) in a fresh game. `body(h, status)` returns
+// Runs a spray case with damage off (restored and checked in finally) on a newly loaded range. `body(h, status)` returns
 // {noLaunch} or {checks, facts, cursor, launches}.
 function sprayCase(name, body) {
-  return async ({ port }) => {
+  return async ({ port, mode }) => {
     const h = client(port);
-    await freshGame(h);
+    await startRange(h, mode);
     await h.call('pause');
     const status = await h.call('status');
     let restored = null;
@@ -1688,7 +1695,7 @@ async function holdRun(h, status, name, { cone = SD_CONE_AT, outside = false, un
 // turret's top is turned to. Each offset's cell is c + c.offsets[i].
 async function sprayLayout(h, offsets) {
   const half = await halfSizeOf(h, VULCAN);
-  const c = await findLayout(h, VULCAN, [...offsets, { x: 0, z: -(half + 2) }], { rotate: true, fine: true });
+  const c = await rangeLayout(h, VULCAN, [...offsets, { x: 0, z: -(half + 2) }]);
   const o = c.offsets[0];
   return { ...c, half, heading: ((Math.round((Math.atan2(o.x, o.z) * 180) / Math.PI) % 360) + 360) % 360 };
 }
@@ -1920,6 +1927,7 @@ const ST_BURST_LIMIT = 900;
 // The kernel's message for a failed feature step: Log.ErrorOnce, one key per step (Standalone/Verbs/ShotHooks.cs,
 // Standalone/Things/Building_TurretGunCE.cs).
 const STEP_ERROR = /^\[AMC\] Kernel turret step failed \(([^)]+)\)/;
+const STEP_ERROR_TEXT = '[AMC] Kernel turret step failed';
 const STEP_AFTER = 'continuous firing, after the shot';
 const STEP_BEFORE = 'continuous firing, before the shot';
 const STEP_SEARCH = 'continuous firing, target search';
@@ -1990,9 +1998,19 @@ async function stepThrowRun(h, c, status, { forced }) {
 // Run 1 (forced A, B held outside the cone): only continuous firing's after-shot step reads the nulled list (its
 // before-shot step and the ignore filter leave a forced target alone, and no search runs while a target is forced).
 // Run 2 (A alone, nothing forced, a new turret): the target search's ignore filter and the before-shot step throw too.
-async function stepThrows({ port }) {
-  const h = client(port);
-  await freshGame(h);
+// The kernel logs each step's error with Log.ErrorOnce, whose keys last as long as the game process (docs/TODO.md 92):
+// the case runs last (CASES: freshProcess) and only in a process that has not logged a step error yet; if this one has
+// (an earlier attempt of the case), it asks runCli for a new game first (`relaunch`; with --port there is none: a setup
+// error).
+async function stepThrows({ port, mode, relaunch }) {
+  let h = client(port);
+  const logged = await h.call('log', { level: 'error', contains: STEP_ERROR_TEXT, limit: 1 });
+  if (logged.entries.length) {
+    if (!relaunch) throw new SetupError('step-throws: this game process has logged a kernel step error already (Log.ErrorOnce keys last for the process, docs/TODO.md 92); run the case without --port, which launches a new game for it');
+    await relaunch();
+    h = client(port);
+  }
+  await startRange(h, mode);
   await h.call('pause');
   const status = await h.call('status');
   const c = await sprayLayout(h, [ST_A_AT, ST_B_AT]);
@@ -2059,7 +2077,8 @@ export const CASES = {
   'hold-until-empty': { run: holdUntilEmpty, modes: BOTH },
   'spray-save-load': { run: spraySaveLoad, modes: BOTH },
   'spray-off': { run: sprayOff, modes: BOTH },
-  'step-throws': { run: stepThrows, modes: ['standalone'] },
+  // Last, in a game process that has logged no kernel step error yet (docs/TODO.md 92): runCli relaunches for a retry.
+  'step-throws': { run: stepThrows, modes: ['standalone'], freshProcess: true },
 };
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await runCli(CASES, { tmpPrefix: 'amc-targeting-', args: ARGS });

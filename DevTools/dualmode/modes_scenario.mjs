@@ -11,8 +11,13 @@
 // commands are found among its gizmos (`gizmos`, as the command card lists them) by their label, which names the
 // current mode: with CE, CE's labels (FIRE_LABELS_CE / AIM_LABELS_CE below); without CE, AMC's keys
 // AMC_Standalone_FireMode_<mode> and AMC_Standalone_AimMode_<mode> read from Common/Languages/English/Keyed/AMC_Keys.xml.
-// A click is `gizmo_click` by the command's index. Every case starts from a fresh quicktest game, paused. "No new
-// errors" means no error logged after the case's setup.
+// A click is `gizmo_click` by the command's index. Every case starts from the prepared `flat` range of its mode
+// (standalone_fire.mjs rangeGame, paused; build the ranges first with `node DevTools/dualmode/ranges.mjs --mode=<mode>`)
+// and puts its turrets at fixed cells of it (feature_scenario.mjs SPOTS: the first 30 west and 60 south of the range's
+// centre, a case's next turrets at the next spots), each target cell at a fixed offset north of its turret; nothing is
+// searched for. Hostile pawns and turrets are of the Pirate faction. The loops that tick one tick at a time and read
+// after each tick do it inside the game with RimTestHarness's tick_sample (tickUntilEvent, sampleRead). No case needs a
+// fresh quicktest game. "No new errors" means no error logged after the case's setup.
 //
 // Cases:
 //   mode-commands  (both) The Flak 38 (Turret_20mmFlak38_Base), the Marder (Turret_20mmSPzMarder_Base), the 155 mm GCT
@@ -61,8 +66,8 @@
 //                  for SingleFire is refused too (it checks AvailableFireModes itself; recorded). No new errors. (With CE
 //                  the comp's property takes any value: CE leaves the check to its callers.)
 // Warm-up, aiming time and burst pacing (times in ticks from telemetry). Each turret is the player's, with FCS when it
-// takes one and a full magazine, placed with a clear line AIM_DISTANCE (30) cells long, its top turned along it, and
-// manned by a colonist from behind when mannable; damage is off (put back and checked in finally); hostiles are held.
+// takes one and a full magazine, at the range's spot with the line AIM_DISTANCE (30) cells north of it clear, its top
+// turned along it, and manned by a colonist from behind when mannable; damage is off (put back and checked in finally); hostiles are held.
 // CE mode is the reference: --record-reference with --mode=ce writes the CE run's medians of first-shot-timing,
 // burst-pacing, aim-after-turn and aim-distance (when the CE run passes),
 // the date and the HEAD commit to baseline/modes_timing.ce.json, and a Standalone run compares with that file.
@@ -104,8 +109,8 @@
 //                  straight ahead (0, 30), then one at B: 50.4 degrees off at (23, 19), 30.0 degrees off at (15, 26), or
 //                  1.9 degrees off at (1, 30) (the control); the aim of B's burst is the ticks from its first burst_begin
 //                  (the warm-up's end) to its first launch. 5 trials per turn and turret; without CE each median is
-//                  within 20 of CE's (first-shot-timing's tolerance). The layout may be turned by quarter turns; when no
-//                  cell has four tree-free lines, trees between the turret and the targets are accepted (treesAllowed).
+//                  within 20 of CE's (first-shot-timing's tolerance). The layout faces north on the clear range (never
+//                  turned; treesAllowed is always false there).
 //   aim-distance   (both) The whole aim of a new unmanned Flak 38 (never fired) at 10 and at 65 cells (its range is
 //                  70), 5 trials each, measured as in aim-after-turn: the median equals aimDelayTicks (+-2) in both
 //                  modes and, without CE, is within 20 of CE's.
@@ -114,8 +119,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { SetupError, client, freshGame, newErrors, logCursor, spawnGunner, halfSizeOf, placeTurret, clearLine } from './standalone_fire.mjs';
-import { read, compRoot, caseResult, noLaunchResult, clearCell, spawnHeldHostile, startTelemetry, runCli, parseArgs, listOf, lineCells, openCell } from './feature_scenario.mjs';
+import { SetupError, client, newErrors, logCursor, spawnGunner, halfSizeOf, rangeGame, placeOnRange, NORTH } from './standalone_fire.mjs';
+import { read, compRoot, caseResult, noLaunchResult, spawnHeldHostile, startTelemetry, runCli, parseArgs, listOf, lineCells, openCell, spot, SPOTS, HOSTILE } from './feature_scenario.mjs';
 import { saveAndLoad } from './reload_scenario.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -243,11 +248,14 @@ async function spawnTurret(h, def, cell, faction = 'player') {
   return t.id;
 }
 
-// A clear cell big enough for the largest of `defs`.
-async function cellFor(h, defs, avoid = []) {
-  let half = 1;
-  for (const d of defs) half = Math.max(half, await halfSizeOf(h, d));
-  return clearCell(h, { clearRadius: Math.max(5, half + 1), avoid, apart: 2 * half + 4 });
+// The range the running case loaded (startCase); every placement of the case is on it.
+let range = null;
+
+// A cell for a turret of `defs` on the case's range: the next spot (feature_scenario.mjs SPOTS) not in `avoid`, by
+// count (the spots are 40 cells or more apart, room for the largest of AMC's turrets).
+function cellFor(h, defs, avoid = []) {
+  if (avoid.length >= SPOTS.length) throw new SetupError(`cellFor: only ${SPOTS.length} spots on a range`);
+  return spot(range, avoid.length);
 }
 
 async function damageOff(h) {
@@ -259,9 +267,9 @@ async function damageOn(h) {
   return String(v?.value) === 'True';
 }
 
-async function startCase(port) {
+async function startCase(port, mode) {
   const h = client(port);
-  await freshGame(h);
+  range = await rangeGame(h, mode);
   await h.call('pause');
   const status = await h.call('status');
   return { h, status, labels: modeLabels(status.backend), cursor: await logCursor(h) };
@@ -310,8 +318,8 @@ async function inspectTurret(h, labels, def, cell, { cycle }) {
   return { id, checks, facts };
 }
 
-async function inspectAll(port, name, defs, { cycle }) {
-  const { h, status, labels, cursor } = await startCase(port);
+async function inspectAll(port, mode, name, defs, { cycle }) {
+  const { h, status, labels, cursor } = await startCase(port, mode);
   const cell = await cellFor(h, defs);
   const checks = {};
   const table = {};
@@ -325,8 +333,8 @@ async function inspectAll(port, name, defs, { cycle }) {
   return caseResult(name, status.backend, checks, { cell, table }, errors);
 }
 
-const modeCommandsCase = ({ port }) => inspectAll(port, 'mode-commands', [FLAK, MARDER, GCT, MSTA], { cycle: true });
-const modeTable = ({ port }) => inspectAll(port, 'mode-table', Object.keys(EXPECTED), { cycle: false });
+const modeCommandsCase = ({ port, mode }) => inspectAll(port, mode, 'mode-commands', [FLAK, MARDER, GCT, MSTA], { cycle: true });
+const modeTable = ({ port, mode }) => inspectAll(port, mode, 'mode-table', Object.keys(EXPECTED), { cycle: false });
 
 // ------------------------------------------------------------------ burst-size
 
@@ -346,11 +354,43 @@ async function tickUntil(h, limit, step, done) {
   return ticked;
 }
 
+// One tick at a time inside the game (RimTestHarness tick_sample: one call instead of a call per tick), at most `limit`
+// ticks, until `found()` gives a value other than null: checked after the first tick and after every tick in which an
+// event of type `event` was raised (tick_sample's until; telemetry must be open), the ticks a loop of single ticks that
+// checks after each would stop on. Returns {value, ticked}.
+async function tickUntilEvent(h, limit, event, found) {
+  if (limit < 1) return { value: null, ticked: 0 };
+  await h.tick(1);
+  let ticked = 1;
+  let value = await found();
+  while (value === null && ticked < limit) {
+    const r = await h.call('tick_sample', { maxTicks: limit - ticked, until: { event } });
+    ticked += r.ticked;
+    value = await found();
+    if (r.stoppedBy !== 'until') break;
+  }
+  return { value, ticked };
+}
+
+// One tick at a time (tick_sample), at most `limit` ticks, reading `read` ({as, root, path}) after every tick, until
+// its value meets `until` (tick_sample's {equals} or {atLeast}). Returns {met, ticked, ticksGame, value (the last
+// read), perTick ([{tick, <as>: value}] for every tick run, as a loop of single ticks reading after each would list)}.
+async function sampleRead(h, limit, read, until = null) {
+  const r = await h.call('tick_sample', { maxTicks: limit, read: [read], ...(until ? { until: { as: read.as, ...until } } : {}) });
+  const rows = r.rows ?? [];
+  const perTick = [];
+  let k = 0;
+  for (let t = r.startTick + 1; t <= r.ticksGame; t++) {
+    while (k + 1 < rows.length && rows[k + 1].tick <= t) k++;
+    perTick.push({ tick: t, [read.as]: rows[k]?.[read.as] ?? null });
+  }
+  return { met: r.stoppedBy === 'until', ticked: r.ticked, ticksGame: r.ticksGame, value: rows.length ? rows[rows.length - 1][read.as] : null, perTick };
+}
+
 // The next burst_complete of the turret after `afterTick`, ticking one tick at a time (null after `limit`).
 async function nextComplete(h, turretId, afterTick, limit = BURST_LIMIT) {
-  let complete = null;
-  await tickUntil(h, limit, 1, async () => (complete = (await eventsOf(h, 'burst_complete', turretId)).find((e) => e.tick > afterTick) ?? null) !== null);
-  return complete;
+  const r = await tickUntilEvent(h, limit, 'burst_complete', async () => (await eventsOf(h, 'burst_complete', turretId)).find((e) => e.tick > afterTick) ?? null);
+  return r.value;
 }
 
 // Launches at the target in the burst that ended with `complete`: from the turret's last burst_begin on or before the
@@ -362,8 +402,8 @@ async function burstLaunches(h, s, prevCompleteTick, complete) {
   return { count: shots.length, beginTick: begins.length ? begins[0].tick : null, ticks: shots.map((e) => e.tick) };
 }
 
-async function burstSize({ port }) {
-  const { h, status, labels, cursor } = await startCase(port);
+async function burstSize({ port, mode }) {
+  const { h, status, labels, cursor } = await startCase(port, mode);
   let restored = null;
   let r;
   let flak = null;
@@ -384,7 +424,7 @@ async function burstSize({ port }) {
 // barrel extension is the def's: the same numbers are put back in finally and the restore is checked). In Burst, one
 // burst at a held hostile; its launches are counted as above.
 async function flakBurstMode(h, status, labels, cursor) {
-  const p = await placeTurret(h, U_FLAK);
+  const p = await placeOnRange(h, range, U_FLAK, { at: spot(range, 1) });
   const turretId = p.turret.id;
   await h.call('pause');
   const ammo = (await h.thing(turretId))?.turret?.ammo?.currentAmmo;
@@ -434,7 +474,7 @@ async function flakBurstMode(h, status, labels, cursor) {
 }
 
 async function burstSizeRun(h, status, labels, cursor) {
-  const p = await placeTurret(h, GCT);
+  const p = await placeOnRange(h, range, GCT, { at: spot(range, 0) });
   const turretId = p.turret.id;
   await h.call('pause');
   const ammo = (await h.thing(turretId))?.turret?.ammo?.currentAmmo;
@@ -461,8 +501,7 @@ async function burstSizeRun(h, status, labels, cursor) {
   const facts = { turret: GCT, gunner, target: p.target, distance: p.distance, verbBurst, barrelBurstOverride: barrelBurst, offered: start.fireModes, startMode: start.fireMode };
 
   // Burst 1: Auto; switched to Single right after its first launch.
-  let first = null;
-  const ticked = await tickUntil(h, FIRST_SHOT_LIMIT, 1, async () => (first = (await shotsAt(h, s))[0] ?? null) !== null);
+  const { value: first, ticked } = await tickUntilEvent(h, FIRST_SHOT_LIMIT, 'launch', async () => (await shotsAt(h, s))[0] ?? null);
   if (!first) {
     return { noLaunch: await noLaunchResult(h, 'burst-size', status.backend, s, ticked, facts) };
   }
@@ -478,7 +517,7 @@ async function burstSizeRun(h, status, labels, cursor) {
 
   // Burst 3: switched back to Auto during its warm-up.
   let warm = null;
-  if (c2) await tickUntil(h, WARMUP_LIMIT, 1, async () => (warm = Number(await read(h, `thing:${turretId}`, 'burstWarmupTicksLeft'))) > 0);
+  if (c2) warm = Number((await sampleRead(h, WARMUP_LIMIT, { as: 'warm', root: `thing:${turretId}`, path: 'burstWarmupTicksLeft' }, { atLeast: 1 })).value);
   const warmBefore = warm;
   const toAutoAgain = warm > 0 ? await clickModeTo(h, turretId, labels, 'fire', 'AutoFire') : null;
   const warmAfter = Number(await read(h, `thing:${turretId}`, 'burstWarmupTicksLeft'));
@@ -523,8 +562,8 @@ async function burstSizeRun(h, status, labels, cursor) {
 
 // ------------------------------------------------------------------ modes-save-load
 
-async function modesSaveLoad({ port }) {
-  const { h, status, labels, cursor } = await startCase(port);
+async function modesSaveLoad({ port, mode }) {
+  const { h, status, labels, cursor } = await startCase(port, mode);
   const c1 = await cellFor(h, [FLAK]);
   const c2 = await cellFor(h, [MSTA], [c1]);
   const flak = await spawnTurret(h, FLAK, c1);
@@ -556,8 +595,8 @@ async function modesSaveLoad({ port }) {
 
 // ------------------------------------------------------------------ non-player
 
-async function nonPlayer({ port }) {
-  const { h, status, labels, cursor } = await startCase(port);
+async function nonPlayer({ port, mode }) {
+  const { h, status, labels, cursor } = await startCase(port, mode);
   let restored = null;
   let r;
   try {
@@ -585,10 +624,10 @@ async function nonPlayerRun(h, labels) {
   const next = async (def) => { const c = await cellFor(h, [def], used); used.push(c); return c; };
   // Manned turrets first (their gunners walk while the game ticks); the unmanned hostile ones are read without ticking.
   const playerManned = await mannedBy(h, FLAK, await next(FLAK), 'player');
-  const hostileManned = await mannedBy(h, FLAK, await next(FLAK), 'hostile');
+  const hostileManned = await mannedBy(h, FLAK, await next(FLAK), HOSTILE);
   const playerUnmanned = await spawnTurret(h, U_FLAK, await next(U_FLAK));
-  const hostileFlak = await spawnTurret(h, U_FLAK, await next(U_FLAK), 'hostile');
-  const hostileMsta = await spawnTurret(h, U_MSTA, await next(U_MSTA), 'hostile');
+  const hostileFlak = await spawnTurret(h, U_FLAK, await next(U_FLAK), HOSTILE);
+  const hostileMsta = await spawnTurret(h, U_MSTA, await next(U_MSTA), HOSTILE);
   const look = async (id) => ({ faction: await read(h, `thing:${id}`, 'Faction.Name').catch(() => null), ...(await modeState(h, id)), commands: await modeCommands(h, id, labels) });
   const t = {
     hostileFlak: await look(hostileFlak),
@@ -614,8 +653,8 @@ async function nonPlayerRun(h, labels) {
 
 // ------------------------------------------------------------------ unavailable-mode
 
-async function unavailableMode({ port }) {
-  const { h, status, labels, cursor } = await startCase(port);
+async function unavailableMode({ port, mode }) {
+  const { h, status, labels, cursor } = await startCase(port, mode);
   const id = await spawnTurret(h, MARDER, await cellFor(h, [MARDER]));
   const root = compRoot(id, FIRE_MODES_COMP);
   const start = await modeState(h, id);
@@ -652,7 +691,6 @@ const PACING_LIMIT = 6000;
 const AIM_LIMIT = 1200;
 const SAVE_LOAD_MARGIN = 60;
 const TIMING_REFERENCE = path.join(HERE, 'baseline', 'modes_timing.ce.json');
-const DIRS = [{ x: 0, z: 1 }, { x: 1, z: 0 }, { x: 0, z: -1 }, { x: -1, z: 0 }];
 // The top's heading for a target in each direction (0 = north, as the turret top's CurRotation).
 const headingOf = (d) => (d.z === 1 ? 0 : d.x === 1 ? 90 : d.z === -1 ? 180 : 270);
 
@@ -688,46 +726,33 @@ function ceReference(caseName) {
 }
 
 /**
- * Places `def` (the player's, powered, FCS, a full magazine of its current ammo) on a cell with a clear line `distance`
- * cells long in one of four directions (north first), its top turned to face along that line, and mans it with a
- * colonist from behind when it is mannable. Returns {turretId, gunner, target (cell), dir, cell, half}.
+ * Places `def` (the player's, powered, FCS, a full magazine of its current ammo) at the case's spot on the range (its
+ * first: the cell is clear and so is the line `distance` cells north of it), its top turned to face north along that
+ * line, and mans it with a colonist from behind when it is mannable. Returns {turretId, gunner, target (cell), dir,
+ * cell, half}. Each caller removes its turret (and gunner) before it places the next.
  */
-async function placeForTiming(h, def, distance, avoid = []) {
-  const st = await h.call('status');
-  const tally = { seeds: 0, noSeed: 0, findCellErrors: [] };
+async function placeForTiming(h, def, distance) {
   const half = await halfSizeOf(h, def);
-  const fractions = [3, 2, 4, 1, 5].map((f) => f / 6);
-  for (const strict of [true, false]) {
-    for (const fx of fractions) {
-      for (const fz of fractions) {
-        const c = await h.call('find_cell', { x: Math.floor(st.mapSize.x * fx), z: Math.floor(st.mapSize.z * fz), radius: 20, clearRadius: Math.max(5, half + 1) }).catch((e) => { tally.findCellErrors.push(String(e.message).slice(0, 120)); return null; });
-        if (!c) { tally.noSeed++; continue; }
-        if (avoid.some((a) => Math.max(Math.abs(a.x - c.x), Math.abs(a.z - c.z)) < distance + 10)) continue;
-        tally.seeds++;
-        for (const d of DIRS) {
-          const target = await clearLine(h, st.mapSize, c, d, distance, strict, half + 1);
-          if (!target) continue;
-          const turretId = await spawnTurret(h, def, c);
-          await h.call('turret_fcs', { id: turretId }).catch(() => {});
-          const ammo = (await h.thing(turretId))?.turret?.ammo?.currentAmmo;
-          if (!ammo) throw new SetupError(`${def} reports no current ammo`);
-          await h.call('turret_ammo', { id: turretId, ammoDef: ammo });
-          await h.call('set_member', { root: `thing:${turretId}`, path: 'NonSnapTurretRot', value: headingOf(d) });
-          await h.call('set_member', { root: `thing:${turretId}`, path: 'top.CurRotation', value: headingOf(d) });
-          let gunner = null;
-          if ((await h.thing(turretId)).comps.includes('CompMannable')) {
-            const colonist = await spawnGunner(h, { x: c.x - d.x * (half + 2), z: c.z - d.z * (half + 2) });
-            const m = await h.call('man_turret', { id: turretId, pawnId: colonist.id, timeoutTicks: MAN_TIMEOUT });
-            if (!m.manned) throw new SetupError(`man_turret did not man ${def}: ${JSON.stringify(m)}`);
-            gunner = m.pawnId;
-          }
-          await h.call('pause');
-          return { def, turretId, gunner, target, dir: d, cell: c, half, ammo };
-        }
-      }
-    }
+  const c = spot(range, 0);
+  const d = NORTH;
+  const target = { x: c.x + d.x * distance, z: c.z + d.z * distance };
+  if (target.z >= range.origin.z + range.size - 5) throw new SetupError(`${def}: a ${distance}-cell line north of (${c.x},${c.z}) leaves the range`);
+  const turretId = await spawnTurret(h, def, c);
+  await h.call('turret_fcs', { id: turretId }).catch(() => {});
+  const ammo = (await h.thing(turretId))?.turret?.ammo?.currentAmmo;
+  if (!ammo) throw new SetupError(`${def} reports no current ammo`);
+  await h.call('turret_ammo', { id: turretId, ammoDef: ammo });
+  await h.call('set_member', { root: `thing:${turretId}`, path: 'NonSnapTurretRot', value: headingOf(d) });
+  await h.call('set_member', { root: `thing:${turretId}`, path: 'top.CurRotation', value: headingOf(d) });
+  let gunner = null;
+  if ((await h.thing(turretId)).comps.includes('CompMannable')) {
+    const colonist = await spawnGunner(h, { x: c.x - d.x * (half + 2), z: c.z - d.z * (half + 2) });
+    const m = await h.call('man_turret', { id: turretId, pawnId: colonist.id, timeoutTicks: MAN_TIMEOUT });
+    if (!m.manned) throw new SetupError(`man_turret did not man ${def}: ${JSON.stringify(m)}`);
+    gunner = m.pawnId;
   }
-  throw new SetupError(`no cell with a clear ${distance}-cell line for ${def} (seed cells tried ${tally.seeds}, none found ${tally.noSeed}${tally.findCellErrors.length ? `, find_cell errors: ${[...new Set(tally.findCellErrors)].join(' | ')}` : ''}; map ${st.mapSize.x}x${st.mapSize.z})`);
+  await h.call('pause');
+  return { def, turretId, gunner, target, dir: d, cell: c, half, ammo };
 }
 
 // Every launch by the turret or its gunner, whatever its target.
@@ -793,8 +818,8 @@ async function timingNumbers(h, id) {
 }
 
 // Runs `body(h, status, labels, cursor)` in a fresh paused game with damage off (put back and checked in finally).
-async function withDamageOff(port, name, body) {
-  const { h, status, labels, cursor } = await startCase(port);
+async function withDamageOff(port, mode, name, body) {
+  const { h, status, labels, cursor } = await startCase(port, mode);
   let restored = null;
   let r;
   try {
@@ -814,8 +839,8 @@ const removeTurret = async (h, s) => {
 
 // ------------------------------------------------------------------ first-shot-timing
 
-async function firstShotTiming({ port }) {
-  return withDamageOff(port, 'first-shot-timing', async (h, status, labels, cursor) => {
+async function firstShotTiming({ port, mode }) {
+  return withDamageOff(port, mode, 'first-shot-timing', async (h, status, labels, cursor) => {
     const ref = status.backend === 'CE' ? null : ceReference('first-shot-timing');
     const checks = {};
     const facts = { distance: AIM_DISTANCE, aimDelayTicks: aimDelayTicks(AIM_DISTANCE), turrets: {} };
@@ -874,8 +899,8 @@ async function firstShotTiming({ port }) {
 
 // ------------------------------------------------------------------ burst-pacing
 
-async function burstPacing({ port }) {
-  return withDamageOff(port, 'burst-pacing', async (h, status, labels, cursor) => {
+async function burstPacing({ port, mode }) {
+  return withDamageOff(port, mode, 'burst-pacing', async (h, status, labels, cursor) => {
     const ref = status.backend === 'CE' ? null : ceReference('burst-pacing');
     const checks = {};
     const facts = { distance: AIM_DISTANCE, turrets: {} };
@@ -926,13 +951,13 @@ async function burstPacing({ port }) {
 
 // Ticks one at a time until the turret's verb is aiming (null when it never is within `limit`); returns the tick.
 async function untilAiming(h, s, limit = AIM_LIMIT) {
-  let aiming = null;
-  await tickUntil(h, limit, 1, async () => (aiming = await aimingNow(h, s)) === true);
-  return aiming === true ? (await h.call('status')).ticksGame : null;
+  const field = s.backend === 'CE' ? '_isAiming' : 'isAiming';
+  const r = await sampleRead(h, limit, { as: 'aiming', root: `thing:${s.turretId}`, path: `AttackVerb.${field}` }, { equals: true });
+  return r.met ? r.ticksGame : null;
 }
 
-async function aimSaveLoad({ port }) {
-  return withDamageOff(port, 'aim-save-load', async (h, status, labels, cursor) => {
+async function aimSaveLoad({ port, mode }) {
+  return withDamageOff(port, mode, 'aim-save-load', async (h, status, labels, cursor) => {
     const p = await placeForTiming(h, U_FLAK, AIM_DISTANCE);
     await startTelemetry(h, 'modes_scenario-aim-save-load');
     await h.tick(1);
@@ -947,8 +972,7 @@ async function aimSaveLoad({ port }) {
     const saveCursor = await logCursor(h);
     const ticks = await saveAndLoad(h);
     const after = { aiming: await aimingNow(h, s), warmup: Number(await read(h, t, 'burstWarmupTicksLeft').catch(() => -1)), target: await read(h, t, 'CurrentTarget.Thing.thingIDNumber').catch(() => null) };
-    let first = null;
-    await tickUntil(h, before.warmup + SAVE_LOAD_MARGIN + 30, 1, async () => (first = (await shotsAt(h, s))[0] ?? null) !== null);
+    const { value: first } = await tickUntilEvent(h, before.warmup + SAVE_LOAD_MARGIN + 30, 'launch', async () => (await shotsAt(h, s))[0] ?? null);
     const loadErrors = await newErrors(h, saveCursor);
     await h.call('telemetry_stop').catch(() => {});
     // A loaded game runs until saveAndLoad pauses it: the warm-up has gone on by the ticks between the save and the pause.
@@ -992,11 +1016,10 @@ async function interrupt(h, s, act) {
   const actTick = (await h.call('status')).ticksGame;
   const a = await act(h, t, pawn, warmup);
   const window = a.until ?? warmup + 60;
-  const perTick = [];
-  for (let i = 0; i < window; i++) {
-    await h.tick(1);
-    if (a.watch) perTick.push(await a.watch(h, t));
-  }
+  // The window, one tick at a time; `watch` ({as, root, path}) is read after every tick.
+  let perTick = [];
+  if (a.watch) perTick = (await sampleRead(h, window, a.watch)).perTick;
+  else await h.tick(window);
   const windowLaunches = (await launchesOf(h, t)).filter((e) => e.tick > actTick);
   let releaseTick = null;
   let refire = null;
@@ -1016,8 +1039,8 @@ async function interrupt(h, s, act) {
   };
 }
 
-async function aimInterrupts({ port }) {
-  return withDamageOff(port, 'aim-interrupts', async (h, status, labels, cursor) => {
+async function aimInterrupts({ port, mode }) {
+  return withDamageOff(port, mode, 'aim-interrupts', async (h, status, labels, cursor) => {
     const checks = {};
     const facts = {};
     const u = await placeForTiming(h, U_FLAK, AIM_DISTANCE);
@@ -1076,7 +1099,7 @@ async function aimInterrupts({ port }) {
       await hh.call('set_member', { root: t, path: 'isReloading', value: true });
       return {
         facts: {},
-        watch: async (h2, st2) => ({ tick: (await h2.call('status')).ticksGame, reloading: await read(h2, t, 'isReloading').catch(() => null) }),
+        watch: { as: 'reloading', root: t, path: 'isReloading' },
         release: async (h2) => { await h2.call('set_member', { root: t, path: 'isReloading', value: false }); },
       };
     });
@@ -1093,9 +1116,8 @@ async function aimInterrupts({ port }) {
     const ms = { backend: status.backend, cursor, turretId: m.turretId, gunner: m.gunner, target: m.target };
     await startTelemetry(h, 'modes_scenario-aim-interrupts-manned');
     await h.tick(1);
-    const st0 = await h.call('status');
-    const side = m.dir.z === 0 ? { x: m.cell.x + m.dir.x * 15, z: m.cell.z + 8 } : { x: m.cell.x + 8, z: m.cell.z + m.dir.z * 15 };
-    const bCell = await h.call('find_cell', { x: Math.min(st0.mapSize.x - 6, Math.max(5, side.x)), z: Math.min(st0.mapSize.z - 6, Math.max(5, side.z)), radius: 6 });
+    // B: 15 cells ahead and 8 to the side, on the clear range.
+    const bCell = m.dir.z === 0 ? { x: m.cell.x + m.dir.x * 15, z: m.cell.z + 8 } : { x: m.cell.x + 8, z: m.cell.z + m.dir.z * 15 };
     let orderTick = null;
     const forced = await interrupt(h, ms, async (hh, st) => {
       const b = await spawnHeldHostile(hh, bCell);
@@ -1112,12 +1134,13 @@ async function aimInterrupts({ port }) {
 
     const leaves = await interrupt(h, ms, async (hh) => {
       const g = await hh.thing(m.gunner);
-      const away = await hh.call('find_cell', { x: g.x - m.dir.x * 8, z: g.z - m.dir.z * 8, radius: 4 });
+      // 8 cells further behind the turret, on the clear range.
+      const away = { x: g.x - m.dir.x * 8, z: g.z - m.dir.z * 8 };
       const job = await hh.call('order_job', { pawnId: m.gunner, jobDef: 'Goto', targetX: away.x, targetZ: away.z });
       return {
         facts: { goto: away, job },
         until: 150,
-        watch: async (h2) => ({ tick: (await h2.call('status')).ticksGame, manned: await read(h2, `comp:${m.turretId}:CompMannable`, 'MannedNow').catch(() => null) }),
+        watch: { as: 'manned', root: `comp:${m.turretId}:CompMannable`, path: 'MannedNow' },
         release: async (h2) => {
           const r = await h2.call('man_turret', { id: m.turretId, pawnId: m.gunner, timeoutTicks: MAN_TIMEOUT });
           if (!r.manned) throw new SetupError(`gunner did not man the Flak 38 again: ${JSON.stringify(r)}`);
@@ -1137,7 +1160,7 @@ async function aimInterrupts({ port }) {
 
 // ------------------------------------------------------------------ aim-after-turn, aim-distance
 
-// Offsets from the turret (x east, z north), before the layout is turned to fit the map: A straight ahead, B turned
+// Offsets from the turret (x east, z north; on the range the layout is never turned): A straight ahead, B turned
 // 50 degrees from A at the same distance (29.8 cells), B'' 30 degrees from A (30.0 cells), B' 1.9 degrees from A.
 const TURN_A = { x: 0, z: 30 };
 const TURN_B = { x: 23, z: 19 };
@@ -1148,49 +1171,18 @@ const AIM_DISTANCES = [10, 65];
 const turnedBy = (o, k) => (k === 0 ? o : turnedBy({ x: o.z, z: -o.x }, k - 1));
 const angleOf = (o) => (Math.atan2(o.x, o.z) * 180) / Math.PI;
 
-// A cell between the turret and a target taken as not blocking the shot: open ground, or open ground with a tree. In
-// vanilla's rules a tree does not block line of sight; Combat Extended has its own line-of-fire check, in which a tree
-// is cover, and how it treats a tree here was not checked. Only turnLayout's second pass accepts trees (when no
-// tree-free layout exists); every case here measures time to the launch, with damage off, so a tree that stops a shot
-// does not change the measurement, and a turret that would not fire past a tree fails its case rather than passing it.
-async function passableCell(h, c) {
-  const ci = await h.call('cell_info', c).catch(() => null);
-  return !!ci && ci.standable && !ci.roofed && !ci.fogged && !ci.things.some((t) => /^(Building|Mineable)$/.test(t.cls));
-}
-
-// A turret cell from which every offset's cell is open ground and every cell between is too (turned 0-3 quarter
-// turns). If no seed gives that, a second pass also accepts trees between the turret and the targets: four tree-free
-// 30-cell lines from one cell were missing on 5 of 7 quicktest maps in two gate runs (2026-12-05).
+// The turret cell of aim-after-turn's layout: the case's spot on the range, the targets at `offsets` from it as given
+// (never turned, k 0, no trees: the range is clear). Checked, not searched: every target cell and every cell between
+// the turret's footprint and it is open ground (openCell); one that is not is a setup error.
 async function turnLayout(h, def, offsets) {
-  const st = await h.call('status');
   const half = await halfSizeOf(h, def);
-  // A 9 x 9 grid of seeds, centre first: four open 30-cell lines are rarer than one.
-  const fractions = [6, 4, 8, 2, 10, 3, 9, 5, 7].map((f) => f / 12);
-  const seeds = [];
-  const findCellErrors = new Set();
-  for (const fx of fractions) {
-    for (const fz of fractions) {
-      const c = await h.call('find_cell', { x: Math.floor(st.mapSize.x * fx), z: Math.floor(st.mapSize.z * fz), radius: 20, clearRadius: Math.max(5, half + 1) }).catch((e) => { findCellErrors.add(String(e.message).slice(0, 120)); return null; });
-      if (c) seeds.push(c);
-    }
+  const c = spot(range, 0);
+  const cells = offsets.map((o) => ({ x: c.x + o.x, z: c.z + o.z }));
+  for (const t of cells) {
+    const line = lineCells(c, t).filter((x) => Math.max(Math.abs(x.x - c.x), Math.abs(x.z - c.z)) > half);
+    for (const x of [t, ...line]) if (!(await openCell(h, x))) throw new SetupError(`the ${range.name} range is not open at (${x.x},${x.z}) between ${def} at (${c.x},${c.z}) and (${t.x},${t.z})`);
   }
-  for (const between of [openCell, passableCell]) {
-    for (const c of seeds) {
-      for (let k = 0; k < 4; k++) {
-        const cells = offsets.map((o) => { const t = turnedBy(o, k); return { x: c.x + t.x, z: c.z + t.z }; });
-        if (cells.some((t) => t.x < 5 || t.z < 5 || t.x > st.mapSize.x - 6 || t.z > st.mapSize.z - 6)) continue;
-        let ok = true;
-        for (const t of cells) {
-          if (!(await openCell(h, t))) { ok = false; break; }
-          const line = lineCells(c, t).filter((x) => Math.max(Math.abs(x.x - c.x), Math.abs(x.z - c.z)) > half);
-          for (const x of line) if (!(await between(h, x))) { ok = false; break; }
-          if (!ok) break;
-        }
-        if (ok) return { cell: c, cells, k, treesAllowed: between === passableCell };
-      }
-    }
-  }
-  throw new SetupError(`no cell for ${def} with open lines to ${JSON.stringify(offsets)} (turned any way; ${seeds.length} of ${fractions.length ** 2} seed cells found${findCellErrors.size ? `, find_cell errors: ${[...findCellErrors].join(' | ')}` : ''}; map ${st.mapSize.x}x${st.mapSize.z})`);
+  return { cell: c, cells, k: 0, treesAllowed: false };
 }
 
 // Fires one whole burst at a held hostile at `cell` (to its burst_complete) and removes it; returns the aim, measured
@@ -1198,8 +1190,9 @@ async function turnLayout(h, def, offsets) {
 async function burstAt(h, s, cell) {
   const pawn = await spawnHeldHostile(h, cell);
   const t = { ...s, target: pawn.id };
-  let first = null;
-  const ticked = await tickUntil(h, FIRST_SHOT_LIMIT, 5, async () => (first = (await shotsAt(h, t))[0] ?? null) !== null);
+  // To the first launch at it, one tick at a time inside the game (the whole burst is fired before the hostile goes,
+  // so when the launch is seen does not change what is measured).
+  const { value: first, ticked } = await tickUntilEvent(h, FIRST_SHOT_LIMIT, 'launch', async () => (await shotsAt(h, t))[0] ?? null);
   let complete = null;
   if (first) complete = await nextComplete(h, s.turretId, first.tick - 1);
   const begin = first ? (await eventsOf(h, 'burst_begin', s.turretId)).filter((e) => e.other_id === pawn.id)[0] ?? null : null;
@@ -1209,8 +1202,8 @@ async function burstAt(h, s, cell) {
   return { pawn: pawn.id, ticked, launch: first?.tick ?? null, aim: first && begin ? first.tick - begin.tick : null, shots, idle };
 }
 
-async function aimAfterTurn({ port }) {
-  return withDamageOff(port, 'aim-after-turn', async (h, status, labels, cursor) => {
+async function aimAfterTurn({ port, mode }) {
+  return withDamageOff(port, mode, 'aim-after-turn', async (h, status, labels, cursor) => {
     const ref = status.backend === 'CE' ? null : ceReference('aim-after-turn');
     const checks = {};
     const facts = { turns: { large: angleOf(TURN_B) - angleOf(TURN_A), mid: angleOf(TURN_MID) - angleOf(TURN_A), small: angleOf(TURN_SMALL) - angleOf(TURN_A) }, turrets: {} };
@@ -1266,8 +1259,8 @@ async function aimAfterTurn({ port }) {
 
 // The whole aiming time at other distances: a new turret each trial (it has never fired), Aimed; the aim is measured
 // from its first burst_begin to its first launch.
-async function aimDistance({ port }) {
-  return withDamageOff(port, 'aim-distance', async (h, status, labels, cursor) => {
+async function aimDistance({ port, mode }) {
+  return withDamageOff(port, mode, 'aim-distance', async (h, status, labels, cursor) => {
     const ref = status.backend === 'CE' ? null : ceReference('aim-distance');
     const checks = {};
     const facts = { turret: U_FLAK, distances: {} };

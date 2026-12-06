@@ -54,6 +54,10 @@
 // manned turret with a target: setup's options `fcs: false` (no FCS item) and `holdTicks` (the target is held with the
 // harness's pawn_hold instead of an ordered Wait job) are theirs; this script's own cases use neither.
 // loadRange(h, name, {mode}) loads a prepared range (ranges.mjs) where freshGame starts a random quicktest map.
+// rangeGame(h, mode, name) is loadRange plus the range's colonists drafted where they stand (parkColonists), and
+// placeOnRange() places a turret at a fixed cell of a range with its target cell straight north of it: what setup()
+// does with its option `range: {mode, name ('flat'), at, dir}` instead of freshGame and placeTurret (no search; its
+// target is a hostile of the range's faction, Pirate). The scenario scripts start their cases this way.
 
 import { pathToFileURL } from 'node:url';
 import { BACKEND, CacheError, cachedManifest, copyRangeSave } from './ranges_cache.mjs';
@@ -148,6 +152,50 @@ export async function loadRange(h, name, { mode } = {}) {
   const ms = Date.now() - t0;
   await gameSettings(h);
   return { ...manifest, load: { ms, paused: arrived.paused, tick: arrived.ticksGame } };
+}
+
+// ------------------------------------------------------------------ ranges in scenario cases
+
+// Cells of a range by their offset from its centre (x east, z north). RANGE_SPOT is where a case's (first) turret
+// stands: 30 cells west and 60 south of the centre, so a line north from it of up to 150 cells stays on the range and
+// passes 29 cells west of the range's colonists (centre + (-1..1, -3)), and nothing of the walls range is near it.
+export const RANGE_SPOT = { x: -30, z: -60 };
+export const NORTH = { x: 0, z: 1 };
+export const rangeCell = (m, o) => ({ x: m.cells.centre.x + o.x, z: m.cells.centre.z + o.z });
+const onRange = (m, c, margin) => c.x >= m.origin.x + margin && c.z >= m.origin.z + margin && c.x < m.origin.x + m.size - margin && c.z < m.origin.z + m.size - margin;
+
+/**
+ * Drafts the range's colonists (all of them but `keep`) where they stand, so that none wanders into a case's line of
+ * fire: a range colonist is idle, unarmed and hungry over a long case. A colonist that cannot be drafted is left as it is.
+ */
+export async function parkColonists(h, m, keep = []) {
+  for (const id of m.colonists ?? []) if (!keep.includes(id)) await h.call('draft', { pawnId: id, on: true }).catch(() => {});
+}
+
+/** loadRange `name` for `mode`, then parkColonists. Returns the manifest. */
+export async function rangeGame(h, mode, name = 'flat') {
+  const m = await loadRange(h, name, { mode });
+  await parkColonists(h, m);
+  return m;
+}
+
+/**
+ * Spawns `def` (the player's, power, an FCS when it takes one unless `fcs` is false) at `at` (default the range's
+ * RANGE_SPOT) and puts its target cell `distance` cells away along `dir` (north by default): PREFERRED_DISTANCE, or the
+ * gun's minimum range + 5 when that is more, read from the spawned turret. The range is clear, so no line is searched;
+ * a target cell off the range (within 5 cells of its edge) is a setup error. Returns what placeTurret returns.
+ */
+export async function placeOnRange(h, m, def, { fcs = true, at = null, dir = NORTH } = {}) {
+  const c = at ?? rangeCell(m, RANGE_SPOT);
+  const half = await halfSizeOf(h, def);
+  const turret = await h.call('spawn_thing', { defName: def, x: c.x, z: c.z, faction: 'player', power: true });
+  if (fcs) await h.call('turret_fcs', { id: turret.id }).catch(() => {}); // only turrets that take an FCS
+  const minRange = await minRangeOf(h, turret.id);
+  minRangeByDef.set(def, minRange);
+  const distance = distanceFor(minRange);
+  const target = { x: c.x + dir.x * distance, z: c.z + dir.z * distance };
+  if (!onRange(m, target, 5)) throw new SetupError(`${def} at (${c.x},${c.z}): its target cell ${distance} cells out (${target.x},${target.z}) is off the ${m.name} range`);
+  return { turret: { ...turret, x: turret.x ?? c.x, z: turret.z ?? c.z }, target, distance, dir, half };
 }
 
 export const logCursor = async (h) => (await h.call('status')).logCount;
@@ -290,19 +338,29 @@ export async function spawnGunner(h, at, faction = 'player', tries = 12, { seed,
 
 // ammoIndex: load the ammo at that index of the turret's ammo set (used when `ammo` is not given). fcs: false places a
 // turret that takes an FCS without one. holdTicks > 0: the target is held on its cell for that long by pawn_hold (no
-// ordered Wait job).
-export async function setup(h, def, { loadAmmo, ammo, ammoIndex, fcs = true, holdTicks = 0 }) {
-  await freshGame(h);
-  let status = await h.call('status');
+// ordered Wait job). range: {mode, name ('flat'), at, dir}: the case starts from that prepared range (rangeGame) and the
+// turret stands at `at` (placeOnRange's default) with its target along `dir`, instead of a fresh quicktest map and a
+// searched placement; the target is then of the range's hostile faction (Pirate) rather than a random enemy faction.
+export async function setup(h, def, { loadAmmo, ammo, ammoIndex, fcs = true, holdTicks = 0, range = null }) {
+  let status;
   let p;
-  try {
-    p = await placeTurret(h, def, { fcs });
-  } catch (e) {
-    if (!(e instanceof NeedLongerLine)) throw e;
-    // The minimum range is known now: place the turret again on a fresh map with a line that long.
+  let manifest = null;
+  if (range) {
+    manifest = await rangeGame(h, range.mode, range.name ?? 'flat');
+    status = await h.call('status');
+    p = await placeOnRange(h, manifest, def, { fcs, at: range.at ?? null, dir: range.dir ?? NORTH });
+  } else {
     await freshGame(h);
     status = await h.call('status');
-    p = await placeTurret(h, def, { fcs });
+    try {
+      p = await placeTurret(h, def, { fcs });
+    } catch (e) {
+      if (!(e instanceof NeedLongerLine)) throw e;
+      // The minimum range is known now: place the turret again on a fresh map with a line that long.
+      await freshGame(h);
+      status = await h.call('status');
+      p = await placeTurret(h, def, { fcs });
+    }
   }
   const cursor = status.logCount;
   const tq = await h.thing(p.turret.id);
@@ -330,11 +388,11 @@ export async function setup(h, def, { loadAmmo, ammo, ammoIndex, fcs = true, hol
   const mag0 = (await h.thing(p.turret.id)).turret.ammo?.magCount;
   await h.call('telemetry_stop').catch(() => {}); // a previous failed run may have left one open
   await h.call('telemetry_start', { runId: `standalone_fire-${def}-${Date.now()}` });
-  const pawn = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction: 'hostile', x: p.target.x, z: p.target.z });
+  const pawn = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction: manifest?.hostileFaction ?? 'hostile', x: p.target.x, z: p.target.z });
   if (holdTicks > 0) await h.call('pawn_hold', { id: pawn.id, ticks: holdTicks });
   else await h.call('order_job', { pawnId: pawn.id, jobDef: 'Wait', targetX: pawn.x, targetZ: pawn.z });
   if (gunner !== null) await h.call('turret_order_attack', { id: p.turret.id, targetId: pawn.id });
-  return { backend: status.backend, cursor, turretId: p.turret.id, gunner, target: pawn.id, ammoDef, mag0, distance: p.distance, dir: p.dir };
+  return { backend: status.backend, cursor, turretId: p.turret.id, gunner, target: pawn.id, ammoDef, mag0, distance: p.distance, dir: p.dir, turretCell: { x: p.turret.x, z: p.turret.z }, range: manifest };
 }
 
 // Events of this turret's projectiles: launches by the turret or its gunner, and the impacts of those projectiles.
@@ -804,6 +862,29 @@ function onlyCeSuppressionError(r) {
   return Array.isArray(traces) && traces.length >= 1 && traces.length === d.errorCount && traces.every((t) => CE_SUPPRESSION_TRACE.test(t));
 }
 
+// Combat Extended's own errors a scenario case can meet in CE mode, each recorded in docs/TODO.md: the suppression error
+// above (its trace; TODO 35) and "is hunkering without suppression, this should never happen" (TODO 91). An attempt
+// whose only failure is noErrors and whose every new error is one of these gets one printed retry when the caller asks
+// for it (withRetries' ceKnownError; the scenario scripts' runCase): outcome `ce-known-error: …`. Extend the list only
+// with an error that docs/TODO.md records as Combat Extended's own.
+export const CE_KNOWN_ERRORS = [
+  { todo: 35, re: CE_SUPPRESSION_TRACE },
+  { todo: 91, re: /is hunkering without suppression, this should never happen/ },
+];
+export const CE_KNOWN = 'ce-known-error';
+
+/** The docs/TODO.md numbers of CE_KNOWN_ERRORS that `texts` (an error's text and trace each) are, or null when one is none. */
+export function ceKnownErrorsIn(texts) {
+  if (!texts.length) return null;
+  const todos = new Set();
+  for (const t of texts) {
+    const k = CE_KNOWN_ERRORS.find((x) => x.re.test(t));
+    if (!k) return null;
+    todos.add(k.todo);
+  }
+  return [...todos].sort((a, b) => a - b);
+}
+
 export function outcomeOf(r) {
   if (onlyCeSuppressionError(r)) return `${CE_SUPPRESSION}: noErrors (docs/TODO.md 35)`;
   if (launchesOf(r) === 0) {
@@ -834,19 +915,25 @@ export const outcomeKind = (o) => String(o).split(':')[0];
  *   - with `ceSuppressionRetry` (turret_smoke.mjs), a CE-mode result whose only failed check is noErrors and whose
  *     every new error is Combat Extended's suppression error (CE_SUPPRESSION_TRACE; docs/TODO.md 35) gets ONE retry
  *     the same way (`ce-suppression-error: …`); a second one is final, a failure. Without the option it is a failure.
+ *   - with `ceKnownError` (the scenario scripts), an async function given a failed attempt's result that returns the
+ *     docs/TODO.md numbers of Combat Extended's known errors (CE_KNOWN_ERRORS) when the attempt's only failure is
+ *     noErrors and every new error is one of them (else null): ONE retry the same way (`ce-known-error: …`); a second
+ *     is final, a failure. It applies to a `fail` outcome, and to a `ce-suppression-error` one without
+ *     ceSuppressionRetry.
  * Any other result (launches, or a case that reports none) is final, pass or fail.
  * Returns {result, attempts, outcomes, snapshots}: result is the last case result, or {setupError} when every attempt
  * was a setup error; outcomes lists every attempt's outcome (outcomeOf above), so a caller can tell a placement retry
  * from a stall; snapshots holds {attempt, snapshot} for each attempt with 0 launches (noLaunchSnapshot), retried or not.
  * Any other exception propagates.
  */
-export async function withRetries(once, { maxAttempts = MAX_ATTEMPTS, ceSuppressionRetry = false } = {}) {
+export async function withRetries(once, { maxAttempts = MAX_ATTEMPTS, ceSuppressionRetry = false, ceKnownError = null } = {}) {
   let last = null;
   const outcomes = [];
   const snapshots = [];
   let limit = maxAttempts;
   let noLaunchRetried = false;
   let suppressionRetried = false;
+  let knownRetried = false;
   let attempt = 0;
   while (attempt < limit) {
     attempt++;
@@ -858,9 +945,20 @@ export async function withRetries(once, { maxAttempts = MAX_ATTEMPTS, ceSuppress
       outcomes.push(`setup-error: ${last.setupError}`);
       continue;
     }
-    const outcome = outcomeOf(last);
+    let outcome = outcomeOf(last);
+    const kind0 = outcomeKind(outcome);
+    if (ceKnownError && (kind0 === 'fail' || (kind0 === CE_SUPPRESSION && !ceSuppressionRetry))) {
+      const todos = await ceKnownError(last);
+      if (todos) outcome = `${CE_KNOWN}: noErrors (docs/TODO.md ${todos.join(', ')})`;
+    }
     outcomes.push(outcome);
     if (snapshotOf(last)) snapshots.push({ attempt, snapshot: snapshotOf(last) }); // every attempt that launched nothing
+    if (outcomeKind(outcome) === CE_KNOWN) {
+      if (knownRetried) break;
+      knownRetried = true;
+      limit = Math.max(limit, attempt + 1);
+      continue;
+    }
     if (outcomeKind(outcome) === CE_SUPPRESSION) {
       // A failure; with ceSuppressionRetry, the first one gets one more attempt (even past the attempt budget).
       if (!ceSuppressionRetry || suppressionRetried) break;

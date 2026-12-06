@@ -9,9 +9,15 @@
 // Without --port the script launches a headless game of that mode (RimTestHarness's runner, quicktest, on port 18620,
 // save data under --out or a temporary folder), runs the cases and quits the game; it waits while another game of this
 // install is running. With --port it drives the game already running there (its backend must match --mode). Every case
-// starts from a fresh quicktest game (standalone_fire.mjs freshGame: dev mode, unlimited power, no storyteller, no
-// non-colonists). Hostile targets are Drifters held on their cells by the harness's pawn_hold (no ranged attack, no
-// walking off). "No new errors" means no error logged after the case's setup.
+// starts from the prepared `flat` range of its mode (standalone_fire.mjs rangeGame: ranges.mjs's cleared 200x200 of
+// Concrete, loaded paused, dev mode, unlimited power, no storyteller, the range's colonists drafted where they stand;
+// build the ranges first with `node DevTools/dualmode/ranges.mjs --mode=<mode>`), and puts its things at fixed cells
+// of it: a turret at RANGE_SPOT (30 west, 60 south of the range's centre) with its target straight north, a second
+// thing at the other SPOTS below. Exceptions, each said in its case: swap-rotation stays on a fresh quicktest game
+// (docs/TODO.md 99), muzzle-edge's map-edge runs clear a patch of their range's map edge for themselves, and settings
+// launches games of its own. Hostile targets are Drifters
+// of the Pirate faction held on their cells by the harness's pawn_hold (no ranged attack, no walking off); gunners are
+// colonists spawned by spawnGunner. "No new errors" means no error logged after the case's setup.
 //
 // Cases:
 //   barrel         Turret_U20mmFlak38_Base (unmanned, FCS loaded) fires one burst at a held hostile 15 cells away:
@@ -32,7 +38,8 @@
 //                  (the colonist outside does catch fire: the control); the turret shows "Dismount Turret"; the gunner still
 //                  mans it. No new errors.
 //   view-transfer  Turret_127mmSKC34_Base (CompTurretViewTransfer; its 3x3 footprint blocks sight, fillPercent 2),
-//                  twice, each in its own game and the same layout: the turret faces north, its gunner stands on his
+//                  twice, each on a newly loaded flat range and the same layout (its walls are the case's own, spawned
+//                  around the gunner; the walls range's lines do not stand where it needs them): the turret faces north, its gunner stands on his
 //                  interaction cell just south of the footprint, walled in on his other six sides, a held hostile 15
 //                  cells north of the turret's centre: in sight of the centre (through the turret's own footprint), not
 //                  of the gunner. The turret's prioritize-closest is switched off in both runs (with it on, Combat
@@ -73,20 +80,19 @@
 //                  a second Bomb hit takes it to just under the threshold (never a lethal hit): the comp's own
 //                  PostPostApplyDamage cooks off: the colonist is hurt (or killed), no round of the magazine is left
 //                  (in the turret if it still stands, as a stack nearby if it does not) and the turret is destroyed
-//                  exactly when the def's destroyTurretOnCookOff says so. Then the same again in a fresh game with
+//                  exactly when the def's destroyTurretOnCookOff says so. Then the same again on a newly loaded range with
 //                  destroyTurretOnCookOff set to false as well (put back the same way): the turret stays standing, its
 //                  magazine is 0 and the comp's cookedOff flag is true. No new errors in either run.
-//   decals         Turret_75mmPak40_Base (manned) shells the open ground cell at the end of its clear 15-cell line
-//                  (not water or marsh, where the decal patch makes none) with Ammo_75mmPAK40_HE, whose shell carries
+//   decals         Turret_75mmPak40_Base (manned) shells the ground cell 15 cells north of it on the range's Concrete
+//                  (checked not water or marsh, where the decal patch makes none) with Ammo_75mmPAK40_HE, whose shell carries
 //                  ImpactGroundDecalExtension; its one-round magazine is refilled after each impact. For each of 3
 //                  shell impacts MapComponent_ImpactDecalManager's activeDecals grew by exactly one and its newest
 //                  entry lies in the impact's cell. No new errors.
-//   nuclear        Turret_406mm2A3_indirect_Base (manned) fires Ammo_406mm2A3_Nuclear at a cell 60 cells east of the
-//                  map's centre, from a clear spot about 108-124 cells west of it, or up to 90 cells north or south of
-//                  there (39 seeds, each searched within 25 cells; beyond the minimum range of 100). Before the shot at
-//                  least 40 stacks of wood are laid on open cells 8-14 cells from the target (the thermal flash lights
-//                  only cells holding something flammable; a bare sand area holds nothing: TODO 49); fewer open cells
-//                  there is a setup error (a fresh map is tried).
+//   nuclear        Turret_406mm2A3_indirect_Base (manned) fires Ammo_406mm2A3_Nuclear at the cell 60 cells east of the
+//                  range's centre, from 108 cells west of it (beyond the minimum range of 100), both on the range's
+//                  Concrete. Before the shot at least 40 stacks of wood are laid on open cells 8-14 cells from the
+//                  target (the thermal flash lights only cells holding something flammable, and Concrete is not: TODO
+//                  49); fewer is a setup error.
 //                  MapComponent_NuclearDetonationManager holds no event before the order and 1 active event once the
 //                  shell has landed; within its first 600 ticks Filth_Ash is seen within 55 cells of the cell, Fire
 //                  within 95 (the thermal radius) and Fire on at least one wood cell (the largest counts over samples
@@ -124,7 +130,12 @@
 //   swap-rotation  Turret_U127mmMark16_Base, powered, idle, the game paused from the start (so the top cannot turn
 //                  between setting and reading it); its top set to 123 degrees (NonSnapTurretRot and the top's
 //                  CurRotation): 3 ticks after the swap the replacement's NonSnapTurretRot is within 1 degree of it.
-//                  Without CE also on the tick of the swap (with CE recorded). No new errors.
+//                  Without CE also on the tick of the swap (with CE recorded). No new errors. On a fresh quicktest game,
+//                  not a range: every load of a range gives its new things the same thing ids, and with CE AMC's
+//                  traverse state per thing id (Shared/TurretTrackingUtility traverseStates, a static never cleared)
+//                  outlives the game, so a turret of an earlier case with the same id (cook-off's, for one) set this
+//                  turret's rotation back to that state's within 3 ticks (equalAfter3Ticks false, CE, 2026-12-06;
+//                  docs/TODO.md 99). A fresh game's thing ids differ from case to case.
 //   swap-cooldown  Turret_U127mmMark16_Base fires one burst at a held hostile (as barrel); the hostile is removed and
 //                  10 ticks later, in the burst cooldown, the turret is swapped: without CE the replacement's
 //                  burstCooldownTicksLeft is the old one's (within 1 tick); with CE recorded. No new errors.
@@ -141,8 +152,8 @@
 //                  read from the loaded def). With CE: Turret_76mmOtomelaraC_indirect_Base, manned, one round of
 //                  Ammo_76mmOtomelaraC_Airburst (its shell bursts at altitude and throws 35 Airburst_Fragment and 20
 //                  Fragment_Small), ordered onto the open ground cell at the end of its clear line (not water or
-//                  marsh). Without CE (airburst is phase 5): one Airburst_Fragment launched by launch_projectile at open
-//                  ground 10 cells away. Each run has its own telemetry; a fleck event of the fleckDef belongs to a
+//                  marsh). Without CE (airburst is phase 5): one Airburst_Fragment launched by launch_projectile at the
+//                  ground 10 cells north (checked not water or marsh). Each run has its own telemetry; a fleck event of the fleckDef belongs to a
 //                  fragment's impact event when it is on the same tick within 2 cells of it. Control first, the same
 //                  shot with the loaded def's chance set to 0 (set_member; put back to the def's value and checked):
 //                  the fragments impact and no fleck of the fleckDef is created at all. Then the shot as the def is:
@@ -162,8 +173,8 @@
 //                  discipline off meanwhile, put back and checked): Turret_25mmSIDAM_Base (projectileSpawnOffset 1.5,
 //                  barrelAmount 2, barrelSpacing 1.35, sequentialFiring; all read from the loaded def), 4 shots: 1.5
 //                  +- 0.1 along, half the spacing +- 0.1 to the side, the side alternating shot by shot (steps of the
-//                  spacing). The same gun again, ordered onto a ground cell on a diagonal (45 degrees, 8-12 cells
-//                  out): the same along and aside numbers against the diagonal line, so the offset turns with the
+//                  spacing). The same gun again, ordered onto the ground cell on a diagonal (45 degrees: 10 cells east
+//                  and 10 north of the turret's cell): the same along and aside numbers against the diagonal line, so the offset turns with the
 //                  turret top, not with the building's rotation (always a cardinal). Control: Turret_106mmM40_Base,
 //                  whose def has no CompTurretBarrel (the shared offset
 //                  postfix needs it), 2 shots: at the centre (+- 0.1). No new errors. With CE, an attempt whose only
@@ -183,8 +194,11 @@
 //                  the 181-speed shell) along (sin r, cos r), r its shotRotation, within 0.1 cell (with CE: 0.001),
 //                  the other two stay at the muzzle (0 +- 0.1), never more than 3 a tick, each ends after its tick.
 //                  The push points backwards along a west/east line of fire with CE too (docs/TODO.md 48).
-//   muzzle-edge    (a) At each of the four map edges, in its own game: Turret_30mmGAU8Avenger_Base, manned, its centre
-//                  5 cells from the edge on open ground (rock, trees and buildings on the patch are removed first), ordered onto the ground cell 4 cells towards the edge (over
+//   muzzle-edge    (a) At each of the four map edges, each on a newly loaded flat range: the range itself is the middle
+//                  200x200 of its 250x250 map, so the case changes the range for itself: clear_area lays Concrete on a
+//                  13 x 7 patch at the middle of that map edge (no roof, thing or fog left on it; R-SPEED 2a thought a
+//                  range has no usable edge, but its map's edges are real map edges). Turret_30mmGAU8Avenger_Base,
+//                  manned, its centre 5 cells from the edge on that open ground, ordered onto the ground cell 4 cells towards the edge (over
 //                  its minimum range 3, under its 5.5 offset: the barrel tip is half a cell off the map), preserve ammo
 //                  and spray discipline off meanwhile (put back and checked), for one whole burst, then the order
 //                  cleared and 60 ticks. The burst fires its full count (CompTurretBarrel's burst size). Every shot is spent and removed as with CE (CE destroys it on its first tick): its
@@ -192,7 +206,9 @@
 //                  of anything within 3 cells of the target cell; the magazine dropped by one per launch; no new
 //                  error. (b) Turret_U20mmFlak38_Base with a granite wall spawned in the cell its barrel tip occupies
 //                  when aimed at a held hostile 15 cells away: before the turret looks for a target, and (another
-//                  game) right after the burst's first shot. Asserted: no new error; every shot fired with the wall
+//                  load of the range) right after the burst's first shot. Both on the flat range with the case's own
+//                  wall, not on the walls range: the wall must stand in exactly the tip cell, and the second run puts
+//                  it up during the burst. Asserted: no new error; every shot fired with the wall
 //                  standing ends. Recorded only (wallOutcomeRecordOnly; docs/TODO.md 52, phase 5): shots fired with
 //                  the wall standing, what they hit, the wall's hit points (with CE none fire; without CE they may).
 //
@@ -202,7 +218,15 @@
 // Retries are standalone_fire.mjs's withRetries: a setup error is retried (3 attempts); a case whose firing part
 // launched nothing reports only that (checks {launched:false}, launches 0, a snapshot of the turret) and gets ONE more
 // attempt for it, as in the phase 3 gate. A case with ceSuppressionRetry (muzzle-origin) also gets one retry for a CE-mode
-// attempt whose only failure is Combat Extended's suppression error (docs/TODO.md 35), as turret_smoke.mjs does.
+// attempt whose only failure is Combat Extended's suppression error (docs/TODO.md 35), as turret_smoke.mjs does. Every
+// case (this script's and those of the scripts that use runCase: targeting_scenario.mjs, modes_scenario.mjs) gets one
+// retry for a CE-mode attempt whose only failed checks are no-errors checks and whose every error logged since the
+// attempt began is one of Combat Extended's own known errors (standalone_fire.mjs CE_KNOWN_ERRORS: docs/TODO.md 35 and
+// 91); it is printed on stderr as `RETRIED <case> <mode>: ce-known-error …` and recorded in attemptOutcomes as
+// `ce-known-error: …`, the kind a gate counts per run as it counts no-launch and ce-suppression-error retries.
+// A case with `freshProcess` (targeting_scenario.mjs step-throws) runs after every other case, and in a game process in
+// which no kernel step error has been logged yet: when one has (an earlier attempt), runCase relaunches the game first
+// (without --port; with --port that is a setup error).
 //
 // Exports runCase(name, {port, mode, workDir}) and CASES ({run, modes, ownGame, ceSuppressionRetry}) for a gate script; later tasks add
 // cases here. Also exports its helpers, runCli(cases) (this command line over another case table) and parseArgs, which
@@ -217,7 +241,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
-import { SetupError, client, freshGame, newErrors, logCursor, spawnGunner, setup, placeTurret, noLaunchSnapshot, withRetries, clearLine } from './standalone_fire.mjs';
+import { SetupError, client, freshGame, newErrors, logCursor, spawnGunner, setup, noLaunchSnapshot, withRetries, rangeGame, placeOnRange, rangeCell, RANGE_SPOT, ceKnownErrorsIn, CE_KNOWN, outcomeKind } from './standalone_fire.mjs';
 import { runWithChange } from './swap_check_lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -238,6 +262,13 @@ const SMOKE_MOTE = 'Mote_AMC_MuzzleSmoke';
 export const TARGET_KIND = 'Drifter';
 // Long enough for every case; a hold ends by itself when the pawn is downed, killed or despawned.
 export const HOLD_TICKS = 6000;
+// The hostile faction of every target (a FactionDef name for spawn_pawn; the ranges' manifest says the same).
+export const HOSTILE = 'Pirate';
+// Where a case's things stand on a range, as offsets from its centre: SPOTS[0] is standalone_fire.mjs's RANGE_SPOT
+// (setup's turret), the others are at least 40 cells from it and from each other, clear of the range's colonists
+// (centre + (-1..1, -3)) and of the walls range's structures; a line 30 cells north of each stays on the range.
+export const SPOTS = [RANGE_SPOT, { x: 30, z: -60 }, { x: -70, z: -60 }, { x: 70, z: -60 }, { x: -30, z: 40 }, { x: 30, z: 40 }];
+export const spot = (m, i = 0) => rangeCell(m, SPOTS[i]);
 
 // ------------------------------------------------------------------ small helpers
 
@@ -269,8 +300,9 @@ async function gunLaunches(h, s) {
 }
 export const turretEvents = async (h, type, id) => (await h.call('events', { type, id, limit: 500 })).events;
 
-// A clear cell (clearRadius around it) anywhere on the map, near the centre first; at least `apart` cells from every
-// cell in `avoid`. The search radius is wide: a quicktest map may have no clear area within 20 cells of a seed.
+// A clear cell (clearRadius around it) anywhere on a quicktest map, near the centre first; at least `apart` cells from
+// every cell in `avoid`. The search radius is wide: a quicktest map may have no clear area within 20 cells of a seed.
+// For the cases that stay on a fresh quicktest game (swap-rotation).
 export async function clearCell(h, { clearRadius = 4, avoid = [], apart = 12 } = {}) {
   const st = await h.call('status');
   for (const [fx, fz] of [[0.5, 0.5], [0.3, 0.5], [0.7, 0.5], [0.5, 0.3], [0.5, 0.7], [0.3, 0.3], [0.7, 0.7], [0.3, 0.7], [0.7, 0.3]]) {
@@ -294,8 +326,8 @@ export async function openCell(h, c) {
   return !!ci && ci.standable && !ci.roofed && !ci.fogged && !ci.things.some((t) => /^(Building|Mineable)$/.test(t.cls) || /Tree/.test(t.def || ''));
 }
 
-export async function spawnHeldHostile(h, at) {
-  const pawn = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction: 'hostile', x: at.x, z: at.z });
+export async function spawnHeldHostile(h, at, faction = HOSTILE) {
+  const pawn = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction, x: at.x, z: at.z });
   const held = await h.call('pawn_hold', { id: pawn.id, ticks: HOLD_TICKS });
   if (!held.held) throw new SetupError(`pawn_hold did not hold ${pawn.id}: ${JSON.stringify(held)}`);
   return pawn;
@@ -340,8 +372,8 @@ async function removeTarget(h, s) {
 
 // ------------------------------------------------------------------ barrel
 
-async function barrelFlak(h) {
-  const s = await setup(h, UNMANNED_FLAK, { loadAmmo: true, holdTicks: HOLD_TICKS });
+async function barrelFlak(h, mode) {
+  const s = await setup(h, UNMANNED_FLAK, { loadAmmo: true, holdTicks: HOLD_TICKS, range: { mode } });
   const root = compRoot(s.turretId, 'CompTurretBarrel');
   const samples = [];
   const b = await oneBurst(h, s, async (tick) => {
@@ -368,8 +400,8 @@ async function barrelFlak(h) {
   };
 }
 
-async function barrelVulcan(h) {
-  const s = await setup(h, VULCAN, { loadAmmo: true, holdTicks: HOLD_TICKS });
+async function barrelVulcan(h, mode) {
+  const s = await setup(h, VULCAN, { loadAmmo: true, holdTicks: HOLD_TICKS, range: { mode } });
   const root = compRoot(s.turretId, 'CompTurretBarrel');
   const rpm0 = await read(h, root, 'currentRPM');
   const rpm = [];
@@ -399,12 +431,12 @@ async function barrelVulcan(h) {
   };
 }
 
-async function barrel({ port }) {
+async function barrel({ port, mode }) {
   const h = client(port);
-  const flak = await barrelFlak(h);
+  const flak = await barrelFlak(h, mode);
   if (flak.noLaunch) return noLaunchResult(h, 'barrel', (await h.call('status')).backend, flak.s, flak.noLaunch.ticked, { turret: UNMANNED_FLAK });
   const flakErrors = await newErrors(h, flak.s.cursor);
-  const vulcan = await barrelVulcan(h);
+  const vulcan = await barrelVulcan(h, mode);
   if (vulcan.noLaunch) return noLaunchResult(h, 'barrel', (await h.call('status')).backend, vulcan.s, vulcan.noLaunch.ticked, { turret: VULCAN, flak: flak.facts });
   const vulcanErrors = await newErrors(h, vulcan.s.cursor);
   await h.call('telemetry_stop').catch(() => {});
@@ -430,9 +462,9 @@ async function barrel({ port }) {
 const MUZZLE_OFFSET = 3;
 const MOTE_RADIUS = 8;
 
-async function smoke({ port }) {
+async function smoke({ port, mode }) {
   const h = client(port);
-  const s = await setup(h, UNMANNED_FLAK, { loadAmmo: true, holdTicks: HOLD_TICKS });
+  const s = await setup(h, UNMANNED_FLAK, { loadAmmo: true, holdTicks: HOLD_TICKS, range: { mode } });
   const root = compRoot(s.turretId, 'CompTurretSmoker');
   const heat0 = await read(h, root, 'currentBurstHeat');
   const tq = await h.thing(s.turretId, true);
@@ -473,11 +505,11 @@ const BULLET = 20;
 // Armour penetration of both hits: above any apparel's armour, so no hit is deflected.
 const BULLET_PENETRATION = 2;
 
-async function enclosed({ port }) {
+async function enclosed({ port, mode }) {
   const h = client(port);
-  await freshGame(h);
+  const range = await rangeGame(h, mode);
   const status = await h.call('status');
-  const c = await clearCell(h, { clearRadius: 5 });
+  const c = spot(range);
   const turret = await h.call('spawn_thing', { defName: ENCLOSED, x: c.x, z: c.z, faction: 'player', power: true });
   const gunner = await spawnGunner(h, { x: c.x, z: c.z - 4 });
   const m = await h.call('man_turret', { id: turret.id, pawnId: gunner.id, timeoutTicks: 1500 });
@@ -540,18 +572,11 @@ const WALL_OFFSETS = [{ x: 2, z: -1 }, { x: 2, z: -2 }, { x: 2, z: -3 }, { x: 1,
 const VIEW_SWITCHES = ['transferViewOrigin', 'ignoreSelfOcclusion'];
 const add = (a, b) => ({ x: a.x + b.x, z: a.z + b.z });
 
-async function viewLayout(h) {
-  const st = await h.call('status');
-  for (const [fx, fz] of [[0.5, 0.5], [0.5, 0.35], [0.35, 0.5], [0.65, 0.5], [0.35, 0.35], [0.65, 0.35], [0.5, 0.2], [0.35, 0.2], [0.65, 0.2]]) {
-    const c = await h.call('find_cell', { x: Math.floor(st.mapSize.x * fx), z: Math.floor(st.mapSize.z * fz), radius: 50, clearRadius: 4 }).catch(() => null);
-    if (!c) continue;
-    const hostile = add(c, HOSTILE_OFFSET);
-    if (hostile.z > st.mapSize.z - 6) continue;
-    let ok = await openCell(h, hostile);
-    for (const cell of lineCells(add(c, { x: 0, z: 1 }), hostile)) if (ok) ok = await openCell(h, cell);
-    if (ok) return { c, hostile, gunnerCell: add(c, GUNNER_OFFSET), walls: WALL_OFFSETS.map((o) => add(c, o)) };
-  }
-  throw new SetupError('no cell with a clear line 15 cells north');
+// On the flat range: C is the case's spot (the range is clear, so the line north is open; the walls are the case's own,
+// spawned around the gunner: the walls range's lines do not stand where the layout needs them).
+function viewLayout(m) {
+  const c = spot(m);
+  return { c, hostile: add(c, HOSTILE_OFFSET), gunnerCell: add(c, GUNNER_OFFSET), walls: WALL_OFFSETS.map((o) => add(c, o)) };
 }
 
 /**
@@ -560,10 +585,10 @@ async function viewLayout(h) {
  * `ticks` of watching, stopping at the first launch when `stopAtLaunch`. `viewOff`: the comp's two switches are turned
  * off for the run (they are the def's comp properties, so they are put back before returning).
  */
-async function viewRun(h, ticks, { stopAtLaunch, viewOff }) {
-  await freshGame(h);
+async function viewRun(h, mode, ticks, { stopAtLaunch, viewOff }) {
+  const range = await rangeGame(h, mode);
   const status = await h.call('status');
-  const L = await viewLayout(h);
+  const L = viewLayout(range);
   const turret = await h.call('spawn_thing', { defName: VIEW_TRANSFER, x: L.c.x, z: L.c.z, faction: 'player', power: true, rot: 'north' });
   const gunner = await spawnGunner(h, { x: L.c.x - 3, z: L.c.z - 4 });
   const m = await h.call('man_turret', { id: turret.id, pawnId: gunner.id, timeoutTicks: 1500 });
@@ -615,12 +640,12 @@ async function viewRun(h, ticks, { stopAtLaunch, viewOff }) {
   };
 }
 
-async function viewTransfer({ port }) {
+async function viewTransfer({ port, mode }) {
   const h = client(port);
-  const on = await viewRun(h, 1500, { stopAtLaunch: true, viewOff: false });
+  const on = await viewRun(h, mode, 1500, { stopAtLaunch: true, viewOff: false });
   await h.call('telemetry_stop').catch(() => {});
   if (on.facts.launches === 0) return noLaunchResult(h, 'view-transfer', on.backend, on.s, on.ticked, { withViewTransfer: on.facts });
-  const off = await viewRun(h, 600, { stopAtLaunch: false, viewOff: true });
+  const off = await viewRun(h, mode, 600, { stopAtLaunch: false, viewOff: true });
   await h.call('telemetry_stop').catch(() => {});
   const a = on.facts;
   const b = off.facts;
@@ -640,9 +665,9 @@ async function viewTransfer({ port }) {
 
 // ------------------------------------------------------------------ FCS requirement
 
-async function fcsGate({ port }) {
+async function fcsGate({ port, mode }) {
   const h = client(port);
-  const s = await setup(h, UNMANNED_FLAK, { loadAmmo: true, fcs: false, holdTicks: HOLD_TICKS });
+  const s = await setup(h, UNMANNED_FLAK, { loadAmmo: true, fcs: false, holdTicks: HOLD_TICKS, range: { mode } });
   const fcsRoot = compRoot(s.turretId, 'CompTurretFCS');
   const hasFcsBefore = await read(h, fcsRoot, 'HasFCS');
   let targetSeen = false;
@@ -750,9 +775,9 @@ async function cooldownRun(h, s, fcsDef, cell) {
   return { fcs: fcsDef, intervals, cooldowns: cooldowns.slice(0, COOLDOWN_INTERVALS), ticked, targetsReplaced };
 }
 
-async function fcsCooldown({ port }) {
+async function fcsCooldown({ port, mode }) {
   const h = client(port);
-  const s = await setup(h, COOLDOWN_TURRET, { loadAmmo: true, ammo: COOLDOWN_AMMO, fcs: false, holdTicks: HOLD_TICKS });
+  const s = await setup(h, COOLDOWN_TURRET, { loadAmmo: true, ammo: COOLDOWN_AMMO, fcs: false, holdTicks: HOLD_TICKS, range: { mode } });
   const t0 = await h.thing(s.target);
   const cell = { x: t0.x, z: t0.z };
   const defCooldown = (await h.call('def_dump', { defName: COOLDOWN_TURRET, type: 'ThingDef', depth: 2 })).tree?.building?.turretBurstCooldownTime ?? null;
@@ -795,37 +820,24 @@ const NO_RANGE_FORCE_EVERY = 15;
 // The control: a held hostile within range on the same line (the turret, its FCS, ammo and line are fine).
 const NO_RANGE_CONTROL_FACTOR = 0.9;
 const NO_RANGE_CONTROL_LIMIT = 1500;
-const LINE_DIRS = [{ x: 0, z: 1 }, { x: 1, z: 0 }, { x: 0, z: -1 }, { x: -1, z: 0 }];
+const NORTH = { x: 0, z: 1 };
 
-async function fcsNoRange({ port }) {
+async function fcsNoRange({ port, mode }) {
   const h = client(port);
-  await freshGame(h);
+  const rng = await rangeGame(h, mode);
   const status = await h.call('status');
   const cursor = status.logCount;
   // The gun's range, from a turret spawned once and removed (no def command shows a gun's verbs).
-  const probeCell = await clearCell(h, { clearRadius: 3 });
+  const probeCell = spot(rng, 1);
   const probe = await h.call('spawn_thing', { defName: NO_RANGE_TURRET, x: probeCell.x, z: probeCell.z, faction: 'player', power: true });
   const range = Number(await read(h, `thing:${probe.id}`, 'AttackVerb.verbProps.range'));
   await h.call('destroy_thing', { id: probe.id });
   if (!(range > 0)) throw new SetupError(`${NO_RANGE_TURRET}: no range read (${range})`);
   const distance = Math.round(range * NO_RANGE_FACTOR);
-  // A cell with a clear straight line one cell longer than that (sight passes over every cell of it).
-  let at = null;
-  // Seeds over a 9x9 grid of the map, centre first (a quicktest map often has rock or water across most lines this long).
-  const fractions = [5, 4, 6, 3, 7, 2, 8, 1, 9].map((f) => f / 10);
-  for (const fx of fractions) {
-    for (const fz of fractions) {
-      const c = await h.call('find_cell', { x: Math.floor(status.mapSize.x * fx), z: Math.floor(status.mapSize.z * fz), radius: 12, clearRadius: 3 }).catch(() => null);
-      if (!c) continue;
-      for (const d of LINE_DIRS) {
-        if (await clearLine(h, status.mapSize, c, d, distance, false, 2)) { at = { c, d }; break; }
-      }
-      if (at) break;
-    }
-    if (at) break;
-  }
-  if (!at) throw new SetupError(`no cell with a clear ${distance}-cell line for ${NO_RANGE_TURRET}`);
-  const { c, d } = at;
+  // The spot, its line north on the clear range (the range's 200 cells hold it: 60 south of the centre, up to 99 north).
+  const c = spot(rng);
+  const d = NORTH;
+  if (c.z + distance > rng.origin.z + rng.size - 5) throw new SetupError(`fcs-no-range: a ${distance}-cell line north of (${c.x},${c.z}) leaves the range`);
   const turret = await h.call('spawn_thing', { defName: NO_RANGE_TURRET, x: c.x, z: c.z, faction: 'player', power: true });
   await h.call('turret_ammo', { id: turret.id });
   const installed = await h.call('turret_fcs', { id: turret.id, defName: FCS_SPACER });
@@ -897,12 +909,12 @@ async function fcsNoRange({ port }) {
 const FCS_TEXT_LINE = 'Burst cooldown: -25%';
 const FCS_TEXT_LONGER = { value: 1.2, line: 'Burst cooldown: +20%' };
 
-async function fcsText({ port }) {
+async function fcsText({ port, mode }) {
   const h = client(port);
-  await freshGame(h);
+  const rng = await rangeGame(h, mode);
   const status = await h.call('status');
   const cursor = status.logCount;
-  const c = await clearCell(h, { clearRadius: 5 });
+  const c = spot(rng);
   const turret = await h.call('spawn_thing', { defName: COOLDOWN_TURRET, x: c.x, z: c.z, faction: 'player', power: true });
   const installed = await h.call('turret_fcs', { id: turret.id, defName: FCS_SPACER });
   if (installed.fcs !== FCS_SPACER) throw new SetupError(`turret_fcs did not install ${FCS_SPACER}: ${JSON.stringify(installed)}`);
@@ -950,13 +962,13 @@ const FIRST_HIT = 10;
  * destroyTurretOnCookOff is set to false for the run (put back with the chance multiplier), so the turret stays standing
  * and its emptied magazine and the comp's cookedOff flag can be read in either mode.
  */
-async function cookOffRun(h, { keepTurret }) {
-  await freshGame(h);
+async function cookOffRun(h, mode, { keepTurret }) {
+  const rng = await rangeGame(h, mode);
   const status = await h.call('status');
-  const c = await clearCell(h, { clearRadius: 5 });
+  const c = spot(rng);
   const turret = await h.call('spawn_thing', { defName: UNMANNED_FLAK, x: c.x, z: c.z, faction: 'player', power: true });
   // Holds the def's comp properties for putting them back: the first turret may be gone after the cook-off.
-  const far = await clearCell(h, { clearRadius: 3, avoid: [c], apart: 25 });
+  const far = spot(rng, 1);
   const handle = await h.call('spawn_thing', { defName: UNMANNED_FLAK, x: far.x, z: far.z, faction: 'player', power: true });
   await h.call('turret_ammo', { id: turret.id });
   await h.call('turret_ammo', { id: handle.id, count: 0 });
@@ -1027,10 +1039,10 @@ const runFacts = (r) => ({
   afterCookOff: { ...r.after, healthAtStart: r.health0 }, restored: r.restored,
 });
 
-async function cookOff({ port }) {
+async function cookOff({ port, mode }) {
   const h = client(port);
-  const a = await cookOffRun(h, { keepTurret: false });
-  const k = await cookOffRun(h, { keepTurret: true });
+  const a = await cookOffRun(h, mode, { keepTurret: false });
+  const k = await cookOffRun(h, mode, { keepTurret: true });
   const p = a.props;
   // Checks every run makes: the setup, the hit under the threshold cooking the magazine off, the colonist hurt.
   const runChecks = (r) => ({
@@ -1068,17 +1080,17 @@ async function cookOff({ port }) {
 const launchDef = (e) => String(e.detail || '').split('|')[0];
 
 /**
- * A manned turret of `def` loaded with `ammoDef`, placed by standalone_fire.mjs's placeTurret (its target cell has a
- * clear straight line from the turret); the gunner, a colonist capable of violence, stands behind it. Returns
+ * A manned turret of `def` loaded with `ammoDef`, placed on range `m` by standalone_fire.mjs's placeOnRange (at the
+ * spot, its target cell straight north of it); the gunner, a colonist capable of violence, stands behind it. Returns
  * {turretId, gunner, cell, target}.
  */
-async function mannedTurret(h, def, ammoDef) {
-  const p = await placeTurret(h, def, { fcs: true });
+async function mannedTurret(h, rng, def, ammoDef) {
+  const p = await placeOnRange(h, rng, def, { fcs: true });
   const t = p.turret;
   const behind = p.dir.z === 0 ? { x: t.x - p.dir.x * (p.half + 2), z: t.z } : { x: t.x, z: t.z - p.dir.z * (p.half + 2) };
   const gunner = await spawnGunner(h, behind);
-  const m = await h.call('man_turret', { id: t.id, pawnId: gunner.id, timeoutTicks: 1500 });
-  if (!m.manned) throw new SetupError(`man_turret did not man ${def}: ${JSON.stringify(m)}`);
+  const man = await h.call('man_turret', { id: t.id, pawnId: gunner.id, timeoutTicks: 1500 });
+  if (!man.manned) throw new SetupError(`man_turret did not man ${def}: ${JSON.stringify(man)}`);
   await h.call('turret_ammo', { id: t.id, ammoDef });
   return { turretId: t.id, gunner: gunner.id, cell: { x: t.x, z: t.z }, target: p.target };
 }
@@ -1103,11 +1115,11 @@ const DECAL_LIMIT = 3000;
 const decalList = async (h) => listOf(await read(h, 'mapComponent:MapComponent_ImpactDecalManager', 'activeDecals', 3));
 const cellOf = (v) => (v && typeof v === 'object' ? { x: Math.floor(Number(v.x)), z: Math.floor(Number(v.z)) } : null);
 
-async function decals({ port }) {
+async function decals({ port, mode }) {
   const h = client(port);
-  await freshGame(h);
+  const rng = await rangeGame(h, mode);
   const status = await h.call('status');
-  const s = await mannedTurret(h, DECAL_TURRET, DECAL_AMMO);
+  const s = await mannedTurret(h, rng, DECAL_TURRET, DECAL_AMMO);
   const ground = await h.call('cell_info', s.target);
   // The decal patch leaves water and splash terrain (marsh) bare by design: the impact must be on solid ground.
   const terrain = (await h.call('def_dump', { defName: ground.terrain, type: 'TerrainDef', depth: 1 })).tree ?? {};
@@ -1157,7 +1169,6 @@ const NUKE_AMMO = 'Ammo_406mm2A3_Nuclear';
 const NUKE_SHELL = 'Bullet_406mm2A3_indirect_Nuclear';
 const NUKE_OFFSET = 60;
 const NUKE_DISTANCE = 108;
-const NUKE_MIN_RANGE = 100;
 const NUKE_LAUNCH_LIMIT = 3000;
 // The event ends after its fallout: zone4StartDelayTicks + zone4DurationTicks (the def's 120 + 18000), plus margin.
 const NUKE_EVENT_LIMIT = 19500;
@@ -1195,26 +1206,15 @@ async function placeNukeFuel(h, target) {
   return placed;
 }
 
-async function nuclear({ port }) {
+async function nuclear({ port, mode }) {
   const h = client(port);
-  await freshGame(h);
+  const rng = await rangeGame(h, mode);
   const status = await h.call('status');
-  const centre = { x: Math.floor(status.mapSize.x / 2), z: Math.floor(status.mapSize.z / 2) };
-  const target = await h.call('find_cell', { x: centre.x + NUKE_OFFSET, z: centre.z, radius: 6, clearRadius: 1 }).catch(() => null);
-  if (!target) throw new SetupError(`no standable cell near (${centre.x + NUKE_OFFSET},${centre.z})`);
-  if ((await h.call('cell_info', target)).roofed) throw new SetupError(`target cell (${target.x},${target.z}) is roofed`);
-  // A clear 15x15 area for the gun, about NUKE_DISTANCE west of the target, or north or south of that spot: seeds
-  // every 15 cells from 0 to +-90 cells north/south and 0-12 cells further west, each searched within 25 cells.
-  let site = null;
-  const seeds = [];
-  for (const dx of [0, 8, 16]) for (const dz of [0, -15, 15, -30, 30, -45, 45, -60, 60, -75, 75, -90, 90]) seeds.push({ dx, dz });
-  for (const { dx, dz } of seeds) {
-    const x = Math.max(8, target.x - NUKE_DISTANCE - dx);
-    const z = Math.min(status.mapSize.z - 9, Math.max(8, target.z + dz));
-    const c = await h.call('find_cell', { x, z, radius: 25, clearRadius: 7 }).catch(() => null);
-    if (c && Math.hypot(target.x - c.x, target.z - c.z) > NUKE_MIN_RANGE) { site = c; break; }
-  }
-  if (!site) throw new SetupError(`no clear cell for ${NUKE_TURRET} about ${NUKE_DISTANCE} cells west of (${target.x},${target.z})`);
+  // On the flat range: the target NUKE_OFFSET cells east of its centre, the gun NUKE_DISTANCE cells west of the target
+  // (beyond the minimum range), both on the clear Concrete; the wood laid around the target is what burns.
+  const centre = rng.cells.centre;
+  const target = rangeCell(rng, { x: NUKE_OFFSET, z: 0 });
+  const site = rangeCell(rng, { x: NUKE_OFFSET - NUKE_DISTANCE, z: 0 });
   const turret = await h.call('spawn_thing', { defName: NUKE_TURRET, x: site.x, z: site.z, faction: 'player', power: true });
   const gunner = await spawnGunner(h, { x: site.x - 8, z: site.z });
   const m = await h.call('man_turret', { id: turret.id, pawnId: gunner.id, timeoutTicks: 2000 });
@@ -1285,11 +1285,11 @@ const ACCURACY_TURRET = 'Turret_U57mmDeacon_Base';
 const ACCURACY_LINE = 'AMC Accuracy Overrides';
 const overlayCall = async (h, method, id) => (await h.call('read_object', { call: `${OVERLAY}.${method}`, arg: `thing:${id}` })).value;
 
-async function overlay({ port }) {
+async function overlay({ port, mode }) {
   const h = client(port);
-  await freshGame(h);
+  const rng = await rangeGame(h, mode);
   const status = await h.call('status');
-  const c = await clearCell(h, { clearRadius: 4 });
+  const c = spot(rng);
   const cursor = await logCursor(h);
   const turret = await h.call('spawn_thing', { defName: UNMANNED_FLAK, x: c.x, z: c.z, faction: 'player', power: true });
   const fcsRoot = compRoot(turret.id, 'CompTurretFCS');
@@ -1299,7 +1299,7 @@ async function overlay({ port }) {
   const withFcs = { hasFcs: await read(h, fcsRoot, 'HasFCS'), noFcs: await overlayCall(h, 'ShouldShowNoFcs', turret.id) };
   await h.call('turret_ammo', { id: turret.id });
   const loaded = { magCount: (await h.thing(turret.id)).turret.ammo.magCount, noAmmo: await overlayCall(h, 'ShouldShowNoAmmo', turret.id) };
-  const ac = await clearCell(h, { clearRadius: 4, avoid: [c], apart: 12 });
+  const ac = spot(rng, 1);
   const accTurret = await h.call('spawn_thing', { defName: ACCURACY_TURRET, x: ac.x, z: ac.z, faction: 'player', power: true });
   const inspectOn = await read(h, 'static:AbsolutelyMoreCannons.TurretBarrelAnimationMod', 'settings.showAccuracyOverrideInspect');
   const inspect = (await h.thing(accTurret.id, true)).inspect || '';
@@ -1350,11 +1350,11 @@ async function fabricatorRun(h, at, powered) {
   };
 }
 
-async function fabricatorBubbles({ port }) {
+async function fabricatorBubbles({ port, mode }) {
   const h = client(port);
-  await freshGame(h);
+  const rng = await rangeGame(h, mode);
   const status = await h.call('status');
-  const c = await clearCell(h, { clearRadius: 4 });
+  const c = spot(rng);
   const cursor = await logCursor(h);
   const enabled = await read(h, `static:${SETTINGS_TYPE}`, 'settings.enableFabricatorBubbles');
   const on = await fabricatorRun(h, c, true);
@@ -1527,16 +1527,16 @@ async function swapEvent(h, oldId, newId) {
   return ev.some((e) => e.other_id === newId);
 }
 
-async function swapCarry({ port }) {
+async function swapCarry({ port, mode }) {
   const h = client(port);
   // The manned turret: a gunner and a held hostile as its forced target (standalone_fire.mjs setup, telemetry open).
-  const s = await setup(h, SWAP_MANNED, { loadAmmo: false, holdTicks: HOLD_TICKS });
+  const s = await setup(h, SWAP_MANNED, { loadAmmo: false, holdTicks: HOLD_TICKS, range: { mode } });
   const defaultAmmo = (await turretOf(h, s.turretId))?.ammo?.currentAmmo ?? null;
   if (defaultAmmo === SWAP_AMMO) throw new SetupError(`${SWAP_MANNED} starts with ${SWAP_AMMO}; the case needs a non-default ammo`);
   await h.call('turret_ammo', { id: s.turretId, ammoDef: SWAP_AMMO, count: SWAP_MAG });
   const cell = (await h.thing(s.turretId));
   // The unmanned twin with an FCS item.
-  const u0 = await clearCell(h, { clearRadius: 5, avoid: [{ x: cell.x, z: cell.z }], apart: 15 });
+  const u0 = spot(s.range, 1);
   const twin = await h.call('spawn_thing', { defName: SWAP_UNMANNED, x: u0.x, z: u0.z, faction: 'player', power: true });
   await h.call('turret_fcs', { id: twin.id });
   await h.call('turret_ammo', { id: twin.id, ammoDef: SWAP_AMMO, count: SWAP_MAG_UNMANNED });
@@ -1590,10 +1590,11 @@ async function swapCarry({ port }) {
   return caseResult('swap-carry', s.backend, checks, { before, after, events }, errors);
 }
 
+// A fresh quicktest game, not a range (see the case's header: docs/TODO.md 99).
 async function swapRotation({ port }) {
   const h = client(port);
   await freshGame(h);
-  // A fresh game runs in real time until paused (docs/TODO.md 53): an idle top could turn between the set and the read.
+  // The game arrives paused (and stays so: an idle top could turn between the set and the read, docs/TODO.md 53).
   await h.call('pause');
   const status = await h.call('status');
   const c = await clearCell(h, { clearRadius: 5 });
@@ -1628,10 +1629,10 @@ async function swapRotation({ port }) {
   return caseResult('swap-rotation', status.backend, checks, { turret: SWAP_UNMANNED, swap: sw, setAt, rotBefore, atSwap, [`after${SWAP_ROTATION_TICKS}Ticks`]: later, topAfter: topLater, equalOnSwapTick: angleGap(atSwap, rotBefore) <= 1 }, errors);
 }
 
-async function swapCooldown({ port }) {
+async function swapCooldown({ port, mode }) {
   const h = client(port);
   // The unmanned twin (FCS loaded, full magazine) fires one burst at a held hostile; the swap comes during the cooldown.
-  const s = await setup(h, SWAP_UNMANNED, { loadAmmo: true, holdTicks: HOLD_TICKS });
+  const s = await setup(h, SWAP_UNMANNED, { loadAmmo: true, holdTicks: HOLD_TICKS, range: { mode } });
   const b = await oneBurst(h, s, async () => {});
   const facts = { turret: SWAP_UNMANNED, burst: b };
   if (b.launches === 0) return noLaunchResult(h, 'swap-cooldown', s.backend, s, b.ticked, facts);
@@ -1658,13 +1659,13 @@ async function swapCooldown({ port }) {
   return caseResult('swap-cooldown', s.backend, checks, { ...facts, swap: sw, cooldownBefore, cooldownAfter, cooldownCarried: carried, newDefInitialCooldownSeconds: initialCooldown }, errors, { launches: b.launches });
 }
 
-async function swapEmptyAway({ port }) {
+async function swapEmptyAway({ port, mode }) {
   const h = client(port);
-  await freshGame(h);
-  // A fresh game runs in real time until paused (docs/TODO.md 53): paused, no tick passes while the map is not home.
+  const rng = await rangeGame(h, mode);
+  // The range arrives paused (and stays so: no tick passes while the map is not home, docs/TODO.md 53).
   await h.call('pause');
   const status = await h.call('status');
-  const c = await clearCell(h, { clearRadius: 5 });
+  const c = spot(rng);
   const turret = await h.call('spawn_thing', { defName: SWAP_UNMANNED, x: c.x, z: c.z, faction: 'player', power: true });
   await h.call('turret_ammo', { id: turret.id, count: 0 });
   await startTelemetry(h, 'swap-empty-away');
@@ -1923,9 +1924,9 @@ async function sparksThrowRun(h, { s, from, to }) {
   return { broken: broken.length, missed: missed.length, impacted: broken.filter((id) => ended.has(id)).length, stillSpawned: spawned.length, ticked, errors };
 }
 
-async function sparks({ port }) {
+async function sparks({ port, mode }) {
   const h = client(port);
-  await freshGame(h);
+  const rng = await rangeGame(h, mode);
   const status = await h.call('status');
   const ce = status.backend === 'CE';
   const props = await sparksProps(h);
@@ -1933,15 +1934,11 @@ async function sparks({ port }) {
   let from = null;
   let to = null;
   if (ce) {
-    s = await mannedTurret(h, SPARKS_TURRET, SPARKS_AMMO);
+    s = await mannedTurret(h, rng, SPARKS_TURRET, SPARKS_AMMO);
     to = s.target;
   } else {
-    from = await clearCell(h, { clearRadius: 2 });
-    for (const d of [{ x: 0, z: 1 }, { x: 1, z: 0 }, { x: 0, z: -1 }, { x: -1, z: 0 }]) {
-      const c = await clearLine(h, status.mapSize, from, d, SPARKS_DISTANCE, true, 1);
-      if (c && (await groundAt(h, c)).solid) { to = c; break; }
-    }
-    if (!to) throw new SetupError(`sparks: no clear ${SPARKS_DISTANCE}-cell line to open ground from (${from.x},${from.z})`);
+    from = spot(rng);
+    to = { x: from.x, z: from.z + SPARKS_DISTANCE };
   }
   const { terrain, solid } = await groundAt(h, to);
   if (!solid) throw new SetupError(`sparks: target cell (${to.x},${to.z}) is on ${terrain}`);
@@ -2088,41 +2085,23 @@ function muzzleSplit(e, centre) {
   return { along: round3(dx * u.x + dz * u.z), lateral: round3(dx * u.z - dz * u.x) };
 }
 
+// The diagonal ground cell of muzzle-origin's third run: 10 cells east and 10 north of the turret's cell (45 degrees
+// off every cardinal direction, so an offset turned with the building's rotation, always a cardinal, would not lie along
+// the line of fire), on the clear range.
+const DIAGONAL_OFFSET = { x: 10, z: 10 };
+
 /**
- * Sets up `def` (standalone_fire setup: loaded, a held hostile on a clear line) and ticks 5 at a time until it has
- * launched `want` shots. Each shot's launch origin (the `launch` event's position: the origin handed to the
+ * Sets up `def` (standalone_fire setup on the flat range: loaded, a held hostile 15 cells north) and ticks 5 at a time
+ * until it has launched `want` shots. Each shot's launch origin (the `launch` event's position: the origin handed to the
  * projectile's launch, before any flight step, in both modes) is split into its part along the line from the turret's
  * centre (DrawPos) to the centre of the shot's intended target cell ("along") and its part to the right of that line
  * ("lateral"). A manned turret is ordered onto the hostile's ground cell (atGroundCell). An unmanned one (it cannot
  * take a forced target) fires at the hostile, which is replaced at (or next to) its cell when it is killed or downed
  * (keepTarget), once every shot so far has ended.
  */
-const DIAGONAL_DISTANCES = [10, 9, 11, 8, 12];
-
-/**
- * A ground cell on a diagonal from the turret (equal x and z steps: 45 degrees off every cardinal direction, so an
- * offset turned with the building's rotation, always a cardinal, would not lie along the line of fire), 8-12 steps
- * out, whose straight line from 3 steps out on is open (openCell). Throws a SetupError when none.
- */
-async function diagonalCell(h, s) {
-  const t = await h.thing(s.turretId);
-  // Cells within 2 steps are the footprint of the 3x3 gun it is used for, or next to it.
-  const half = 2;
-  for (const k of DIAGONAL_DISTANCES) {
-    for (const [dx, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const c = { x: t.x + dx * k, z: t.z + dz * k };
-      const cells = [...lineCells(t, c).filter((x) => Math.max(Math.abs(x.x - t.x), Math.abs(x.z - t.z)) > half), c];
-      let open = true;
-      for (const x of cells) if (!(await openCell(h, x))) { open = false; break; }
-      if (open) return c;
-    }
-  }
-  throw new SetupError(`no open diagonal line from ${t.def} at (${t.x},${t.z})`);
-}
-
-async function muzzleShots(h, def, want, { diagonal = false } = {}) {
-  const s = await setup(h, def, { loadAmmo: true, holdTicks: HOLD_TICKS });
-  const at = diagonal ? await diagonalCell(h, s) : null;
+async function muzzleShots(h, mode, def, want, { diagonal = false } = {}) {
+  const s = await setup(h, def, { loadAmmo: true, holdTicks: HOLD_TICKS, range: { mode } });
+  const at = diagonal ? add(s.turretCell, DIAGONAL_OFFSET) : null;
   const centre = vec(await read(h, `thing:${s.turretId}`, 'DrawPos'));
   const ours = (e) => e.other_id === s.turretId || (s.gunner != null && e.other_id === s.gunner);
   const fire = async (pick, between) => {
@@ -2160,14 +2139,14 @@ async function muzzleShots(h, def, want, { diagonal = false } = {}) {
   return { s, ticked: run.ticked, centre: { x: round3(centre.x), z: round3(centre.z) }, targetCell: cell, targets, groundFire: s.gunner != null, restored, shots };
 }
 
-async function muzzleOrigin({ port }) {
+async function muzzleOrigin({ port, mode }) {
   const h = client(port);
   const runs = {};
   const errors = [];
   const traces = [];
   for (const [key, def, want, diagonal] of [['single', UNMANNED_FLAK, MUZZLE_SINGLE_SHOTS], ['multi', MUZZLE_MULTI, MUZZLE_MULTI_SHOTS], ['diagonal', MUZZLE_MULTI, MUZZLE_MULTI_SHOTS, true], ['control', MUZZLE_CONTROL, 2]]) {
     const props = await muzzleDefOf(h, def);
-    const r = await muzzleShots(h, def, want, { diagonal });
+    const r = await muzzleShots(h, mode, def, want, { diagonal });
     if (r.shots.length === 0) {
       return noLaunchResult(h, 'muzzle-origin', r.s.backend, r.s, r.ticked, { turret: def, ...Object.fromEntries(Object.entries(runs).map(([k, v]) => [k, v.facts])) });
     }
@@ -2232,9 +2211,9 @@ async function muzzleOrigin({ port }) {
  * +-0.1), the two shots of a tick are 0 +- 0.1 apart (the rule's distance), each is its own projectile that flies on
  * (its impact or destroy comes after its launch tick) and none ends on another shot of its tick.
  */
-async function highRpmSpacing({ port }) {
+async function highRpmSpacing({ port, mode }) {
   const h = client(port);
-  const s = await setup(h, HIGH_RPM, { loadAmmo: true, holdTicks: HOLD_TICKS });
+  const s = await setup(h, HIGH_RPM, { loadAmmo: true, holdTicks: HOLD_TICKS, range: { mode } });
   const props = await muzzleDefOf(h, HIGH_RPM);
   const centre = vec(await read(h, `thing:${s.turretId}`, 'DrawPos'));
   const root = compRoot(s.turretId, 'CompTurretBarrel');
@@ -2381,6 +2360,10 @@ const EDGE_DESTROY_TICKS = 2;
 // Impacts this close to the edge step's target cell would be a shot that came back to it.
 const EDGE_NEAR = 3;
 const WALL_LIMIT = 900;
+// The edge patch cleared on a range: 12 cells in from the edge (the turret's 8 and its gunner's cell behind it), Concrete
+// as the range's own ground.
+const EDGE_CLEAR_DEPTH = 12;
+const EDGE_TERRAIN = 'Concrete';
 const WALL_DEF = 'Wall';
 const WALL_STUFF = 'BlocksGranite';
 
@@ -2403,8 +2386,11 @@ async function goneThing(h, id) {
  * the edge to 8 cells in, 3 cells either side of its centre line, passes openCell), its gunner behind it. Returns
  * {turret, gunner, centre, edge, cell}, cell = the ground cell EDGE_TARGET_DISTANCE cells from the centre towards the
  * edge (over the gun's minimum range of 3, under its projectileSpawnOffset of 5.5: the barrel tip lies beyond the edge).
+ * With `clearPatch` (a range's map, whose edges are natural ground) the patch in the middle of the edge, and 4 more cells
+ * in for the gunner (i = 0 .. 12), is made open ground first: clear_area with terrain Concrete (no roof, no thing, no fog;
+ * pawns kept). Then that patch is the one used, as the checks below find it open.
  */
-async function edgeTurret(h, edge) {
+async function edgeTurret(h, edge, { clearPatch = false } = {}) {
   const st = await h.call('status');
   const m = st.mapSize;
   for (const f of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.25, 0.75, 0.15, 0.85]) {
@@ -2412,6 +2398,12 @@ async function edgeTurret(h, edge) {
     // Cells i = 0 .. 8 in from the edge, j = -3 .. 3 across.
     const cellAt = (i, j) => (edge.d.x === -1 ? { x: i, z: along + j } : edge.d.x === 1 ? { x: m.x - 1 - i, z: along + j }
       : edge.d.z === -1 ? { x: along + j, z: i } : { x: along + j, z: m.z - 1 - i });
+    if (clearPatch && f === 0.5) {
+      const [a, b] = [cellAt(0, -3), cellAt(EDGE_CLEAR_DEPTH, 3)];
+      const x = Math.min(a.x, b.x);
+      const z = Math.min(a.z, b.z);
+      await h.call('clear_area', { x, z, w: Math.abs(a.x - b.x) + 1, h: Math.abs(a.z - b.z) + 1, terrain: EDGE_TERRAIN });
+    }
     // The patch must be unroofed and seen; rock, trees and buildings on it are removed (Vanish); a cell that is not
     // standable without them (water, marsh) rules the patch out.
     const clear = [];
@@ -2456,15 +2448,15 @@ async function edgeTurret(h, edge) {
 const magOf = async (h, id) => (await h.thing(id)).turret?.ammo?.magCount ?? null;
 
 /**
- * One edge, in a fresh game: the GAU-8 (edgeTurret) ordered onto the cell between its centre and the edge until it has
- * fired one whole burst (oneBurst); then the order is cleared and EDGE_SETTLE ticks pass. Every launch of the turret or its
+ * One edge, on a newly loaded range whose map edge is cleared for it (edgeTurret clearPatch): the GAU-8 (edgeTurret)
+ * ordered onto the cell between its centre and the edge until it has fired one whole burst (oneBurst); then the order is cleared and EDGE_SETTLE ticks pass. Every launch of the turret or its
  * gunner at the cell over the whole run is read: where it left, how it ended (its first impact or destroy event) and
  * whether it is gone; the magazine before the order and after the settle; impacts of any projectile within
  * EDGE_NEAR cells of the cell; the turret's burst events.
  */
-async function muzzleEdgeRun(h, edge) {
-  await freshGame(h);
-  const p = await edgeTurret(h, edge);
+async function muzzleEdgeRun(h, mode, edge) {
+  await rangeGame(h, mode);
+  const p = await edgeTurret(h, edge, { clearPatch: true });
   const cursor = await logCursor(h);
   await startTelemetry(h, `muzzle-edge-${edge.name}`);
   const s = { turretId: p.turret.id, gunner: p.gunner, target: null };
@@ -2502,8 +2494,8 @@ async function muzzleEdgeRun(h, edge) {
  * its barrel tip occupies when aimed at the hostile (centre + projectileSpawnOffset along the line). Ticks until a
  * shot has ended or WALL_LIMIT ticks; records what each shot hit, the wall's hit points and the hostile's state.
  */
-async function muzzleWallRun(h, { midBurst }) {
-  const s = await setup(h, UNMANNED_FLAK, { loadAmmo: true, holdTicks: HOLD_TICKS });
+async function muzzleWallRun(h, mode, { midBurst }) {
+  const s = await setup(h, UNMANNED_FLAK, { loadAmmo: true, holdTicks: HOLD_TICKS, range: { mode } });
   const props = await muzzleDefOf(h, UNMANNED_FLAK);
   const centre = vec(await read(h, `thing:${s.turretId}`, 'DrawPos'));
   const tipCell = { x: Math.floor(centre.x + s.dir.x * props.offset), z: Math.floor(centre.z + s.dir.z * props.offset) };
@@ -2542,18 +2534,18 @@ async function muzzleWallRun(h, { midBurst }) {
   return { s, errors, ticked, facts: { turret: UNMANNED_FLAK, midBurst, centre: { x: round3(centre.x), z: round3(centre.z) }, dir: s.dir, tipCell, wallTick, wall: wall ? { id: wall.id, hpBefore: hp0, hpAfter: wallNow?.hp ?? null, standing: !!wallNow && wallNow.spawned !== false } : null, launchesWithWall: shots.length, shots: shots.slice(0, 8), hits: shots.reduce((acc, x) => { acc[x.hit ?? 'none'] = (acc[x.hit ?? 'none'] ?? 0) + 1; return acc; }, {}) } };
 }
 
-async function muzzleEdge({ port }) {
+async function muzzleEdge({ port, mode }) {
   const h = client(port);
   const edges = [];
   const errors = [];
   for (const edge of EDGES) {
-    const r = await muzzleEdgeRun(h, edge);
+    const r = await muzzleEdgeRun(h, mode, edge);
     if (r.facts.launches === 0) return noLaunchResult(h, 'muzzle-edge', (await h.call('status')).backend, { ...r.s, cursor: r.cursor }, r.ticked, { edges: [...edges, r.facts] });
     edges.push(r.facts);
     errors.push(...r.errors);
   }
-  const wall = await muzzleWallRun(h, { midBurst: false });
-  const mid = await muzzleWallRun(h, { midBurst: true });
+  const wall = await muzzleWallRun(h, mode, { midBurst: false });
+  const mid = await muzzleWallRun(h, mode, { midBurst: true });
   errors.push(...wall.errors, ...mid.errors);
   const backend = wall.s.backend;
   const w = wall.facts;
@@ -2634,15 +2626,40 @@ export const CASES = {
  * install may be running then. `cases` is the case table (this script's CASES by default; another scenario script
  * passes its own, with the same fields).
  */
-export async function runCase(name, { port, mode, workDir }, cases = CASES) {
+export async function runCase(name, { port, mode, workDir, relaunch = null }, cases = CASES) {
   const c = cases[name];
   if (!c) throw new SetupError(`unknown case ${name}; one of ${Object.keys(cases).join(', ')}`);
   if (c.ownGame && !workDir) throw new SetupError(`case ${name} launches its own games and needs a work folder`);
-  const { result: r, attempts, outcomes, snapshots } = await withRetries(() => c.run({ port, mode, workDir }), { ceSuppressionRetry: c.ceSuppressionRetry === true });
+  const h = client(port);
+  // Where the game's log stood when the attempt began (ceKnownError reads every error logged since).
+  let cursor = null;
+  const once = async () => {
+    cursor = c.ownGame ? null : await logCursor(h).catch(() => null);
+    return c.run({ port, mode, workDir, relaunch });
+  };
+  const ceKnownError = mode === 'ce' && !c.ownGame ? (r) => ceKnownErrorOf(h, r, cursor) : null;
+  const { result: r, attempts, outcomes, snapshots } = await withRetries(once, { ceSuppressionRetry: c.ceSuppressionRetry === true, ceKnownError });
+  outcomes.forEach((o, i) => {
+    if (outcomeKind(o) === CE_KNOWN && i < outcomes.length - 1) console.error(`RETRIED ${name} ${mode}: ${o} (attempt ${i + 1} of ${attempts})`);
+  });
   const line = { case: name, mode, backend: r.backend ?? null, pass: !r.setupError && r.pass === true };
   if (r.setupError) return { ...line, setupError: r.setupError, attempts, attemptOutcomes: outcomes };
   const d = r.details || {};
   return { ...line, checks: d.checks, facts: d.facts, errors: d.errors ?? [], attempts, attemptOutcomes: outcomes, noLaunchSnapshots: snapshots };
+}
+
+// The docs/TODO.md numbers of Combat Extended's known errors (standalone_fire.mjs CE_KNOWN_ERRORS) when a CE-mode
+// attempt failed only no-errors checks (a check named noErrors, or one whose name holds it: wallNoErrors,
+// kept_noErrors, noErrorsOnSaveLoad, ...) and every error the game logged since the attempt began, read with its
+// trace, is one of them; else null. More than KNOWN_ERRORS_READ such errors is never a known-error attempt.
+const KNOWN_ERRORS_READ = 50;
+async function ceKnownErrorOf(h, r, cursor) {
+  if (r?.backend !== 'CE' || cursor === null) return null;
+  const failed = Object.entries(r?.details?.checks || {}).filter(([, ok]) => !ok).map(([k]) => k);
+  if (!failed.length || !failed.every((k) => /noErrors/i.test(k))) return null;
+  const log = await h.call('log', { since: cursor, level: 'error', limit: KNOWN_ERRORS_READ + 1, stack: true }).catch(() => null);
+  if (!log || log.entries.length > KNOWN_ERRORS_READ) return null;
+  return ceKnownErrorsIn(log.entries.map((e) => `${e.text ?? ''}\n${e.stack ?? ''}`));
 }
 
 const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
@@ -2719,8 +2736,11 @@ export async function runCli(CASES, { tmpPrefix = 'amc-feature-', args = parseAr
   const tmp = out ? null : fs.mkdtempSync(path.join(os.tmpdir(), tmpPrefix));
   const workDir = out ?? tmp;
   const savedata = path.join(workDir, `savedata-${mode}`);
-  // Cases that share one game first, then the cases that launch their own (after the shared game has quit).
-  const shared = names.filter((n) => !CASES[n].ownGame);
+  // Cases that share one game first (a freshProcess case after the others), then the cases that launch their own (after
+  // the shared game has quit).
+  const shared = [...names.filter((n) => !CASES[n].ownGame && !CASES[n].freshProcess), ...names.filter((n) => !CASES[n].ownGame && CASES[n].freshProcess)];
+  // A freshProcess case whose game has already logged what it asserts on (an earlier attempt) asks for a new game.
+  const relaunch = attach ? null : async () => { await quitGame(savedata); await launchGame(mode, savedata, port); };
   const own = names.filter((n) => CASES[n].ownGame);
   let exitCode = 0;
   const report = (n, line) => {
@@ -2741,7 +2761,7 @@ export async function runCli(CASES, { tmpPrefix = 'amc-feature-', args = parseAr
         if (!attach) await launchGame(mode, savedata, port);
         const backend = (await client(port).call('status', {}, 10000)).backend;
         if (backend !== MODES[mode].backend) throw new SetupError(`the game on port ${port} runs backend ${backend}, not ${MODES[mode].backend}`);
-        for (const n of shared) report(n, await runCase(n, { port, mode }, CASES));
+        for (const n of shared) report(n, await runCase(n, { port, mode, relaunch }, CASES));
       } catch (e) {
         setupFailed(shared, e);
       } finally {
