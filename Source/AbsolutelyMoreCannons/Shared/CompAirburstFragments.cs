@@ -572,6 +572,18 @@ namespace AbsolutelyMoreCannons
                 {
                     if (spec.armorPenetrationSharp >= 0) amcFrag.armorPenetrationSharpOverride = spec.armorPenetrationSharp;
                     if (spec.armorPenetrationBlunt >= 0) amcFrag.armorPenetrationBluntOverride = spec.armorPenetrationBlunt;
+#pragma warning disable CS0162 // unreachable code in one of the two payloads
+                    // Without CE the kernel's PenetrationAmount is vanilla's armour penetration: the spec's mm and MPa go
+                    // through the kernel's tuning (Penetration.SharpToVanilla, BluntToVanilla), so the overrides hold
+                    // vanilla values there. Backend.IsCE is a constant; the branch declares no local and needs no deeper
+                    // evaluation stack than the method has (the compiler counts dead code in .maxstack): the CE build is
+                    // byte-identical.
+                    if (!Backend.IsCE)
+                    {
+                        if (spec.armorPenetrationSharp >= 0) amcFrag.armorPenetrationSharpOverride = Backend.Type("Combat.Penetration").GetMethod("SharpToVanilla").CreateDelegate<Func<float, float>>()(spec.armorPenetrationSharp);
+                        if (spec.armorPenetrationBlunt >= 0) amcFrag.armorPenetrationBluntOverride = Backend.Type("Combat.Penetration").GetMethod("BluntToVanilla").CreateDelegate<Func<float, float>>()(spec.armorPenetrationBlunt);
+                    }
+#pragma warning restore CS0162
                     if (spec.explosionRadius > 0)
                     {
                         amcFrag.explosionRadiusOverride = spec.explosionRadius;

@@ -174,15 +174,39 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>The thing this projectile was aimed at, or null.</summary>
         public Thing intendedTargetThing => intendedTarget.Thing;
 
-        /// <summary>Damage dealt on a hit. Defaults to vanilla's damage for the def; shared code may set it.</summary>
+        /// <summary>
+        /// Damage dealt on a hit: the def's damage (vanilla's reading of it), or the amount shared code set, both in
+        /// Combat Extended's numbers, times the tuning's <c>damageScale</c> (<see cref="Penetration.ScaleDamage"/>).
+        /// </summary>
         public new virtual float DamageAmount
         {
-            get => damageAmountSet ?? VanillaDamageAmount;
+            get => Penetration.ScaleDamage(damageAmountSet ?? VanillaDamageAmount);
             set => damageAmountSet = value;
         }
 
-        /// <summary>Armour penetration of a hit.</summary>
-        public virtual float PenetrationAmount => ArmorPenetration;
+        /// <summary>
+        /// Vanilla armour penetration of a hit (<see cref="Penetration.HitToVanilla"/>): the round's
+        /// <c>armorPenetrationSharp</c> (mm) through the tuning for a Sharp damage def, its <c>armorPenetrationBlunt</c>
+        /// (MPa) for a Blunt one, vanilla's own value for the projectile when that field is not set or the def has
+        /// neither category.
+        /// </summary>
+        public virtual float PenetrationAmount
+        {
+            get
+            {
+                var props = def.projectile as ProjectilePropertiesCE;
+                return Penetration.HitToVanilla(ArmourKindOf(DamageDef), props?.armorPenetrationSharp ?? 0f, props?.armorPenetrationBlunt ?? 0f, ArmorPenetration);
+            }
+        }
+
+        /// <summary>The armour category of <paramref name="damageDef"/> for the conversion: vanilla's Sharp, Blunt, or neither.</summary>
+        public static ArmourKind ArmourKindOf(DamageDef damageDef)
+        {
+            var category = damageDef?.armorCategory;
+            if (category == null) return ArmourKind.None;
+            if (category == DamageArmorCategoryDefOf.Sharp) return ArmourKind.Sharp;
+            return category.defName == "Blunt" ? ArmourKind.Blunt : ArmourKind.None;
+        }
 
         /// <summary>Share of launch speed left. The kernel's flight does not slow down.</summary>
         public float RemainingSpeedPct => 1f;
@@ -508,10 +532,12 @@ namespace AbsolutelyMoreCannons.Standalone
         /// chance to set the cell alight. (Vanilla's notice to things near the impact, <c>Notify_BulletImpactNearby</c>, takes a vanilla
         /// <c>Bullet</c>, which the kernel's projectile is not: docs/TODO.md 108.)
         /// </summary>
-        protected void DamageHitThing(Thing hitThing)
+        /// Returns the hit's damage result, null when it hit nothing.
+        protected DamageWorker.DamageResult DamageHitThing(Thing hitThing)
         {
             Map map = Map;
             IntVec3 position = Position;
+            DamageWorker.DamageResult result = null;
             if (hitThing != null && hitThing.Destroyed)
             {
                 hitThing = null;
@@ -521,7 +547,8 @@ namespace AbsolutelyMoreCannons.Standalone
             Find.BattleLog.Add(entry);
             if (hitThing != null)
             {
-                hitThing.TakeDamage(DamageInfo).AssociateWithLog(entry);
+                result = hitThing.TakeDamage(DamageInfo);
+                result.AssociateWithLog(entry);
                 if (hitThing is Pawn pawn && pawn.stances?.stagger != null && pawn.RaceProps != null
                     && (pawn.RaceProps.bulletStaggerIgnoreBodySize || pawn.BodySize <= stoppingPower + 0.001f))
                 {
@@ -550,6 +577,45 @@ namespace AbsolutelyMoreCannons.Standalone
                 {
                     FireUtility.TryStartFireIn(position, map, Rand.Range(0.55f, 0.85f), launcher);
                 }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// The round's <c>secondaryDamage</c> after its hit on <paramref name="hitThing"/> (R-CE 5): each entry in turn,
+        /// until one fails its chance, as a hit of its own on the same thing, on the body part the hit damaged last for a
+        /// pawn (<paramref name="primary"/>'s <c>LastHitPart</c>), from the same launcher, weapon and angle. Its amount is
+        /// scaled as the hit's (<see cref="Penetration.ScaleDamage"/>; an amount of 0 deals nothing), its penetration is
+        /// <see cref="Penetration.SecondaryToVanilla"/>'s. Nothing when the hit hit nothing or the thing is gone, and no
+        /// further entry once a pawn is dead (as with Combat Extended).
+        /// </summary>
+        protected void ApplySecondaryDamage(Thing hitThing, DamageWorker.DamageResult primary)
+        {
+            var entries = (def.projectile as ProjectilePropertiesCE)?.secondaryDamage;
+            if (primary == null || hitThing == null || hitThing.Destroyed || entries == null || entries.Count == 0)
+            {
+                return;
+            }
+
+            DamageInfo hit = DamageInfo;
+            foreach (SecondaryDamage sec in entries)
+            {
+                if (hitThing.Destroyed || (hitThing is Pawn pawn && pawn.Dead) || !Rand.Chance(sec.chance))
+                {
+                    break;
+                }
+
+                float amount = Penetration.ScaleDamage(sec.amount);
+                if (sec.def == null || amount <= 0f)
+                {
+                    continue;
+                }
+
+                float pen = Penetration.SecondaryToVanilla(sec.def.isExplosive, ArmourKindOf(sec.def) == ArmourKind.Sharp, sec.amount, hit.ArmorPenetrationInt);
+                var dinfo = new DamageInfo(sec.def, amount, pen, hit.Angle, hit.Instigator, hitThing is Pawn ? primary.LastHitPart : null,
+                    hit.Weapon, DamageInfo.SourceCategory.ThingOrUnknown, null, hit.InstigatorGuilty);
+                hitThing.TakeDamage(dinfo);
             }
         }
 

@@ -46,6 +46,9 @@ namespace AbsolutelyMoreCannons.Standalone
     {
         public DamageDef def;
         public int amount;
+
+        /// <summary>The chance that this entry is applied (and, as with Combat Extended, the entries after it); 1 by default.</summary>
+        public float chance = 1f;
     }
 
     /// <summary>A shell that leaves the map towards another world tile.</summary>

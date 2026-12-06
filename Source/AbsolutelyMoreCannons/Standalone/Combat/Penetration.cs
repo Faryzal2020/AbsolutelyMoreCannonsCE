@@ -22,5 +22,40 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
 
         /// <summary>An explosion's penetration in MPa: 0.4 × its damage (R-CE 4).</summary>
         public static float ExplosionPenetrationMpa(float damage) => 0.4f * damage;
+
+        /// <summary>
+        /// A projectile hit's vanilla armour penetration: for a <see cref="ArmourKind.Sharp"/> damage def the round's
+        /// <paramref name="sharpMm"/> through <see cref="SharpToVanilla"/>, for a <see cref="ArmourKind.Blunt"/> one its
+        /// <paramref name="bluntMpa"/> through <see cref="BluntToVanilla"/>; when that field is not set (0 or less), or the
+        /// def has neither category, <paramref name="vanillaOwn"/> (vanilla's value for the projectile).
+        /// </summary>
+        public static float HitToVanilla(ArmourKind kind, float sharpMm, float bluntMpa, float vanillaOwn)
+        {
+            if (kind == ArmourKind.Sharp && sharpMm > 0f) return SharpToVanilla(sharpMm);
+            if (kind == ArmourKind.Blunt && bluntMpa > 0f) return BluntToVanilla(bluntMpa);
+            return vanillaOwn;
+        }
+
+        /// <summary>
+        /// The vanilla armour penetration of a secondary damage entry (R-CE 5): an explosive def carries 0.8 × its
+        /// <paramref name="amount"/> in MPa (<see cref="BluntToVanilla"/>), a sharp one the primary hit's
+        /// <paramref name="primaryVanilla"/>, any other none.
+        /// </summary>
+        public static float SecondaryToVanilla(bool explosive, bool sharp, float amount, float primaryVanilla)
+        {
+            if (explosive) return BluntToVanilla(0.8f * amount);
+            return sharp ? primaryVanilla : 0f;
+        }
+
+        /// <summary>A damage amount in CE's numbers times the tuning's <c>damageScale</c>.</summary>
+        public static float ScaleDamage(float amount) => amount * CombatTuning.Current.damageScale;
+    }
+
+    /// <summary>The armour category of a damage def, as the conversion needs it (vanilla's Sharp, Blunt, or another).</summary>
+    public enum ArmourKind
+    {
+        None,
+        Sharp,
+        Blunt,
     }
 }

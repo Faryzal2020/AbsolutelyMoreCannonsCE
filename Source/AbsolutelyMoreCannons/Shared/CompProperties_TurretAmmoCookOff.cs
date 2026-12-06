@@ -208,6 +208,17 @@ namespace AbsolutelyMoreCannons
                 float effectiveMinPen = minPenForCookOff * penMultiplier;
                 float effectiveHighPen = Mathf.Max(effectiveMinPen + 1f, highPenForCookOff * penMultiplier);
                 float incomingPen = dinfo.ArmorPenetrationInt;
+#pragma warning disable CS0162 // unreachable code in one of the two payloads
+                // Without CE a hit carries vanilla's armour penetration and the thresholds above are CE millimetres: the
+                // hit's value is read back in mm through the kernel's tuning (Penetration.VanillaToSharpMm), so a vanilla
+                // rifle (0.35: 7 mm) and an AMC round are judged on one scale. Backend.IsCE is a constant; the branch
+                // declares no local and needs no deeper evaluation stack than the method has (the compiler counts dead
+                // code in .maxstack), so the CE build is byte-identical.
+                if (!Backend.IsCE)
+                {
+                    incomingPen = Backend.Type("Combat.Penetration").GetMethod("VanillaToSharpMm").CreateDelegate<System.Func<float, float>>()(incomingPen);
+                }
+#pragma warning restore CS0162
 
                 if (incomingPen < effectiveMinPen)
                 {

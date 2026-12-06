@@ -188,6 +188,16 @@ namespace AbsolutelyMoreCannons
             float scaledRadius = Mathf.Clamp(Props.maxExplosiveRadius * ammoRatio, Props.minExplosiveRadius, Props.maxExplosiveRadius);
             int scaledDamage = Mathf.Max(1, Mathf.RoundToInt(Props.maxDamage * ammoRatio));
             float armorPen = Props.armorPenetration >= 0f ? Props.armorPenetration * ammoRatio : scaledDamage * 0.15f;
+#pragma warning disable CS0162 // unreachable code in one of the two payloads
+            // The blast's penetration is CE's blunt MPa; without CE it becomes vanilla's through the kernel's tuning
+            // (Penetration.BluntToVanilla). Backend.IsCE is a constant; the branch declares no local and needs no deeper
+            // evaluation stack than the method has (the compiler counts dead code in .maxstack): the CE build is
+            // byte-identical.
+            if (!Backend.IsCE)
+            {
+                armorPen = Backend.Type("Combat.Penetration").GetMethod("BluntToVanilla").CreateDelegate<System.Func<float, float>>()(armorPen);
+            }
+#pragma warning restore CS0162
             DamageDef explosionDamageDef = Props.damageDef ?? DamageDefOf.Bomb;
 
             MoteMaker.ThrowText(pos.ToVector3Shifted(), map, $"Ammo Cook-Off! ({Mathf.RoundToInt(ammoRatio * 100f)}%)", new Color(1f, 0.45f, 0.1f), 4f);

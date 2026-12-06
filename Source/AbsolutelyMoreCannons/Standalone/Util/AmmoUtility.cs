@@ -1,3 +1,4 @@
+using AbsolutelyMoreCannons.Standalone.Combat;
 using Verse;
 
 namespace AbsolutelyMoreCannons.Standalone
@@ -6,12 +7,13 @@ namespace AbsolutelyMoreCannons.Standalone
     public static class AmmoUtility
     {
         /// <summary>
-        /// Armour penetration of a projectile's explosion: vanilla's penetration for the projectile's properties
-        /// (its own value, else its damage def's default). Conversion to the kernel's armour scale comes later.
+        /// Vanilla armour penetration of a projectile's explosion: Combat Extended's blast penetration, 0.4 MPa per point of
+        /// the projectile's damage (<see cref="Penetration.ExplosionPenetrationMpa"/>, R-CE 4), through the tuning's blunt
+        /// constant (<see cref="Penetration.BluntToVanilla"/>).
         /// </summary>
         public static float GetExplosionArmorPenetration(this ProjectileProperties props)
         {
-            return props == null ? 0f : props.GetArmorPenetration();
+            return props == null ? 0f : Penetration.BluntToVanilla(Penetration.ExplosionPenetrationMpa(props.GetDamageAmount((Thing)null)));
         }
     }
 }

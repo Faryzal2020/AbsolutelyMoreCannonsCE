@@ -31,6 +31,33 @@ internal static partial class Program
             Near(Penetration.ExplosionPenetrationMpa(132f), 52.8f, 1e-3f, "ExplosionPenetrationMpa(132): 76 mm HE");
         });
 
+        Test("hit_penetration_by_armour_category", () =>
+        {
+            // A Sharp damage def with the round's mm set: mm x 0.05; a Blunt one with its MPa set: MPa x 0.01; a def of
+            // neither category, or a field left 0: vanilla's own value for the projectile.
+            Near(Penetration.HitToVanilla(ArmourKind.Sharp, 82f, 3813f, 1.2f), 4.1f, 1e-4f, "30x165 APDS, Sharp");
+            Near(Penetration.HitToVanilla(ArmourKind.Blunt, 82f, 3813f, 1.2f), 38.13f, 1e-3f, "the same round as Blunt");
+            Near(Penetration.HitToVanilla(ArmourKind.Sharp, 0f, 3813f, 1.2f), 1.2f, 0f, "Sharp without mm: vanilla's");
+            Near(Penetration.HitToVanilla(ArmourKind.Blunt, 82f, 0f, 1.2f), 1.2f, 0f, "Blunt without MPa: vanilla's");
+            Near(Penetration.HitToVanilla(ArmourKind.None, 82f, 3813f, 0.7f), 0.7f, 0f, "neither category: vanilla's");
+        });
+
+        Test("secondary_penetration", () =>
+        {
+            // R-CE 5: an explosive secondary carries 0.8 x its amount in MPa (Vulcan HE's 31: 24.8 MPa, 0.248 vanilla); a
+            // sharp one the primary hit's penetration; any other none.
+            Near(Penetration.SecondaryToVanilla(true, false, 31f, 1.5f), 0.248f, 1e-5f, "Bomb_Secondary 31");
+            Near(Penetration.SecondaryToVanilla(true, true, 31f, 1.5f), 0.248f, 1e-5f, "explosive before sharp");
+            Near(Penetration.SecondaryToVanilla(false, true, 22f, 1.5f), 1.5f, 0f, "sharp: the primary's");
+            Near(Penetration.SecondaryToVanilla(false, false, 22f, 1.5f), 0f, 0f, "Flame_Secondary 22: none");
+        });
+
+        Test("damage_scale", () =>
+        {
+            Near(Penetration.ScaleDamage(44f), 44f, 0f, "x1 by default");
+            Near(Penetration.ScaleDamage(0f), 0f, 0f, "a harmless round stays harmless");
+        });
+
         Test("power_armour_is_about_21_mm", () =>
         {
             // Vanilla power armour's sharp 1.06 is about CE's 20 mm.
