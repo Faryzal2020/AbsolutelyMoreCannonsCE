@@ -623,6 +623,13 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Evidence:** `Turret_155mmGCT_Base`, manned, idle (its last burst complete, cooldown over) facing north, ordered (`turret_order_attack` x/z) onto a ground cell 30 cells east: the top turns 0 -> 89 degrees in 225 ticks (the inertial traverse R-CE section 8 predicts: about 232), then turns back to 0 over the next 240 ticks, stands for about 1370 ticks, turns to 90 again and fires 2151 ticks after the order. Ordered next onto a cell west (from 90), the same: back to 90 first, then about 1400 ticks, then 270, fire at 2376. The Flak 38 (65 / 110 ticks to turn 90 / 180 degrees, fire 95 ticks later: its aiming time) and the Karl-Gerät (indirect) do not do this. The case's facts (`headingPath`) hold the top's heading every 60 ticks.
 - **Not investigated:** why (a target check that fails once the barrel is on the cell, the turret's idle return, its long cooldown or the verb's minimum range against the 7-cell barrel tip are guesses). The reference keeps CE's numbers as they are; a kernel that turns once and fires will be outside `ticksToFire`'s band for the GCT, and Task 11 should look at this first.
 
+### 107. With CE, the 155 mm GCT once fired at about half its rate over a long run
+
+- **Seen:** 2026-12-06, phase 5 Task 7 fix round 1, `combat_scenario.mjs ref-spread-reduction` in CE mode: the second GCT run reached 174 of 200 shots in 200040 ticks, where 200 shots normally take about 92000 ticks. Seen once before the gunner's needs were kept full (Task 7, 72 to 159 of 200 shots), and once after.
+- **Not reproduced:** 10 more GCT runs (alone, after `ref-dark-rain`, and in the gate's case order) gave 200 shots in about 92000 ticks each; the gunner's food, rest, joy and mood were confirmed set.
+- **Not established:** the cause. Possibly related to entry 106 (the GCT turning back and waiting before it fires) or entry 102 (a turret that stops between bursts).
+- **Changed:** `fireAndCollect`'s limit is 400000 ticks (costs time only when it happens); a run that still falls short fails as a counted shortfall, and its facts hold the turret's state, the gunner's state and the last shot's tick. The entry stays open until a repeat has been read.
+
 ## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds
