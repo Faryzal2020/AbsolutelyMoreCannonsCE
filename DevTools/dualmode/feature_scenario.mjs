@@ -2654,7 +2654,9 @@ function gameRunning() {
   } catch { return false; }
 }
 
-async function launchGame(mode, savedata, port) {
+// Launches a game of `mode` (MODES) on `port` with a fresh save-data folder `savedata`, once no game of this install runs;
+// returns when its quicktest map is playable. quitGame quits it. Both exported for ranges.mjs.
+export async function launchGame(mode, savedata, port) {
   for (let waited = 0; gameRunning(); waited += 5) {
     if (waited === 0) console.error('a RimWorld instance of this install is running; waiting for it to exit');
     if (waited > 15 * 60) throw new SetupError('another RimWorld instance kept running for 15 minutes');
@@ -2671,7 +2673,7 @@ async function launchGame(mode, savedata, port) {
   }
 }
 
-async function quitGame(savedata) {
+export async function quitGame(savedata) {
   const run = (cmd) => promisify(execFile)(process.execPath, [RUNNER, cmd, `--savedata=${savedata}`], { cwd: path.dirname(RUNNER) }).catch(() => {});
   await run('quit');
   for (let i = 0; i < 30 && gameRunning(); i++) await sleep(2000);

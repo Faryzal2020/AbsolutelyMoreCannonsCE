@@ -52,3 +52,6 @@ DevTools/turret_editor.db-wal
 
 # Turret editor injection backups (local working state)
 *.xml.bak
+
+# Prepared test ranges (DevTools/dualmode/ranges.mjs): generated per mode, never committed
+DevTools/dualmode/.ranges/

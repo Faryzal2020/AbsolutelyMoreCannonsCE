@@ -53,6 +53,7 @@
 // placeTurret() and setup() are exported for scenario scripts (feature_scenario.mjs) that need a placed, loaded and
 // manned turret with a target: setup's options `fcs: false` (no FCS item) and `holdTicks` (the target is held with the
 // harness's pawn_hold instead of an ordered Wait job) are theirs; this script's own cases use neither.
+// loadRange(h, name, {mode}) loads a prepared range (ranges.mjs) where freshGame starts a random quicktest map.
 
 import { pathToFileURL } from 'node:url';
 
@@ -94,9 +95,10 @@ export function client(port) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function waitPlaying(h) {
-  for (let i = 0; i < 240; i++) {
-    await sleep(500);
+// Polls `status` every `intervalMs` (for up to 120 s) until the game is Playing with no long event.
+export async function waitPlaying(h, { intervalMs = 500 } = {}) {
+  for (let i = 0, n = Math.ceil(120000 / intervalMs); i < n; i++) {
+    await sleep(intervalMs);
     try {
       const s = await h.call('status', {}, 5000);
       if (s.programState === 'Playing' && !s.anyLongEvent) return s;
@@ -105,14 +107,41 @@ export async function waitPlaying(h) {
   throw new SetupError('game did not reach Playing');
 }
 
-export async function freshGame(h) {
-  await h.call('new_quicktest_game');
-  await waitPlaying(h);
+// What every case's game gets once its map exists: these are process statics, not saved, so a loaded save needs them too.
+async function gameSettings(h) {
   await h.call('dev_mode', { on: true });
   await h.call('set_debug', { field: 'unlimitedPower', value: true });
   await h.call('set_debug', { field: 'enableStoryteller', value: false }).catch(() => {});
+}
+
+export async function freshGame(h) {
+  await h.call('new_quicktest_game');
+  await waitPlaying(h);
+  await gameSettings(h);
   // Wildlife and raiders soak shots and pull turrets around; remove them.
   await h.call('debug_action', { path: 'Actions\\Destroy non-colonists' }).catch(() => {});
+}
+
+/**
+ * Loads the prepared range `name` (flat, colony, walls; built by ranges.mjs into its cache) for the game's mode `mode`
+ * (ce | standalone), as freshGame starts a quicktest map: the cached save is copied into the running game's
+ * `<save data>/Saves/`, loaded with load_save (the harness pauses it on arrival), then the settings freshGame sets are set.
+ * A missing or stale cache is a setup error (run `node DevTools/dualmode/ranges.mjs --mode=<mode>` first: it launches a
+ * game of its own, so it cannot run while this one does). Returns the range's manifest (ranges.mjs), plus
+ * `load: {ms, paused, tick}`: the time from load_save until the game was playable, and the state it arrived in.
+ */
+export async function loadRange(h, name, { mode } = {}) {
+  const ranges = await import('./ranges.mjs'); // imported here: ranges.mjs imports this file
+  const manifest = ranges.cachedManifest(mode, name); // throws the setup error above
+  const st = await h.call('status');
+  if (st.backend !== ranges.BACKEND[mode]) throw new SetupError(`loadRange ${name}: the game runs backend ${st.backend}, not ${ranges.BACKEND[mode]} (--mode=${mode})`);
+  const save = ranges.copyRangeSave(mode, name, st.saveDataFolder);
+  const t0 = Date.now();
+  await h.call('load_save', { name: save });
+  const arrived = await waitPlaying(h, { intervalMs: 25 });
+  const ms = Date.now() - t0;
+  await gameSettings(h);
+  return { ...manifest, load: { ms, paused: arrived.paused, tick: arrived.ticksGame } };
 }
 
 export const logCursor = async (h) => (await h.call('status')).logCount;
@@ -238,11 +267,12 @@ export async function placeTurret(h, def, { fcs = true } = {}) {
  * A colonist of `faction` at `at` who can fire a gun: colonists are generated at random, and one whose backstory or
  * traits make it incapable of violence (4 of 30 in a harness test of 2026-12-05) never fires a manned turret with Combat Extended (CE's verb
  * refuses such a shooter; docs/TODO.md 5). Re-rolls up to `tries` pawns, destroying each one that is incapable
- * (RimTestHarness reports it as the pawn block's `incapableOfViolence`). Returns the spawn_pawn result.
+ * (RimTestHarness reports it as the pawn block's `incapableOfViolence`). Returns the spawn_pawn result. With `seed`, try i
+ * spawns the pawn of seed + i (spawn_pawn's seed: the same pawn every time in the same mod set).
  */
-export async function spawnGunner(h, at, faction = 'player', tries = 12) {
+export async function spawnGunner(h, at, faction = 'player', tries = 12, { seed } = {}) {
   for (let i = 0; i < tries; i++) {
-    const p = await h.call('spawn_pawn', { kindDef: 'Colonist', faction, x: at.x, z: at.z });
+    const p = await h.call('spawn_pawn', { kindDef: 'Colonist', faction, x: at.x, z: at.z, ...(seed === undefined ? {} : { seed: seed + i }) });
     const incapable = (await h.thing(p.id))?.pawn?.incapableOfViolence;
     if (incapable === undefined) throw new SetupError('RimTestHarness reports no pawn.incapableOfViolence: rebuild or update the harness');
     if (!incapable) return p;
