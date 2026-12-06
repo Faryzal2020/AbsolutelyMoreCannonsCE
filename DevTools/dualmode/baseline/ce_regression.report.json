@@ -441,12 +441,13 @@
       "unexpectedErrors": [],
       "probes": {
         "harmony": {
-          "count": 120,
+          "count": 121,
           "patches": [
             "AbsolutelyMoreCannons.AccuracyControl|postfix|CombatExtended.Building_TurretGunCE::Tick()|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_TurretWarmupScale",
             "AbsolutelyMoreCannons.AccuracyControl|postfix|CombatExtended.Verb_LaunchProjectileCE::GetRecoilVec(Single&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_GetRecoilVec",
             "AbsolutelyMoreCannons.AccuracyControl|postfix|CombatExtended.Verb_LaunchProjectileCE::GetSwayVec(Single&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_GetSwayVec",
             "AbsolutelyMoreCannons.AccuracyControl|postfix|CombatExtended.Verb_LaunchProjectileCE::ShiftVecReportFor(LocalTargetInfo)|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_ShiftVecReportFor",
+            "AbsolutelyMoreCannons.AccuracyControl|postfix|CombatExtended.Verb_LaunchProjectileCE::ShiftVecReportFor(LocalTargetInfo,IntVec3)|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_ShiftVecReportFor_Spread",
             "AbsolutelyMoreCannons.AccuracyControl|postfix|CombatExtended.Verb_LaunchProjectileCE::TryCastShot()|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_CEVerbShotFired",
             "AbsolutelyMoreCannons.AccuracyControl|postfix|RimWorld.Building_TurretGun::Tick()|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_TurretWarmupScale",
             "AbsolutelyMoreCannons.AccuracyControl|prefix|CombatExtended.Verb_LaunchProjectileCE::GetRecoilVec(Single&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Prefix_GetRecoilVec",
