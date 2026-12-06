@@ -107,6 +107,8 @@ phase3      fabricator_scenario.mjs    full
 phase4      modes_scenario.mjs         full
 phase4      targeting_scenario.mjs     full
 phase4      feature_scenario.mjs       full
+accuracy    combat_scenario.mjs        ref-dark-rain,ref-spread-reduction
+guided      combat_scenario.mjs        ref-guided
 "
 
 # ------------------------------------------------------------------ what the full mode runs
@@ -131,8 +133,10 @@ ce         fabricator_scenario.mjs cycle,recipe-list,hauled-input
 "
 PHASE3_SCRIPTS="standalone_fire.mjs reload_scenario.mjs autoloader_scenario.mjs crafting_scenario.mjs fabricator_scenario.mjs"
 # The phase 4 and 5 scenario scripts (feature_scenario.mjs's command line), in the order they run in a shared game:
-# modes_scenario.mjs first (see the order note at the top). Phase 5 adds combat_scenario.mjs here.
-SCENARIO_SCRIPTS="modes_scenario.mjs targeting_scenario.mjs feature_scenario.mjs"
+# modes_scenario.mjs first (see the order note at the top). combat_scenario.mjs (phase 5): its CE cases measure again
+# and compare with baseline/combat.ce.json (a gate never records); its Standalone cases are those it declares for
+# Standalone (a case still outside its band carries pendingUntil and is not declared there).
+SCENARIO_SCRIPTS="modes_scenario.mjs targeting_scenario.mjs feature_scenario.mjs combat_scenario.mjs"
 
 # ------------------------------------------------------------------ arguments
 OUT=""
@@ -553,7 +557,7 @@ scenario_parts() {
 
 # mode_game <mode> <smoke-only> <script cases>... : steps 6 and 7 (and the quick mode's game). One game of the mode
 # serves, in this order, the phase 4 and 5 scripts' shared cases (<script cases> pairs whose script is one of
-# SCENARIO_SCRIPTS or combat_scenario.mjs), the turret smoke (every turret, or --only=<smoke-only>), then the phase 3
+# SCENARIO_SCRIPTS, combat_scenario.mjs included), the turret smoke (every turret, or --only=<smoke-only>), then the phase 3
 # cases (the other pairs); after it has quit, the cases that need a fresh game process, then those that launch games of
 # their own, each through the script's command line without --port. The table gets one row per script and mode.
 mode_game() {
@@ -598,7 +602,7 @@ full_pairs() {
 # the scripts in the full gate's order, lines of one script added up.
 quick_pairs() {
   local s all lines l
-  for s in $SCENARIO_SCRIPTS combat_scenario.mjs $PHASE3_SCRIPTS; do
+  for s in $SCENARIO_SCRIPTS $PHASE3_SCRIPTS; do
     all=""
     lines="$(echo "$QUICK_AREAS" | awk -v areas=" $* " -v s="$s" 'index(areas, " " $1 " ") && $2 == s { print $3 }')"
     for l in $lines; do
