@@ -1440,7 +1440,14 @@ async function flightWallAtTip(h, { mode, name, need }) {
   const gap = Number(await read(h, `thing:${turret.id}`, 'AttackVerb.verbProps.ticksBetweenBurstShots'));
   const burstSize = Number(await read(h, `thing:${turret.id}`, 'AttackVerb.verbProps.burstShotCount'));
   const endedOnRefusal = burst.length > 0 && Math.abs(burst[0] - (first.tick + gap)) <= 1 && before === 1 && burstSize > 1;
-  // The refusal leaves the turret able to fire: the wall removed, the turret fires again.
+  // The refusal leaves the turret able to fire: the wall removed, the turret fires again (at a standing hostile: the
+  // first shot may have downed the one it fired at, which is then no target; he is replaced on his cell).
+  const hostileState = await pawnState(h, hostile);
+  let refireTarget = hostile;
+  if (hostileState !== 'up') {
+    await h.call('destroy_thing', { id: hostile }).catch(() => {});
+    refireTarget = await spawnHeld(h, target);
+  }
   await h.call('destroy_thing', { id: wall.id });
   const goneTick = (await h.call('status')).ticksGame;
   let ticked2 = 0;
@@ -1449,7 +1456,7 @@ async function flightWallAtTip(h, { mode, name, need }) {
   need('ticks run after the wall', 600, ticked2);
   return {
     checks: { noShotWithWall: after.length === 0, wallUndamaged: dmg.length === 0 && hp1 === hp0, burstEndedOnRefusal: endedOnRefusal, firesAgainWithoutWall: again.length >= 1 },
-    facts: { turret: UFLAK, tipOffset: offset, tipCell, wallCell, target, hostile, firstShotTick: first.tick, wallTick, shotsBeforeWall: before, shotsWithWall: after.length, ticksBetweenBurstShots: gap, burstShotCount: burstSize, burstCompleteTicks: burst.slice(0, 5), wallHp: [hp0, hp1], wallDamageEvents: dmg.length, wallGoneTick: goneTick, shotsAfterWall: again.length, firstShotAfterWall: again[0]?.tick ?? null },
+    facts: { turret: UFLAK, tipOffset: offset, tipCell, wallCell, target, hostile, firstShotTick: first.tick, wallTick, shotsBeforeWall: before, shotsWithWall: after.length, ticksBetweenBurstShots: gap, burstShotCount: burstSize, burstCompleteTicks: burst.slice(0, 5), wallHp: [hp0, hp1], wallDamageEvents: dmg.length, wallGoneTick: goneTick, hostileStateBeforeRefire: hostileState, refireTarget, shotsAfterWall: again.length, firstShotAfterWall: again[0]?.tick ?? null },
   };
 }
 
