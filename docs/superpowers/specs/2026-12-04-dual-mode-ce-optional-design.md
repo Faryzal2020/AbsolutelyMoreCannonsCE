@@ -281,7 +281,7 @@ now; the load tests will show it if it happens with a tested mod.
 | Mechanic | Standalone behaviour | Status |
 |---|---|---|
 | Ammo items, ammo sets, magazines, reload hauling, ammo-type switching | Kernel implementation | Same |
-| Autoloaders | Kernel implementation | Same |
+| Autoloaders | Kernel implementation. One difference from CE: while an autoloader's feeding cycle waits for power, the turret it feeds shows a "Reset reload" command that abandons the cycle (the pause itself stays as CE has it; owner, 2026-12-06; TODO 40) | Same |
 | Ammo recipes, ammo fabricator | Unchanged; FSX/Prometheum → Chemfuel | Same |
 | Fire modes (auto/burst/single) | Kernel implementation (phase 4). The barrel's "Burst: n" count overrides the fire mode's burst size in both modes on 15 of the 16 guns with a fire-mode command (TODO 64; kept as it is, owner, 2026-12-06) | Same |
 | Direct/indirect mode swap | Unchanged | Same |
@@ -575,7 +575,14 @@ Each phase ends with its tests green; CE mode must pass its regression at every 
      the trigger; a force-attack order given during a held burst ends that hold before the next shot, so the turret goes
      to the new target under its ordinary rules; clearing the forced target gives continuous firing back its usual
      behaviour. This is the third approved change to CE mode (the CE-mode spray-discipline patch only; TODO 82).
+  7. The autoloader's power pause (TODO 40): the pause stays. Without CE, while an autoloader's feeding cycle waits for
+     power, the turret it feeds shows a "Reset reload" command: a click abandons the cycle, so the turret stops
+     reloading, keeps its rounds, can fire them and can be reloaded by hand; the autoloader keeps its rounds and feeds
+     the turret again once it has power. With CE nothing changes.
+  8. CE's suppression error (TODO 35): do nothing for now.
+  9. The developer bridge (TODO 22): low priority, on the condition "if our testing process doesn't require it". The
+     testing does use it today (the fabricator scenario, in both modes), so nothing changes now; gating it before any
+     publication is still owed.
 
-Questions open for the owner: the three left from phase 3 (the autoloader's power pause, TODO 40; the remedy for CE's
-suppression error, TODO 35; how to gate the developer bridge before any release, TODO 22). The owner asked to be reminded
-of them.
+Questions open for the owner: none. The three left from phase 3 (TODO 40, 35, 22) were answered on 2026-12-06 (7 to 9
+above).

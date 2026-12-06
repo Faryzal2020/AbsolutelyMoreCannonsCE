@@ -19,6 +19,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Why it is still on:** the test tooling depends on it being reachable in a headless game: `DevTools/dualmode/fabricator_scenario.mjs` drives the Ammo Fabricator through it, in both modes, in `run_phase3.sh`.
 - **Decision for the owner:** how to gate it so that players never get it and the tests still do (a build flag that leaves it out of release builds, a launch argument such as the `-AmcStandalone` switch, Dev Mode, a mod setting, or a token), and whether to change the fabricator scenario accordingly.
 - **Scope (2026-12-05, phase 3 final review):** "before release" here means before any publication, interim CE-only builds included: the bridge is in shared code, so the CE payload has it as well.
+- **Decided 2026-12-06 (owner):** low priority, on the condition "if our testing process doesn't require it". The testing does use the bridge today (the fabricator scenario, in both modes), so nothing changes now; gating it before any publication is still owed.
 
 ### 36. Standalone: a dev-mode debug action ships in the Standalone payload
 
@@ -296,6 +297,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Seen:** 2026-12-05, phase 3 final review; the behaviour is plan decision 6 (CE's, reproduced on purpose).
 - **Evidence:** `Standalone/Things/Building_AutoloaderCE.cs`: a feeding cycle sets the turret's `isReloading`; when the autoloader loses power mid-cycle its countdown stops (`if (!Powered) … return`) and the turret stays "reloading", so it does not fire (even with rounds in its magazine) and colonists do not reload it (`ReloadUtility.CanReload` refuses a turret that is reloading), until the power comes back or the autoloader is gone. `autoloader_scenario.mjs` `power-loss` asserts this pause.
 - **Decision for the owner:** keep CE's behaviour, or abandon the cycle after a while without power (the turret is released and can fire what it holds).
+- **Decided 2026-12-06 (owner):** the pause stays (CE's behaviour). Without CE, while an autoloader's feeding cycle waits for power, the turret it feeds shows a "Reset reload" command (`AMC_Standalone_ResetReload`, `Standalone/UI/AmmoGizmos.cs`): a click abandons the cycle, so the turret stops reloading, keeps its magazine, can fire what it holds and can be reloaded by hand; the autoloader keeps its rounds and feeds the turret again once it has power (`bce6cee`; `autoloader_scenario.mjs` `reset-reload`). With CE nothing changes.
 
 ### 41. Swapping the mode of an empty turret away from the home map gives a free magazine (closed without CE)
 
@@ -624,6 +626,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Options for the owner** (each changes CE-mode behaviour or involves a third party, so none is taken here): (1) report it to the CE team with the reproduction below; the fix on their side is to skip pawns that are no longer spawned before applying suppression; (2) an AMC guard in CE mode (a patch that drops despawned pawns before CE applies suppression), which changes the CE payload; (3) changing the two shells' defs (for example no explosion radius of their own, or fragments only from one comp), which changes how they play with CE.
 - **How to reproduce:** in a CE-mode game (`runner.js launch --mods=ludeon.rimworld,brrainz.harmony,ceteam.combatextended,faryzal2020.amcce_copy,rimtestharness.harness` from the harness's `runner/` folder), run `node DevTools/dualmode/ce_fragment_suppression_repro.mjs --mode=down --trials=24`: it prints a line per trial (`izf=1` when the error was logged, `sync[...]` the fragments thrown inside the impact and what they hit) and a summary `{trials, izf, syncKill, ...}`; expect `izf` close to `syncKill`, around 10 of 24.
 - **Effect on the gate:** `run_phase3.sh` step 7 (CE turret smoke) gives an attempt whose only failure is this error (`noErrors` the only failed check, and every new error's trace naming `SuppressionUtility.InterceptorZonesFor`) ONE recorded retry, printed with a pointer to this item; the step fails if the retry fails too, or if more than 2 turrets needed such a retry in one run. Any other error is still an immediate failure. It is not in `ce_smoke_known_failures.json`, which is reserved for failures shown on the commit before phase 2.
+- **Decided 2026-12-06 (owner):** do nothing for now.
 
 ### 43. A Bomb hit's cook-off chance differs between the modes
 
