@@ -133,7 +133,21 @@
 //                        99); then onto a cell east (90 degrees) and, settled again, onto a cell west (180): ticks from
 //                        the order until the top is within 1 degree of the new heading (ticksToHeading), from its first
 //                        movement until then (ticksTurning), and from the order until the first launch (ticksToFire).
-//                        Band +-10%.
+//                        Band +-10% (or 2 ticks). Area traverse (Task 11). It also carries two cases of the plan's
+//                        Task 11, as checks: traverseTime (the brief's traverse-time: ticksToFire at 90 and 180 degrees
+//                        within 10% or 6 ticks of CE's, whichever is larger) and noShotOffTarget (the brief's
+//                        traverse-no-shot-off-target: from the order to the first launch at the new cell no launch
+//                        leaves while the top is more than 2 degrees off the bearing to the launch's own target cell,
+//                        and at that first launch the top is within 2 degrees of the new cell's bearing).
+//                        The 155 mm GCT (docs/TODO.md 106, the controller's ruling): with CE the order is given while
+//                        the GCT fires a burst at its cleared cell (CE keeps the cell as its target after the order is
+//                        cleared and fires there again when its cooldown ends), AMC's CE-side continuous-firing postfix
+//                        writes that burst's target back into the turret's after each shot, so the top turns to the
+//                        new cell, back to the old one, fires a second burst there and only then turns and fires. The
+//                        kernel matches the turning rate and does not copy that: without CE the GCT is compared on
+//                        turn90's ticksToHeading and ticksTurning only, and its ticksToFire, its turn180 numbers and
+//                        its noShotOffTarget are checked with CE only (each such band carries its reason in
+//                        facts.compare).
 //   ref-shield           Turret_20mmFlak38_Base, its gunner seated, the top facing north after one burst at a cell 30
 //                        north (its own traverse state: docs/TODO.md 99), then no target; a rifle round
 //                        (CE: Bullet_556x45mmNATO_FMJ, Combat Extended's round of the vanilla assault rifle; without CE
@@ -149,6 +163,30 @@
 //   ref-casings          Turret_20mmFlak38_Base and Turret_76mmOtomelaraC_Base, 60 shots each, manned, at a ground
 //                        cell 30 north: casing flecks (the projectile's casingMoteDefname) per shot, and casing filth
 //                        (casingFilthDefname) within 4 cells of the turret per shot. Band: flecks within 10%, filth +-0.15.
+//
+// The inertial traverse (Task 11; area traverse; plain: their own checks, no reference):
+//   traverse-mid-burst   (both modes) Turret_155mmGCT_Base, manned, ordered onto a granite wall (hit points raised) 30
+//                        cells north; on its burst's first launch the burst's target (the verb's, the turret's current
+//                        and forced target) moves to a second wall 30 degrees east of it at the same distance, as a
+//                        burst moved to another target does (continuous firing, preserve ammo). Run twice: as the def
+//                        is (mid-burst tracking, TurretTrackingExtension) and with the def's enableMidBurstTracking set
+//                        false for the run (put back after; TurretTrackingUtility.CanTrackMidBurst is read each time).
+//                        Tracking: the top never turns more than the traverse speed in a tick, every later shot's
+//                        heading (the top's rotation on the launch tick) is nearer the second wall's bearing than the
+//                        one before, and the last is within 2 degrees of it. Not tracking: the top does not move during
+//                        the burst and every shot leaves on the first shot's heading.
+//   traverse-save-load   (without CE: with CE a loaded turret meets the traverse state its unsaved twin left under the
+//                        same thing id, docs/TODO.md 99) Turret_155mmGCT_Base, manned, idle facing north, ordered onto
+//                        a cell 30 east; saved 60 ticks into the turn; it turns on and fires (the unsaved twin), then
+//                        the save is loaded: the loaded top starts from the saved heading (within 0.5 degree), turns on
+//                        without a step larger than the traverse speed, and fires within 10 ticks of its twin.
+//   traverse-stale-state (without CE; docs/TODO.md 99) the range loaded twice in one process, each time the same
+//                        set-up: Turret_155mmGCT_Base, manned, facing north, ordered onto a cell 30 east, to its first
+//                        launch. The second turret gets the first's thing id (else a setup error) while the shared
+//                        traverse dictionary still holds the first's state (its heading about 90): the second starts
+//                        from its own rotation (0 at the order) and its ticks to the heading and to the first launch
+//                        equal the first's (within 2), which are a fresh process's (the first turret's state is
+//                        dropped at its spawn too).
 //
 // The kernel's own flight (Task 9; area flight; both modes unless said; the plain ones assert their own checks, with no
 // reference, and record nothing):
@@ -386,13 +424,14 @@ async function pawnState(h, id) {
 /**
  * Spawns `def` (player, powered, the FCS item `fcs` (AMC_FCS_Basic) when it takes one) at `at` with a full magazine of `ammo` (or its current ammo),
  * preserve ammo and spray discipline off, the top set to `heading`; manned by `gunner` when it is mannable. The cells of
- * every line in `lines` (target cells) are checked open first. Returns {id, def, gunner, cell, half, ammo}.
+ * every line in `lines` (target cells) are checked open first. `spawned`: the id of `def` already spawned at `at` (the
+ * area is not checked then). Returns {id, def, gunner, cell, half, ammo}.
  */
-async function placeTurret(h, s, def, { at, ammo = null, heading = 0, lines = [], aim = null, fireMode = null, burstIndex = null, fcs = 'AMC_FCS_Basic' } = {}) {
+async function placeTurret(h, s, def, { at, ammo = null, heading = 0, lines = [], aim = null, fireMode = null, burstIndex = null, fcs = 'AMC_FCS_Basic', spawned = null } = {}) {
   const half = await halfSizeOf(h, def);
-  await openArea(h, at, half);
+  if (spawned === null) await openArea(h, at, half);
   for (const t of lines) await openLine(h, at, t, half);
-  const t = await h.call('spawn_thing', { defName: def, x: at.x, z: at.z, faction: 'player', power: true });
+  const t = spawned !== null ? { id: spawned } : await h.call('spawn_thing', { defName: def, x: at.x, z: at.z, faction: 'player', power: true });
   await h.call('turret_fcs', { id: t.id, defName: fcs }).catch(() => {});
   const tq = await h.thing(t.id);
   if (!tq?.turret) throw new SetupError(`${def} did not spawn as a turret`);
@@ -699,7 +738,7 @@ function combatCase(name, measure, bandOf, { refFrom = null } = {}) {
     } else {
       // refFrom: only the numbers this case measures are compared with the other case's.
       const refValues = refFrom ? Object.fromEntries(Object.entries(flatten(ref.values)).filter(([k]) => k in flatten(values))) : ref.values;
-      rows = compare(values, refValues, bandOf);
+      rows = compare(values, refValues, (k) => bandOf(k, mode));
       checks.inBand = rows.every((r) => r.ok);
     }
     return {
@@ -1294,6 +1333,14 @@ async function refGuided(h, { mode, name, need }) {
 
 // ref-traverse: the top's heading (degrees, 0 north, clockwise).
 const angleDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+// A thing's draw position {x, z} (a turret's centre, which its top turns about).
+async function drawPosOf(h, id) {
+  const v = await read(h, `thing:${id}`, 'DrawPos');
+  if (!v || !Number.isFinite(Number(v.x)) || !Number.isFinite(Number(v.z))) throw new SetupError(`no DrawPos for thing ${id}: ${JSON.stringify(v)}`);
+  return { x: Number(v.x), z: Number(v.z) };
+}
+// The bearing (degrees, 0 north, clockwise, as a top's rotation) from a point {x, z} to the centre of cell {x, z}.
+const bearingFrom = (p, c) => ((Math.atan2(c.x + 0.5 - p.x, c.z + 0.5 - p.z) * 180) / Math.PI + 360) % 360;
 async function traverseOne(h, mode, def, distance) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, [s.gunner]);
@@ -1304,6 +1351,8 @@ async function traverseOne(h, mode, def, distance) {
   if (indirect) for (const c of Object.values(cells)) await openArea(h, c, 1);
   await startTelemetry(h, `traverse-${def}`);
   const shooters = [turret.id, turret.gunner];
+  const centre = await drawPosOf(h, turret.id);
+  const bearingTo = (c) => bearingFrom(centre, c);
   const firstLaunchAt = async (cell, limit) => {
     let ticked = 0;
     while (ticked < limit) {
@@ -1359,21 +1408,261 @@ async function traverseOne(h, mode, def, distance) {
     const moved = rows.find((row) => Number.isFinite(Number(row.rot)) && angleDiff(Number(row.rot), rot0) > 0.05);
     out[label] = { ticksToHeading: onTarget ? onTarget.tick - t0 : null, ticksToFire: r.tick - t0, ticksTurning: onTarget && moved ? onTarget.tick - moved.tick : null };
     out[`${label}Start`] = round(rot0, 2);
+    // Every launch from the order to the first one at the new cell (at any of the case's cells), with the top's rotation
+    // on its tick (the read after that tick: the shot left on it) and the bearing from the turret's centre to its cell
+    // (traverse-no-shot-off-target).
+    const rotAt = (tick) => { let v = rot0; for (const row of rows) { if (row.tick > tick) break; if (Number.isFinite(Number(row.rot))) v = Number(row.rot); } return v; };
+    const cellKeys = Object.entries(cells);
+    out[`${label}Shots`] = (await allEvents(h, 'launch'))
+      .filter((e) => shooters.includes(e.other_id) && e.target_id === 0 && e.tick > t0 && e.tick <= r.tick && cellKeys.some(([, c]) => c.x === e.tx && c.z === e.tz))
+      .map((e) => ({ tick: e.tick - t0, cell: cellKeys.find(([, c]) => c.x === e.tx && c.z === e.tz)[0], rot: round(rotAt(e.tick), 2), bearing: round(bearingTo({ x: e.tx, z: e.tz }), 2), off: round(angleDiff(rotAt(e.tick), bearingTo({ x: e.tx, z: e.tz })), 2) }));
     // The top's heading every 60 ticks from the order (facts only).
     out[`${label}Path`] = rows.filter((x, i) => i === 0 || Math.floor((x.tick - t0) / 60) !== Math.floor((rows[i - 1].tick - t0) / 60)).map((x) => [x.tick - t0, round(Number(x.rot), 1)]);
   }
   return out;
 }
+// The 155 mm GCT's numbers that are checked with CE only (docs/TODO.md 106 and the controller's ruling on it, phase 5
+// Task 11): with CE its order meets a burst at the cleared cell, and the top turns there and back before it fires.
+const GCT_CE_ONLY = /^gct155\.(turn90\.ticksToFire|turn180\.)/;
+const GCT_CE_ONLY_WHY = 'CE mode only: with CE the 155 mm GCT turns to the new cell, back to the burst it is still firing at its cleared cell, fires a second burst there and only then turns and fires (docs/TODO.md 106); the kernel turns once, at the same rate (turn90 ticksToHeading and ticksTurning are compared)';
+// traverse-time (the brief's band): within 10% or 6 ticks of CE's, whichever is larger.
+const TRAVERSE_TIME = { rel: 0.1, abs: 6 };
 async function refTraverse(h, { mode, need }) {
   const values = {};
   const facts = {};
+  const time = [];
+  const offTarget = [];
+  const ref = readReference().cases?.['ref-traverse']?.values ?? null;
   for (const [k, def, d] of [['flak38', FLAK, 30], ['gct155', GCT, 30], ['karl600', KARL, 60]]) {
     const o = await traverseOne(h, mode, def, d);
     for (const cell of ['north', 'east', 'west']) need(`${def}: a launch at the ${cell} cell`, 1, o.launches[cell] ?? 0);
     values[k] = { turn90: o.turn90 ?? null, turn180: o.turn180 ?? null };
-    facts[k] = { startHeadings: { turn90: o.turn90Start, turn180: o.turn180Start }, headingPath: { turn90: o.turn90Path, turn180: o.turn180Path } };
+    facts[k] = { startHeadings: { turn90: o.turn90Start, turn180: o.turn180Start }, headingPath: { turn90: o.turn90Path, turn180: o.turn180Path }, shotsDuringTurn: { turn90: o.turn90Shots, turn180: o.turn180Shots } };
+    const ceOnly = k === 'gct155' && mode !== 'ce';
+    for (const turn of ['turn90', 'turn180']) {
+      const key = `${k}.${turn}.ticksToFire`;
+      const measured = o[turn]?.ticksToFire ?? null;
+      const reference = ref?.[k]?.[turn]?.ticksToFire ?? null;
+      time.push({ key, measured, reference, band: TRAVERSE_TIME, ...(ceOnly ? { checked: false, why: GCT_CE_ONLY_WHY } : RECORD ? { checked: false, why: 'recording the reference' } : { checked: true, ok: reference !== null && inBand(measured, reference, TRAVERSE_TIME) }) });
+      // GCT with CE: its turn meets the second burst at the cleared cell (docs/TODO.md 106), whose shots leave while the
+      // top is turned away from that cell; recorded, not checked.
+      const shots = o[`${turn}Shots`] ?? [];
+      const first = shots.find((x) => x.cell === (turn === 'turn90' ? 'east' : 'west')) ?? null;
+      const gctCe = k === 'gct155' && mode === 'ce';
+      offTarget.push({ key: `${k}.${turn}`, shots: shots.length, offShots: shots.filter((x) => x.off > 2).length, firstAtNewCell: first, ...(gctCe ? { checked: false, why: 'with CE the GCT fires its second burst at the cleared cell while turned away from it (docs/TODO.md 106)' } : { checked: true, ok: shots.length > 0 && shots.every((x) => x.off <= 2) && first !== null && first.off <= 2 }) });
+    }
   }
-  return { values, facts };
+  facts.traverseTime = time;
+  facts.noShotOffTarget = offTarget;
+  const checks = {
+    traverseTime: time.filter((t) => t.checked).every((t) => t.ok),
+    noShotOffTarget: offTarget.filter((t) => t.checked).every((t) => t.ok),
+  };
+  return { values, facts, checks };
+}
+
+// ------------------------------------------------------------------ traverse (Task 11)
+
+// Ticks the game one tick at a time (tick_sample) reading the turret's top every tick, until a launch by the turret or
+// its gunner that `match` accepts (or `until` other than a launch: {event}), at most `limit` ticks. Returns {launch, rows
+// (every tick whose rotation changed: {tick, rot}), ticked}.
+async function sampleTop(h, turret, { limit, match = () => true, until = { event: 'launch' } }) {
+  const shooters = [turret.id, turret.gunner];
+  const rows = [];
+  let ticked = 0;
+  const startTick = (await h.call('status')).ticksGame;
+  while (ticked < limit) {
+    await keepGunner(h, turret.gunner);
+    const x = await h.call('tick_sample', { maxTicks: Math.min(300, limit - ticked), until, read: [{ as: 'rot', root: `thing:${turret.id}`, path: 'top.CurRotation' }] });
+    ticked += x.ticked;
+    rows.push(...x.rows.filter((r) => r.tick > startTick || rows.length === 0).map((r) => ({ tick: r.tick, rot: Number(r.rot) })));
+    if (until.event === 'launch') {
+      const l = (await allEvents(h, 'launch')).find((e) => shooters.includes(e.other_id) && e.tick > startTick && match(e));
+      if (l) return { launch: l, rows, ticked };
+    } else if (x.stoppedBy === 'until') {
+      return { launch: null, rows, ticked, stopped: true };
+    }
+  }
+  return { launch: null, rows, ticked };
+}
+const rotAtTick = (rows, tick) => { let v = null; for (const r of rows) { if (r.tick > tick) break; if (Number.isFinite(r.rot)) v = r.rot; } return v; };
+// The largest turn of the top in one tick. Rows hold only the ticks whose rotation changed, so the change between two
+// rows happened in the one tick that ends at the later row, however far apart they are.
+function largestStep(rows) {
+  let max = 0;
+  for (let i = 1; i < rows.length; i++) {
+    if (rows[i].tick > rows[i - 1].tick) max = Math.max(max, angleDiff(rows[i].rot, rows[i - 1].rot));
+  }
+  return round(max, 4);
+}
+const trackingOf = async (h, id) => (await h.call('read_object', { call: 'AbsolutelyMoreCannons.TurretTrackingUtility.CanTrackMidBurst', arg: `thing:${id}` })).value === true;
+
+// traverse-mid-burst: see the header.
+async function traverseMidBurst(h, { mode, name, need }) {
+  const runs = {};
+  for (const [label, tracking] of [['tracking', true], ['fixed', false]]) {
+    const s = await range(h, mode);
+    await dropColonists(h, s.m, [s.gunner]);
+    const at = rangeCell(s.m, SPOT);
+    const c1 = add(at, 0, 30);
+    const c2 = add(at, 15, 26); // 30.0 cells away, 29.98 degrees east of north
+    const turret = await placeTurret(h, s, GCT, { at, heading: 0, lines: [c1, c2] });
+    const walls = [];
+    for (const c of [c1, c2]) {
+      const w = await h.call('spawn_thing', { defName: 'Wall', stuff: 'BlocksGranite', x: c.x, z: c.z, faction: 'player' });
+      await h.call('set_member', { root: `thing:${w.id}`, path: 'HitPoints', value: 1000000 });
+      walls.push(w.id);
+    }
+    const centre = await drawPosOf(h, turret.id);
+    const b1 = bearingFrom(centre, c1);
+    const b2 = bearingFrom(centre, c2);
+    const speed = Number(await read(h, `thing:${turret.id}`, 'NonSnapExtension.speed'));
+    // The def's mid-burst tracking flag, set false for the `fixed` run and put back after.
+    const exts = (await h.call('read_object', { root: `thing:${turret.id}`, path: 'def.modExtensions', depth: 2 })).value;
+    const idx = (Array.isArray(exts) ? exts : []).findIndex((e) => /TurretTrackingExtension$/.test(String(e?.$class ?? '')));
+    if (idx < 0) throw new SetupError(`${GCT} has no TurretTrackingExtension: ${JSON.stringify(exts).slice(0, 300)}`);
+    const flagPath = `def.modExtensions[${idx}].enableMidBurstTracking`;
+    const before = await read(h, `thing:${turret.id}`, flagPath);
+    try {
+      if (!tracking) await h.call('set_member', { root: `thing:${turret.id}`, path: flagPath, value: false });
+      const canTrack = await trackingOf(h, turret.id);
+      if (canTrack !== tracking) throw new SetupError(`${GCT}: CanTrackMidBurst is ${canTrack} for the ${label} run (the FCS item may track)`);
+      await startTelemetry(h, `${name}-${label}`);
+      await h.call('turret_order_attack', { id: turret.id, targetId: walls[0] });
+      const first = await sampleTop(h, turret, { limit: 3000, match: (e) => e.target_id === walls[0] });
+      need(`${label}: a first shot at the first wall`, 1, first.launch ? 1 : 0);
+      if (!first.launch) { runs[label] = { error: 'no first shot' }; continue; }
+      // The burst's target moves 30 degrees: the verb's, the turret's current and its forced target.
+      for (const p of ['AttackVerb.currentTarget', 'currentTargetInt', 'forcedTarget']) {
+        await h.call('set_member', { root: `thing:${turret.id}`, path: p, value: `thing:${walls[1]}` });
+      }
+      const moveTick = first.launch.tick;
+      const rest = await sampleTop(h, turret, { limit: 1500, until: { event: 'burst_complete' } });
+      const shooters = [turret.id, turret.gunner];
+      const complete = (await allEvents(h, 'burst_complete')).find((e) => e.id === turret.id && e.tick >= moveTick) ?? null;
+      const rows = [...first.rows, ...rest.rows];
+      const shots = (await allEvents(h, 'launch'))
+        .filter((e) => shooters.includes(e.other_id) && e.tick >= moveTick && (!complete || e.tick <= complete.tick) && walls.includes(e.target_id))
+        .map((e) => ({ tick: e.tick, target: e.target_id === walls[0] ? 'first' : 'second', rot: round(rotAtTick(rows, e.tick), 3) }));
+      const later = shots.filter((x) => x.tick > moveTick);
+      need(`${label}: shots of the burst after the move`, 1, later.length);
+      const burstRows = rows.filter((r) => r.tick >= moveTick && (!complete || r.tick <= complete.tick));
+      const offs = later.map((x) => round(angleDiff(x.rot, b2), 3));
+      runs[label] = {
+        canTrack, speed, bearings: { first: round(b1, 3), second: round(b2, 3) }, moveTick, completeTick: complete?.tick ?? null, shots, offFromSecond: offs,
+        largestStep: largestStep(burstRows), topMovedInBurst: burstRows.length ? round(Math.max(...burstRows.map((r) => angleDiff(r.rot, shots[0]?.rot ?? r.rot))), 3) : null,
+      };
+    } finally {
+      await h.call('set_member', { root: `thing:${turret.id}`, path: flagPath, value: before === true || before === 'true' }).catch(() => {});
+    }
+  }
+  const t = runs.tracking ?? {};
+  const f = runs.fixed ?? {};
+  const tOffs = t.offFromSecond ?? [];
+  return {
+    checks: {
+      trackingWithinSpeed: Number.isFinite(t.largestStep) && t.largestStep <= t.speed + 0.01,
+      trackingFollows: tOffs.length > 0 && tOffs.every((o, i) => i === 0 || o <= tOffs[i - 1] + 0.01) && tOffs[tOffs.length - 1] <= 2,
+      fixedStays: Number.isFinite(f.topMovedInBurst) && f.topMovedInBurst <= 0.01 && (f.shots ?? []).length > 1 && f.shots.every((x) => angleDiff(x.rot, f.shots[0].rot) <= 0.01),
+    },
+    facts: runs,
+  };
+}
+
+// traverse-save-load (without CE): see the header.
+async function traverseSaveLoad(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, [s.gunner]);
+  const at = rangeCell(s.m, SPOT);
+  const east = add(at, 30, 0);
+  const turret = await placeTurret(h, s, GCT, { at, heading: 0, lines: [east] });
+  await h.tick(60);
+  const speed = Number(await read(h, `thing:${turret.id}`, 'NonSnapExtension.speed'));
+  await startTelemetry(h, `${name}-unsaved`);
+  const t0 = (await h.call('status')).ticksGame;
+  await h.call('turret_order_attack', { id: turret.id, x: east.x, z: east.z });
+  const atEast = (e) => e.target_id === 0 && e.tx === east.x && e.tz === east.z;
+  const pre = await sampleTop(h, turret, { limit: 60, match: () => false });
+  const save = `amc_traverse_save_${Date.now()}`;
+  await h.call('save_game', { name: save });
+  const savedAt = (await h.call('status')).ticksGame;
+  const savedRot = Number(await read(h, `thing:${turret.id}`, 'top.CurRotation'));
+  const unsaved = await sampleTop(h, turret, { limit: 3000, match: atEast });
+  need('the unsaved turret fired at the cell', 1, unsaved.launch ? 1 : 0);
+  await h.call('load_save', { name: save });
+  await waitPlaying(h, { intervalMs: 25 });
+  const loadedAt = (await h.call('status')).ticksGame;
+  const loadedRot = Number(await read(h, `thing:${turret.id}`, 'top.CurRotation'));
+  await startTelemetry(h, `${name}-loaded`);
+  const loaded = await sampleTop(h, turret, { limit: 3000, match: atEast });
+  need('the loaded turret fired at the cell', 1, loaded.launch ? 1 : 0);
+  const fireU = unsaved.launch ? unsaved.launch.tick - t0 : null;
+  const fireL = loaded.launch ? loaded.launch.tick - t0 : null;
+  const loadedRows = [{ tick: loadedAt, rot: loadedRot }, ...loaded.rows.filter((r) => r.tick > loadedAt)];
+  return {
+    checks: {
+      loadedAtSaveTick: loadedAt === savedAt,
+      turnedBeforeSave: angleDiff(savedRot, 0) > 1 && angleDiff(savedRot, 90) > 1,
+      startsFromSavedHeading: angleDiff(loadedRot, savedRot) <= 0.5 && angleDiff(loaded.rows.find((r) => r.tick > loadedAt)?.rot ?? loadedRot, savedRot) <= speed + 0.01,
+      turnsOnWithinSpeed: largestStep(loadedRows) <= speed + 0.01,
+      firesLikeItsTwin: fireU !== null && fireL !== null && Math.abs(fireU - fireL) <= 10,
+    },
+    facts: { speed, savedAt, loadedAt, savedRot: round(savedRot, 3), loadedRot: round(loadedRot, 3), ticksToFire: { unsaved: fireU, loaded: fireL }, largestStepLoaded: largestStep(loadedRows), preSave: pre.rows.slice(-3), loadedFirst: loaded.rows.slice(0, 3) },
+  };
+}
+
+// traverse-stale-state (without CE; docs/TODO.md 99): see the header.
+async function traverseStaleState(h, { mode, name, need }) {
+  const one = async (label) => {
+    // The turret is the first thing spawned after the load, so both loads give it the same thing id (the save's next
+    // id); then the case's usual set-up (range()'s colonists drafted and its launcher, the other colonists dropped).
+    const m = await loadRange(h, 'flat', { mode });
+    const at = rangeCell(m, SPOT);
+    const east = add(at, 30, 0);
+    // The shared traverse dictionary as it is before this turret spawns (thing id -> state).
+    const states = (await h.call('read_object', { root: 'static:AbsolutelyMoreCannons.TurretTrackingUtility', path: 'traverseStates', depth: 3 })).value;
+    await openArea(h, at, await halfSizeOf(h, GCT));
+    const spawned = (await h.call('spawn_thing', { defName: GCT, x: at.x, z: at.z, faction: 'player', power: true })).id;
+    await parkColonists(h, m);
+    const gunner = (m.gunners ?? []).find((x) => x.shooting === 10)?.id;
+    if (!gunner) throw new SetupError('the range has no Shooting-10 gunner');
+    await dropColonists(h, m, [gunner]);
+    const turret = await placeTurret(h, { m, gunner }, GCT, { at, heading: 0, lines: [east], spawned });
+    await startTelemetry(h, `${name}-${label}`);
+    const t0 = (await h.call('status')).ticksGame;
+    const rot0 = Number(await read(h, `thing:${turret.id}`, 'top.CurRotation'));
+    await h.call('turret_order_attack', { id: turret.id, x: east.x, z: east.z });
+    const r = await sampleTop(h, turret, { limit: 3000, match: (e) => e.target_id === 0 && e.tx === east.x && e.tz === east.z });
+    need(`${label}: a launch at the cell`, 1, r.launch ? 1 : 0);
+    const onHeading = r.rows.find((x) => angleDiff(x.rot, 90) <= 1);
+    const stateAfter = (await h.call('read_object', { root: 'static:AbsolutelyMoreCannons.TurretTrackingUtility', path: 'traverseStates', depth: 3 })).value;
+    return { id: turret.id, rot0: round(rot0, 3), ticksToHeading: onHeading ? onHeading.tick - t0 : null, ticksToFire: r.launch ? r.launch.tick - t0 : null, statesBefore: states, stateAfter: stateEntry(stateAfter, turret.id) };
+  };
+  const a = await one('first');
+  const b = await one('second');
+  if (a.id !== b.id) throw new SetupError(`the second turret got thing id ${b.id}, the first ${a.id}: the case needs the same id`);
+  const left = stateEntry(b.statesBefore, b.id);
+  const leftRot = Number(left?.AuthoritativeRot);
+  return {
+    checks: {
+      staleStateLeft: left !== null && Number.isFinite(leftRot) && angleDiff(leftRot, 90) <= 2,
+      startsFromOwnRotation: angleDiff(b.rot0, 0) <= 0.5,
+      sameTimeToHeading: a.ticksToHeading !== null && b.ticksToHeading !== null && Math.abs(a.ticksToHeading - b.ticksToHeading) <= 2,
+      sameTimeToFire: a.ticksToFire !== null && b.ticksToFire !== null && Math.abs(a.ticksToFire - b.ticksToFire) <= 2,
+    },
+    facts: { id: a.id, first: { rot0: a.rot0, ticksToHeading: a.ticksToHeading, ticksToFire: a.ticksToFire, stateAfter: a.stateAfter }, second: { rot0: b.rot0, ticksToHeading: b.ticksToHeading, ticksToFire: b.ticksToFire, stateAfter: b.stateAfter }, staleStateBeforeSecond: left },
+  };
+}
+// One thing id's entry in a dump of the traverse dictionary, or null.
+function stateEntry(dump, id) {
+  if (!dump || typeof dump !== 'object') return null;
+  for (const [k, v] of Object.entries(dump)) {
+    if (k === String(id)) return v;
+    if (v && typeof v === 'object' && (v.key === id || v.Key === id)) return v.value ?? v.Value ?? null;
+  }
+  const items = dump.items ?? dump.$items ?? dump.entries ?? null;
+  if (Array.isArray(items)) for (const v of items) if (v && (v.key === id || v.Key === id || v.k === id)) return v.value ?? v.Value ?? v.v ?? null;
+  return null;
 }
 
 // ref-shield
@@ -1997,7 +2286,7 @@ const TABLE = {
   'ref-fragments': C('ref-fragments', 'fragments', refFragments, bands((k) => (/within1_5$/.test(k) ? SHARE : /end(Median|Max)$/.test(k) ? { ratio: [0.5, 2], abs: 2 } : COUNT))),
   'ref-airburst': C('ref-airburst', 'fragments', refAirburst, bands((k) => (/dud$/.test(k) ? EQUAL : /burstDistance$/.test(k) ? { ratio: [0.67, 1.5], abs: 1 } : COUNT))),
   'ref-guided': C('ref-guided', 'guided', refGuided, bands(() => SHARE)),
-  'ref-traverse': C('ref-traverse', 'traverse', refTraverse, bands(() => ({ rel: 0.1, abs: 2 }))),
+  'ref-traverse': C('ref-traverse', 'traverse', refTraverse, bands((k, mode) => (mode !== 'ce' && GCT_CE_ONLY.test(k) ? { none: true, why: GCT_CE_ONLY_WHY } : { rel: 0.1, abs: 2 }))),
   'ref-shield': C('ref-shield', 'shield', refShield, bands(() => SHARE)),
   'ref-indirect': C('ref-indirect', 'indirect', refIndirect, bands((k) => spreadOr(k, TIME))),
   'ref-casings': C('ref-casings', 'casings', refCasings, bands((k) => (/filth/.test(k) ? SHARE : COUNT))),
@@ -2011,6 +2300,9 @@ const TABLE = {
   'flight-own-turret': P('flight-own-turret', flightOwnTurret),
   'flight-save-load': P('flight-save-load', flightSaveLoad, ['standalone']),
   'flight-step-parity': P('flight-step-parity', flightStepParity, ['standalone']),
+  'traverse-mid-burst': { ...P('traverse-mid-burst', traverseMidBurst), area: 'traverse' },
+  'traverse-save-load': { ...P('traverse-save-load', traverseSaveLoad, ['standalone']), area: 'traverse' },
+  'traverse-stale-state': { ...P('traverse-stale-state', traverseStaleState, ['standalone']), area: 'traverse' },
 };
 
 // Cases outside their band without CE today (Task 7's Standalone run, 2026-12-06), and the task of the phase 5 plan
@@ -2018,7 +2310,8 @@ const TABLE = {
 // explosions and the three rounds' defs 13, fragments and airburst 14, indirect 15, shield 17, casings 18). Each task
 // removes the flag of its cases. ref-speed came into its band with the kernel's own flight (Task 9); the four accuracy
 // cases (ref-dispersion, ref-burst-pattern, ref-dark-rain, ref-spread-reduction) with the kernel's accuracy model
-// (Task 10). ref-guided passed only through vanilla's flight hitting its target on arrival; without steering the round
+// (Task 10); ref-traverse with the kernel's inertial traverse (Task 11; the 155 mm GCT under the ruling on
+// docs/TODO.md 106, its header). ref-guided passed only through vanilla's flight hitting its target on arrival; without steering the round
 // misses the walker (Task 16).
 const PENDING = {
   'ref-no-damage-rounds': 'Task 13',
@@ -2026,7 +2319,6 @@ const PENDING = {
   'ref-explosion': 'Task 13',
   'ref-fragments': 'Task 14',
   'ref-airburst': 'Task 14',
-  'ref-traverse': 'Task 11',
   'ref-shield': 'Task 17',
   'ref-indirect': 'Task 15',
   'ref-casings': 'Task 18',
