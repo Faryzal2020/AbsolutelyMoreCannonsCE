@@ -29,10 +29,11 @@ namespace AbsolutelyMoreCannons.Standalone
     {
         /// <summary>The recoil state of a burst (CE's per-turret state, kept on the verb here): reset at a burst's first
         /// shot, after a shot index that went down and after 120 ticks without a shot. <see cref="verticalSinceAim"/> is
-        /// the up/down recoil (degrees, summed as magnitudes: jolt and vibration) of the shots since the burst's first,
+        /// the up/down recoil (degrees, summed as magnitudes: jolt and vibration) the gun took since the last burst start,
         /// which a repeated aim adds to its turn (<see cref="AimDelay.Repeated(int, float, int, float)"/>, as Combat
-        /// Extended's lastRecoilDeg with AMC's mounted recoil: docs/TODO.md 66); the verb clears it when it works the aim
-        /// out.</summary>
+        /// Extended's lastRecoilDeg with AMC's mounted recoil: docs/TODO.md 66). The verb reads and clears it at every
+        /// burst start, aimed or not, and on a reset; a burst's first shot (which has no recoil) also starts it at 0. Not
+        /// saved.</summary>
         public struct BurstRecoil
         {
             public int lastShotIndex;

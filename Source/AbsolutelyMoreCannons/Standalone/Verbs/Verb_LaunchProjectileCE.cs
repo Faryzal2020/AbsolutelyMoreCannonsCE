@@ -172,10 +172,16 @@ namespace AbsolutelyMoreCannons.Standalone
         /// (<see cref="AimDelay.Ticks"/>), shortened for a gun that has fired before by how little it turns from its last
         /// shot and how little recoil it took since (<see cref="AimDelay.Repeated(int, float, int, float)"/>, with the
         /// shots its last burst tried and the up/down recoil of <see cref="ShotAccuracy.BurstRecoil.verticalSinceAim"/>).
-        /// As with Combat Extended.
+        /// As with Combat Extended. Called at every burst start (from <see cref="WarmupComplete"/>, but for the fire of an
+        /// aimed burst, which follows its own aim start with no shot between), which clears the recoil term whatever the
+        /// aim mode.
         /// </summary>
         private bool TryBeginAiming()
         {
+            // Every burst start reckons the recoil term and clears it, aimed or not, as Combat Extended's does
+            // (docs/TODO.md 66): what an aim adds is the recoil since the last burst start.
+            float recoilSinceReckoning = burstRecoil.verticalSinceAim;
+            burstRecoil.verticalSinceAim = 0f;
             if (!(caster is Building_TurretGunCE turret) || !currentTarget.IsValid
                 || turret.CompFireModes?.CurrentAimMode != AimMode.AimedShot)
             {
@@ -185,12 +191,9 @@ namespace AbsolutelyMoreCannons.Standalone
             int ticks = AimDelay.Ticks((currentTarget.Cell - caster.Position).LengthHorizontal);
             if (hasFired)
             {
-                // The up/down recoil the gun took since the aim was last worked out adds to the turn, as with Combat
-                // Extended; it is taken here (docs/TODO.md 66).
-                ticks = AimDelay.Repeated(ticks, Mathf.DeltaAngle(lastShotBearing, BearingTo(currentTarget)), shotsTriedThisBurst, burstRecoil.verticalSinceAim);
+                // The up/down recoil the gun took since the last burst start adds to the turn, as with Combat Extended.
+                ticks = AimDelay.Repeated(ticks, Mathf.DeltaAngle(lastShotBearing, BearingTo(currentTarget)), shotsTriedThisBurst, recoilSinceReckoning);
             }
-
-            burstRecoil.verticalSinceAim = 0f;
 
             if (ticks <= 0)
             {
@@ -405,6 +408,7 @@ namespace AbsolutelyMoreCannons.Standalone
             base.Reset();
             numShotsFired = 0;
             hasFired = false;
+            burstRecoil.verticalSinceAim = 0f;
             CancelAiming();
         }
 
