@@ -659,6 +659,11 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Evidence:** `Bullet_155mmGCT_HE` launched by `launch_projectile` (CE's own `ProjectileCE.Launch` with its trajectory worker's angle, from height 1 to a ground cell 100 cells north) and `Bullet_20x138mm_AP` at a held hostile 60 cells north, the game saved 8 ticks in: unsaved, the shell flew on and ended 19 ticks later (on the hostile, which stood on its line); loaded, the shell's first event was a `destroy` at tick 909 (one tick after the load), where it stood when saved, without an impact. The 20x138 mm round went on exactly as its unsaved twin (impact on the hostile at the same tick and place). Without CE both rounds go on exactly as their twins.
 - **Not established:** why (CE's saved trajectory state for an arcing shell, or how the harness's launch set it up). Phase 4's save-load cases cover turrets, not shells in flight.
 
+### 111. With CE, `ref-explosion`'s 76 mm far-wall number is fragment damage around its band's edge
+
+- **Seen:** 2026-12-07, phase 5 Task 9, two CE compare runs of `combat_scenario.mjs --case=all` on the same build (CE payload pinned, `ref-explosion`'s code unchanged): `76mmOtomelaraC_HE.d5.all` (all damage per shell on the wall at (3 east, 4 north), 4.7 cells from the burst) 4.3, then 5.7, against the reference 0 and the band "x0.67-x1.5 or within 5": in band, then out. `d5.bomb` is 0 in both and in the reference; the rest are Fragment damage (`Fragment_Small`, 5 per 76 mm shell), whose headings are random, over 3 shells.
+- **Idea:** for Task 13 (explosions): judge the far wall on Bomb damage only, or use more shells, or record fragment damage in facts; the reference of 0 for "all" came from a run in which no fragment hit that wall.
+
 ## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds
