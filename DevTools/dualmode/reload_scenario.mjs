@@ -426,6 +426,7 @@ export async function saveLoadMidReload({ port }) {
   }
   const afterLoad = await turretOf(h, w.turret.id);
   const pawnAfterLoad = await pawnOf(h, hauler.id);
+  if (ticks) ticks.lookTick = (await h.call('status')).ticksGame;
   const s2 = await watch(h, w.turret.id, [hauler.id], 3000, { done: (st) => st.turret?.ammo?.magCount > saved.mag && !st.turret.isReloading });
   await h.tick(30);
   const t = await turretOf(h, w.turret.id);
@@ -489,9 +490,13 @@ async function flagKeptAcrossLoad(h, turretId, cursor) {
 
 // The pawn's reload job went on after the load: it is on a reload job at the first look, or the turret had already
 // been loaded by then with the flag kept (flagKeptAcrossLoad) — only the resumed job's wait ends in a load that soon; a
-// new job would first walk to the ammo and back.
+// new job would first walk to the ammo and back. "By then" is the game tick read right after the first look
+// (ticks.lookTick, the game paused), not saveAndLoad's loadedTick: the pause can land one tick after that reading, and
+// a reload that ended on that tick (load at 620, loadedTick 619, the pawn already off the job at the look) failed the
+// check in a gate run (docs/TODO.md 98).
 const resumed = (jobAtFirstLook, flag, ticks) =>
-  isReloadJob(jobAtFirstLook) || (flag.kept && ticks?.loadedTick !== null && flag.loadTick <= ticks.loadedTick);
+  isReloadJob(jobAtFirstLook)
+  || (flag.kept && ticks?.loadedTick != null && flag.loadTick !== null && flag.loadTick <= (ticks.lookTick ?? ticks.loadedTick));
 
 // The gunner manning a turret: on the ManTurret job aimed at it and standing on `cell` (where it manned it from).
 const isManning = (p, turretId, cell) => p?.pawn?.curJob === 'ManTurret' && p?.pawn?.curJobTarget?.id === turretId && p.x === cell.x && p.z === cell.z;
@@ -540,6 +545,7 @@ export async function gunnerSaveLoad({ port }) {
   }
   const afterLoad = await turretOf(h, w.turret.id);
   const jobAfterLoad = (await pawnOf(h, gunner.id))?.curJob ?? null;
+  if (ticks) ticks.lookTick = (await h.call('status')).ticksGame;
   const expected = Math.min(STACK, w.magSize);
   const s2 = await watch(h, w.turret.id, [gunner.id], 3000, {
     done: (st) => st.turret?.ammo?.magCount === expected && !st.turret.isReloading && st.jobs[gunner.id][st.jobs[gunner.id].length - 1] === 'ManTurret',

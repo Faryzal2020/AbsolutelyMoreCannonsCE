@@ -553,6 +553,13 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Not established:** why the target search found nothing (sight line, fog, the pawn's faction not hostile to the player in that game, or the search itself). Not seen in the two earlier gate runs of the same day or in the task's own runs.
 - **Idea:** have the no-launch snapshot record the hostility of the target's faction and the result of a sight-line check from the turret, so a repeat says which.
 
+### 98. `reload_scenario save-load-mid-reload` failed once on a reload that ended one tick after the load (test timing)
+
+- **Seen:** 2026-12-06, the gate run on `e3b4a06` (Standalone, step 6): `jobResumed` false, every other check true.
+- **Evidence (the case's own details):** saved at tick 589 with an empty magazine; `saveAndLoad` read tick 619 once the game was paused after the load; the reload's load event and the first sample with the reloading flag cleared are both at tick 620 (flag kept across the load); at the first look the turret already held 75 rounds and the hauler was on `Wait_MaintainPosture`. So the resumed job's wait ended one tick after the tick `saveAndLoad` reported: the game ran one more tick after that reading (the pause lands late; compare the entry on the game found unpaused after `tick` calls). The check's rule compared the load's tick with that reading (620 <= 619 is false), although the turret "had already been loaded by then", which is what its comment asks for. No job other than the resumed one can end in a load one tick after a load of the game: a new reload job first walks to the ammo and back.
+- **Changed:** `resumed` now compares with the game tick read right after the first look (`ticks.lookTick`, the game paused), in `save-load-mid-reload` and `gunner-save-load`. Nothing else in the rule changed: a reload job at the first look, or a load by the first look with the flag kept.
+- **Not established:** why the pause lands a tick late; whether other cases that read `loadedTick` (`modes_scenario`, `targeting_scenario spray-save-load`) can be off by that tick in a way that matters.
+
 ### 97. The "Reset reload" command: what the review left (Standalone)
 
 - **Seen:** 2026-12-06, review of `bce6cee` (approved; nothing Critical or Important).
