@@ -5,8 +5,9 @@ namespace AbsolutelyMoreCannons.Standalone
 {
     /// <summary>
     /// A projectile that explodes where it lands: a vanilla explosion at the impact cell with the def's
-    /// <c>explosionRadius</c>, damage def and amount. With a radius of 0 it damages what it hits, as a bullet does.
-    /// Fragments and secondary damage come in a later phase.
+    /// <c>explosionRadius</c>, damage def and amount. The kernel's flight puts that cell on the thing it hit, on the
+    /// ground where its flight came down, or, for a wall, in the cell before the wall. With a radius of 0 it damages what
+    /// it hits, as a bullet does. Fragments and secondary damage come in a later phase.
     /// </summary>
     public class ProjectileCE_Explosive : ProjectileCE
     {

@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using AbsolutelyMoreCannons.Standalone.Combat;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -7,8 +8,9 @@ namespace AbsolutelyMoreCannons.Standalone
 {
     /// <summary>
     /// The kernel's projectile-launching verb, on vanilla's <see cref="Verb_LaunchProjectile"/>. A shot takes
-    /// <see cref="AmmoPerShot"/> rounds from the gun's magazine and launches one projectile of the loaded ammo straight at
-    /// the target; the verb is not <see cref="Available"/> while the magazine holds fewer rounds than a shot takes or its
+    /// <see cref="AmmoPerShot"/> rounds from the gun's magazine and launches one projectile of the loaded ammo from the
+    /// barrel tip along the turret top's rotation, once its line of fire is clear at the muzzle (<see cref="TryCastShot"/>);
+    /// the verb is not <see cref="Available"/> while the magazine holds fewer rounds than a shot takes or its
     /// turret is being reloaded, which stops a turret from starting a burst and ends a burst that empties the magazine. The spread model comes in a later
     /// phase. It declares its own <c>TryCastShot</c>, <c>WarmupComplete</c>, <c>Reset</c>, <c>TryStartCastOn</c> and
     /// <c>CanHitTarget</c> so that the patches shared code applies to "the backend verb's" methods land on kernel verbs
@@ -216,16 +218,20 @@ namespace AbsolutelyMoreCannons.Standalone
         }
 
         /// <summary>
-        /// One shot: takes the rounds from the magazine and launches one projectile of the loaded ammo straight at the
-        /// target, from the caster's draw position moved by <see cref="IncrementBarrelCount"/> (the barrel tip). An
-        /// extra shot that AMC's shared code fires in the same tick above 3600 RPM is then moved forward along its
-        /// heading by the pending sub-tick distance, through the shared postfix of the 8-argument
-        /// <see cref="ProjectileCE.Launch(Thing, Vector2, float, float, float, float, Thing, float)"/> (the kernel
-        /// launches through vanilla's <c>Launch</c>, which keeps a thing target as the thing). A shot whose barrel tip
-        /// lies off the map is spent and removed at once, as with Combat Extended. The projectile may hit the
-        /// target and anything in its way. The launcher is the gunner of a manned turret (the turret then counts as the
-        /// weapon), else the caster, as vanilla. AMC's feature steps run first (<see cref="ShotHooks.BeforeShot"/>, which
-        /// may refuse the shot before any round is taken) and after a shot that was fired (<see cref="ShotHooks.AfterShot"/>).
+        /// One shot. AMC's feature steps run first (<see cref="ShotHooks.BeforeShot"/>, which may refuse the shot before
+        /// any round is taken). Then the barrel tip is found (the caster's draw position moved by
+        /// <see cref="IncrementBarrelCount"/>) and, for a shot that does not fly overhead, the line of fire is judged
+        /// from it (<see cref="MuzzleBlocked"/>: a wall in the tip's cell or within 5 cells beyond it refuses the shot,
+        /// as with Combat Extended); a refused shot ends the burst, as <c>stopBurstWithoutLos</c> does, and costs no
+        /// round. Then the rounds are taken from the magazine and one projectile of the loaded ammo is launched from the
+        /// tip along the turret top's rotation (<see cref="ShotHeading"/>; the kernel's own flight,
+        /// <see cref="ProjectileCE.LaunchKernel"/>), aimed at the target. An extra shot that AMC's shared code fires in
+        /// the same tick above 3600 RPM is then moved along by the pending sub-tick distance, through the shared postfix
+        /// of the 8-argument <see cref="ProjectileCE.Launch(Thing, Vector2, float, float, float, float, Thing, float)"/>,
+        /// called here once (the kernel does not launch through that overload). A shot whose barrel tip lies off the
+        /// map is spent and removed at once, as with Combat Extended. The launcher is the gunner of a manned turret (the
+        /// turret then counts as the weapon), else the caster, as vanilla. AMC's after-shot steps run after a shot that
+        /// was fired (<see cref="ShotHooks.AfterShot"/>).
         /// </summary>
         protected override bool TryCastShot()
         {
@@ -251,9 +257,22 @@ namespace AbsolutelyMoreCannons.Standalone
                 return false;
             }
 
+            Vector3 origin = caster.DrawPos;
+            Vector2 muzzle = IncrementBarrelCount();
+            origin.x += muzzle.x;
+            origin.z += muzzle.y;
+            bool overhead = projectileDef.projectile.flyOverhead;
+            if (!overhead && verbProps.requireLineOfSight && MuzzleBlocked(origin))
+            {
+                // Refused before any round is taken: the barrel count goes back with it.
+                multiBarrelIndex--;
+                return false;
+            }
+
             CompAmmoUser ammo = CompAmmo;
             if (ammo != null && !ammo.TryReduceAmmoCount(AmmoPerShot))
             {
+                multiBarrelIndex--;
                 return false;
             }
 
@@ -267,24 +286,32 @@ namespace AbsolutelyMoreCannons.Standalone
                 equipment = caster;
             }
 
-            Vector3 origin = caster.DrawPos;
-            Vector2 muzzle = IncrementBarrelCount();
-            origin.x += muzzle.x;
-            origin.z += muzzle.y;
-            var projectile = (Projectile)GenSpawn.Spawn(projectileDef, caster.Position, caster.Map);
-            projectile.Launch(launcher, origin, currentTarget, currentTarget, ProjectileHitFlags.All, preventFriendlyFire, equipment);
+            Vector3 aim = currentTarget.HasThing ? currentTarget.Thing.DrawPos : currentTarget.Cell.ToVector3Shifted();
+            float distance = (aim - origin).Yto0().magnitude;
+            Thing spawned = GenSpawn.Spawn(projectileDef, caster.Position, caster.Map);
+            var projectile = spawned as ProjectileCE;
+            if (projectile != null)
+            {
+                projectile.LaunchKernel(launcher, origin, ShotHeading(origin, aim), CombatMath.CellsPerTick(projectileDef.projectile.speed),
+                    currentTarget, distance, 0f, -1f, equipment, preventFriendlyFire);
+            }
+            else
+            {
+                // A projectile def of a vanilla class (no AMC def has one): vanilla's flight at the target.
+                ((Projectile)spawned).Launch(launcher, origin, currentTarget, currentTarget, ProjectileHitFlags.All, preventFriendlyFire, equipment);
+            }
+
             if (!origin.InBounds(caster.Map))
             {
                 // The barrel tip lies beyond the map's edge: the shot is spent and leaves the map at once, as with
                 // Combat Extended, whose shot flies on along the aim from a tip already off the map and is destroyed on
                 // its first tick. Removed here while it still stands on the turret's cell: no flight, no impact.
-                projectile.Destroy(DestroyMode.Vanish);
+                spawned.Destroy(DestroyMode.Vanish);
             }
-            else if (projectile is ProjectileCE kernelProjectile)
+            else if (projectile != null)
             {
-                HarmonyPatches.Postfix_ProjectileCE_Launch_V2(kernelProjectile, launcher, new Vector2(origin.x, origin.z),
-                    kernelProjectile.shotAngle, kernelProjectile.shotRotation, 0f, projectileDef.projectile.speed, equipment,
-                    (currentTarget.CenterVector3 - origin).Yto0().magnitude);
+                HarmonyPatches.Postfix_ProjectileCE_Launch_V2(projectile, launcher, new Vector2(origin.x, origin.z),
+                    projectile.shotAngle, projectile.shotRotation, 0f, projectileDef.projectile.speed, equipment, distance);
             }
 
             numShotsFired++;
@@ -299,6 +326,60 @@ namespace AbsolutelyMoreCannons.Standalone
 
             ShotHooks.AfterShot(this);
             return true;
+        }
+
+        /// <summary>
+        /// The heading a shot leaves the barrel tip on, in degrees clockwise from north: the rotation of the turret's
+        /// top (Combat Extended's shot leaves along the barrel too: docs/TODO.md 51), or, for a caster without a top, the
+        /// bearing from the tip to the aim point. No deviation yet (accuracy comes in a later task).
+        /// </summary>
+        protected virtual float ShotHeading(Vector3 tip, Vector3 aim)
+        {
+            if (caster is Building_TurretGunCE turret && turret.top != null)
+            {
+                return turret.NonSnapTurretRot;
+            }
+
+            Vector3 flat = (aim - tip).Yto0();
+            return flat.sqrMagnitude > 0f ? flat.AngleFlat() : 0f;
+        }
+
+        /// <summary>Cells beyond the barrel tip over which a wall refuses the shot (the line of fire judged from the muzzle).</summary>
+        public const float MuzzleCheckCells = 5f;
+
+        /// <summary>
+        /// True when a wall stands on the line of sight from the barrel tip's cell to the target's cell within
+        /// <see cref="MuzzleCheckCells"/> of the tip, the tip's own cell included (vanilla's
+        /// <c>GenSight.LineOfSight(..., skipFirstCell: false)</c> rule of what blocks sight: a full-fill thing that is
+        /// not an open door). The caster's own cells, the target's cells and cells off the map are not judged.
+        /// </summary>
+        public bool MuzzleBlocked(Vector3 tip)
+        {
+            Map map = caster.Map;
+            IntVec3 tipCell = tip.ToIntVec3();
+            IntVec3 targetCell = currentTarget.Cell;
+            CellRect own = caster.OccupiedRect();
+            CellRect targetRect = currentTarget.HasThing ? currentTarget.Thing.OccupiedRect() : CellRect.SingleCell(targetCell);
+            float limitSq = MuzzleCheckCells * MuzzleCheckCells;
+            foreach (IntVec3 c in GenSight.PointsOnLineOfSight(tipCell, targetCell))
+            {
+                if ((c - tipCell).LengthHorizontalSquared > limitSq)
+                {
+                    break;
+                }
+
+                if (c == targetCell || targetRect.Contains(c) || own.Contains(c) || !c.InBounds(map))
+                {
+                    continue;
+                }
+
+                if (!c.CanBeSeenOverFast(map))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public override void Reset()

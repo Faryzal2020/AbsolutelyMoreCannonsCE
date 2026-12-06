@@ -1,15 +1,22 @@
+using AbsolutelyMoreCannons.Standalone.Combat;
 using RimWorld;
 using UnityEngine;
 using Verse;
+using Verse.Sound;
 
 namespace AbsolutelyMoreCannons.Standalone
 {
     /// <summary>
-    /// The kernel's projectile: vanilla straight, flat flight at the def's speed with the members shared code reads
-    /// (flight direction, the position before the last flight step, the shot line, damage). <see cref="Impact(Thing)"/>
-    /// is the one impact point shared code and its Harmony patches attach to; vanilla's <c>Impact(Thing, bool)</c> calls
-    /// it once, and it ends through vanilla's impact (clamour, effecter, destroy). Subclasses apply their effect (damage,
-    /// explosion) before calling this base, so it has happened when vanilla's impact runs.
+    /// The kernel's projectile. A flat shot flies the kernel's own flight (phase 5 Task 9): its own position, heading and
+    /// speed, saved with it, moved one tick at a time by <see cref="FlightRules"/> (what it meets on the way, the arrival
+    /// rule for its intended target, where it comes down); vanilla's drawing and interceptors read that position
+    /// through <see cref="ProjectileKernelBase"/>'s overrides of <c>ExactPosition</c> and <c>ExactRotation</c>. An
+    /// overhead shell still flies vanilla's flight (indirect fire comes in a later task). It keeps the members shared
+    /// code reads (flight direction, the position before the last flight step, the shot line, damage).
+    /// <see cref="Impact(Thing)"/> is the one impact point shared code and its Harmony patches attach to; vanilla's
+    /// <c>Impact(Thing, bool)</c> calls it once, and it ends through vanilla's impact (clamour, effecter, destroy).
+    /// Subclasses apply their effect (damage, explosion) before calling this base, so it has happened when vanilla's
+    /// impact runs.
     /// </summary>
     public abstract class ProjectileCE : ProjectileKernelBase
     {
@@ -19,10 +26,10 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>Launch elevation in radians (0 for flat flight).</summary>
         public float shotAngle;
 
-        /// <summary>Launch heading in degrees, counter-clockwise from north.</summary>
+        /// <summary>Launch heading in degrees, counter-clockwise from north (Combat Extended's convention).</summary>
         public float shotRotation;
 
-        /// <summary>Ticks flown since launch (counted as vanilla moves the projectile, so in steps off screen).</summary>
+        /// <summary>Ticks flown since launch (counted as the game moves the projectile, so in steps off screen).</summary>
         public int FlightTicks;
 
         // Flight options shared code sets on fragments. The kernel's flat flight has no use for them yet; kept so the
@@ -31,6 +38,50 @@ namespace AbsolutelyMoreCannons.Standalone
         public bool castShadow = true;
         public bool logMisses = true;
         public float minCollisionDistance;
+
+        // ------------------------------------------------------------------ the kernel's flight (saved)
+
+        /// <summary>The muzzle: where the flight's line starts (map x, z; y 0).</summary>
+        public Vector3 flightOrigin;
+
+        /// <summary>Heading in degrees clockwise from north (as a turret top's rotation: 0 is +z, 90 is +x).</summary>
+        public float headingDeg;
+
+        /// <summary>Cells flown per tick.</summary>
+        public float speedCellsPerTick;
+
+        /// <summary>Cells flown from <see cref="flightOrigin"/> along the heading.</summary>
+        public float travelled;
+
+        /// <summary>Where the flight comes down on the ground, in cells from <see cref="flightOrigin"/>.</summary>
+        public float maxTravel;
+
+        /// <summary>Distance from the muzzle to the aim point when launched.</summary>
+        public float intendedDistance;
+
+        /// <summary>True for a shell that flies overhead (vanilla's flight until indirect fire is built).</summary>
+        public bool overhead;
+
+        /// <summary>The game tick it was launched on (-1 before).</summary>
+        public int launchTick = -1;
+
+        /// <summary>Fixes the chance rolls of this flight (<see cref="FlightRules.Hash01"/>); a test may set it.</summary>
+        public int flightSeed;
+
+        private float verticalAtTarget;
+        private bool kernelFlight;
+        private int walkCellX;
+        private int walkCellZ;
+        private bool walkStarted;
+        private float muzzleHeight;
+        private float targetHalfHeight;
+        private bool groundTarget;
+        private IntVec3 aimCell = IntVec3.Invalid;
+        private Thing ownTurret;
+        private Thing ownGunner;
+        private bool hasOwnRect;
+        private IntVec3 ownMin;
+        private IntVec3 ownMax;
 
         private Vector3 lastPosition;
         private float? damageAmountSet;
@@ -52,21 +103,54 @@ namespace AbsolutelyMoreCannons.Standalone
             set => base.landed = value;
         }
 
+        /// <summary>True while the kernel flies this projectile (a flat shot); false for vanilla's flight (overhead).</summary>
+        public bool KernelFlight => kernelFlight;
+
+        /// <summary>
+        /// Cells above (+) or below (-) the aim point where the shot reaches the target's distance: below half the
+        /// target's height it comes down short, above it it passes over. Setting it (tests) sets where the flight ends
+        /// again (<see cref="FlightRules.MaxTravel"/>).
+        /// </summary>
+        public float VerticalAtTarget
+        {
+            get => verticalAtTarget;
+            set
+            {
+                verticalAtTarget = value;
+                if (kernelFlight)
+                {
+                    maxTravel = FlightRules.MaxTravel(intendedDistance, verticalAtTarget, groundTarget, targetHalfHeight, muzzleHeight);
+                    ticksToImpact = FlightRules.TicksToReach(travelled, maxTravel, speedCellsPerTick);
+                }
+            }
+        }
+
         /// <summary>
         /// Where the projectile is: map x and z, and y = height above the ground, which is 0 because the kernel's flight
-        /// is flat. (Vanilla's <c>Projectile.ExactPosition</c>, which drawing uses, carries the draw altitude in y instead.)
-        /// Setting it moves the projectile there and keeps its heading: shared code does this to stop a shot where it
-        /// struck, right before it calls <see cref="Impact(Thing)"/>.
+        /// is flat. (Vanilla's <c>Projectile.ExactPosition</c>, which the kernel overrides for drawing and interceptors,
+        /// is the same point with the draw altitude in y.) Setting it moves the projectile there and keeps its heading:
+        /// shared code does this to stop a shot where it struck, right before it calls <see cref="Impact(Thing)"/>, and
+        /// to push an extra shot of a high-RPM tick along.
         /// </summary>
         public new virtual Vector3 ExactPosition
         {
-            get => base.ExactPosition.Yto0();
+            get => kernelFlight ? FlightPoint(travelled) : VanillaExactPosition.Yto0();
             set
             {
                 Vector3 shift = (value - ExactPosition).Yto0();
-                origin += shift;
-                destination += shift;
-                IntVec3 cell = base.ExactPosition.ToIntVec3();
+                if (kernelFlight)
+                {
+                    Flight f = CurrentFlight();
+                    f.Shift(shift.x, shift.z);
+                    Store(f);
+                }
+                else
+                {
+                    origin += shift;
+                    destination += shift;
+                }
+
+                IntVec3 cell = ExactPosition.ToIntVec3();
                 if (Spawned && cell.InBounds(Map))
                 {
                     Position = cell;
@@ -106,47 +190,191 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>Share of launch kinetic energy left. The kernel's flight does not slow down.</summary>
         public float RemainingKineticEnergyPct => 1f;
 
-        /// <summary>The damage a hit by this projectile deals.</summary>
-        public virtual DamageInfo DamageInfo => new DamageInfo(
-            DamageDef,
-            DamageAmount,
-            PenetrationAmount,
-            ExactRotation.eulerAngles.y,
-            launcher,
-            null,
-            equipmentDef,
-            DamageInfo.SourceCategory.ThingOrUnknown,
-            intendedTargetThing);
+        /// <summary>
+        /// The damage a hit by this projectile deals, as vanilla's <c>Bullet.Impact</c> builds it: the flight's angle,
+        /// the launcher, the weapon and its quality, the intended target, and the launcher counted guilty unless it is a
+        /// drafted pawn.
+        /// </summary>
+        public virtual DamageInfo DamageInfo
+        {
+            get
+            {
+                bool instigatorGuilty = !(launcher is Pawn pawn) || !pawn.Drafted;
+                var dinfo = new DamageInfo(DamageDef, DamageAmount, PenetrationAmount, ExactRotation.eulerAngles.y, launcher,
+                    null, equipmentDef, DamageInfo.SourceCategory.ThingOrUnknown, intendedTargetThing, instigatorGuilty);
+                dinfo.SetWeaponQuality(equipmentQuality);
+                return dinfo;
+            }
+        }
 
         protected override float KernelDamageAmount => DamageAmount;
 
+        protected override Vector3 KernelDrawPosition
+        {
+            get
+            {
+                if (!kernelFlight)
+                {
+                    return VanillaExactPosition;
+                }
+
+                Vector3 p = FlightPoint(travelled);
+                p.y = def.Altitude;
+                return p;
+            }
+        }
+
+        protected override Quaternion KernelRotation
+        {
+            get
+            {
+                if (!kernelFlight)
+                {
+                    return VanillaExactRotation;
+                }
+
+                Vector3 dir = Direction(headingDeg);
+                return Quaternion.LookRotation(dir);
+            }
+        }
+
         /// <summary>
-        /// Vanilla launch. The kernel records the flight direction and heading, then hands over to vanilla's flight.
+        /// The kernel's flight is moved no later than the tick it reaches its next known event (its intended target's
+        /// distance along the line, or the end of its flight), so it ends on that tick whether the game moves it every
+        /// tick (on screen) or every 15 (off screen).
+        /// </summary>
+        protected override int KernelUpdateRateTicks(int vanillaRate)
+        {
+            if (!kernelFlight || landed)
+            {
+                return vanillaRate;
+            }
+
+            float next = maxTravel;
+            Thing t = intendedTarget.Thing;
+            if (t is Pawn && t.Spawned && t.Map == Map)
+            {
+                Vector3 c = t.DrawPos;
+                Vector3 dir = Direction(headingDeg);
+                float along = (c.x - flightOrigin.x) * dir.x + (c.z - flightOrigin.z) * dir.z;
+                if (along > travelled && along < next)
+                {
+                    next = along;
+                }
+            }
+
+            return Mathf.Min(vanillaRate, FlightRules.TicksToReach(travelled, next, speedCellsPerTick));
+        }
+
+        /// <summary>
+        /// The one way kernel code launches a projectile. A flat shot flies the kernel's flight from
+        /// <paramref name="muzzle"/> (map x, z) at <paramref name="headingDeg"/> (clockwise from north) and
+        /// <paramref name="speedCellsPerTick"/>, aimed at <paramref name="intended"/> (a thing, or a ground cell)
+        /// <paramref name="intendedDistance"/> cells away, passing <paramref name="verticalAtTarget"/> cells above or below
+        /// the aim point there; it comes down at <paramref name="maxTravel"/> cells (0 or less: from
+        /// <see cref="FlightRules.MaxTravel"/>). An overhead shell is launched into vanilla's flight at
+        /// <paramref name="intended"/> as before. Vanilla's launch runs too (launcher, weapon, quality, stopping power,
+        /// sound), so everything that watches vanilla launches sees this one.
+        /// </summary>
+        public void LaunchKernel(Thing launcher, Vector3 muzzle, float headingDeg, float speedCellsPerTick, LocalTargetInfo intended,
+            float intendedDistance, float verticalAtTarget, float maxTravel, Thing equipment, bool preventFriendlyFire = false,
+            ProjectileHitFlags hitFlags = ProjectileHitFlags.All, ThingDef targetCoverDef = null, LocalTargetInfo? usedTarget = null)
+        {
+            LocalTargetInfo used = usedTarget ?? intended;
+            overhead = def.projectile.flyOverhead;
+            launchTick = Find.TickManager?.TicksGame ?? 0;
+            FlightTicks = 0;
+            shotAngle = 0f;
+            if (overhead)
+            {
+                kernelFlight = false;
+                base.Launch(launcher, muzzle, used, intended, hitFlags, preventFriendlyFire, equipment, targetCoverDef);
+                Vector3 flat = (destination - origin).Yto0();
+                velocity = flat.sqrMagnitude > 0f ? flat.normalized * def.projectile.SpeedTilesPerTick : Vector3.zero;
+                this.headingDeg = flat.sqrMagnitude > 0f ? flat.AngleFlat() : 0f;
+                shotRotation = CombatMath.NormalizeAngle(-this.headingDeg);
+                lastPosition = ExactPosition;
+                return;
+            }
+
+            kernelFlight = true;
+            flightOrigin = new Vector3(muzzle.x, 0f, muzzle.z);
+            this.headingDeg = CombatMath.NormalizeAngle(headingDeg);
+            this.speedCellsPerTick = Mathf.Max(0f, speedCellsPerTick);
+            this.intendedDistance = Mathf.Max(0f, intendedDistance);
+            this.verticalAtTarget = verticalAtTarget;
+            travelled = 0f;
+            Vector3 dir = Direction(this.headingDeg);
+            groundTarget = !intended.HasThing;
+            targetHalfHeight = 0f;
+            if (intended.HasThing)
+            {
+                var v = new CollisionVertical(intended.Thing);
+                targetHalfHeight = Mathf.Max(0f, v.Max - v.Min) / 2f;
+            }
+
+            aimCell = intended.IsValid ? intended.Cell : (flightOrigin + dir * this.intendedDistance).ToIntVec3();
+            ownTurret = (launcher as Building) ?? (equipment as Building);
+            ownGunner = (ownTurret as Building_TurretGun)?.GetComp<CompMannable>()?.ManningPawn;
+            hasOwnRect = ownTurret != null && ownTurret.Spawned;
+            if (hasOwnRect)
+            {
+                CellRect rect = ownTurret.OccupiedRect();
+                ownMin = new IntVec3(rect.minX, 0, rect.minZ);
+                ownMax = new IntVec3(rect.maxX, 0, rect.maxZ);
+            }
+
+            Thing shooter = ownTurret ?? launcher;
+            muzzleHeight = shooter != null ? new CollisionVertical(shooter).shotHeight : 1f;
+            this.maxTravel = maxTravel > 0f
+                ? maxTravel
+                : FlightRules.MaxTravel(this.intendedDistance, verticalAtTarget, groundTarget, targetHalfHeight, muzzleHeight);
+            flightSeed = Rand.Int;
+            walkCellX = Mathf.FloorToInt(flightOrigin.x);
+            walkCellZ = Mathf.FloorToInt(flightOrigin.z);
+            walkStarted = false;
+            velocity = dir * this.speedCellsPerTick;
+            shotRotation = CombatMath.NormalizeAngle(-this.headingDeg);
+
+            // Vanilla's launch (it reads ExactPosition, which is the muzzle by now), then vanilla's line made the flight's,
+            // for code that reads it: from the muzzle to where the flight comes down.
+            base.Launch(launcher, flightOrigin, used, intended, hitFlags, preventFriendlyFire, equipment, targetCoverDef);
+            origin = flightOrigin;
+            destination = flightOrigin + dir * this.maxTravel;
+            ticksToImpact = FlightRules.TicksToReach(0f, this.maxTravel, this.speedCellsPerTick);
+            lifetime = ticksToImpact;
+            lastPosition = ExactPosition;
+        }
+
+        /// <summary>
+        /// Vanilla's launch, for code that launches through it (the harness, vanilla callers): the kernel's flight from
+        /// <paramref name="origin"/> towards <paramref name="usedTarget"/>'s centre at the def's speed, aimed at
+        /// <paramref name="intendedTarget"/> (<see cref="LaunchKernel"/>).
         /// </summary>
         public override void Launch(Thing launcher, Vector3 origin, LocalTargetInfo usedTarget, LocalTargetInfo intendedTarget,
             ProjectileHitFlags hitFlags, bool preventFriendlyFire = false, Thing equipment = null, ThingDef targetCoverDef = null)
         {
-            base.Launch(launcher, origin, usedTarget, intendedTarget, hitFlags, preventFriendlyFire, equipment, targetCoverDef);
-            Vector3 flat = (destination - this.origin).Yto0();
-            velocity = flat.sqrMagnitude > 0f ? flat.normalized * def.projectile.SpeedTilesPerTick : Vector3.zero;
-            shotAngle = 0f;
-            shotRotation = flat.sqrMagnitude > 0f ? HeadingOf(flat) : 0f;
-            FlightTicks = 0;
-            lastPosition = ExactPosition;
+            LocalTargetInfo intended = intendedTarget.IsValid ? intendedTarget : usedTarget;
+            Vector3 aim = AimPoint(usedTarget);
+            Vector3 flat = (aim - origin).Yto0();
+            float heading = flat.sqrMagnitude > 0f ? flat.AngleFlat() : 0f;
+            float distance = (AimPoint(intended) - origin).Yto0().magnitude;
+            LaunchKernel(launcher, origin, heading, CombatMath.CellsPerTick(def.projectile.speed), intended, distance, 0f, -1f,
+                equipment, preventFriendlyFire, hitFlags, targetCoverDef, usedTarget);
         }
 
         /// <summary>
         /// Launch by heading, as shared code launches fragments: flat flight from <paramref name="origin"/> (map x, z) at
         /// <paramref name="shotRotation"/> degrees counter-clockwise from north, for <paramref name="distance"/> cells or,
-        /// when no distance is given, to the edge of the map. Elevation, height and speed are recorded; the kernel's
-        /// flat flight uses the def's speed.
+        /// when no distance is given, to the edge of the map, at <paramref name="shotSpeed"/> (the XML's unit; the def's
+        /// speed when none is given) (<see cref="LaunchKernel"/>). Elevation and height are recorded.
         /// </summary>
         public virtual void Launch(Thing launcher, Vector2 origin, float shotAngle, float shotRotation, float shotHeight = 0f,
             float shotSpeed = -1f, Thing equipment = null, float distance = -1f)
         {
             Vector3 start = new Vector3(origin.x, 0f, origin.y);
-            float radians = (shotRotation + 90f) * Mathf.Deg2Rad;
-            Vector3 direction = new Vector3(Mathf.Cos(radians), 0f, Mathf.Sin(radians));
+            float heading = CombatMath.NormalizeAngle(-shotRotation);
+            Vector3 direction = Direction(heading);
             float length = distance > 0f ? distance : DistanceToMapEdge(start, direction);
             IntVec3 end = (start + direction * length).ToIntVec3();
             if (Map != null)
@@ -154,14 +382,20 @@ namespace AbsolutelyMoreCannons.Standalone
                 end = end.ClampInsideMap(Map);
             }
 
-            Launch(launcher, start, end, end, ProjectileHitFlags.All, false, equipment);
+            float speed = CombatMath.CellsPerTick(shotSpeed > 0f ? shotSpeed : def.projectile.speed);
+            LaunchKernel(launcher, start, heading, speed, end, length, 0f, Mathf.Max(0.01f, length), equipment);
+            if (kernelFlight && shotHeight > 0f)
+            {
+                muzzleHeight = shotHeight;
+            }
+
             this.shotAngle = shotAngle;
             this.shotRotation = shotRotation;
         }
 
         /// <summary>
         /// The kernel's per-tick work: vanilla's (impact-anticipation sound, ambient sound). The projectile moves in
-        /// vanilla's <c>TickInterval</c>, which the kernel follows with the flight bookkeeping shared code reads.
+        /// <c>TickInterval</c>.
         /// </summary>
         public new virtual void Tick()
         {
@@ -182,27 +416,136 @@ namespace AbsolutelyMoreCannons.Standalone
         protected override void KernelTickInterval(int delta)
         {
             lastPosition = ExactPosition;
-            VanillaTickInterval(delta);
-            if (!Destroyed)
+            if (!kernelFlight)
             {
-                FlightTicks += delta;
-            }
-        }
+                VanillaTickInterval(delta);
+                if (!Destroyed)
+                {
+                    FlightTicks += delta;
+                }
 
-        /// <summary>
-        /// Applies this projectile's damage (<see cref="DamageInfo"/>: the def's damage def and amount) to
-        /// <paramref name="hitThing"/>, with a combat log entry as vanilla bullets make. Nothing when nothing was hit.
-        /// </summary>
-        protected void DamageHitThing(Thing hitThing)
-        {
-            if (hitThing == null || hitThing.Destroyed)
+                return;
+            }
+
+            CompsTickInterval(delta);
+            if (Destroyed || landed)
             {
                 return;
             }
 
+            lifetime -= delta;
+            KernelFlightWorld world = KernelFlightWorld.Shared;
+            world.Begin(this, intendedTarget.Thing, base.launcher, ownTurret, ownGunner, preventFriendlyFire);
+            Flight f = CurrentFlight();
+            FlightResult r = FlightRules.Advance(ref f, world, delta, FlightScratch);
+            Store(f);
+            FlightTicks += delta;
+            ticksToImpact = FlightRules.TicksToReach(travelled, maxTravel, speedCellsPerTick);
+            Thing hit = r.end == FlightEnd.Thing || r.end == FlightEnd.Target ? world.Resolve(r.handle) : null;
+            switch (r.end)
+            {
+                case FlightEnd.None:
+                    MoveTo(null, false);
+                    break;
+                case FlightEnd.LeftMap:
+                    // Off the map: removed without an impact, as vanilla's flight does.
+                    Destroy();
+                    break;
+                case FlightEnd.Intercepted:
+                    MoveTo(null, false);
+                    ImpactThroughVanilla(null, true);
+                    break;
+                case FlightEnd.Ground:
+                    MoveTo(null, false);
+                    ImpactThroughVanilla(null, false);
+                    break;
+                default:
+                    MoveTo(hit, hit != null && hit.def.Fillage == FillCategory.Full);
+                    ImpactThroughVanilla(hit, false);
+                    break;
+            }
+        }
+
+        private static readonly System.Collections.Generic.List<FlightThing> FlightScratch = new System.Collections.Generic.List<FlightThing>();
+
+        // Puts the projectile's cell where its flight stands: on a thing it hit, or (a wall) just before it, so an
+        // explosion there is on the shooter's side of the wall.
+        private void MoveTo(Thing hit, bool wall)
+        {
+            if (!Spawned)
+            {
+                return;
+            }
+
+            IntVec3 cell;
+            if (wall)
+            {
+                cell = FlightPoint(Mathf.Max(0f, travelled - 0.05f)).ToIntVec3();
+            }
+            else if (hit != null && hit.Spawned)
+            {
+                cell = hit is Pawn ? hit.Position : FlightPoint(travelled + 0.01f).ToIntVec3();
+                if (!hit.OccupiedRect().Contains(cell))
+                {
+                    cell = hit.Position;
+                }
+            }
+            else
+            {
+                cell = FlightPoint(travelled).ToIntVec3();
+            }
+
+            if (cell.InBounds(Map))
+            {
+                Position = cell;
+            }
+        }
+
+        /// <summary>
+        /// Applies this projectile's damage (<see cref="DamageInfo"/>) to <paramref name="hitThing"/> as vanilla's
+        /// <c>Bullet.Impact</c> does: a combat log entry, the hit pawn's stagger, and for a shot that hit nothing (not
+        /// stopped by a shield) the miss sound and the dirt or water fleck; then the damage def's chance to set the cell
+        /// alight. (Vanilla's notice to things near the impact, <c>Notify_BulletImpactNearby</c>, takes a vanilla
+        /// <c>Bullet</c>, which the kernel's projectile is not: docs/TODO.md 108.)
+        /// </summary>
+        protected void DamageHitThing(Thing hitThing)
+        {
+            Map map = Map;
+            IntVec3 position = Position;
+            if (hitThing != null && hitThing.Destroyed)
+            {
+                hitThing = null;
+            }
+
             var entry = new BattleLogEntry_RangedImpact(launcher, hitThing, intendedTargetThing, equipmentDef, def, targetCoverDef);
             Find.BattleLog.Add(entry);
-            hitThing.TakeDamage(DamageInfo).AssociateWithLog(entry);
+            if (hitThing != null)
+            {
+                hitThing.TakeDamage(DamageInfo).AssociateWithLog(entry);
+                if (hitThing is Pawn pawn && pawn.stances?.stagger != null && pawn.RaceProps != null
+                    && (pawn.RaceProps.bulletStaggerIgnoreBodySize || pawn.BodySize <= stoppingPower + 0.001f))
+                {
+                    pawn.stances.stagger.StaggerFor(pawn.RaceProps.bulletStaggerDelayTicks ?? 95, pawn.RaceProps.bulletStaggerSpeedFactor ?? 0.17f);
+                }
+            }
+            else if (!ImpactBlockedByShield && map != null && position.InBounds(map))
+            {
+                SoundDefOf.BulletImpact_Ground.PlayOneShot(new TargetInfo(position, map));
+                Vector3 at = base.ExactPosition;
+                if (position.GetTerrain(map).takeSplashes)
+                {
+                    FleckMaker.WaterSplash(at, map, Mathf.Sqrt(Mathf.Max(0f, DamageAmount)), 4f);
+                }
+                else
+                {
+                    FleckMaker.Static(at, map, FleckDefOf.ShotHit_Dirt);
+                }
+            }
+
+            if (map != null && position.InBounds(map) && Rand.Chance(DamageDef.igniteCellChance))
+            {
+                FireUtility.TryStartFireIn(position, map, Rand.Range(0.55f, 0.85f), launcher);
+            }
         }
 
         protected override void KernelImpact(Thing hitThing)
@@ -219,12 +562,79 @@ namespace AbsolutelyMoreCannons.Standalone
             Scribe_Values.Look(ref FlightTicks, "FlightTicks");
             Scribe_Values.Look(ref lastPosition, "lastPosition");
             Scribe_Values.Look(ref damageAmountSet, "damageAmountSet");
+            Scribe_Values.Look(ref kernelFlight, "kernelFlight");
+            Scribe_Values.Look(ref flightOrigin, "flightOrigin");
+            Scribe_Values.Look(ref headingDeg, "headingDeg");
+            Scribe_Values.Look(ref speedCellsPerTick, "speedCellsPerTick");
+            Scribe_Values.Look(ref travelled, "travelled");
+            Scribe_Values.Look(ref maxTravel, "maxTravel");
+            Scribe_Values.Look(ref intendedDistance, "intendedDistance");
+            Scribe_Values.Look(ref verticalAtTarget, "verticalAtTarget");
+            Scribe_Values.Look(ref overhead, "overhead");
+            Scribe_Values.Look(ref launchTick, "launchTick", -1);
+            Scribe_Values.Look(ref flightSeed, "flightSeed");
+            Scribe_Values.Look(ref walkCellX, "walkCellX");
+            Scribe_Values.Look(ref walkCellZ, "walkCellZ");
+            Scribe_Values.Look(ref walkStarted, "walkStarted");
+            Scribe_Values.Look(ref muzzleHeight, "muzzleHeight");
+            Scribe_Values.Look(ref targetHalfHeight, "targetHalfHeight");
+            Scribe_Values.Look(ref groundTarget, "groundTarget");
+            Scribe_Values.Look(ref aimCell, "aimCell", IntVec3.Invalid);
+            Scribe_References.Look(ref ownTurret, "ownTurret");
+            Scribe_References.Look(ref ownGunner, "ownGunner");
+            Scribe_Values.Look(ref hasOwnRect, "hasOwnRect");
+            Scribe_Values.Look(ref ownMin, "ownMin");
+            Scribe_Values.Look(ref ownMax, "ownMax");
         }
 
-        /// <summary>Heading of a flat direction in degrees counter-clockwise from north.</summary>
-        private static float HeadingOf(Vector3 flat)
+        // The flight's state for the rules, and back.
+        private Flight CurrentFlight()
         {
-            return Mathf.Repeat(Mathf.Atan2(flat.z, flat.x) * Mathf.Rad2Deg - 90f, 360f);
+            Flight f = Flight.Launch(flightOrigin.x, flightOrigin.z, headingDeg, speedCellsPerTick, maxTravel, verticalAtTarget,
+                unchecked((uint)flightSeed), aimCell.x, aimCell.z);
+            f.travelled = travelled;
+            f.cellX = walkCellX;
+            f.cellZ = walkCellZ;
+            f.started = walkStarted;
+            if (hasOwnRect)
+            {
+                f = f.WithOwnRect(ownMin.x, ownMin.z, ownMax.x, ownMax.z);
+            }
+
+            return f;
+        }
+
+        private void Store(Flight f)
+        {
+            flightOrigin = new Vector3(f.originX, 0f, f.originZ);
+            travelled = f.travelled;
+            walkCellX = f.cellX;
+            walkCellZ = f.cellZ;
+            walkStarted = f.started;
+        }
+
+        private Vector3 FlightPoint(float distance)
+        {
+            Vector3 dir = Direction(headingDeg);
+            return new Vector3(flightOrigin.x + dir.x * distance, 0f, flightOrigin.z + dir.z * distance);
+        }
+
+        // A heading clockwise from north as a flat unit vector (the same arithmetic as the flight rules').
+        private static Vector3 Direction(float headingDeg)
+        {
+            Flight f = Flight.Launch(0f, 0f, headingDeg, 0f, 0f, 0f, 0u, 0, 0);
+            return new Vector3(f.dirX, 0f, f.dirZ);
+        }
+
+        // The point a target is aimed at: a thing's drawn centre, a cell's centre.
+        private static Vector3 AimPoint(LocalTargetInfo target)
+        {
+            if (target.HasThing)
+            {
+                return target.Thing.DrawPos.Yto0();
+            }
+
+            return target.IsValid ? target.Cell.ToVector3Shifted().Yto0() : Vector3.zero;
         }
 
         private float DistanceToMapEdge(Vector3 start, Vector3 direction)

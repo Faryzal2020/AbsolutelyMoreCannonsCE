@@ -107,7 +107,8 @@ phase3      fabricator_scenario.mjs    full
 phase4      modes_scenario.mjs         full
 phase4      targeting_scenario.mjs     full
 phase4      feature_scenario.mjs       full
-accuracy    combat_scenario.mjs        ref-dark-rain,ref-spread-reduction
+flight      combat_scenario.mjs        ref-speed,flight-speed,flight-wall-at-tip,flight-cover-near-muzzle,flight-over,flight-short
+flight      combat_scenario.mjs        flight-target-gone,flight-map-edge,flight-own-turret,flight-save-load,flight-step-parity
 guided      combat_scenario.mjs        ref-guided
 "
 

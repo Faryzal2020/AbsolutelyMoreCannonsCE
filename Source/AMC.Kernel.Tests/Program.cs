@@ -274,6 +274,7 @@ internal static partial class Program
         PenetrationTests();
         ChargeTableTests();
         FragmentSprayTests();
+        FlightRulesTests();
 
         if (failures > 0)
         {

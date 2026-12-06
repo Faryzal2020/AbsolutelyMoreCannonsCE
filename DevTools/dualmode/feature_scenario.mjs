@@ -210,8 +210,10 @@
 //                  load of the range) right after the burst's first shot. Both on the flat range with the case's own
 //                  wall, not on the walls range: the wall must stand in exactly the tip cell, and the second run puts
 //                  it up during the burst. Asserted: no new error; every shot fired with the wall
-//                  standing ends. Recorded only (wallOutcomeRecordOnly; docs/TODO.md 52, phase 5): shots fired with
-//                  the wall standing, what they hit, the wall's hit points (with CE none fire; without CE they may).
+//                  standing ends; and no shot is fired while the wall stands, in both modes (with CE none fires;
+//                  without CE the kernel judges the line of fire from the barrel tip since phase 5 Task 9: docs/TODO.md
+//                  52). Facts (wallOutcome): shots fired with the wall standing, what they hit, the wall's hit points
+//                  (in the mid-burst run a shot already in flight when the wall goes up may still hit it).
 //
 // Prints one JSON line per case: {case, mode, backend, pass, checks, facts, errors, attempts, attemptOutcomes,
 // noLaunchSnapshots}; with --out also writes it to <out>/<mode>.<case>.json. Exit 0 when every case passed, 1 when one
@@ -2594,14 +2596,15 @@ async function muzzleEdge({ port, mode }) {
     wallEveryShotEnded: w.shots.every((x) => x.gone),
     midNoErrors: mid.errors.length === 0,
     midEveryShotEnded: wm.shots.every((x) => x.gone),
+    // No shot leaves while a wall stands in the barrel tip's cell, in both modes (docs/TODO.md 52).
+    wallNoShot: w.launchesWithWall === 0,
+    midNoShotWithWall: wm.launchesWithWall === 0,
   });
-  // Recorded, not asserted (docs/TODO.md 52, phase 5): with CE no shot leaves while a wall stands in the tip cell;
-  // without CE the turret may fire past it.
-  const wallOutcomeRecordOnly = {
+  const wallOutcome = {
     wallFirst: { shots: w.launchesWithWall, hits: w.hits, wallHp: [w.wall?.hpBefore ?? null, w.wall?.hpAfter ?? null] },
     wallMidBurst: { shots: wm.launchesWithWall, hits: wm.hits, wallHp: [wm.wall?.hpBefore ?? null, wm.wall?.hpAfter ?? null] },
   };
-  return caseResult('muzzle-edge', backend, checks, { edges, wall: w, wallMidBurst: wm, wallOutcomeRecordOnly }, errors, { launches: edges.reduce((a, e) => a + e.launches, 0) + w.launchesWithWall + wm.launchesWithWall });
+  return caseResult('muzzle-edge', backend, checks, { edges, wall: w, wallMidBurst: wm, wallOutcome }, errors, { launches: edges.reduce((a, e) => a + e.launches, 0) + w.launchesWithWall + wm.launchesWithWall });
 }
 
 // Launches by the turret or its gunner at a cell (the launch event's intended target cell; target_id 0).

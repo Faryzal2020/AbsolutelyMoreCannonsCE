@@ -1,6 +1,14 @@
 {
   "note": "CE-mode reference numbers of DevTools/dualmode/combat_scenario.mjs (phase 5); recorded with --mode=ce --record-reference. amcCommit is the HEAD commit a case was recorded on (the script may have been uncommitted then).",
   "cases": {
+    "flight-cover-near-muzzle": {
+      "recorded": "2026-12-06",
+      "amcCommit": "954646e",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "stoppedShare": 0
+      }
+    },
     "ref-airburst": {
       "recorded": "2026-12-06",
       "amcCommit": "5a574b2",

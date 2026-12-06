@@ -121,13 +121,60 @@
 //                        cell 30 north: casing flecks (the projectile's casingMoteDefname) per shot, and casing filth
 //                        (casingFilthDefname) within 4 cells of the turret per shot. Band: flecks within 10%, filth +-0.15.
 //
+// The kernel's own flight (Task 9; area flight; both modes unless said; the plain ones assert their own checks, with no
+// reference, and record nothing):
+//   flight-speed         the turret's own shots at a ground cell 40 and 100 cells beyond the barrel tip (Flak 38 with
+//                        Bullet_20x138mm_AP at 40; Turret_155mmGCT_Base, Bullet_155mmGCT_HE; Turret_105mmLeo1A5_Base,
+//                        Ammo_105mmL7A3_APFSDS), 3 each: median ticks to fly 40 (100) cells, each shot's taken from the
+//                        distance it flew (to the cell plus its along error, which CE's dispersion makes up to tens of
+//                        cells) over its ticks from launch to the end, compared with ref-speed's
+//                        reference for the same round and distance (refFrom: no reference of its own). Band +-10%.
+//                        Without CE also: CombatTuning.Current equals the AMC_CombatTuning def (def_dump), and flipping
+//                        the def's tuning to vanilla's unit makes Current follow (Defaults unchanged) and a round launched
+//                        40 cells take 25 ticks; put back.
+//   flight-wall-at-tip   (plain) walls range, Turret_U20mmFlak38_Base (unmanned) firing at a held hostile 20 cells north;
+//                        once its first shot has ended a granite wall goes up in the cell 4 cells beyond the barrel tip's
+//                        on that line (the turret's target search sees past no wall on its line, so only a burst under
+//                        way meets the muzzle check): no shot in 600 ticks, the wall not damaged (docs/TODO.md 52).
+//   flight-cover-near-muzzle
+//                        walls range: its sandbag line (hit points raised) 3 cells beyond the barrel tip of
+//                        Turret_U20mmFlak38_Base (unmanned, 14 cells north of the centre), a held hostile 7 cells beyond
+//                        the sandbags; 60 shots: the share stopped by the sandbags. Band +-0.15 (docs/TODO.md 78).
+//   flight-over, flight-short
+//                        (plain, without CE) Bullet_20x138mm_AP launched 30 cells at a held hostile, VerticalAtTarget set
+//                        to +2 / -2 right after the launch; 5 rounds: each ends on the ground beyond / before the hostile,
+//                        at its maxTravel (+-0.5), and the hostile takes no damage.
+//   flight-target-gone   (plain) Bullet_155mmGCT_HE launched 60 cells at a held hostile destroyed 5 ticks into the flight;
+//                        3 rounds: each ends with an impact on the ground (with CE: on the gone hostile, CE's report).
+//   flight-map-edge      (plain) a patch at the middle of the east map edge cleared: Turret_U20mmFlak38_Base (unmanned)
+//                        6 cells from the edge's cells fires 20 shots at a held hostile 3 cells from them (every shot ends,
+//                        none on the ground beyond the hostile); then 10 rounds that fly over a ground cell 3 cells from the
+//                        edge (with CE flat from height 1 to 1; without CE VerticalAtTarget 1) are each removed off the map
+//                        without an impact.
+//   flight-own-turret    (plain) Turret_20mmFlak38_Base (3x3) and Turret_127mmTypeC_Base (9x9: the largest direct-fire
+//                        footprint whose minimum range, 7, allows the target; the brief's Karl-Geraet has a minimum range
+//                        of 40 and only overhead shells), manned, 100 shots each at a held hostile 10 cells north: no shot
+//                        ends on the turret or its gunner, and no damage event on either but from fragments (with CE the
+//                        127 mm HE's fragments reach the turret: the fragment model's, Task 14; counted in facts).
+//   flight-save-load     (plain, without CE: with CE the loaded 155 mm shell is destroyed on its first tick, docs/TODO.md
+//                        110) a 155 mm HE shell at a ground cell 100 north and a 20x138 mm round at a held hostile 60
+//                        north, the game saved 8 ticks into their flight; each flies to its end, then the save is loaded
+//                        and each flies again: the loaded one ends within 2 ticks and 0.5 cells of its unsaved twin, on
+//                        the same thing.
+//   flight-step-parity   (plain, without CE) the same 50 rounds (flightSeed set) over 5 rows of 7 sandbags, flown with the
+//                        camera on the field and, on the range loaded again, away from it: the same end, thing and place
+//                        for each, and the same tick for a round that ends on the ground (a hit on the way lands on the
+//                        tick the game moves the projectile: a fact); facts.cameraEffective says whether the camera
+//                        changed the step (UpdateRateTicks 1 in view, 15 out); if not (a headless game),
+//                        FlightRulesTests same_result_in_steps_of_1_and_15 stands for the case.
+//
 // Exports fireAndCollect, damageLog and the case table (CASES) for later tasks; runCli runs it.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { SetupError, client, loadRange, parkColonists, dropColonists, unpark, rangeCell, openLine, openArea, halfSizeOf, newErrors, logCursor } from './standalone_fire.mjs';
+import { SetupError, client, loadRange, parkColonists, dropColonists, unpark, rangeCell, openLine, openArea, halfSizeOf, newErrors, logCursor, waitPlaying } from './standalone_fire.mjs';
 import { runCli, parseArgs, read, compRoot, listOf } from './feature_scenario.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -274,9 +321,9 @@ async function startTelemetry(h, name) {
 
 // ------------------------------------------------------------------ the range and its things
 
-/** Loads the flat range, drafts its colonists, and returns {m, gunner (the Shooting-10 colonist's id)}. */
-async function range(h, mode) {
-  const m = await loadRange(h, 'flat', { mode });
+/** Loads a prepared range (`flat` unless named), drafts its colonists, and returns {m, gunner (the Shooting-10 colonist's id)}. */
+async function range(h, mode, name = 'flat') {
+  const m = await loadRange(h, name, { mode });
   await parkColonists(h, m);
   const g = (m.gunners ?? []).find((x) => x.shooting === 10);
   if (!g) throw new SetupError('the range has no Shooting-10 gunner');
@@ -460,11 +507,11 @@ function needShots(need, label, r) {
  * One case: reads the reference (unless recording), runs `measure(h, ctx)` which returns {values, facts}, then records
  * or compares. A case result as feature_scenario.mjs's caseResult: {case, backend, pass, details: {checks, facts, errors}}.
  */
-function combatCase(name, measure, bandOf) {
+function combatCase(name, measure, bandOf, { refFrom = null } = {}) {
   return async ({ port, mode }) => {
     const h = client(port);
     const backend = (await h.call('status')).backend;
-    const ref = readReference().cases?.[name] ?? null;
+    const ref = readReference().cases?.[refFrom ?? name] ?? null;
     if (!RECORD && !ref && SCALE === 1) {
       return { case: name, backend, pass: false, details: { checks: { ceReference: false }, facts: { error: `no CE reference, record it first (--mode=ce --case=${name} --record-reference)` }, errors: [] } };
     }
@@ -474,15 +521,18 @@ function combatCase(name, measure, bandOf) {
     // whatever its numbers (a round that never hit would otherwise read as "no damage").
     const counts = [];
     const need = (what, wanted, got, note = null) => counts.push({ what, wanted, got, ok: got >= wanted, ...(note ? { note } : {}) });
-    const { values, facts = {} } = await measure(h, { mode, name, need });
+    const { values, facts = {}, checks: extra = {} } = await measure(h, { mode, name, need });
     const errs = await newErrors(h, cursor);
     const seconds = Math.round((Date.now() - t0) / 1000);
     await h.call('telemetry_stop').catch(() => {});
     const complete = Object.values(flatten(values)).every((v) => v !== null && v !== undefined && !(typeof v === 'number' && !Number.isFinite(v)));
     const shortfall = counts.filter((c) => !c.ok);
-    const checks = { measured: complete, allCounted: counts.length > 0 && !shortfall.length, noErrors: errs.length === 0 };
+    const checks = { measured: complete, allCounted: counts.length > 0 && !shortfall.length, noErrors: errs.length === 0, ...extra };
     let rows = null;
-    if (RECORD) {
+    if (RECORD && refFrom) {
+      // A case compared with another case's reference records nothing of its own; with --record-reference it is measured.
+      checks.recorded = complete && checks.allCounted && !errs.length;
+    } else if (RECORD) {
       if (mode !== 'ce') throw new SetupError('--record-reference records CE mode only');
     if (SCALE !== 1) throw new SetupError(`--record-reference with AMC_COMBAT_SHOT_SCALE ${SCALE}: references are recorded at scale 1`);
       const ok = complete && checks.allCounted && !errs.length;
@@ -491,7 +541,9 @@ function combatCase(name, measure, bandOf) {
     } else if (SCALE !== 1) {
       checks.fullScale = false;
     } else {
-      rows = compare(values, ref.values, bandOf);
+      // refFrom: only the numbers this case measures are compared with the other case's.
+      const refValues = refFrom ? Object.fromEntries(Object.entries(flatten(ref.values)).filter(([k]) => k in flatten(values))) : ref.values;
+      rows = compare(values, refValues, bandOf);
       checks.inBand = rows.every((r) => r.ok);
     }
     return {
@@ -634,6 +686,10 @@ async function refSpreadReduction(h, { mode, name, need }) {
 // and the shot's end events {impact, destroy, ticks}.
 async function launchOne(h, args, limit = 600) {
   const l = await h.call('launch_projectile', args);
+  return flyOne(h, l, limit);
+}
+// Ticks a launched round ({id}) until its impact or destroy event (at most `limit` ticks); as launchOne returns.
+async function flyOne(h, l, limit = 600) {
   let ticked = 0;
   let end = null;
   while (ticked < limit && !end) {
@@ -1219,11 +1275,463 @@ async function refCasings(h, { mode, name, need }) {
   return { values, facts };
 }
 
+// ------------------------------------------------------------------ the kernel's flight (phase 5 Task 9)
+
+const WALL = 'Wall';
+const WALL_STUFF = 'BlocksGranite';
+const LEO = 'Turret_105mmLeo1A5_Base';
+const TYPE_C = 'Turret_127mmTypeC_Base';
+const KERNEL_TUNING = 'static:AbsolutelyMoreCannons.Standalone.Combat.CombatTuning';
+const KERNEL_TUNING_DEF = 'AbsolutelyMoreCannons.Standalone.Combat.CombatTuningDef';
+
+// The barrel tip's distance from a turret's centre (its TurretBarrelExtension's projectileSpawnOffset; 0 without one).
+async function tipOffsetOf(h, def) {
+  const d = (await h.call('def_dump', { defName: def, type: 'ThingDef', depth: 4 })).tree;
+  const ext = listOf(d?.modExtensions).find((e) => /TurretBarrelExtension$/.test(String(e?.$class ?? '')));
+  return Number(ext?.firingAnimation?.projectileSpawnOffset ?? 0);
+}
+
+// A plain case of this script: `measure` returns {checks, facts}; it passes when every check holds, every count it asked
+// for was measured (need) and no new error was logged. Nothing is compared with a reference or recorded.
+function plainCase(name, measure) {
+  return async ({ port, mode }) => {
+    const h = client(port);
+    const backend = (await h.call('status')).backend;
+    const cursor = await logCursor(h);
+    const t0 = Date.now();
+    const counts = [];
+    const need = (what, wanted, got, note = null) => counts.push({ what, wanted, got, ok: got >= wanted, ...(note ? { note } : {}) });
+    const { checks: own, facts = {} } = await measure(h, { mode, name, need });
+    const errs = await newErrors(h, cursor);
+    const seconds = Math.round((Date.now() - t0) / 1000);
+    await h.call('telemetry_stop').catch(() => {});
+    const shortfall = counts.filter((c) => !c.ok);
+    const checks = { ...own, allCounted: counts.length > 0 && !shortfall.length, noErrors: errs.length === 0 };
+    return {
+      case: name, backend, pass: Object.values(checks).every(Boolean),
+      details: { checks, facts: { ...(shortfall.length ? { shortfall: shortfall.map((c) => `${c.what}: ${c.got} of ${c.wanted}`) } : {}), counts, seconds, ...facts }, errors: errs.slice(0, 5) },
+    };
+  };
+}
+
+// The impact and destroy events of a projectile: {impact, destroy}.
+async function endsOf(h, id) {
+  const impact = (await h.call('events', { type: 'impact', id })).events[0] ?? null;
+  const destroy = (await h.call('events', { type: 'destroy', id })).events[0] ?? null;
+  return { impact, destroy };
+}
+
+// flight-speed: the turret's own shots at a ground cell 40 and 100 cells beyond its barrel tip; median ticks from launch
+// to the end, compared with ref-speed's numbers for the same round (+-10%). Without CE it also shows that the kernel's
+// tuning (CombatTuning.Current) is the live AMC_CombatTuning def: read against the def, and flipped to vanilla's unit.
+const SPEED_TURRETS = [['20x138mm_AP', FLAK, null, [40]], ['155mmGCT_HE', GCT, null, [40, 100]], ['105mmL7A3_APFSDS', LEO, 'Ammo_105mmL7A3_APFSDS', [40, 100]]];
+async function flightSpeed(h, { mode, name, need }) {
+  const values = {};
+  const facts = {};
+  let s = null;
+  for (const [key, def, ammo, distances] of SPEED_TURRETS) {
+    values[key] = {};
+    facts[key] = {};
+    const offset = await tipOffsetOf(h, def);
+    for (const d of distances) {
+      s = await range(h, mode);
+      await dropColonists(h, s.m, [s.gunner]);
+      const at = rangeCell(s.m, SPOT);
+      const cell = add(at, 0, d + Math.round(offset));
+      const turret = await placeTurret(h, s, def, { at, lines: [cell], ammo });
+      const r = await fireAndCollect(h, { turret, target: { cell }, shots: 3, shotGap: 300, name: `${name}-${key}-${d}` });
+      needShots(need, `${def} at ${d} cells`, r);
+      // Each shot's speed from the distance it flew (to the cell plus its along error: with CE a shot lands long or short
+      // of the cell) over its flight ticks, as the ticks it takes to fly d cells (ref-speed's unit).
+      const asTicks = r.shots.map((x) => (x.flightTicks > 0 && x.distance + x.along > 0 ? Math.ceil((d * x.flightTicks) / (x.distance + x.along) - 1e-6) : null));
+      values[key][`ticks${d}`] = median(asTicks);
+      facts[key][`d${d}`] = { turret: def, tipOffset: offset, flightTicks: r.shots.map((x) => x.flightTicks), muzzleToCell: r.shots.map((x) => x.distance), along: r.shots.map((x) => x.along), ticksPerDistance: asTicks };
+    }
+  }
+  const checks = {};
+  if (mode === 'standalone') {
+    const t = await kernelTuningIsLive(h, s);
+    facts.tuning = t;
+    checks.tuningIsTheDef = t.currentEqualsDef;
+    checks.tuningFollowsTheDef = t.flippedCurrent === false && t.defaultsUnchanged === true && t.ticksAtVanillaUnit === t.expectedAtVanillaUnit;
+    need('a round at the vanilla unit that ended', 1, t.ticksAtVanillaUnit === null ? 0 : 1);
+  }
+  return { values, facts, checks };
+}
+
+// CombatTuning.Current against the AMC_CombatTuning def: the def's value; then the def's tuning flipped to vanilla's unit
+// (cells per 100 ticks), Current read again, Defaults read, and one 20x138 mm round launched 40 cells: 40 / 1.65 cells a
+// tick, 25 ticks. The def's tuning is put back.
+async function kernelTuningIsLive(h, s) {
+  const defValue = (await h.call('def_dump', { defName: 'AMC_CombatTuning', type: KERNEL_TUNING_DEF, depth: 2 })).tree?.speedIsCellsPerSecond;
+  const current = await read(h, KERNEL_TUNING, 'Current.speedIsCellsPerSecond');
+  const out = { def: defValue, current, currentEqualsDef: defValue === current && current === true };
+  try {
+    await h.call('set_member', { root: `static:${KERNEL_TUNING_DEF}`, path: 'Lookup().speedIsCellsPerSecond', value: false });
+    out.flippedCurrent = await read(h, KERNEL_TUNING, 'Current.speedIsCellsPerSecond');
+    out.defaultsUnchanged = await read(h, KERNEL_TUNING, 'Defaults.speedIsCellsPerSecond');
+    const c = rangeCell(s.m, SPOT);
+    await startTelemetry(h, 'flight-speed-tuning');
+    const r = await launchOne(h, { def: 'Bullet_20x138mm_AP', x: c.x, z: c.z, launcherId: s.pirate, tx: c.x, tz: c.z + 40 });
+    const launch = (await h.call('events', { type: 'launch', id: r.l.id })).events[0];
+    out.ticksAtVanillaUnit = r.end && launch ? r.end.tick - launch.tick : null;
+    out.expectedAtVanillaUnit = Math.ceil(40 / (165 / 100));
+  } finally {
+    await h.call('set_member', { root: `static:${KERNEL_TUNING_DEF}`, path: 'Lookup().speedIsCellsPerSecond', value: true }).catch(() => {});
+  }
+  out.restored = await read(h, KERNEL_TUNING, 'Current.speedIsCellsPerSecond');
+  return out;
+}
+
+// flight-wall-at-tip: Turret_U20mmFlak38_Base (unmanned) on the walls range fires at a held hostile 20 cells north; once
+// the burst's first shot has ended a granite wall goes up in the cell 4 cells
+// beyond the barrel tip's on that line. The turret's own target search sees past no wall on its line, so only a burst
+// already under way reaches the muzzle check. Then 600 ticks: no shot, and the wall is not damaged.
+async function flightWallAtTip(h, { mode, name, need }) {
+  const s = await range(h, mode, 'walls');
+  await dropColonists(h, s.m, []);
+  const at = rangeCell(s.m, SPOT);
+  const offset = await tipOffsetOf(h, UFLAK);
+  const target = add(at, 0, 20);
+  const turret = await placeTurret(h, s, UFLAK, { at, lines: [target] });
+  const tipCell = { x: at.x, z: Math.floor(at.z + 0.5 + offset) };
+  const wallCell = add(tipCell, 0, 4);
+  await startTelemetry(h, name);
+  const hostile = await spawnHeld(h, target);
+  const ours = async () => (await allEvents(h, 'launch')).filter((e) => e.other_id === turret.id);
+  let first = null;
+  for (let t = 0; t < 900 && !first; t++) {
+    await h.tick(1);
+    first = (await ours())[0] ?? null;
+  }
+  need('a first shot before the wall', 1, first ? 1 : 0);
+  if (!first) return { checks: {}, facts: { turret: UFLAK, error: 'the turret never fired' } };
+  // Once that shot has ended (before the burst's next): off screen the game moves a shot only every 15 ticks, so a wall
+  // put up behind a shot that has not yet been moved would still be met (docs/TODO.md 109).
+  for (let t = 0; t < 30; t++) {
+    const e = await endsOf(h, first.id);
+    if (e.impact || e.destroy) break;
+    await h.tick(1);
+  }
+  const wall = await h.call('spawn_thing', { defName: WALL, stuff: WALL_STUFF, x: wallCell.x, z: wallCell.z, faction: 'player' });
+  const wallTick = (await h.call('status')).ticksGame;
+  const hp0 = (await h.thing(wall.id)).hp;
+  const before = (await ours()).length;
+  let ticked = 0;
+  while (ticked < 600) { await h.tick(CHUNK); ticked += CHUNK; }
+  const after = (await ours()).filter((e) => e.tick > wallTick);
+  const dmg = (await damageLog(h)).filter((d) => d.victim === wall.id);
+  const hp1 = (await h.thing(wall.id).catch(() => null))?.hp ?? null;
+  const burst = (await allEvents(h, 'burst_complete')).filter((e) => e.id === turret.id).map((e) => e.tick);
+  need('ticks run with the wall', 600, ticked);
+  return {
+    checks: { noShotWithWall: after.length === 0, wallUndamaged: dmg.length === 0 && hp1 === hp0 },
+    facts: { turret: UFLAK, tipOffset: offset, tipCell, wallCell, target, hostile, firstShotTick: first.tick, wallTick, shotsBeforeWall: before, shotsWithWall: after.length, burstCompleteTicks: burst.slice(0, 5), wallHp: [hp0, hp1], wallDamageEvents: dmg.length },
+  };
+}
+
+// flight-cover-near-muzzle: the walls range's sandbag line (5 long, 20 cells north of its centre) 3 cells beyond the
+// barrel tip of Turret_U20mmFlak38_Base (unmanned, its centre 14 cells north of the range's centre), a held hostile 7
+// cells beyond the sandbags (the wall line at +30 behind it); the sandbags' hit points raised so none breaks. 60 shots:
+// the share that ended on a sandbag. Band +-0.15 (docs/TODO.md 78).
+const COVER_SHOTS = scaled(60);
+async function flightCoverNearMuzzle(h, { mode, name, need }) {
+  const s = await range(h, mode, 'walls');
+  await dropColonists(h, s.m, []);
+  const C0 = s.m.cells.centre;
+  const at = add(C0, 0, 14);
+  const offset = await tipOffsetOf(h, UFLAK);
+  const target = add(C0, 0, 27);
+  const half = await halfSizeOf(h, UFLAK);
+  await openArea(h, at, half);
+  await openLine(h, at, add(C0, 0, 19), half);
+  await openLine(h, add(C0, 0, 20), target, 0).catch(() => {}); // the sandbag cell itself is not open (checked below)
+  const bagCells = s.m.structures?.sandbags?.cells ?? [];
+  const bags = [];
+  for (const c of bagCells) bags.push(...(await h.call('cell_info', c)).things.filter((t) => /Sandbag/.test(t.def)).map((t) => t.id));
+  if (bags.length < 5) throw new SetupError(`the walls range has ${bags.length} sandbags, not 5`);
+  for (const id of bags) await h.call('set_member', { root: `thing:${id}`, path: 'HitPoints', value: 1000000 });
+  const turret = await placeTurret(h, s, UFLAK, { at });
+  const r = await fireAndCollect(h, { turret, target: { cell: target, pawn: true }, shots: COVER_SHOTS, shotGap: 30, name });
+  needShots(need, 'shots', r);
+  const stopped = r.shots.filter((x) => bags.includes(x.hit)).length;
+  const tipZ = at.z + 0.5 + offset;
+  return {
+    values: { stoppedShare: round(stopped / Math.max(1, r.shots.length), 3) },
+    facts: { turret: UFLAK, tipZ, sandbagZ: C0.z + 20, cellsBeyondTip: round(C0.z + 20 - Math.floor(tipZ), 1), shots: r.shots.length, stopped, onTarget: r.shots.filter((x) => x.hitTarget).length, ground: r.shots.filter((x) => x.impact && x.hit === null).length, other: r.shots.filter((x) => x.hit !== null && !x.hitTarget && !bags.includes(x.hit)).length },
+  };
+}
+
+// flight-over / flight-short (without CE): Bullet_20x138mm_AP launched 30 cells at a held hostile, its VerticalAtTarget
+// set right after the launch (before any flight step): +2 passes over (it ends 1.5 x 30 + 10 cells out), -2 comes down
+// short (where its line from the launcher's shot height meets the ground). 5 rounds: each ends on the ground beyond /
+// before the hostile, at its MaxTravel (+-0.5 cells), and the hostile takes no damage.
+async function overOrShort(h, { mode, name, need }, vertical) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const c = rangeCell(s.m, SPOT);
+  const tc = add(c, 0, 30);
+  await openLine(h, c, add(tc, 0, 50), 0);
+  const target = await spawnHeld(h, tc);
+  await startTelemetry(h, name);
+  const rounds = [];
+  for (let i = 0; i < 5; i++) {
+    const l = await h.call('launch_projectile', { def: 'Bullet_20x138mm_AP', x: c.x, z: c.z, launcherId: s.pirate, targetId: target });
+    await h.call('set_member', { root: `thing:${l.id}`, path: 'VerticalAtTarget', value: vertical });
+    const maxTravel = Number(await read(h, `thing:${l.id}`, 'maxTravel'));
+    const distance = Number(await read(h, `thing:${l.id}`, 'intendedDistance'));
+    const r = await flyOne(h, l);
+    const e = r.end ? errors({ x: c.x + 0.5, z: c.z + 0.5 }, { x: tc.x + 0.5, z: tc.z + 0.5 }, { x: r.end.x, z: r.end.z }) : null;
+    rounds.push({ id: l.id, maxTravel: round(maxTravel, 3), distance: round(distance, 3), end: r.end ? r.end.type : null, hit: r.impact?.other_id ?? null, along: e?.along ?? null, crossRaw: e?.crossRaw ?? null, travelled: e ? round(e.along + e.distance, 3) : null });
+    await settle(h, 10);
+  }
+  const dmg = (await damageLog(h)).filter((d) => d.victim === target);
+  need('rounds that ended', 5, rounds.filter((x) => x.end).length);
+  const over = vertical > 0;
+  return {
+    checks: {
+      groundImpacts: rounds.every((x) => x.end === 'impact' && x.hit === -1),
+      [over ? 'beyondTarget' : 'beforeTarget']: rounds.every((x) => (over ? x.along > 1 : x.along < -1)),
+      atMaxTravel: rounds.every((x) => x.travelled !== null && Math.abs(x.travelled - x.maxTravel) <= 0.5),
+      targetUndamaged: dmg.length === 0,
+    },
+    facts: { vertical, rounds, targetDamageEvents: dmg.length },
+  };
+}
+
+// flight-target-gone: Bullet_155mmGCT_HE launched 60 cells at a held hostile, the hostile destroyed 5 ticks into the
+// flight; 3 rounds: each ends with an impact on the ground (not on a thing), no error.
+async function flightTargetGone(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const c = rangeCell(s.m, SPOT);
+  await startTelemetry(h, name);
+  const rounds = [];
+  for (let i = 0; i < 3; i++) {
+    // Each round from its own cell at its own hostile (a shell that lands leaves fire and a crater behind).
+    const from = add(c, i * 8, 0);
+    const tc = add(from, 0, 60);
+    await openLine(h, from, add(tc, 0, 40), 0);
+    const target = await spawnHeld(h, tc);
+    const l = await h.call('launch_projectile', { def: 'Bullet_155mmGCT_HE', x: from.x, z: from.z, launcherId: s.pirate, targetId: target });
+    await h.tick(5);
+    const before = await endsOf(h, l.id);
+    await h.call('destroy_thing', { id: target });
+    const r = await flyOne(h, l);
+    rounds.push({ id: l.id, target, endedBeforeDestroy: !!(before.impact || before.destroy), end: r.end?.type ?? null, hit: r.impact?.other_id ?? null, at: r.end ? { x: round(r.end.x, 2), z: round(r.end.z, 2) } : null });
+    await settle(h, 30);
+  }
+  need('rounds that ended', 3, rounds.filter((x) => x.end).length);
+  return {
+    // Without CE the impact is on the ground; Combat Extended reports its impact on the gone target itself (its
+    // intended target, destroyed: nothing takes damage), at the target's cell.
+    checks: { inFlightWhenGone: rounds.every((x) => !x.endedBeforeDestroy), groundImpacts: rounds.every((x) => x.end === 'impact' && (x.hit === -1 || (mode === 'ce' && x.hit === x.target))) },
+    facts: { rounds },
+  };
+}
+
+// flight-map-edge: on the flat range's map, a patch at the middle of the east edge made open ground (clear_area,
+// Concrete). Turret_U20mmFlak38_Base (unmanned) with its cell 6 cells from the east edge's cells, a held hostile 3 cells
+// from them (in front of the turret): 20 shots, each ends (on the hostile, the ground, or off the map), none on the
+// ground beyond the hostile. Then 10 rounds that fly over a ground cell 3 cells from the edge (launched 6 cells west of
+// it: with CE from height 1 to height 1, a flat shot; without CE at the cell with VerticalAtTarget 1): each is removed
+// off the map without an impact. No error.
+async function flightMapEdge(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const size = (await h.call('status')).mapSize;
+  const cz = s.m.cells.centre.z;
+  const W = size.x;
+  await h.call('clear_area', { x: W - 14, z: cz - 6, w: 14, h: 13, terrain: 'Concrete' });
+  const at = { x: W - 7, z: cz - 3 };
+  const target = { x: W - 4, z: cz - 3 };
+  const turret = await placeTurret(h, s, UFLAK, { at, lines: [target] });
+  const r = await fireAndCollect(h, { turret, target: { cell: target, pawn: true }, shots: 20, shotGap: 30, name: `${name}-turret` });
+  needShots(need, 'turret shots', r);
+  const beyond = r.shots.filter((x) => x.impact && x.hit === null && x.end.x > target.x + 1);
+  await startTelemetry(h, `${name}-over`);
+  const from = { x: W - 10, z: cz + 3 };
+  const cell = { x: W - 4, z: cz + 3 };
+  const over = [];
+  for (let i = 0; i < 10; i++) {
+    const args = { def: 'Bullet_20x138mm_AP', x: from.x, z: from.z, launcherId: s.pirate, tx: cell.x, tz: cell.z, height: 1, targetHeight: 1 };
+    const l = await h.call('launch_projectile', args);
+    if (mode === 'standalone') await h.call('set_member', { root: `thing:${l.id}`, path: 'VerticalAtTarget', value: 1 });
+    const f = await flyOne(h, l, 300);
+    const gone = await h.thing(l.id).catch(() => null);
+    over.push({ id: l.id, end: f.end?.type ?? null, impact: !!f.impact, x: f.end ? round(f.end.x, 2) : null, gone: !gone || gone.destroyed === true || gone.spawned === false });
+    await settle(h, 5);
+  }
+  need('over-flying rounds that ended', 10, over.filter((x) => x.end).length);
+  return {
+    checks: {
+      turretShotsEnded: r.shots.every((x) => x.end),
+      nothingLandsBeyondTarget: beyond.length === 0,
+      // Removed without an impact beyond the cell it flew over (with CE the destroy event is at its last point on the
+      // map, within a tick of flight of the edge; without CE at the edge).
+      overFlyersRemoved: over.every((x) => x.end === 'destroy' && !x.impact && x.gone && x.x > cell.x + 1),
+    },
+    facts: { mapWidth: W, turretCell: at, target, turretShots: r.shots.length, hits: r.shots.filter((x) => x.hitTarget).length, beyond: beyond.length, removedOffMap: r.shots.filter((x) => !x.impact).length, over },
+  };
+}
+
+// flight-own-turret: Turret_20mmFlak38_Base (3x3) and Turret_127mmTypeC_Base (9x9, the largest direct-fire footprint
+// whose minimum range allows a target this close), manned, 100 shots each at a held hostile 10 cells north of the
+// turret's cell: no shot of the turret ends on the turret or its gunner, and no damage event on either.
+const OWN_SHOTS = scaled(100);
+async function flightOwnTurret(h, { mode, name, need }) {
+  const facts = {};
+  const checks = {};
+  for (const [k, def] of [['flak38', FLAK], ['typeC127', TYPE_C]]) {
+    const s = await range(h, mode);
+    await dropColonists(h, s.m, [s.gunner]);
+    const at = rangeCell(s.m, SPOT);
+    const cell = add(at, 0, 10);
+    const turret = await placeTurret(h, s, def, { at, lines: [cell] });
+    const r = await fireAndCollect(h, { turret, target: { cell, pawn: true }, shots: OWN_SHOTS, shotGap: 60, name: `${name}-${k}` });
+    needShots(need, k, r);
+    const own = [turret.id, turret.gunner];
+    const onOwn = r.shots.filter((x) => own.includes(x.hit)).length;
+    const all = (await damageLog(h)).filter((d) => own.includes(d.victim));
+    // Fragments of its own shells (with CE: the 127 mm HE's spray at 10 cells reaches the 9x9 turret) are the fragment
+    // model's (Task 14, which asserts the safe distance): recorded here, not asserted.
+    const frag = all.filter((d) => /Fragment/.test(d.def));
+    const dmg = all.filter((d) => !/Fragment/.test(d.def));
+    checks[`${k}NoShotOnItself`] = onOwn === 0;
+    checks[`${k}NoDamageOnItself`] = dmg.length === 0;
+    facts[k] = { turret: def, half: turret.half, shots: r.shots.length, onTarget: r.shots.filter((x) => x.hitTarget).length, onOwn, ownDamage: dmg.slice(0, 5).map((d) => ({ victim: d.victim, def: d.def, amount: d.amount })), ownDamageEvents: dmg.length, ownFragmentDamageEvents: frag.length };
+  }
+  return { checks, facts };
+}
+
+// flight-save-load: Bullet_155mmGCT_HE launched at a ground cell 100 cells north and Bullet_20x138mm_AP at a held
+// hostile 60 cells north; the game saved 8 ticks into their flight. Each flies on to its end (the unsaved twin), then the
+// save is loaded and each flies on again: the loaded one ends within 2 ticks and 0.5 cells of its twin, on the same thing.
+async function flightSaveLoad(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const c = rangeCell(s.m, SPOT);
+  const cell = add(c, 0, 100);
+  const tc = add(c, 0, 60);
+  await openLine(h, c, cell, 0);
+  const target = await spawnHeld(h, tc);
+  await startTelemetry(h, `${name}-unsaved`);
+  const shell = await h.call('launch_projectile', { def: 'Bullet_155mmGCT_HE', x: c.x, z: c.z, launcherId: s.pirate, tx: cell.x, tz: cell.z });
+  const bullet = await h.call('launch_projectile', { def: 'Bullet_20x138mm_AP', x: c.x - 1, z: c.z, launcherId: s.pirate, targetId: target });
+  await h.tick(8);
+  const save = `amc_flight_save_${Date.now()}`;
+  await h.call('save_game', { name: save });
+  const savedAt = (await h.call('status')).ticksGame;
+  const runTo = async () => {
+    const ends = {};
+    for (let t = 0; t < 300 && Object.keys(ends).length < 2; t++) {
+      await h.tick(1);
+      for (const l of [shell, bullet]) {
+        if (ends[l.id]) continue;
+        const e = await endsOf(h, l.id);
+        const x = e.impact ?? e.destroy;
+        if (x) ends[l.id] = { tick: x.tick, x: round(x.x, 3), z: round(x.z, 3), type: x.type, hit: x.other_id };
+      }
+    }
+    return ends;
+  };
+  const unsaved = await runTo();
+  await h.call('load_save', { name: save });
+  await waitPlaying(h, { intervalMs: 25 });
+  const loadedAt = (await h.call('status')).ticksGame;
+  await startTelemetry(h, `${name}-loaded`);
+  const loaded = await runTo();
+  const pairs = [shell, bullet].map((l) => {
+    const a = unsaved[l.id];
+    const b = loaded[l.id];
+    return { id: l.id, def: l.def, unsaved: a ?? null, loaded: b ?? null, dTicks: a && b ? Math.abs(a.tick - b.tick) : null, dCells: a && b ? round(Math.hypot(a.x - b.x, a.z - b.z), 3) : null };
+  });
+  need('unsaved rounds that ended', 2, Object.keys(unsaved).length);
+  need('loaded rounds that ended', 2, Object.keys(loaded).length);
+  return {
+    checks: {
+      loadedAtSaveTick: loadedAt === savedAt,
+      sameTick: pairs.every((p) => p.dTicks !== null && p.dTicks <= 2),
+      samePlace: pairs.every((p) => p.dCells !== null && p.dCells <= 0.5),
+      sameThing: pairs.every((p) => p.unsaved && p.loaded && p.unsaved.type === p.loaded.type && p.unsaved.hit === p.loaded.hit),
+    },
+    facts: { savedAt, loadedAt, pairs },
+  };
+}
+
+// flight-step-parity (without CE): the same 50 rounds (Bullet_20x138mm_AP at ground cells 40 cells north, each round's
+// flightSeed set right after its launch) over a field of 5 rows of 7 sandbags (hit points raised), flown once with the
+// camera on the field (the game moves a projectile in view every tick) and once, on the range loaded again, with the
+// camera away (every 15 ticks): the same end, thing and place for each (the tick of a hit on the way is the tick the
+// game moved the projectile, a fact; a round that ends on the ground ends on the same tick). UpdateRateTicks right after the
+// launch shows whether the camera made the difference (1 in view, 15 out of it); if it is 15 both times the harness
+// could not move the view in this game, and FlightRulesTests same_result_in_steps_of_1_and_15 stands for the case.
+const PARITY_SHOTS = 50;
+async function flightStepParity(h, { mode, name, need }) {
+  const runs = {};
+  for (const view of ['on', 'away']) {
+    const s = await range(h, mode);
+    await dropColonists(h, s.m, []);
+    const c = rangeCell(s.m, SPOT);
+    for (let dx = -3; dx <= 3; dx++) await openLine(h, c, add(c, dx, 40), 0);
+    for (let row = 0; row < 5; row++) {
+      for (let dx = -3; dx <= 3; dx++) {
+        const b = await h.call('spawn_thing', { defName: 'Sandbags', x: c.x + dx, z: c.z + 14 + row * 4 });
+        await h.call('set_member', { root: `thing:${b.id}`, path: 'HitPoints', value: 1000000 });
+      }
+    }
+    const cam = view === 'on' ? { x: c.x, z: c.z + 20, size: 30 } : { x: s.m.cells.centre.x + 90, z: s.m.cells.centre.z + 90, size: 8 };
+    const moved = await h.call('camera', cam).then(() => true).catch(() => false);
+    await startTelemetry(h, `${name}-${view}`);
+    const rounds = [];
+    for (let i = 0; i < PARITY_SHOTS; i++) {
+      const dx = (i % 7) - 3;
+      const l = await h.call('launch_projectile', { def: 'Bullet_20x138mm_AP', x: c.x, z: c.z, launcherId: s.pirate, tx: c.x + dx, tz: c.z + 40 });
+      await h.call('set_member', { root: `thing:${l.id}`, path: 'flightSeed', value: 7919 * (i + 1) });
+      const rate = Number(await read(h, `thing:${l.id}`, 'UpdateRateTicks'));
+      const launch = (await h.call('events', { type: 'launch', id: l.id })).events[0];
+      const f = await flyOne(h, l, 200);
+      let hitCell = null;
+      if (f.impact && f.impact.other_id >= 0) {
+        const t = await h.thing(f.impact.other_id).catch(() => null);
+        hitCell = t ? { x: t.x - c.x, z: t.z - c.z } : null;
+      }
+      rounds.push({ i, rate, end: f.end?.type ?? null, hit: f.impact ? (f.impact.other_id >= 0 ? 'thing' : 'ground') : 'none', hitCell, at: f.end ? { x: round(f.end.x - c.x, 3), z: round(f.end.z - c.z, 3) } : null, ticks: f.end && launch ? f.end.tick - launch.tick : null });
+    }
+    need(`rounds that ended (camera ${view})`, PARITY_SHOTS, rounds.filter((x) => x.end).length);
+    runs[view] = { moved, rounds };
+  }
+  // The same things hit at the same places. The tick of a hit on the way is the tick the game moves the projectile
+  // (every 15 ticks off screen, aligned to the game's tick count, not the launch), so it is a fact, not a check; the
+  // end of a flight and a meeting with its target are on time (ProjectileCE.KernelUpdateRateTicks).
+  const key = (r) => JSON.stringify([r.end, r.hit, r.hitCell, r.at]);
+  const differ = runs.on.rounds.filter((r, i) => key(r) !== key(runs.away.rounds[i] ?? {}));
+  const tickDiffers = runs.on.rounds.filter((r, i) => r.ticks !== runs.away.rounds[i]?.ticks);
+  const rates = { on: [...new Set(runs.on.rounds.map((r) => r.rate))], away: [...new Set(runs.away.rounds.map((r) => r.rate))] };
+  const cameraEffective = rates.on.includes(1) && !rates.away.includes(1);
+  return {
+    checks: {
+      sameResults: differ.length === 0,
+      someStopped: runs.on.rounds.some((r) => r.hit === 'thing'),
+      groundEndsOnTime: tickDiffers.every((r) => r.hit === 'thing'),
+    },
+    facts: {
+      cameraEffective,
+      note: cameraEffective ? 'flown in single ticks (camera on) and in steps of 15 (camera away)' : 'the camera did not change the step in this game: FlightRulesTests same_result_in_steps_of_1_and_15 stands for this case',
+      rates, cameraMoved: { on: runs.on.moved, away: runs.away.moved }, stopped: runs.on.rounds.filter((r) => r.hit === 'thing').length,
+      differ: differ.slice(0, 5).map((r) => ({ on: r, away: runs.away.rounds[r.i] })), sample: runs.on.rounds.slice(0, 5),
+      tickDiffers: { count: tickDiffers.length, groundOrTarget: tickDiffers.filter((r) => r.hit !== 'thing').length, first: tickDiffers.slice(0, 3).map((r) => [r.i, r.ticks, runs.away.rounds[r.i]?.ticks]) },
+    },
+  };
+}
+
 // ------------------------------------------------------------------ the case table
 
 const bands = (fn) => fn;
 const spreadOr = (k, other) => (/(^|\.)(sd|max|alongSd|crossSd)$/.test(k) ? SPREAD : other);
 const C = (name, area, measure, bandOf, extra = {}) => ({ run: combatCase(name, measure, bandOf), modes: ['ce', 'standalone'], area, ...extra });
+// A plain case of the flight area (plainCase: its own checks, no reference).
+const P = (name, measure, modes = ['ce', 'standalone']) => ({ run: plainCase(name, measure), modes, area: 'flight' });
 
 const TABLE = {
   'ref-dispersion': C('ref-dispersion', 'accuracy', refDispersion, bands(() => SPREAD)),
@@ -1241,17 +1749,30 @@ const TABLE = {
   'ref-shield': C('ref-shield', 'shield', refShield, bands(() => SHARE)),
   'ref-indirect': C('ref-indirect', 'indirect', refIndirect, bands((k) => spreadOr(k, TIME))),
   'ref-casings': C('ref-casings', 'casings', refCasings, bands((k) => (/filth/.test(k) ? SHARE : COUNT))),
+  'flight-speed': { run: combatCase('flight-speed', flightSpeed, bands(() => TIME), { refFrom: 'ref-speed' }), modes: ['ce', 'standalone'], area: 'flight' },
+  'flight-wall-at-tip': P('flight-wall-at-tip', flightWallAtTip),
+  'flight-cover-near-muzzle': C('flight-cover-near-muzzle', 'flight', flightCoverNearMuzzle, bands(() => SHARE)),
+  'flight-over': P('flight-over', (h, ctx) => overOrShort(h, ctx, 2), ['standalone']),
+  'flight-short': P('flight-short', (h, ctx) => overOrShort(h, ctx, -2), ['standalone']),
+  'flight-target-gone': P('flight-target-gone', flightTargetGone),
+  'flight-map-edge': P('flight-map-edge', flightMapEdge),
+  'flight-own-turret': P('flight-own-turret', flightOwnTurret),
+  'flight-save-load': P('flight-save-load', flightSaveLoad, ['standalone']),
+  'flight-step-parity': P('flight-step-parity', flightStepParity, ['standalone']),
 };
 
 // Cases outside their band without CE today (Task 7's Standalone run, 2026-12-06), and the task of the phase 5 plan
 // that makes each pass (by the plan's task list: flight 9, accuracy 10, traverse 11, penetration and damage 12,
 // explosions and the three rounds' defs 13, fragments and airburst 14, indirect 15, shield 17, casings 18). Each task
-// removes the flag of its cases. ref-dark-rain, ref-spread-reduction and ref-guided are inside their bands today.
+// removes the flag of its cases. ref-speed came into its band with the kernel's own flight (Task 9). ref-dark-rain and
+// ref-spread-reduction were inside their bands only through vanilla's random offset of up to 0.3 cells at the target
+// cell (Projectile.Launch); the kernel's flight leaves with no deviation until Task 10.
 const PENDING = {
   'ref-dispersion': 'Task 10',
   'ref-burst-pattern': 'Task 10',
+  'ref-dark-rain': 'Task 10',
+  'ref-spread-reduction': 'Task 10',
   'ref-no-damage-rounds': 'Task 13',
-  'ref-speed': 'Task 9',
   'ref-armour': 'Task 12',
   'ref-explosion': 'Task 13',
   'ref-fragments': 'Task 14',
