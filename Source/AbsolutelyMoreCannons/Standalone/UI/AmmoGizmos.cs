@@ -9,12 +9,18 @@ namespace AbsolutelyMoreCannons.Standalone
     /// <summary>
     /// The ammunition gizmos of a kernel turret whose gun takes ammo: the magazine readout
     /// (<see cref="Gizmo_MagazineStatus"/>), the reload command with its ammo menu (<see cref="Command_ReloadTurret"/>),
+    /// "reset reload" while an adjacent autoloader's feeding cycle on the turret waits for power
+    /// (<see cref="AutoloaderWaitingForPower"/>; a click abandons that cycle, <see cref="Building_AutoloaderCE.AbandonReload"/>),
     /// and in god mode two dev commands that empty or fill the magazine. A turret that is not the player's shows them in
-    /// dev mode only. Everything is read from the turret when the gizmos are made (every frame the turret is selected),
-    /// so nothing here outlives a turret replaced by a mode swap.
+    /// dev mode only. "Reset reload" is a plain command: with several stuck turrets selected the commands group and one
+    /// click runs each turret's own. Everything is read from the turret when the gizmos are made (every frame the turret
+    /// is selected), so nothing here outlives a turret replaced by a mode swap.
     /// </summary>
     public static class AmmoGizmos
     {
+        /// <summary>Icon of "reset reload" (a placeholder until drawn).</summary>
+        public const string ResetReloadIconPath = "UI/Buttons/AMC_ResetReload";
+
         public static IEnumerable<Gizmo> For(Building_TurretGunCE turret)
         {
             CompAmmoUser comp = turret?.CompAmmo;
@@ -32,6 +38,18 @@ namespace AbsolutelyMoreCannons.Standalone
             yield return new Gizmo_MagazineStatus(turret, () => turret.CompAmmo, devOnly: !player);
             yield return new Command_ReloadTurret(turret);
 
+            if (AutoloaderWaitingForPower(turret) != null)
+            {
+                yield return new Command_Action
+                {
+                    defaultLabel = "AMC_Standalone_ResetReload".Translate(),
+                    defaultDesc = "AMC_Standalone_ResetReloadDesc".Translate(),
+                    icon = ContentFinder<Texture2D>.Get(ResetReloadIconPath),
+                    // Looked up again at the click: the command may have been made a frame before the cycle ended.
+                    action = () => AutoloaderWaitingForPower(turret)?.AbandonReload(),
+                };
+            }
+
             if (DebugSettings.godMode)
             {
                 yield return new Command_Action
@@ -46,6 +64,13 @@ namespace AbsolutelyMoreCannons.Standalone
                 };
             }
         }
+
+        /// <summary>
+        /// While the turret is reloading, the autoloader touching it that is in a feeding cycle on it and has no power (its
+        /// countdown paused, the turret waiting); else null.
+        /// </summary>
+        internal static Building_AutoloaderCE AutoloaderWaitingForPower(Building_TurretGunCE turret) =>
+            turret.isReloading ? Building_AutoloaderCE.AdjacentTo(turret).FirstOrDefault(a => a.TargetTurret == turret && !a.Powered) : null;
 
         /// <summary>True when a gunner mans the turret right now.</summary>
         internal static bool MannedNow(Building_TurretGunCE turret) => turret.MannableComp?.MannedNow == true;

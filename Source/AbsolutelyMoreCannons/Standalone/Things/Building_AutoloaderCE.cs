@@ -18,7 +18,10 @@ namespace AbsolutelyMoreCannons.Standalone
     /// it and it aims at nothing, when it runs out, and when it orders a reload) or the player presses "feed turrets"
     /// (<see cref="StartReload"/> says what is accepted). The cycle lasts the turret's reload time divided by the
     /// autoloader's <c>ReloadSpeed</c> stat; the turret is reloading (and does not fire) all that time. While powered it
-    /// counts down, plays the extension's loading sound and shows a fill bar; without power it pauses and the turret waits.
+    /// counts down, plays the extension's loading sound and shows a fill bar; without power it pauses and the turret waits
+    /// (as with Combat Extended), until the player presses the turret's "reset reload" (<see cref="AmmoGizmos"/>), which
+    /// abandons the cycle (<see cref="AbandonReload"/>): the turret is released with its rounds and no cycle starts again
+    /// before the power is back.
     /// At the end it moves as many rounds as the turret misses (or as it holds), after the turret's rounds of another type
     /// are dropped, and looks for the next empty turret. The cycle is abandoned, and the turret released, when the turret
     /// is gone, forbidden or changes hands, the autoloader empties, or the autoloader leaves the map; on leaving the map
@@ -309,7 +312,10 @@ namespace AbsolutelyMoreCannons.Standalone
             ReleaseTurret();
         }
 
-        /// <summary>Ends a cycle without loading anything (the turret stops reloading).</summary>
+        /// <summary>
+        /// Ends a cycle without loading anything (the turret stops reloading; no round moves). Also the turret's "reset
+        /// reload" while the cycle waits for power.
+        /// </summary>
         public void AbandonReload()
         {
             ReleaseTurret();

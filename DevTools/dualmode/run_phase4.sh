@@ -400,7 +400,7 @@ for c in hauler-reloads gunner-reloads top-up forbidden-ammo interrupted-reload 
   run_case standalone reload_scenario.mjs "$c"
 done
 for c in feeds colonist-fills diagonal wrong-type wrong-calibre replace-full-same-type power-loss deconstruct \
-         save-load-mid-cycle gizmos select-set empty-command; do
+         save-load-mid-cycle gizmos select-set empty-command reset-reload; do
   run_case standalone autoloader_scenario.mjs "$c"
 done
 for c in bench-bill standin-bill trader; do run_case standalone crafting_scenario.mjs "$c"; done
@@ -409,7 +409,7 @@ quit_game
 for s in standalone_fire.mjs reload_scenario.mjs autoloader_scenario.mjs crafting_scenario.mjs fabricator_scenario.mjs; do
   tally_cases standalone "$s"
 done
-echo "step 6: Standalone scenarios pass (1 magazine, 13 reload, 12 autoloader, 3 crafting, 4 fabricator)"
+echo "step 6: Standalone scenarios pass (1 magazine, 13 reload, 13 autoloader, 3 crafting, 4 fabricator)"
 
 step "7. turret smoke, CE mode (failures must be known)"
 # The retry rules (standalone_fire.mjs withRetries, through turret_smoke.mjs), each limited per run: no-launch
@@ -430,10 +430,10 @@ echo "step 7: CE turret smoke OK"
 
 step "8. phase 3 scenarios, CE mode (the cases that pass with Combat Extended)"
 # Not run with CE, by design (each script's header): magazine-rules, gizmos-present, unload, gizmos, select-set,
-# empty-command, standin-bill and standin-cycle are Standalone-only (AMC's own commands or stand-ins); CE breaks in
-# save-load-mid-reload (docs/TODO.md 25); CE's non-player gunner reloads from the player's stack (hostile-gunner);
-# CE's autoloader overwrites another calibre's ammo selection (wrong-calibre); CE's inspect text of an empty turret
-# names no ammo (empty-then-load). save-load runs on the Marder turret here: on the Msta of step 5 the second ammo is an
+# empty-command, reset-reload, standin-bill and standin-cycle are Standalone-only (AMC's own commands or stand-ins);
+# CE breaks in save-load-mid-reload (docs/TODO.md 25); CE's non-player gunner reloads from the player's stack
+# (hostile-gunner); CE's autoloader overwrites another calibre's ammo selection (wrong-calibre); CE's inspect text of
+# an empty turret names no ammo (empty-then-load). save-load runs on the Marder turret here: on the Msta of step 5 the second ammo is an
 # airburst shell, which with CE bursts in the air and records no impact.
 launch_game "$MODS_CE"
 run_case ce standalone_fire.mjs save-load --turret=Turret_U20mmSPzMarder_Base

@@ -57,13 +57,25 @@
 //   empty-command       (Standalone only) an autoloader alone holding EMPTY_ROUNDS rounds: its "empty" command leaves
 //                       the store empty and every round on the map near the autoloader (none destroyed), the ammo and set
 //                       selection unchanged; no errors.
-// The two Standalone-only cases (and `gizmos`) drive AMC's own commands by their AMC labels; with Combat Extended the
+//   reset-reload        (Standalone only) the turret, given its FCS (turret_fcs; it fires unmanned), starts with
+//                       RESET_ROUNDS rounds of its selected ammo (part full) and shows no command labelled
+//                       AMC_Standalone_ResetReload, nor when the autoloader's cycle on it is first seen (powered); power
+//                       is cut there: the turret is reloading and shows the command. Clicking it: the turret is not
+//                       reloading, its magazine and the autoloader's count are what they were, the autoloader feeds
+//                       nothing (no target turret, 0 ticks to complete), the command is gone. Over 450 more ticks
+//                       without power (the autoloader's "feed turrets" pressed half way) the turret stays not reloading
+//                       and the autoloader idle. Still without power, a hostile held on a clear line (HOSTILE_DISTANCES
+//                       cells away, not east): the turret launches at least one shot and its magazine falls
+//                       (details.fire.shots, not `launches`, which withRetries would retry once at 0 as a no-launch: a
+//                       turret that does not fire here fails). The hostile removed and power back, the turret is fed to
+//                       full and is not reloading; no errors.
+// The Standalone-only cases (and `gizmos`) drive AMC's own commands by their AMC labels; with Combat Extended the
 // autoloader shows CE's commands, so in a CE game they are a setup error (exit 2) and the gate does not run them there.
 // Prints one JSON line {case, turret, backend, pass, attempts, details}; exit 0 pass, 1 fail, 2 setup error. Setup
 // errors are retried by standalone_fire.mjs's withRetries. Each case is exported (CASES) for a gate script.
 
 import { pathToFileURL } from 'node:url';
-import { SetupError, client, freshGame, freeCell, newErrors, logCursor, withRetries } from './standalone_fire.mjs';
+import { SetupError, clearLine, client, freshGame, freeCell, newErrors, logCursor, withRetries } from './standalone_fire.mjs';
 import {
   colonists, closeMenus, defOf, keyText, near, pawnOf, reloadEvents, result, saveAndLoad,
   stackCount, stackNear, stacksOf, sum, telemetryCursor, turretOf,
@@ -601,6 +613,141 @@ export async function emptyCommand({ port }) {
   return result('empty-command', AUTOLOADER, backend, checks, { before, after, dropped: dropped.all, errors: errors.slice(0, 5) });
 }
 
+// Rounds in the turret's magazine at the start of reset-reload: part full, so it has rounds to fire once released.
+const RESET_ROUNDS = 40;
+// Distances tried for the hostile of reset-reload, preferred first (15 as standalone_fire.mjs's target; the gun's minimum
+// range is 2 cells, its range 70).
+const HOSTILE_DISTANCES = [15, 10, 20, 8];
+// Every direction but due east (the autoloader's).
+const NOT_EAST = [{ x: 0, z: 1 }, { x: 0, z: -1 }, { x: -1, z: 0 }, { x: -1, z: 1 }, { x: -1, z: -1 }, { x: 1, z: 1 }, { x: 1, z: -1 }];
+
+// A cell for the hostile of reset-reload: HOSTILE_DISTANCES cells from the turret on a clear straight line in a direction
+// other than the autoloader's, without trees first, then with; null when there is none.
+async function hostileCell(h, turret) {
+  const mapSize = (await h.call('status')).mapSize;
+  const skip = Math.floor((await sizeOf(h, TURRET)).w / 2) + 1;
+  for (const strict of [true, false]) {
+    for (const distance of HOSTILE_DISTANCES) {
+      for (const d of NOT_EAST) {
+        const cell = await clearLine(h, mapSize, turret, d, distance, strict, skip);
+        if (cell) return { ...cell, distance };
+      }
+    }
+  }
+  return null;
+}
+
+// Launch events of the turret's own shots.
+async function launchesOf(h, turretId) {
+  return (await h.call('events', { type: 'launch', limit: 5000 })).events.filter((e) => e.other_id === turretId);
+}
+
+export async function resetReload({ port }) {
+  const h = client(port);
+  const backend = (await h.call('status')).backend;
+  if (backend === 'CE') throw new SetupError('reset-reload is a Standalone-only case (CE mode shows CE\'s controls)');
+  const w = await world(h);
+  // The hostile's cell is found first, so a map without one is a setup error before anything is measured.
+  const cell = await hostileCell(h, w.turret);
+  if (!cell) throw new SetupError(`no clear line for a hostile from the turret at (${w.turret.x},${w.turret.z})`);
+  // The turret takes an FCS and does not fire without one (as standalone_fire.mjs's placeTurret).
+  await h.call('turret_fcs', { id: w.turret.id });
+  const ammo = w.turretAmmo.selectedAmmo;
+  if (!(w.magSize > RESET_ROUNDS)) throw new SetupError(`${TURRET}'s magazine (${w.magSize}) does not hold more than ${RESET_ROUNDS}`);
+  await h.call('turret_ammo', { id: w.turret.id, ammoDef: ammo, count: RESET_ROUNDS });
+  await stock(h, w.loader.id, ammo);
+  const label = await keyText('AMC_Standalone_ResetReload');
+  const feedLabel = await keyText('AMC_Standalone_AutoloaderFeed');
+  const offered = async () => (await h.call('gizmos', { id: w.turret.id })).gizmos.some((x) => x.label === label);
+  const cursor = await logCursor(h);
+  const start = { turret: (await turretOf(h, w.turret.id))?.ammo?.magCount, feeding: feeding(await loaderOf(h, w.loader.id)) };
+  const beforeCycle = await offered();
+  let powered = null;
+  let stuck = null;
+  const s = await watch(h, w, 1000, {
+    step: 2,
+    onCycle: async () => {
+      powered = { offered: await offered(), loader: (await loaderOf(h, w.loader.id))?.autoloader };
+      await h.call('power', { id: w.loader.id, on: false });
+      await h.tick(10);
+      const t = await turretOf(h, w.turret.id);
+      const l = await loaderOf(h, w.loader.id);
+      stuck = { reloading: t?.isReloading, mag: t?.ammo?.magCount, loaderCount: l?.ammo?.magCount, loader: l?.autoloader, offered: await offered() };
+      return true;
+    },
+  });
+  if (!s.cycleSeen) {
+    const errors = await newErrors(h, cursor);
+    return result('reset-reload', TURRET, backend, { cycleSeen: false }, { start, ticked: s.ticked, errors: errors.slice(0, 5) });
+  }
+  // The click.
+  const click = stuck.offered ? await h.call('gizmo_click', { id: w.turret.id, label }) : null;
+  const tReset = await turretOf(h, w.turret.id);
+  const lReset = await loaderOf(h, w.loader.id);
+  const offeredAfter = await offered();
+  // 400+ ticks without power; the autoloader's "feed turrets" pressed half way.
+  let releasedThroughout = true;
+  let idleThroughout = true;
+  let feedClick = null;
+  for (let i = 0; i < 9; i++) {
+    await h.tick(50);
+    if (i === 4) feedClick = await h.call('gizmo_click', { id: w.loader.id, label: feedLabel }).catch((e) => ({ error: String(e.message || e) }));
+    const t = await turretOf(h, w.turret.id);
+    const l = await loaderOf(h, w.loader.id);
+    if (t?.isReloading !== false) releasedThroughout = false;
+    if (feeding(l) || (l?.autoloader?.ticksToComplete ?? 0) !== 0) idleThroughout = false;
+  }
+  const tIdle = await turretOf(h, w.turret.id);
+  const lIdle = await loaderOf(h, w.loader.id);
+  // Still without power: a hostile in range.
+  const magBeforeFire = tIdle?.ammo?.magCount;
+  const launchesBefore = (await launchesOf(h, w.turret.id)).length;
+  const hostile = await h.call('spawn_pawn', { kindDef: 'Drifter', faction: 'hostile', x: cell.x, z: cell.z });
+  await h.call('pawn_hold', { id: hostile.id, ticks: 3000 });
+  let fired = 0;
+  let reloadingWhileFiring = false;
+  let fireTicked = 0;
+  while (fireTicked < 3000) {
+    await h.tick(50);
+    fireTicked += 50;
+    const t = await turretOf(h, w.turret.id);
+    if (t?.isReloading) reloadingWhileFiring = true;
+    fired = (await launchesOf(h, w.turret.id)).length - launchesBefore;
+    if (fired >= 1 && (t?.ammo?.magCount ?? magBeforeFire) < magBeforeFire) break;
+  }
+  const tFired = await turretOf(h, w.turret.id);
+  const lFired = await loaderOf(h, w.loader.id);
+  // The hostile removed, power back: the normal rules feed the turret.
+  await h.call('destroy_thing', { id: hostile.id }).catch(() => {});
+  await h.call('power', { id: w.loader.id, on: true });
+  const s2 = await watch(h, w, 1500, { step: 10, done: (st) => fullOf(st.turret) && !st.turret.isReloading });
+  const tEnd = await turretOf(h, w.turret.id);
+  const errors = await newErrors(h, cursor);
+  const checks = {
+    partFullAtStart: start.turret === RESET_ROUNDS && !start.feeding,
+    absentBeforeCycle: beforeCycle === false,
+    absentDuringPoweredCycle: !!powered && powered.offered === false && powered.loader?.targetTurretId === w.turret.id,
+    stuckWithoutPower: !!stuck && stuck.reloading === true && stuck.loader?.targetTurretId === w.turret.id,
+    offeredWhileStuck: !!stuck && stuck.offered === true,
+    resetReleasesTurret: !!click && tReset?.isReloading === false,
+    magazineUntouched: !!click && tReset?.ammo?.magCount === stuck.mag && tReset.ammo.currentAmmo === ammo && tReset.ammo.selectedAmmo === ammo,
+    autoloaderKeptRounds: !!click && lReset?.ammo?.magCount === stuck.loaderCount,
+    autoloaderNotFeeding: !!click && !feeding(lReset) && lReset?.autoloader?.ticksToComplete === 0,
+    goneAfterReset: !!click && offeredAfter === false,
+    staysReleasedWithoutPower: !!click && releasedThroughout && idleThroughout && tIdle?.ammo?.magCount === stuck.mag && lIdle?.ammo?.magCount === stuck.loaderCount,
+    firesWithoutPower: !!click && fired >= 1 && (tFired?.ammo?.magCount ?? magBeforeFire) < magBeforeFire && !reloadingWhileFiring && !feeding(lFired),
+    fedWithPowerBack: fullOf(tEnd) && tEnd.isReloading === false && tEnd.ammo.currentAmmo === ammo,
+    noErrors: errors.length === 0,
+  };
+  await h.call('telemetry_stop').catch(() => {});
+  return result('reset-reload', TURRET, backend, checks, {
+    start, powered, stuck, click, reset: { turret: tReset?.ammo, isReloading: tReset?.isReloading, loader: lReset?.autoloader, loaderAmmo: lReset?.ammo?.magCount },
+    idle: { turret: tIdle?.ammo?.magCount, isReloading: tIdle?.isReloading, loader: lIdle?.autoloader }, feedClick,
+    fire: { cell, ticked: fireTicked, shots: fired, magBefore: magBeforeFire, magAfter: tFired?.ammo?.magCount, reloadingWhileFiring },
+    end: { ticked: s2.ticked, turret: tEnd?.ammo, isReloading: tEnd?.isReloading }, errors: errors.slice(0, 5),
+  });
+}
+
 export const CASES = {
   feeds,
   'colonist-fills': colonistFills,
@@ -614,6 +761,7 @@ export const CASES = {
   gizmos,
   'select-set': selectSet,
   'empty-command': emptyCommand,
+  'reset-reload': resetReload,
 };
 
 async function main() {

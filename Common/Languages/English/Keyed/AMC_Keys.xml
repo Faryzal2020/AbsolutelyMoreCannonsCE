@@ -53,6 +53,8 @@
   <AMC_Standalone_AutoloaderBusyReason>it is loading a turret</AMC_Standalone_AutoloaderBusyReason>
   <AMC_Standalone_AutoloaderForbidden>the autoloader is forbidden</AMC_Standalone_AutoloaderForbidden>
   <AMC_Standalone_AutoloaderReserved>someone else is stocking it</AMC_Standalone_AutoloaderReserved>
+  <AMC_Standalone_ResetReload>Reset reload</AMC_Standalone_ResetReload>
+  <AMC_Standalone_ResetReloadDesc>The autoloader feeding this turret is waiting for power. Abandon its feeding cycle: the turret stops reloading, can fire the rounds it holds and can be reloaded by hand. The autoloader keeps its rounds and feeds the turret again once it has power.</AMC_Standalone_ResetReloadDesc>
 
   <AMC_Standalone_FireMode_AutoFire>Full burst</AMC_Standalone_FireMode_AutoFire>
   <AMC_Standalone_FireMode_BurstFire>Short burst</AMC_Standalone_FireMode_BurstFire>
