@@ -10,8 +10,9 @@
 // {case, mode, backend, pass, checks, facts, errors, attempts, attemptOutcomes}, --out writes <out>/<mode>.<case>.json,
 // exit 0 pass, 1 fail, 2 setup error; without --port the script launches and quits its own game.
 // --record-reference (CE mode only): each case measures and writes its numbers into baseline/combat.ce.json under its
-// name, with the date, the AMC commit and Combat Extended's version; it passes when the measurement is complete (every
-// number measured, no new error). Without it a case first reads its reference (none: it fails at once, "no CE
+// name, with the date, the AMC commit and Combat Extended's version; it records and passes only when the measurement is
+// complete (every number measured, every count reached, no new error) and every check of the case's own holds (a run
+// that fails one records nothing: facts.notRecorded names what failed). Without it a case first reads its reference (none: it fails at once, "no CE
 // reference, record it first"), measures, and passes when every number is inside the case's band around the reference
 // (facts.compare lists each number: measured, reference, band, ok) and no new error was logged. In CE mode this is the
 // check that the reference can be reproduced; a gate never records.
@@ -185,7 +186,9 @@
 //                        footprint whose minimum range, 7, allows the target; the brief's Karl-Geraet has a minimum range
 //                        of 40 and only overhead shells), manned, 100 shots each at a held hostile 10 cells north: no shot
 //                        ends on the turret or its gunner, and no damage event on either but from fragments (with CE the
-//                        127 mm HE's fragments reach the turret: the fragment model's, Task 14; counted in facts).
+//                        127 mm HE's fragments reach the turret: the fragment model's, Task 14; counted in facts). Its
+//                        long run keeps the field to itself (fireAndCollect: wild animals removed, a held hostile that
+//                        left its cell replaced; docs/TODO.md 114).
 //   flight-save-load     (plain, without CE: with CE the loaded 155 mm shell is destroyed on its first tick, docs/TODO.md
 //                        110) a 155 mm HE shell at a ground cell 100 north and a 20x138 mm round at a held hostile 60
 //                        north, the game saved 8 ticks into their flight; each flies to its end, then the save is loaded
@@ -442,14 +445,41 @@ async function harmlessRound(h, turret, fn) {
   const before = { dmg: await read(h, root, `${base}.projectile.damageAmountBase`), secondary: [] };
   const sec = listOf(await read(h, root, `${base}.projectile.secondaryDamage`, 2).catch(() => null));
   for (let i = 0; i < sec.length; i++) before.secondary.push(await read(h, root, `${base}.projectile.secondaryDamage[${i}].amount`));
+  const values = [[`${base}.projectile.damageAmountBase`, before.dmg], ...before.secondary.map((v, i) => [`${base}.projectile.secondaryDamage[${i}].amount`, v])];
   try {
-    await h.call('set_member', { root, path: `${base}.projectile.damageAmountBase`, value: 0 });
-    for (let i = 0; i < before.secondary.length; i++) await h.call('set_member', { root, path: `${base}.projectile.secondaryDamage[${i}].amount`, value: 0 });
+    for (const [p] of values) await h.call('set_member', { root, path: p, value: 0 });
     return await fn();
   } finally {
-    await h.call('set_member', { root, path: `${base}.projectile.damageAmountBase`, value: before.dmg }).catch(() => {});
-    for (let i = 0; i < before.secondary.length; i++) await h.call('set_member', { root, path: `${base}.projectile.secondaryDamage[${i}].amount`, value: before.secondary[i] }).catch(() => {});
+    await restoreRound(h, turret, proj, values);
   }
+}
+
+// Puts harmlessRound's def values back, and reads them back. The def is reached through a turret of the case's def (the
+// harness has no root for a def): the case's own, or, when it is gone or the call fails, one spawned for the purpose
+// and destroyed again. All cases of a mode share one game in the gate, so a def left harmless would quietly change every
+// later case: a value that does not read back as it was throws (not a setup error: the script stops, loudly).
+async function restoreRound(h, turret, proj, values) {
+  const put = async (root) => {
+    for (const [p, v] of values) await h.call('set_member', { root, path: p, value: v });
+    const now = [];
+    for (const [p] of values) now.push(await read(h, root, p));
+    return now;
+  };
+  let now = null;
+  let how = 'the case\'s turret';
+  try {
+    now = await put(`thing:${turret.id}`);
+  } catch (e) {
+    how = `a spawned ${turret.def} (the case's turret: ${e.message})`;
+    try {
+      const t = await h.call('spawn_thing', { defName: turret.def, x: turret.cell.x, z: turret.cell.z, faction: 'player' });
+      try { now = await put(`thing:${t.id}`); } finally { await h.call('destroy_thing', { id: t.id }).catch(() => {}); }
+    } catch (e2) {
+      throw new Error(`harmlessRound: ${proj}'s damage could not be put back through ${how}: ${e2.message}. The def stays harmless in this game: every later case is wrong.`);
+    }
+  }
+  const bad = values.filter(([, v], i) => now[i] !== v);
+  if (bad.length) throw new Error(`harmlessRound: ${proj}'s damage reads ${JSON.stringify(now)} after the restore through ${how}, not ${JSON.stringify(values.map(([, v]) => v))}. The def stays harmless in this game: every later case is wrong.`);
 }
 
 // A shot's errors against the line from its muzzle `o` to the target's centre `t`, ended at `p`.
@@ -472,7 +502,9 @@ function errors(o, t, p) {
  * ticks between shots of a burst (a longer gap starts a new burst). `limit` ticks at most (400000: the 155 mm GCT's 200
  * shots take ~92000 ticks, but twice a CE run's GCT fired at about half that rate; beyond it the turret is stopped and the
  * shortfall counted, with the turret's and gunner's state in `stall`).
- * `onChunk(h, ticked)` runs after every CHUNK ticks. Returns {shots, ticked, targets (pawn ids), launches}.
+ * `onChunk(h, ticked)` runs after every CHUNK ticks. A held target that leaves its cell is replaced like a downed one
+ * (offCell), and wild animals are removed every WILDLIFE_EVERY ticks (removeWildlife; docs/TODO.md 114). Returns
+ * {shots, ticked, targets (pawn ids), launches, wildlifeRemoved}.
  */
 export async function fireAndCollect(h, { turret, target, shots, mode = null, shotGap = 30, limit = 400000, onChunk = null, flightLimit = 1200, name = 'fire' }) {
   void mode;
@@ -496,6 +528,7 @@ export async function fireAndCollect(h, { turret, target, shots, mode = null, sh
   let since = 0;
   let stopTick = null;
   let stall = null;
+  const wildlifeRemoved = [];
   for (;;) {
     await h.tick(CHUNK);
     ticked += CHUNK;
@@ -528,7 +561,8 @@ export async function fireAndCollect(h, { turret, target, shots, mode = null, sh
       continue;
     }
     await refill(h, turret);
-    if (target.pawn && pawn !== null && (await pawnState(h, pawn)) !== 'up') {
+    if (ticked % WILDLIFE_EVERY === 0) wildlifeRemoved.push(...await removeWildlife(h));
+    if (target.pawn && pawn !== null && ((await pawnState(h, pawn)) !== 'up' || await offCell(h, pawn, target.cell))) {
       await h.call('destroy_thing', { id: pawn }).catch(() => {});
       await engage();
     }
@@ -552,7 +586,32 @@ export async function fireAndCollect(h, { turret, target, shots, mode = null, sh
     return { id: l.id, def: defOf(l), tick: l.tick, burst, index, origin: { x: round(l.x), z: round(l.z), y: round(l.y) }, target: t, speed: speedOf(l), impact: imp ? { x: round(imp.x), z: round(imp.z) } : null, end: end ? { x: round(end.x), z: round(end.z) } : null, hit, hitTarget: hit !== null && pawns.includes(hit), ...e, flightTicks: end ? end.tick - l.tick : null };
   });
   await crossOfHitsFromTrack(h, out);
-  return { shots: out, ticked, targets: pawns, launches: launches.length, wanted: shots, ended: out.filter((x) => x.end).length, stall };
+  return { shots: out, ticked, targets: pawns, launches: launches.length, wanted: shots, ended: out.filter((x) => x.end).length, stall, wildlifeRemoved };
+}
+
+// A long firing case keeps the field to itself, in both modes (docs/TODO.md 114). Wild animals walk in from the map's
+// edges over time (the ranges are built without them): one hit by a stray round turns on the shooter. Seen with CE
+// 2026-12-07 in flight-own-turret: a bison hit by a fragment 70 cells away crossed the map, mauled the 127 mm Type C's
+// gunner until he fled and went down, and the turret stopped at 39 of 100 shots. Every WILDLIFE_EVERY ticks each
+// spawned pawn of no faction is destroyed (returned as def@x,z; fireAndCollect's result lists them: wildlifeRemoved).
+const WILDLIFE_EVERY = 600;
+async function removeWildlife(h) {
+  const gone = [];
+  const pawns = (await h.call('query_things', { class: 'Pawn', limit: 1000 })).things;
+  for (const t of pawns) {
+    if (t.spawned === false || t.faction) continue;
+    await h.call('destroy_thing', { id: t.id }).catch(() => {});
+    gone.push(`${t.def}@${t.x},${t.z}`);
+  }
+  return gone;
+}
+
+// A held target off its cell (more than a cell away): it is replaced on its cell, as a downed one is. Seen with CE in
+// the same run: a replacement hostile on the 127 mm Type C's target cell, nicked by its own side's blast, left its cell
+// and crept to the turret's corner, where the turret fired at it point-blank and hit its own footprint.
+async function offCell(h, id, cell) {
+  const t = await h.thing(id).catch(() => null);
+  return !!t && Number.isFinite(t.x) && (Math.abs(t.x - cell.x) > 1 || Math.abs(t.z - cell.z) > 1);
 }
 
 /**
@@ -620,13 +679,19 @@ function combatCase(name, measure, bandOf, { refFrom = null } = {}) {
     const shortfall = counts.filter((c) => !c.ok);
     const checks = { measured: complete, allCounted: counts.length > 0 && !shortfall.length, noErrors: errs.length === 0, ...extra };
     let rows = null;
+    // A reference is recorded only from a run that passes everything it can check without one: every number measured,
+    // every count reached, no new error, and every check of the case's own (aimedSkillOrder, recoilOverride, ...); a
+    // run that fails one records nothing and names it (facts.notRecorded).
+    const notRecorded = [...(complete ? [] : ['measured']), ...(checks.allCounted ? [] : ['allCounted']), ...(errs.length ? ['noErrors'] : []),
+      ...Object.entries(extra).filter(([, v]) => !v).map(([k]) => k)];
+    if (RECORD) facts.notRecorded = notRecorded;
     if (RECORD && refFrom) {
       // A case compared with another case's reference records nothing of its own; with --record-reference it is measured.
-      checks.recorded = complete && checks.allCounted && !errs.length;
+      checks.recorded = notRecorded.length === 0;
     } else if (RECORD) {
       if (mode !== 'ce') throw new SetupError('--record-reference records CE mode only');
-    if (SCALE !== 1) throw new SetupError(`--record-reference with AMC_COMBAT_SHOT_SCALE ${SCALE}: references are recorded at scale 1`);
-      const ok = complete && checks.allCounted && !errs.length;
+      if (SCALE !== 1) throw new SetupError(`--record-reference with AMC_COMBAT_SHOT_SCALE ${SCALE}: references are recorded at scale 1`);
+      const ok = notRecorded.length === 0;
       if (ok) recordReference(name, values);
       checks.recorded = ok;
     } else if (SCALE !== 1) {
@@ -1786,7 +1851,7 @@ async function flightOwnTurret(h, { mode, name, need }) {
     const dmg = all.filter((d) => !/Fragment/.test(d.def));
     checks[`${k}NoShotOnItself`] = onOwn === 0;
     checks[`${k}NoDamageOnItself`] = dmg.length === 0;
-    facts[k] = { turret: def, half: turret.half, shots: r.shots.length, onTarget: r.shots.filter((x) => x.hitTarget).length, onOwn, ownDamage: dmg.slice(0, 5).map((d) => ({ victim: d.victim, def: d.def, amount: d.amount })), ownDamageEvents: dmg.length, ownFragmentDamageEvents: frag.length };
+    facts[k] = { turret: def, half: turret.half, shots: r.shots.length, onTarget: r.shots.filter((x) => x.hitTarget).length, onOwn, ownDamage: dmg.slice(0, 5).map((d) => ({ victim: d.victim, def: d.def, amount: d.amount })), ownDamageEvents: dmg.length, ownFragmentDamageEvents: frag.length, targets: r.targets.length, wildlifeRemoved: r.wildlifeRemoved };
   }
   return { checks, facts };
 }
