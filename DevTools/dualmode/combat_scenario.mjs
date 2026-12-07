@@ -307,11 +307,17 @@
 //                        game's message; a hostile beyond it is engaged.
 //   indirect-save-load   (plain, without CE: docs/TODO.md 110) a shell saved in flight lands within 1 cell and 2 ticks
 //                        of its twin.
-//   indirect-range-estimate (plain, without CE) the range error is drawn at a burst's first shell and kept for the rest
-//                        of it (as CE's estimatedTargDist), within the gun's distShift.
+//   indirect-range-estimate (plain, both modes) the verbs' own range estimates: drawn at a burst's first shell and kept
+//                        for the rest of it, within the gun's distShift; drawn every shell for a turret that tracks
+//                        mid-burst (AMC's CanTrackMidBurst: a TurretTrackingExtension or an FCS with trackingAbility).
+//   indirect-range-error (both modes; compared with CE, band x0.67-x1.5) where the range error dominates: three sIG 33
+//                        at 150 cells (distShift 31.5), 60 single-shell bursts: along-track SD; every miss within
+//                        distShift + 10.
 //   indirect-all-fifteen (plain) each of the 15 indirect turrets lands one shell at a target 200 cells north (min(0.7 x
 //                        its largest charge's range, 200)), within 6 cells beyond the gun's own range error and sway
-//                        (the brief's "within 6 cells" is a fact: four guns' own errors exceed it at 200 cells).
+//                        (the brief's "within 6 cells" is a fact: four guns' own errors exceed it at 200 cells);
+//                        without CE also effectiveRangeIsChargeReach (the verb's EffectiveRange = min(range, the largest
+//                        charge's 45-degree range): what vanilla's range ring and order check read).
 //
 // The kernel's own flight (Task 9; area flight; both modes unless said; the plain ones assert their own checks, with no
 // reference, and record nothing):
@@ -3452,44 +3458,50 @@ async function indirectRow(h, s, def, at, distance, shots) {
 // guns of turrets spawned on `at` and destroyed at once (the turret's `Gun`, CE's and the kernel's).
 const LIGHT_EXT = 'TurretLightPenaltyExtension';
 async function withLightExtension(h, at, fn) {
+  return withBorrowedExtension(h, at, { from: GCT, to: GCT_INDIRECT, list: 'Gun.def.modExtensions', cls: LIGHT_EXT, fields: ['litPenaltyMultiplier', 'darkPenaltyMultiplier', 'pitchDarkGlowThreshold'] }, fn);
+}
+// withBorrowedExtension: the extension of class `cls` of `from`'s def list (`list`: 'Gun.def.modExtensions' for the gun
+// def, 'def.modExtensions' for the turret def) added to `to`'s same list for `fn`, then put back and read back (as
+// withLightExtension above says). Returns {ext (the `fields` of the borrowed extension), result}.
+async function withBorrowedExtension(h, at, { from, to, list, cls, fields = [] }, fn) {
   const extClasses = async (id) => {
     // A def without extensions has none (null): read as null and put back as null.
-    const n = await read(h, `thing:${id}`, 'Gun.def.modExtensions.Count').catch(() => null);
+    const n = await read(h, `thing:${id}`, `${list}.Count`).catch(() => null);
     if (n === null || n === undefined) return null;
     const out = [];
-    for (let i = 0; i < n; i++) out.push((await h.call('read_object', { root: `thing:${id}`, path: `Gun.def.modExtensions[${i}]`, depth: 0 })).type);
+    for (let i = 0; i < n; i++) out.push((await h.call('read_object', { root: `thing:${id}`, path: `${list}[${i}]`, depth: 0 })).type);
     return out;
   };
-  // Both turrets stand at once while the list is made (the direct one 8 cells east of `at`).
+  // Both turrets stand at once while the list is made (the source 8 cells east of `at`).
   const dAt = add(at, 8, 0);
   await openArea(h, at, 3);
   await openArea(h, dAt, 3);
-  const d = (await h.call('spawn_thing', { defName: GCT, x: dAt.x, z: dAt.z, faction: 'player' })).id;
-  const i = (await h.call('spawn_thing', { defName: GCT_INDIRECT, x: at.x, z: at.z, faction: 'player' })).id;
+  const d = (await h.call('spawn_thing', { defName: from, x: dAt.x, z: dAt.z, faction: 'player' })).id;
+  const i = (await h.call('spawn_thing', { defName: to, x: at.x, z: at.z, faction: 'player' })).id;
   let before;
-  let ext;
+  const ext = {};
   try {
     const own = (await extClasses(d)) ?? [];
-    const k = own.findIndex((c) => c.endsWith(LIGHT_EXT));
-    if (k < 0) throw new SetupError(`${GCT} has no ${LIGHT_EXT}: ${own.join(', ')}`);
-    const e = `Gun.def.modExtensions[${k}]`;
-    ext = { lit: await read(h, `thing:${d}`, `${e}.litPenaltyMultiplier`), dark: await read(h, `thing:${d}`, `${e}.darkPenaltyMultiplier`), threshold: await read(h, `thing:${d}`, `${e}.pitchDarkGlowThreshold`) };
+    const k = own.findIndex((c) => c.endsWith(cls));
+    if (k < 0) throw new SetupError(`${from} has no ${cls} in ${list}: ${own.join(', ')}`);
+    const e = `${list}[${k}]`;
+    for (const f of fields) ext[f] = await read(h, `thing:${d}`, `${e}.${f}`);
     before = await extClasses(i);
-    if ((before ?? []).some((c) => c.endsWith(LIGHT_EXT))) throw new SetupError(`${GCT_INDIRECT} has a ${LIGHT_EXT} already`);
-    const list = (before ?? []).map((_, j) => ({ from: { root: `thing:${i}`, path: `Gun.def.modExtensions[${j}]` } }));
-    list.push({ from: { root: `thing:${d}`, path: e } });
-    await h.call('set_member', { root: `thing:${i}`, path: 'Gun.def.modExtensions', value: list });
+    if ((before ?? []).some((c) => c.endsWith(cls))) throw new SetupError(`${to} has a ${cls} already`);
+    const value = (before ?? []).map((_, j) => ({ from: { root: `thing:${i}`, path: `${list}[${j}]` } }));
+    value.push({ from: { root: `thing:${d}`, path: e } });
+    await h.call('set_member', { root: `thing:${i}`, path: list, value });
     const now = await extClasses(i);
-    if (!now || now.length !== (before ?? []).length + 1 || !now[now.length - 1].endsWith(LIGHT_EXT)) throw new Error(`withLightExtension: the def reads ${now.join(', ')} after the extension was added`);
+    if (!now || now.length !== (before ?? []).length + 1 || !now[now.length - 1].endsWith(cls)) throw new Error(`withBorrowedExtension: ${to}'s ${list} reads ${now} after the extension was added`);
   } finally {
     await h.call('destroy_thing', { id: d }).catch(() => {});
     await h.call('destroy_thing', { id: i }).catch(() => {});
   }
   const restore = async () => {
     await openArea(h, at, 3);
-    const r = (await h.call('spawn_thing', { defName: GCT_INDIRECT, x: at.x, z: at.z, faction: 'player' })).id;
+    const r = (await h.call('spawn_thing', { defName: to, x: at.x, z: at.z, faction: 'player' })).id;
     try {
-      await h.call('set_member', { root: `thing:${r}`, path: 'Gun.def.modExtensions', value: before === null ? null : before.map((_, j) => ({ from: { root: `thing:${r}`, path: `Gun.def.modExtensions[${j}]` } })) });
+      await h.call('set_member', { root: `thing:${r}`, path: list, value: before === null ? null : before.map((_, j) => ({ from: { root: `thing:${r}`, path: `${list}[${j}]` } })) });
       return await extClasses(r);
     } finally {
       await h.call('destroy_thing', { id: r }).catch(() => {});
@@ -3500,7 +3512,7 @@ async function withLightExtension(h, at, fn) {
   } finally {
     let now = null;
     try { now = await restore(); } catch (e) { now = [`error: ${e.message}`]; }
-    if (JSON.stringify(now) !== JSON.stringify(before)) throw new Error(`withLightExtension: ${GCT_INDIRECT}'s mod extensions read ${JSON.stringify(now)} after the restore, not ${JSON.stringify(before)}. The def keeps the extension in this game: every later case is wrong.`);
+    if (JSON.stringify(now) !== JSON.stringify(before)) throw new Error(`withBorrowedExtension: ${to}'s ${list} reads ${JSON.stringify(now)} after the restore, not ${JSON.stringify(before)}. The def keeps the extension in this game: every later case is wrong.`);
   }
 }
 
@@ -3559,7 +3571,7 @@ async function indirectNight(h, { mode, name, need }) {
     out.night = { alongSd: r.sd, ...r.facts };
     return out;
   });
-  facts.lightExtension = { ext: lit.ext, ...lit.result };
+  facts.lightExtension = { ext: { lit: lit.ext.litPenaltyMultiplier, dark: lit.ext.darkPenaltyMultiplier, threshold: lit.ext.pitchDarkGlowThreshold }, ...lit.result };
   const ratio = (a, b) => (Number.isFinite(a) && Number.isFinite(b) && b > 0 ? round(a / b, 3) : null);
   const values = {
     gct: { nightOverDay: ratio(sd.night, sd.day), rainOverDay: ratio(sd.rain, sd.day) },
@@ -3803,23 +3815,29 @@ async function indirectSaveLoad(h, { mode, name, need }) {
   };
 }
 
-// indirect-range-estimate (plain, without CE: CE's estimate, estimatedTargDist, is the same rule but the case reads the
-// kernel verb's field): flat range, Turret_155mmGCT_indirect_Base (bursts of 3), manned, ordered onto the ground cell
-// 150 north, ESTIMATE_BURSTS bursts; the verb's range error (burstRangeError) read every tick with the launches
-// (tick_sample): sameInBurst (every shell of a burst launched with its burst's first shell's error), newPerBurst (each
-// burst's error differs from the burst before: drawn again at its first shot), errorWithinShift (every error within the
-// gun's distShift, 0.17 cells here: CE's rule with the verb's range 23500, sights 2 and a Shooting-10 gunner's 0.8).
+// indirect-range-estimate (plain, both modes): flat range, Turret_155mmGCT_indirect_Base (bursts of 3), manned, ordered onto
+// the ground cell 150 north, ESTIMATE_BURSTS bursts; the verb's range estimate read every tick with the launches
+// (tick_sample: with CE its estimatedTargDist less the distance from the turret's cell to the target's, as its report
+// reckons it; without CE the kernel verb's burstRangeError). As built: sameInBurst (every shell of a burst launched with
+// its burst's first shell's error), newPerBurst (each burst's error differs from the burst before), errorWithinShift
+// (every error within the gun's distShift, 0.17 cells: CE's rule with the verb's range 23500, sights 2 and a Shooting-10
+// gunner's 0.8). Then with mid-burst tracking (the direct GCT's TurretTrackingExtension, enableMidBurstTracking, added to
+// the indirect GCT's turret def for the run, withBorrowedExtension: AMC's TurretTrackingUtility.CanTrackMidBurst, which
+// with CE makes AMC's ShiftTarget prefix draw the estimate again on every shot after the first, and which is also how an
+// FCS item with trackingAbility counts): newPerShot (every shell of a burst with an error of its own). The indirect turrets
+// that take an FCS item (the unmanned Msta and Mark 16) fire bursts of 1, so for them a draw per burst is a draw per shot.
 const ESTIMATE_BURSTS = 3;
-async function indirectRangeEstimate(h, { mode, name, need }) {
+async function estimateRun(h, mode, name, need, label) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, [s.gunner]);
   const at = rangeCell(s.m, SPOT);
   const cell = add(at, 0, 150);
   await openArea(h, cell, 1);
   const turret = await placeTurret(h, s, GCT_INDIRECT, { at, heading: 0, lines: [] });
-  await startTelemetry(h, name);
+  const cellDist = Math.hypot(cell.x - at.x, cell.z - at.z);
+  await startTelemetry(h, `${name}-${label}`);
   await h.call('turret_order_attack', { id: turret.id, x: cell.x, z: cell.z });
-  const read_ = [{ as: 'err', root: `thing:${turret.id}`, path: 'AttackVerb.burstRangeError' }];
+  const read_ = [{ as: 'err', root: `thing:${turret.id}`, path: mode === 'ce' ? 'AttackVerb.estimatedTargDist' : 'AttackVerb.burstRangeError' }];
   const rows = [];
   const launches = [];
   for (let k = 0; k < 12 && launches.length < ESTIMATE_BURSTS * 3; k++) {
@@ -3828,23 +3846,74 @@ async function indirectRangeEstimate(h, { mode, name, need }) {
     launches.push(...(r.events ?? []).filter((e) => e.type === 'launch' && !isFragmentLaunch(e) && e.target_id === 0 && e.tx === cell.x && e.tz === cell.z));
   }
   await h.call('destroy_thing', { id: turret.id }).catch(() => {});
-  need('shells launched', ESTIMATE_BURSTS * 3, launches.length);
+  need(`${label}: shells launched`, ESTIMATE_BURSTS * 3, launches.length);
   // The error a shell was launched with: the last row at or before its tick (rows are kept on change).
-  const errAt = (tick) => { let v = null; for (const r of rows) if (r.tick <= tick) v = r.err; return v; };
+  const errAt = (tick) => { let v = null; for (const r of rows) if (r.tick <= tick) v = r.err; return v === null ? null : mode === 'ce' ? v - cellDist : v; };
   const shells = launches.slice(0, ESTIMATE_BURSTS * 3).map((l) => ({ tick: l.tick, err: errAt(l.tick) }));
   const bursts = [];
   for (const x of shells) {
     const last = bursts[bursts.length - 1];
     if (last && x.tick - last[last.length - 1].tick <= 310) last.push(x); else bursts.push([x]);
   }
+  return { shells, bursts };
+}
+async function indirectRangeEstimate(h, { mode, name, need }) {
   const shift = 150 * (150 / 23500) * Math.min((0.5 * (1.5 - 0.8)) / 2, 0.8);
+  const plain = await estimateRun(h, mode, name, need, 'built');
+  const s0 = await range(h, mode);
+  const tracked = await withBorrowedExtension(h, rangeCell(s0.m, { x: 40, z: 40 }), { from: GCT, to: GCT_INDIRECT, list: 'def.modExtensions', cls: 'TurretTrackingExtension', fields: ['enableMidBurstTracking'] },
+    () => estimateRun(h, mode, name, need, 'tracking'));
+  const b = plain.bursts;
+  const t = tracked.result.bursts;
+  const fmt = (bs) => bs.map((x) => x.map((y) => `${y.tick}:${round(y.err, 4)}`));
   return {
     checks: {
-      sameInBurst: bursts.length >= ESTIMATE_BURSTS && bursts.every((b) => b.every((x) => x.err === b[0].err)),
-      newPerBurst: bursts.length >= ESTIMATE_BURSTS && bursts.every((b, i) => i === 0 || b[0].err !== bursts[i - 1][0].err),
-      errorWithinShift: shells.length > 0 && shells.every((x) => Number.isFinite(x.err) && Math.abs(x.err) <= shift + 1e-4),
+      sameInBurst: b.length >= ESTIMATE_BURSTS && b.every((x) => x.length >= 2 && x.every((y) => y.err === x[0].err)),
+      newPerBurst: b.length >= ESTIMATE_BURSTS && b.every((x, i) => i === 0 || x[0].err !== b[i - 1][0].err),
+      errorWithinShift: plain.shells.length > 0 && plain.shells.every((x) => Number.isFinite(x.err) && Math.abs(x.err) <= shift + 1e-3),
+      newPerShot: tracked.ext.enableMidBurstTracking === true && t.length >= 1 && t.every((x) => x.length >= 2 && new Set(x.map((y) => y.err)).size === x.length),
     },
-    facts: { shift: round(shift, 4), bursts: bursts.map((b) => b.map((x) => `${x.tick}:${round(x.err, 4)}`)) },
+    facts: { shift: round(shift, 4), built: fmt(b), tracking: { extension: tracked.ext, bursts: fmt(t) } },
+  };
+}
+
+// indirect-range-error (both modes; compared with CE, the spread band x0.67-x1.5): the range error where it dominates.
+// Flat range, a row of RANGE_ERROR_SIG Turret_150mmSIG33_indirect_Base (verb range 250, sights 1, bursts of 1), manned
+// (Shooting 10), each at a ground cell 150 north, at once (fireMany), RANGE_ERROR_SHOTS shells each. The sIG 33's
+// distShift there is 150 x 0.6 x 0.35 = 31.5 cells (uniform: SD 18.2), against about 5 cells of vertical sway. The error
+// is drawn once per burst, so the sample is bursts: here every burst is one shell (RANGE_ERROR_SIG x RANGE_ERROR_SHOTS).
+// Value: the along-track SD. Check, both modes: sigWithinShift (every shell's along error within its distShift + 10
+// cells of sway: a uniform error's largest miss stays inside it). Shells of one burst sharing the estimate, bursts not:
+// indirect-range-estimate (the verbs' own estimates; with CE the Type C's two shells of a burst land 7.5 cells apart
+// along the line on average, its recoil's work, so the landing points cannot show it).
+const RANGE_ERROR_SIG = 3;
+const RANGE_ERROR_SHOTS = scaled(20);
+const SIG_INDIRECT = 'Turret_150mmSIG33_indirect_Base';
+async function indirectRangeError(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  const gunners = (s.m.gunners ?? []).map((g) => g.id);
+  await dropColonists(h, s.m, gunners);
+  const groups = [];
+  for (let i = 0; i < RANGE_ERROR_SIG; i++) {
+    const g = gunners[i];
+    const k = (await read(h, `thing:${g}`, 'skills.skills', 2)).findIndex((x) => /Shooting$/.test(String(x.def)));
+    await h.call('set_member', { root: `thing:${g}`, path: `skills.skills[${k}].levelInt`, value: 10 });
+    const at = rangeCell(s.m, { x: (i - (RANGE_ERROR_SIG - 1) / 2) * 18, z: -80 });
+    await openArea(h, at, await halfSizeOf(h, SIG_INDIRECT));
+    const cell = add(at, 0, 150);
+    await openArea(h, cell, 1);
+    const turret = await placeTurret(h, { ...s, gunner: g }, SIG_INDIRECT, { at, heading: 0, lines: [] });
+    groups.push({ turret, cell, shots: RANGE_ERROR_SHOTS });
+  }
+  const { results, ticked } = await fireMany(h, groups, { name, shotGap: 60, limit: 60000, flightLimit: 1500 });
+  for (const [i, r] of results.entries()) needShots(need, `sIG 33 ${i + 1}`, r);
+  const sig = results.flatMap((r) => r.shots);
+  const sigShift = 150 * (150 / 250) * Math.min((0.5 * (1.5 - 0.8)) / 1, 0.8);
+  const st = stats(sig.map((x) => x.along));
+  return {
+    values: { sig33: { alongSd: st.sd } },
+    facts: { ticks: ticked, sigShift: round(sigShift, 2), n: sig.length, bursts: new Set(sig.map((x) => `${x.origin.x},${x.burst}`)).size, alongMean: st.mean, maxAbsAlong: st.max, crossSd: stats(sig.map((x) => x.crossRaw)).sd },
+    checks: { sigWithinShift: sig.length > 0 && sig.every((x) => Number.isFinite(x.along) && Math.abs(x.along) <= sigShift + 10) },
   };
 }
 
@@ -3917,6 +3986,7 @@ async function indirectAllFifteen(h, { mode, name, need }) {
     const gf = Number(await read(h, `thing:${probe}`, 'AttackVerb.Projectile.projectile.gravityFactor').catch(() => NaN));
     const verbRange = Number(await read(h, `thing:${probe}`, 'AttackVerb.verbProps.range'));
     const gun = String(await read(h, `thing:${probe}`, 'AttackVerb.EquipmentSource.def.defName'));
+    const effectiveRange = Number(await read(h, `thing:${probe}`, 'AttackVerb.EffectiveRange'));
     const vMax = Math.max(...charges);
     const maxRange = (vMax * vMax) / ((9.8 * gf) / 5);
     const d = Math.round(Math.min(0.7 * maxRange, 200));
@@ -3931,7 +4001,7 @@ async function indirectAllFifteen(h, { mode, name, need }) {
     const rangeError = Math.max(0, d * (d / Math.max(verbRange, 20)) * factor);
     const swayReach = d * Math.tan((Math.max(0, (4.5 - handling) * swayFactor) * Math.PI) / 180);
     const turret = await placeTurret(h, { ...s, gunner }, def, { at, heading: 0, lines: [], spawned: probe });
-    const row = { def, charges, gravityFactor: gf, maxRange: round(maxRange, 1), distance: d, manned: isManned, verbRange, sights, swayFactor, handling, aiming: round(aiming, 3), rangeError: round(rangeError, 2), swayReach: round(swayReach, 2) };
+    const row = { def, charges, gravityFactor: gf, maxRange: round(maxRange, 1), effectiveRange: round(effectiveRange, 1), distance: d, manned: isManned, verbRange, sights, swayFactor, handling, aiming: round(aiming, 3), rangeError: round(rangeError, 2), swayReach: round(swayReach, 2) };
     (isManned ? manned : unmanned).push({ group: { turret, cell, shots: 1 }, row });
   }
   const per = [];
@@ -3957,6 +4027,9 @@ async function indirectAllFifteen(h, { mode, name, need }) {
       everyTurretFired: per.length === ALL_FIFTEEN.length && per.every((p) => p.fired >= 1),
       everyShellLanded: per.length === ALL_FIFTEEN.length && per.every((p) => p.ended && p.how === 'impact'),
       everyShellWithinBounds: per.length === ALL_FIFTEEN.length && per.every((p) => p.withinBounds),
+      // Without CE the verb's reach is the largest charge's 45-degree range, capped by its range (the brief; vanilla's
+      // range ring and forced-order check read the same EffectiveRange); with CE it is the verb's range (a fact).
+      ...(mode !== 'ce' ? { effectiveRangeIsChargeReach: per.length === ALL_FIFTEEN.length && per.every((p) => Math.abs(p.effectiveRange - Math.min(p.verbRange, p.maxRange)) <= 0.5) } : {}),
     },
     facts: { ticks, within6: per.filter((p) => p.within6).length, notWithin6: per.filter((p) => !p.within6).map((p) => `${p.def}: ${p.miss}`), turrets: per },
   };
@@ -4538,7 +4611,8 @@ const TABLE = {
   'indirect-min-range': { ...P('indirect-min-range', indirectMinRange), area: 'indirect' },
   'indirect-save-load': { ...P('indirect-save-load', indirectSaveLoad, ['standalone']), area: 'indirect' },
   'indirect-all-fifteen': { ...P('indirect-all-fifteen', indirectAllFifteen), area: 'indirect' },
-  'indirect-range-estimate': { ...P('indirect-range-estimate', indirectRangeEstimate, ['standalone']), area: 'indirect' },
+  'indirect-range-estimate': { ...P('indirect-range-estimate', indirectRangeEstimate), area: 'indirect' },
+  'indirect-range-error': C('indirect-range-error', 'indirect', indirectRangeError, bands(() => SPREAD)),
   'ref-casings': C('ref-casings', 'casings', refCasings, bands((k) => (/filth/.test(k) ? SHARE : COUNT))),
   'flight-speed': { run: combatCase('flight-speed', flightSpeed, bands(() => TIME), { refFrom: 'ref-speed' }), modes: ['ce', 'standalone'], area: 'flight' },
   'flight-wall-at-tip': P('flight-wall-at-tip', flightWallAtTip),

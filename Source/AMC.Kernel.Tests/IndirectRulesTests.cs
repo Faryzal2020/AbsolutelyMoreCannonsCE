@@ -40,9 +40,14 @@ internal static partial class Program
             // Beyond the charge's reach it flies the 45-degree arc: its range.
             Near(IndirectRules.LandingDistance(50f, 400f, 0f, 5f), ChargeTable.MaxRange(50f, 5f), 0.01f, "beyond the charge");
             // Never below 0, never NaN: straight up, speed 0, gravity 0.
-            True(IndirectRules.LandingDistance(50f, 0f, 5f, 5f) >= 0f, "straight up and more");
             Near(IndirectRules.LandingDistance(0f, 100f, 0f, 5f), 0f, 0f, "speed 0");
             True(!float.IsNaN(IndirectRules.LandingDistance(50f, 100f, 0f, 0f)), "no gravity");
+            // An elevation pushed past straight up is held just short of it: the shell lands just in front of the gun,
+            // never on its own muzzle (charge 50 from 89.9 degrees: v^2 sin(179.8) / g = 0.89 cells).
+            float steep = IndirectRules.LandingDistance(50f, 0f, 5f, 5f);
+            True(steep > 0.5f, "pushed past vertical: in front of the muzzle, " + steep);
+            Near(steep, ChargeTable.MaxRange(50f, 5f) * (float)Math.Sin(2.0 * 89.9 * Math.PI / 180.0), 1e-3f, "from 89.9 degrees");
+            Near(IndirectRules.LandingDistance(50f, 10f, 30f, 5f), steep, 1e-3f, "far past vertical: the same");
         });
 
         Test("indirect_speed_to_reach", () =>

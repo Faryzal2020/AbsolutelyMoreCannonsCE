@@ -141,6 +141,16 @@
         }
       }
     },
+    "indirect-range-error": {
+      "recorded": "2026-12-07",
+      "amcCommit": "13d8fc3",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "sig33": {
+          "alongSd": 16.5947
+        }
+      }
+    },
     "ref-airburst": {
       "recorded": "2026-12-06",
       "amcCommit": "5a574b2",
