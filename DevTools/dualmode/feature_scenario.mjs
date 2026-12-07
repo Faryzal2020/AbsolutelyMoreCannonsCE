@@ -2140,7 +2140,10 @@ async function muzzleShots(h, mode, def, want, { diagonal = false } = {}) {
   // Cells within 2 steps are the footprint of the 3x3 gun the diagonal is used for, or next to it.
   if (at) await openLine(h, s.turretCell, at, 2);
   const centre = vec(await read(h, `thing:${s.turretId}`, 'DrawPos'));
-  const ours = (e) => e.other_id === s.turretId || (s.gunner != null && e.other_id === s.gunner);
+  // A shot is the turret's own round: the fragments its shells throw are launched by the same shooter and, without CE
+  // since phase 5 Task 14, can be aimed at the very ground cell the turret was ordered onto (a fragment ends where its
+  // arc comes down: seen in the quick gate, a 106 mm HEAT fragment counted as the control's second shot).
+  const ours = (e) => (e.other_id === s.turretId || (s.gunner != null && e.other_id === s.gunner)) && !/Fragment/.test(launchDef(e));
   const fire = async (pick, between) => {
     let ticked = 0;
     let launches = [];
