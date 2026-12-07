@@ -8,7 +8,9 @@
 // `node DevTools/dualmode/ranges.mjs --mode=<ce|standalone>`, which needs no game of its mode running):
 //   fire             turret for the player with power (gunner if it has CompMannable, FCS if it takes one), full
 //                    magazine, a hostile pawn in front of it; up to 3000 ticks. Pass: >= 1 shot (a launch by the turret
-//                    or its gunner aimed at the pawn; CE's shell fragments are not shots), >= 1 impact of those shots, magazine dropped by launches x rounds per shot, the
+//                    or its gunner aimed at the pawn; CE's shell fragments are not shots), >= 1 of those shots ended (an
+//                    impact, or an airburst shell's burst: destroyed without an impact, with its fragments launched from
+//                    that point; see BURST_CELLS), magazine dropped by launches x rounds per shot, the
 //                    turret's telemetry rows carry the real magazine (not -1), every burst_complete carries the magazine
 //                    left after that burst, no new error in the log, no `note` event in the telemetry run (a probe hook
 //                    error; the notes' text is reported in details.notes) other than the harness's "fleck cap reached"
@@ -19,10 +21,12 @@
 //                    magazine on its own gizmo), so `inspectMentionsAmmo` fails with CE; its other checks pass there.
 //   save-load        loads the second ammo of the turret's set (or --ammo), fire, then save and load: the loaded ammo
 //                    is that ammo after loading the magazine and after the load, the magazine count is what it was, and
-//                    no error was logged during the save or the load. With Combat Extended it fails on a turret whose
-//                    second ammo is an airburst shell (Turret_152mmMsta_indirect_Base: Ammo_152mm2A65_AB): CE's airburst
-//                    shells burst in the air and record no impact, so the firing part fails `impacted`; the gate runs
-//                    it in CE mode on Turret_U20mmSPzMarder_Base (second ammo APDS), where it passes.
+//                    no error was logged during the save or the load. The gate runs it without CE on
+//                    Turret_152mmMsta_indirect_Base, whose second ammo (Ammo_152mm2A65_AB) is an airburst shell: since
+//                    phase 5 Tasks 14-15 it flies and bursts over its target without an impact, which the firing part's
+//                    `impacted` takes as the shot's end (docs/TODO.md 128). With CE the gate runs it on
+//                    Turret_U20mmSPzMarder_Base (second ammo APDS): until the burst was accepted CE's airburst shells
+//                    failed `impacted` on the Msta; with it the case passed there with CE too (one run, TODO 128).
 //   magazine-rules   (Standalone mode; --turret is not used) the magazine's rules, on the flat range (a home map): a player
 //                    turret (Turret_U20mmFlak38_Base) spawns with an empty magazine, one spawned for a hostile faction
 //                    spawns full; Turret_U20mmSPzMarder_Base (two ammo types) loads a stack of its loaded ammo into a
@@ -544,24 +548,40 @@ function isGunShot(s, e) {
   return !!m && Number(m[1]) === s.target;
 }
 
+// An airburst shell's end (docs/TODO.md 128): it bursts in the air and has no impact event. A shot of the gun burst when
+// it has a destroy event and no impact event, and at least one fragment (a launch by the turret or its gunner that is not
+// a shot of the gun) was launched within BURST_CELLS cells of where it was destroyed, in that tick or the BURST_TICKS
+// after it. A shell destroyed without throwing fragments (a dud, a shell lost on a thick roof) or never ended is no burst.
+// Measured on the 152 mm Msta's Ammo_152mm2A65_AB at 30 cells: the kernel throws all 100 of a shell's fragments from its
+// burst point in the burst tick or the next; Combat Extended spreads its 100 over more ticks and cells, 10 of them in
+// this window.
+const BURST_CELLS = 3;
+const BURST_TICKS = 1;
+
 async function shots(h, s) {
-  const ev = (await h.call('events', { limit: 5000 })).events;
-  const launches = ev.filter((e) => isGunShot(s, e));
+  const byType = async (type) => (await h.call('events', { type, limit: 5000 })).events;
+  const allLaunches = await byType('launch');
+  const launches = allLaunches.filter((e) => isGunShot(s, e));
   const ids = new Set(launches.map((e) => e.id));
-  const impacts = ev.filter((e) => e.type === 'impact' && ids.has(e.id));
-  const otherLaunches = ev.filter((e) => e.type === 'launch' && !ids.has(e.id) && (e.other_id === s.turretId || e.other_id === s.gunner)).length;
-  return { launches, impacts, otherLaunches };
+  const impacts = (await byType('impact')).filter((e) => ids.has(e.id));
+  const impacted = new Set(impacts.map((e) => e.id));
+  const fragments = allLaunches.filter((e) => !ids.has(e.id) && (e.other_id === s.turretId || (s.gunner !== null && e.other_id === s.gunner)));
+  const bursts = (await byType('destroy'))
+    .filter((d) => ids.has(d.id) && !impacted.has(d.id))
+    .map((d) => ({ id: d.id, tick: d.tick, x: d.x, z: d.z, fragments: fragments.filter((f) => f.tick >= d.tick && f.tick <= d.tick + BURST_TICKS && Math.hypot(f.x - d.x, f.z - d.z) < BURST_CELLS).length }))
+    .filter((b) => b.fragments >= 1);
+  return { launches, impacts, bursts, otherLaunches: fragments.length };
 }
 
 async function fireOn(h, s) {
-  let fired = { launches: [], impacts: [] };
+  let fired = { launches: [], impacts: [], bursts: [] };
   let timeline = null;
   let ticked = 0;
   while (ticked < 3000) {
     await h.tick(150);
     ticked += 150;
     fired = await shots(h, s);
-    if (fired.launches.length >= 1 && fired.impacts.length >= 1) {
+    if (fired.launches.length >= 1 && fired.impacts.length + fired.bursts.length >= 1) {
       timeline = await h.call('turret_timeline', { id: s.turretId, limit: 5000 });
       if (timeline.timeline.some((r) => r.kind === 'burst_complete')) break;
     }
@@ -599,7 +619,8 @@ async function fireOn(h, s) {
   const magDrop = s.mag0 - magNow;
   const checks = {
     launched: fired.launches.length >= 1,
-    impacted: fired.impacts.length >= 1,
+    // A shot ended: an impact, or an airburst shell's burst (BURST_CELLS above).
+    impacted: fired.impacts.length + fired.bursts.length >= 1,
     magazineDrop: magDrop === fired.launches.length * ROUNDS_PER_SHOT,
     telemetryMag: stateRows.length >= 1 && badMagRows.length === 0,
     burstCompleteMag: bursts.length >= 1 && badBursts.length === 0,
@@ -620,6 +641,9 @@ async function fireOn(h, s) {
       magNow,
       launches: fired.launches.length,
       impacts: fired.impacts.length,
+      bursts: fired.bursts.length,
+      // Per burst: the tick and point of the shell's end and the fragments counted from it.
+      burstSample: fired.bursts.slice(0, 6).map((b) => ({ tick: b.tick, x: +(+b.x).toFixed(1), z: +(+b.z).toFixed(1), fragments: b.fragments })),
       otherLaunches: fired.otherLaunches,
       hits: fired.impacts.slice(0, 6).map((e) => e.detail),
       // Cells flown from launch to impact, per impact.

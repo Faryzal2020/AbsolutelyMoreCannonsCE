@@ -126,8 +126,9 @@ indirect    combat_scenario.mjs        indirect-save-load,indirect-all-fifteen,i
 # standin-bill and standin-cycle are Standalone-only (AMC's own commands or stand-ins); CE breaks in
 # save-load-mid-reload (docs/TODO.md 25); CE's non-player gunner reloads from the player's stack (hostile-gunner); CE's
 # autoloader overwrites another calibre's ammo selection (wrong-calibre); CE's inspect text of an empty turret names no
-# ammo (empty-then-load). save-load runs on the Marder turret with CE: on the Msta the second ammo is an airburst shell,
-# which with CE bursts in the air and records no impact.
+# ammo (empty-then-load). save-load runs on the Marder turret with CE and on the Msta without: the Msta's second ammo is
+# an airburst shell, which bursts in the air with no impact in both modes; the case takes that burst as the shot's end
+# (standalone_fire.mjs BURST_CELLS, docs/TODO.md 128).
 PHASE3_CASES="
 standalone standalone_fire.mjs     empty-then-load@Turret_20mmFlak38_Base,save-load@Turret_152mmMsta_indirect_Base,magazine-rules
 standalone reload_scenario.mjs     hauler-reloads,gunner-reloads,top-up,forbidden-ammo,interrupted-reload,save-load-mid-reload,two-colonists,gunner-save-load,hostile-gunner,gizmos-present,switch-ammo,switch-no-stock,unload
