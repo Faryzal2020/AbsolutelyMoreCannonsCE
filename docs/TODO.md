@@ -811,7 +811,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 
 - **Seen:** 2026-12-07, gate restructure, `combat_scenario.mjs --mode=ce --case=all` at gate size (the case itself unchanged: one shell per turret): `Turret_150mmSIG33_indirect_Base`'s shell ended 17.2 cells beyond its target with no impact (`how: destroy`), every other check true.
 - **Evidence:** the fifteen stand 93 cells south of the 250-cell map's centre (z 32) and fire 200 cells north (z 232); the sIG 33's range error at 200 cells is +-56 cells (its own bound in the case), so a shell 17 cells long ends at z 249, the map's last row, where the game removes it without an impact (as `flight-map-edge` states for both modes). Seen once in 7 CE runs of the case; geometry, not a mechanic failing.
-- **Closed (same day, test only):** `everyShellLanded` counts a shell removed within 2 cells of the map's edge as landed (`how: offMap`, its end in the facts); `everyShellWithinBounds` is unchanged.
+- **Closed (same day, test only; changed in the gate restructure's fix round 1):** first by counting a shell removed near the map's edge as landed; the review pointed out that this hid a gun that never comes down. Now each gun's target distance (min(0.7 x its largest charge's range, 200)) is shortened in steps of 5 until the far end of its own bound (distance + 6 + its range error) stays 3 cells inside the map's north edge (the sIG 33, the Type C and the unmanned Mark 16 move), so a working shell cannot leave the map, and `everyShellLanded` again requires an impact: a shell that leaves the map fails it.
 
 ## Loader and build
 
