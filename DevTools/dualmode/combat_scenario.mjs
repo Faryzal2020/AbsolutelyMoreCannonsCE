@@ -4351,6 +4351,14 @@ async function flightOwnTurret(h, { mode, name, need }) {
 // flight-save-load: Bullet_155mmGCT_HE launched at a ground cell 100 cells north and Bullet_20x138mm_AP at a held
 // hostile 60 cells north; the game saved 8 ticks into their flight. Each flies on to its end (the unsaved twin), then the
 // save is loaded and each flies on again: the loaded one ends within 2 ticks and 0.5 cells of its twin, on the same thing.
+// The round is made harmless for the case (FLIGHT_SAVE_HARMLESS, withDefFields: its damage and its secondary damage 0),
+// so both runs meet the same standing hostile when the shell passes over him (docs/TODO.md 125: the game's random state
+// is not saved, so the round's wound differed after the load, and with it whether the shell could meet him). The
+// hostile's states and damage events in both runs are facts.
+const FLIGHT_SAVE_HARMLESS = [
+  { def: 'Bullet_20x138mm_AP', path: 'def.projectile.damageAmountBase', value: 0 },
+  { def: 'Bullet_20x138mm_AP', path: 'def.projectile.secondaryDamage[0].amount', value: 0 },
+];
 async function flightSaveLoad(h, { mode, name, need }) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, []);
@@ -4359,6 +4367,10 @@ async function flightSaveLoad(h, { mode, name, need }) {
   const tc = add(c, 0, 60);
   await openLine(h, c, cell, 0);
   const target = await spawnHeld(h, tc);
+  // The round deals no damage in either run (TODO 125): the game's random state is not saved, so its wound on the held
+  // hostile was drawn afresh after the load, and whether he still stood when the shell passed over him 4 ticks later
+  // decided whether the shell's flight could meet him (1 run in 15 ended on him in one run and flew on in the other).
+  return withDefFields(h, FLIGHT_SAVE_HARMLESS, rangeCell(s.m, { x: 90, z: -90 }), async () => {
   await startTelemetry(h, `${name}-unsaved`);
   const shell = await h.call('launch_projectile', { def: 'Bullet_155mmGCT_HE', x: c.x, z: c.z, launcherId: s.pirate, tx: cell.x, tz: cell.z });
   const bullet = await h.call('launch_projectile', { def: 'Bullet_20x138mm_AP', x: c.x - 1, z: c.z, launcherId: s.pirate, targetId: target });
@@ -4366,10 +4378,16 @@ async function flightSaveLoad(h, { mode, name, need }) {
   const save = `amc_flight_save_${Date.now()}`;
   await h.call('save_game', { name: save });
   const savedAt = (await h.call('status')).ticksGame;
+  // The held hostile's state on each tick (kept on change: up, downed, dead, gone), and his damage events.
+  let states = [];
   const runTo = async () => {
     const ends = {};
+    states = [];
     for (let t = 0; t < 300 && Object.keys(ends).length < 2; t++) {
       await h.tick(1);
+      const st = await pawnState(h, target);
+      const tick = (await h.call('status')).ticksGame;
+      if (!states.length || states[states.length - 1].state !== st) states.push({ tick, state: st });
       for (const l of [shell, bullet]) {
         if (ends[l.id]) continue;
         const e = await endsOf(h, l.id);
@@ -4380,11 +4398,15 @@ async function flightSaveLoad(h, { mode, name, need }) {
     return ends;
   };
   const unsaved = await runTo();
+  const unsavedStates = states;
+  const unsavedDamage = (await damageLog(h)).filter((d) => d.victim === target).map((d) => `${d.tick}:${d.def}:${round(d.amount, 1)}:${d.downed ? 'downed' : ''}${d.killed ? 'killed' : ''}`);
   await h.call('load_save', { name: save });
   await waitPlaying(h, { intervalMs: 25 });
   const loadedAt = (await h.call('status')).ticksGame;
   await startTelemetry(h, `${name}-loaded`);
   const loaded = await runTo();
+  const loadedStates = states;
+  const loadedDamage = (await damageLog(h)).filter((d) => d.victim === target).map((d) => `${d.tick}:${d.def}:${round(d.amount, 1)}:${d.downed ? 'downed' : ''}${d.killed ? 'killed' : ''}`);
   const pairs = [shell, bullet].map((l) => {
     const a = unsaved[l.id];
     const b = loaded[l.id];
@@ -4399,8 +4421,9 @@ async function flightSaveLoad(h, { mode, name, need }) {
       samePlace: pairs.every((p) => p.dCells !== null && p.dCells <= 0.5),
       sameThing: pairs.every((p) => p.unsaved && p.loaded && p.unsaved.type === p.loaded.type && p.unsaved.hit === p.loaded.hit),
     },
-    facts: { savedAt, loadedAt, pairs },
+    facts: { savedAt, loadedAt, pairs, hostile: { unsaved: { states: unsavedStates, damage: unsavedDamage }, loaded: { states: loadedStates, damage: loadedDamage } } },
   };
+  });
 }
 
 // flight-step-parity (without CE): the same 50 rounds (Bullet_20x138mm_AP at ground cells 40 cells north, each round's
