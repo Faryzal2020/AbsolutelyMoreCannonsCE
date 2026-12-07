@@ -54,7 +54,9 @@
 //                  from the release on; and the first shot at B comes within the def's pause after a burst
 //                  (turretBurstCooldownTime), its warm-up (the larger of the gun's and the building's) and the aiming
 //                  time at B's distance (modes_scenario.mjs aimDelayTicks) + 35 ticks of the release. (5) During the
-//                  hold at B, A is forced again: that hold ends and A is shot within the same bound, and after A's
+//                  hold at B, A is forced again: that hold ends and A is shot within the pause, the warm-up, the
+//                  aiming time at A's distance and the top's measured turn from B's bearing onto A's + 35 ticks of the
+//                  release (docs/TODO.md 117: the inertial traverse's turn and A's longer aim), and after A's
 //                  first shot every shot is at A (20 shots awaited); then the forced target is cleared
 //                  (turret_order_attack clear), C standing in A's cone: continuous firing chains again from the next
 //                  shot (the shot after the next one is at C, A's quota being long reached) and C is shot at in the
@@ -631,7 +633,7 @@ async function forcedRuns(h, c, half, status, cursor) {
   const reorder = await forcedReorderStep(h, turretId, gunner, a, b, cone.c, pace);
   const names = { [a.id]: 'A', [b.id]: 'B', [cone.c.id]: 'C' };
   // Step 5: A forced again during the hold at B, then the forced target cleared while C stands in A's cone.
-  const clear = await forcedClearStep(h, turretId, gunner, a, cone.c, names, pace);
+  const clear = await forcedClearStep(h, turretId, gunner, a, cone.c, names, pace, at(c, A_AT));
   // Every held hostile still in place before the downed step, which removes C and downs A.
   const heldA = await heldState(h, a);
   const heldB = await heldState(h, b);
@@ -770,13 +772,40 @@ async function forcedReorderStep(h, turretId, gunner, a, b, cPawn, pace) {
 // that hold ends and A is shot at), and once FORCED_SETTLE_SHOTS shots have gone to A, with C standing in A's cone, the
 // forced target is cleared (turret_order_attack clear): continuous firing chains again from the next shot (the quota at
 // A is long reached, so the shot after the next one goes to C), and C is shot at in the FORCED_STEP_TICKS after.
-async function forcedClearStep(h, turretId, gunner, a, cPawn, names, pace) {
+// Its bound (docs/TODO.md 117): A is shot within the pause, the warm-up, the aiming time at A's distance (aimDelayTicks
+// at A, the most a repeated aim takes: the share kept never exceeds the whole time) and the top's turn from B's bearing
+// onto A's, measured this run (from its first movement after the order to within 1 degree of the bearing from the
+// turret's draw position to A's cell, read every tick), + 35 ticks of the release. Step 4's bound counts none of these for A:
+// B is the target there and the top was already near its bearing.
+async function forcedClearStep(h, turretId, gunner, a, cPawn, names, pace, aCell) {
   const thing = `thing:${turretId}`;
   await startTelemetry(h, 'targeting_scenario-forced-reforce');
   const reforceTick = (await h.call('status')).ticksGame;
+  // The top turns about the turret's draw position (combat_scenario.mjs drawPosOf, ref-traverse's centre).
+  const centre = await read(h, thing, 'DrawPos');
+  if (!centre || !Number.isFinite(Number(centre.x)) || !Number.isFinite(Number(centre.z))) throw new SetupError(`no DrawPos for turret ${turretId}: ${JSON.stringify(centre)}`);
+  const rot0 = Number(await read(h, thing, 'top.CurRotation').catch(() => NaN));
   await h.call('turret_order_attack', { id: turretId, targetId: a.id });
   const atAOnly = async () => (await shotsBy(h, turretId, gunner)).filter((e) => e.target_id === a.id).length >= FORCED_SETTLE_SHOTS;
-  const waited = await tickUntil(h, FORCED_WAIT_LIMIT, 5, atAOnly);
+  const rows = [];
+  let waited = 0;
+  while (waited < FORCED_WAIT_LIMIT) {
+    const x = await h.call('tick_sample', { maxTicks: 5, read: [{ as: 'rot', root: thing, path: 'top.CurRotation' }] });
+    waited += x.ticked;
+    rows.push(...x.rows);
+    if (await atAOnly()) break;
+  }
+  const diff = (p, q) => Math.abs(((p - q + 540) % 360) - 180);
+  const cx = Number(centre.x);
+  const cz = Number(centre.z);
+  const bearingA = ((Math.atan2(aCell.x + 0.5 - cx, aCell.z + 0.5 - cz) * 180) / Math.PI + 360) % 360;
+  const rotRows = rows.filter((r) => Number.isFinite(Number(r.rot)));
+  const moved = Number.isFinite(rot0) ? rotRows.find((r) => diff(Number(r.rot), rot0) > 0.05) ?? null : null;
+  const onA = rotRows.find((r) => diff(Number(r.rot), bearingA) <= 1) ?? null;
+  const turnTicks = moved && onA ? Math.max(0, onA.tick - moved.tick) : 0;
+  const aDist = Math.hypot(aCell.x + 0.5 - cx, aCell.z + 0.5 - cz);
+  const aimAtA = aimDelayTicks(aDist);
+  const reforceBound = pace.cooldownTicks + pace.warmupTicks + aimAtA + turnTicks + FORCED_SLACK_TICKS;
   const reforceShots = await shotsBy(h, turretId, gunner);
   const reforceCompletes = await eventsOf(h, 'burst_complete', turretId);
   const firstA = reforceShots.find((e) => e.target_id === a.id) ?? null;
@@ -800,7 +829,8 @@ async function forcedClearStep(h, turretId, gunner, a, cPawn, names, pace) {
         releaseOfOldHold: releaseB ? releaseB.tick - reforceTick : null,
         firstShotAtA: firstA ? firstA.tick - reforceTick : null,
         firstShotAtAAfterRelease: firstA && releaseB ? firstA.tick - releaseB.tick : null,
-        afterReleaseBound: pace.afterRelease,
+        afterReleaseBound: reforceBound,
+        bound: { cooldownTicks: pace.cooldownTicks, warmupTicks: pace.warmupTicks, aDistance: Number(aDist.toFixed(2)), aimAtA, turnTicks, slack: FORCED_SLACK_TICKS, rot0: Number.isFinite(rot0) ? Number(rot0.toFixed(2)) : null, bearingA: Number(bearingA.toFixed(2)), topOnAAt: onA ? onA.tick - reforceTick : null, topMovedAt: moved ? moved.tick - reforceTick : null },
         atAAfterFirstA: firstA ? reforceShots.filter((e) => e.tick >= firstA.tick && e.target_id !== a.id).length : null,
       },
       clearTick, forcedValidAfterClear: forcedAfterClear,
