@@ -290,6 +290,7 @@ internal static partial class Program
         FragmentSprayTests();
         FlightRulesTests();
         AirburstRulesTests();
+        IndirectRulesTests();
 
         if (failures > 0)
         {

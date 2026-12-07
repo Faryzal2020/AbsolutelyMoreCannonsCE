@@ -34,7 +34,9 @@
 // placement, a setup error naming the cell if not. Hostiles are Drifters of the range's faction (Pirate) held on their
 // cell (pawn_hold); a held target that is killed or downed is replaced on its cell.
 // A shot is a launch by the turret or its gunner aimed at the case's target (the pawn, or the ordered ground cell);
-// Combat Extended's fragments, launched by the same shooter at other cells, are not shots. Its errors (fireAndCollect):
+// Combat Extended's fragments, launched by the same shooter at other cells, are not shots, nor is any fragment
+// (isFragmentLaunch: without CE a fragment thrown down from a ground burst is aimed at its own cell, the target's when an
+// overhead shell came down in it). Its errors (fireAndCollect):
 // along = how far beyond the target (negative: short) the shot ended, along the line from its muzzle (the launch
 // position) to the target's centre; cross = its sideways distance from that line where it passes the target (its end
 // point's distance from the line, scaled by target distance / distance of the end point along the line, so a shot that
@@ -180,8 +182,12 @@
 //                        replacement for a dead one are the same seeded colonist (one body in the seat). Band +-0.15.
 //   ref-indirect         Turret_155mmGCT_indirect_Base, manned, at ground cells 60, 150 and 220 cells away along the
 //                        range's diagonal (north-east; a 220-cell line does not fit straight north), INDIRECT_SHOTS
-//                        shells each: the launch speed (ShotSpeed), ticks of flight, along and cross SD. Band: speed
-//                        and ticks +-10%, SDs x0.67-x1.5 or within 0.5.
+//                        shells each: the launch speed (ShotSpeed: each shell's own shotSpeed, read in flight), ticks of
+//                        flight, along and cross SD. Band: speed and ticks +-10%, SDs x0.67-x1.5 or within 0.5. Area
+//                        indirect. Since Task 15 the three distances fire at once from three turrets on parallel
+//                        diagonals (fireMany). It carries the plan's Task 15 cases indirect-charge and indirect-pattern
+//                        as checks against its CE reference (indirectChecks): indirectCharge (speed equal to CE's, ticks
+//                        within 10%), indirectPattern (along SD x0.67-x1.5 of CE's, cross SD x0.67-x1.5 or under 0.3).
 //   ref-casings          Turret_20mmFlak38_Base and Turret_76mmOtomelaraC_Base, 60 shots each, manned, at a ground
 //                        cell 30 north: casing flecks (the projectile's casingMoteDefname) per shot, and casing filth
 //                        (casingFilthDefname) within 4 cells of the turret per shot. Band: flecks within 10%, filth +-0.15.
@@ -223,7 +229,8 @@
 //                        every explosion (a throwaway build) both ratios read 1.
 //   explosion-bullet-blast (compared with CE, band +-30%) the 106 mm HEAT's own Bullet-type blast on a wall: CE's Bullet
 //                        building factor 0.25 reaches it (explosionBulletBlast).
-// Overhead shells (XML speed 0) are launched at OVERHEAD_SPEED for the case (withShellSpeed).
+// Overhead shells (XML speed 0) are launched at OVERHEAD_SPEED for the case (withShellSpeed): launch_projectile has no
+// charge to give them (without CE a speed of 0 would fly the 45-degree arc that reaches, IndirectRules.SpeedToReach).
 //
 // The inertial traverse (Task 11; area traverse; plain: their own checks, no reference):
 //   traverse-mid-burst   (both modes) Turret_155mmGCT_Base, manned, ordered onto a granite wall (hit points raised) 30
@@ -273,14 +280,36 @@
 //   fragments-kill-target (plain, without CE; docs/TODO.md 35) Bullet_106mmM40_HEAT at the cell of a downed held pawn, 6
 //                        trials: impactComplete (each shell ends, both explosions and its fragments happen, no error);
 //                        Bullet_155mmGCT_HE (blast off) at a 20-hit-point wall, 3 trials: fragmentsDestroyStruckWall.
-//   airburst-altitude    (plain, both modes) Bullet_76mmOtomelaraC_indirect_Airburst launched 25 cells at OVERHEAD_SPEED
-//                        over 9 held pawns in a 5-cell disc, 3 shells: everyShellBursts, fragmentsExact (35 + 20),
-//                        discPawnsHit; without CE burstAtDestination.
+//   airburst-altitude    (plain, both modes) Bullet_76mmOtomelaraC_indirect_Airburst fired from its turret
+//                        (Turret_76mmOtomelaraC_indirect_Base, one burst of 3, 30 cells; since Task 15, which closed
+//                        docs/TODO.md 123: before it the case launched the shell at OVERHEAD_SPEED) over 9 held pawns in
+//                        a 5-cell disc: everyShellBursts, fragmentsExact (3 x (35 + 20)), discPawnsHit; without CE
+//                        burstAtDestination (over its landing point).
 //   airburst-save-load   (plain, without CE: docs/TODO.md 110) the same shell saved between arming and burst: it bursts
 //                        once after the load, on its twin's tick and place, with the same fragments. Then a spray saved
 //                        in the tick of its burst: sprayFlagKept (canTargetSelf false on every fragment before and after),
 //                        sprayNoHitOnLauncher (no fragment's impact is on its launcher, standing in the spray's path,
 //                        after the load; the fragments' silent damageRadius blasts may still reach him: a fact).
+//
+// Indirect fire on one map (Task 15; area indirect; ref-indirect above carries indirect-charge and indirect-pattern):
+//   indirect-night       (both modes; compared with CE, band +-50% on the ratios) Turret_155mmGCT_indirect_Base, a row of
+//                        3 at ground cells 60 north, 20 shells each and condition: the along-track SD at night (22:00,
+//                        held in the dark) and in rain over the day's, and at night with a TurretLightPenaltyExtension
+//                        (darkPenaltyMultiplier 1) given to the gun for the case. Checks, both modes: each ratio within
+//                        25% of 1. The brief asked for the opposite (at night at least 1.5 x the day's): with CE and AMC
+//                        neither light nor weather moves an indirect shell (the controller's ruling, measured first by
+//                        this case's CE reference; its comment says how).
+//   indirect-over-walls  (plain) walls range: shells at a held hostile 3 cells behind the far wall line hit him; none
+//                        on a wall or sandbag, none short of the far wall.
+//   indirect-roofs       (plain) walls range: under the thin roof the roof collapses and the shell explodes; under the
+//                        thick roof no explosion and no damage; a turret under a roof fires nothing and says so.
+//   indirect-min-range   (plain) a hostile inside the minimum range is not engaged; an order there is refused with the
+//                        game's message; a hostile beyond it is engaged.
+//   indirect-save-load   (plain, without CE: docs/TODO.md 110) a shell saved in flight lands within 1 cell and 2 ticks
+//                        of its twin.
+//   indirect-all-fifteen (plain) each of the 15 indirect turrets lands one shell at a target 200 cells north (min(0.7 x
+//                        its largest charge's range, 200)), within 6 cells beyond the gun's own range error and sway
+//                        (the brief's "within 6 cells" is a fact: four guns' own errors exceed it at 200 cells).
 //
 // The kernel's own flight (Task 9; area flight; both modes unless said; the plain ones assert their own checks, with no
 // reference, and record nothing):
@@ -342,7 +371,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { SetupError, client, loadRange, parkColonists, dropColonists, unpark, rangeCell, openLine, openArea, halfSizeOf, newErrors, logCursor, waitPlaying } from './standalone_fire.mjs';
+import { SetupError, client, loadRange, parkColonists, dropColonists, unpark, rangeCell, openLine, openArea, halfSizeOf, newErrors, logCursor, waitPlaying, spawnGunner } from './standalone_fire.mjs';
 import { runCli, parseArgs, read, compRoot, listOf } from './feature_scenario.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -660,7 +689,7 @@ export async function fireAndCollect(h, { turret, target, shots, mode = null, sh
     }
   };
   await engage();
-  const isShot = (e) => shooters.has(e.other_id) && (target.pawn ? pawns.includes(e.target_id) : (e.target_id === 0 && e.tx === target.cell.x && e.tz === target.cell.z));
+  const isShot = (e) => shooters.has(e.other_id) && !isFragmentLaunch(e) && (target.pawn ? pawns.includes(e.target_id) : (e.target_id === 0 && e.tx === target.cell.x && e.tz === target.cell.z));
   let ticked = 0;
   let launches = [];
   let since = 0;
@@ -791,6 +820,91 @@ async function crossOfHitsFromTrack(h, out) {
     if (best) { x.cross = best.cross; x.crossFrom = 'track'; }
   }
 }
+
+/**
+ * Fires several placed turrets (placeTurret) at once, each ordered onto its own ground cell, until each has launched
+ * `shots` shots (a group: {turret, cell, shots}, or {turret, cell, pawn, shots} for a held pawn on `cell`) and every one
+ * of them has ended. A turret that has its shots is removed
+ * at once (no shot beyond them; its shells fly on, its gunner stays), so a long series fires in fewer ticks than one
+ * turret after another. The shared loop's rules as fireAndCollect's: magazines refilled and gunners kept, wild animals
+ * removed every WILDLIFE_EVERY ticks, `limit` ticks at most (then the groups short of shots are stopped and counted, with
+ * `stall`). Returns one fireAndCollect-shaped result per group ({shots, launches, wanted, ended, stall}; each shot's
+ * along / cross / crossRaw against the line from its muzzle to its cell's centre), and `ticked`.
+ */
+export async function fireMany(h, groups, { name = 'fire-many', shotGap = 300, limit = 120000, flightLimit = 1500, onChunk = null } = {}) {
+  await startTelemetry(h, name);
+  const st = groups.map((g) => ({ g, shooters: new Set([g.turret.id, g.turret.gunner].filter((x) => x !== null)), launches: [], done: false, stall: null }));
+  for (const s of st) {
+    // A ground cell is ordered; a held pawn (`pawn`: its id, on `cell`) is ordered onto for a manned turret and left to
+    // an unmanned one's own search.
+    if (s.g.pawn !== undefined && s.g.pawn !== null) {
+      if (s.g.turret.gunner !== null) await h.call('turret_order_attack', { id: s.g.turret.id, targetId: s.g.pawn });
+    } else {
+      await h.call('turret_order_attack', { id: s.g.turret.id, x: s.g.cell.x, z: s.g.cell.z });
+    }
+  }
+  let since = 0;
+  let ticked = 0;
+  let stopTick = null;
+  for (;;) {
+    await h.tick(CHUNK);
+    ticked += CHUNK;
+    const fresh = await allEvents(h, 'launch', since);
+    if (fresh.length) since = fresh[fresh.length - 1].seq;
+    for (const s of st) {
+      if (s.done) continue;
+      const mine = s.g.pawn !== undefined && s.g.pawn !== null ? (e) => e.target_id === s.g.pawn : (e) => e.target_id === 0 && e.tx === s.g.cell.x && e.tz === s.g.cell.z;
+      s.launches.push(...fresh.filter((e) => s.shooters.has(e.other_id) && !isFragmentLaunch(e) && mine(e)));
+      if (s.launches.length >= s.g.shots) {
+        s.done = true;
+        await h.call('destroy_thing', { id: s.g.turret.id }).catch(() => {});
+      } else if (ticked > limit) {
+        s.done = true;
+        const tq = (await h.thing(s.g.turret.id).catch(() => null))?.turret ?? null;
+        const pq = s.g.pawn !== undefined && s.g.pawn !== null ? await h.thing(s.g.pawn).catch(() => null) : null;
+        s.stall = `${s.g.turret.def}: ${s.launches.length} of ${s.g.shots} shots in ${ticked} ticks; turret ${JSON.stringify(tq)}${pq ? `; target ${JSON.stringify({ x: pq.x, z: pq.z, pawn: pq.pawn })}` : ''}`;
+        await h.call('destroy_thing', { id: s.g.turret.id }).catch(() => {});
+      }
+    }
+    if (onChunk) await onChunk(h, ticked);
+    if (st.some((s) => !s.done)) {
+      // Magazines and gunners every 300 ticks (a call per turret per chunk made the long salvos slow).
+      if (ticked % (CHUNK * 5) === 0) for (const s of st) if (!s.done) await refill(h, s.g.turret);
+      if (ticked % WILDLIFE_EVERY === 0) await removeWildlife(h);
+      continue;
+    }
+    if (stopTick === null) stopTick = ticked;
+    const ends = new Set([...(await allEvents(h, 'impact')), ...(await allEvents(h, 'destroy'))].map((e) => e.id));
+    if (st.every((s) => s.launches.slice(0, s.g.shots).every((l) => ends.has(l.id))) || ticked - stopTick > flightLimit) break;
+  }
+  const impacts = new Map((await allEvents(h, 'impact')).map((e) => [e.id, e]));
+  const destroys = new Map((await allEvents(h, 'destroy')).map((e) => [e.id, e]));
+  const results = st.map((s) => {
+    const launches = s.launches.slice(0, s.g.shots);
+    let burst = 0;
+    let index = 0;
+    let prev = null;
+    const shots = launches.map((l) => {
+      if (prev === null || l.tick - prev > shotGap + 10) { burst++; index = 0; }
+      index++;
+      prev = l.tick;
+      const imp = impacts.get(l.id) ?? null;
+      const end = imp ?? destroys.get(l.id) ?? null;
+      const o = { x: l.x, z: l.z };
+      const t = { x: l.tx + 0.5, z: l.tz + 0.5 };
+      const e = end ? errors(o, t, { x: end.x, z: end.z }) : { along: null, cross: null, crossRaw: null, distance: round(dist(o, t)) };
+      return { id: l.id, def: defOf(l), tick: l.tick, burst, index, origin: { x: round(l.x), z: round(l.z) }, target: t, speed: speedOf(l), impact: imp ? { x: round(imp.x), z: round(imp.z) } : null, end: end ? { x: round(end.x), z: round(end.z) } : null, hit: imp && imp.other_id >= 0 ? imp.other_id : null, ...e, flightTicks: end ? end.tick - l.tick : null };
+    });
+    return { shots, launches: launches.length, wanted: s.g.shots, ended: shots.filter((x) => x.end).length, stall: s.stall, ticked };
+  });
+  return { results, ticked };
+}
+
+// A fragment's launch is never a shot: without CE a shell's fragments are launched by its launcher (the gunner) and one
+// thrown down from a ground burst is aimed at its own cell, which is the target cell when the shell came down in it (an
+// overhead shell does, phase 5 Task 15: ref-indirect counted 1-tick "shots" of 40 and 60 speed until this rule). Every
+// fragment def of AMC and of Combat Extended has Fragment in its name.
+const isFragmentLaunch = (e) => /Fragment/.test(defOf(e));
 
 /** The counts a fireAndCollect result must reach: every shot asked for launched and ended. */
 function needShots(need, label, r) {
@@ -1701,8 +1815,8 @@ async function explosionLog(h) {
 }
 
 // The overhead shells' XML speed is 0 (with CE their speed comes from the gun's charges), and launch_projectile launches
-// at the def's speed: withShellSpeed sets `speed` (cells per second with CE; the kernel's overhead flight, vanilla's,
-// reads cells per 100 ticks) on each def for `fn` and puts the old value back, reading it back. The def is reached
+// at the def's speed: withShellSpeed sets `speed` (the XML's unit; in both modes the launch speed of the shell's high arc,
+// cells per second) on each def for `fn` and puts the old value back, reading it back. The def is reached
 // through a projectile of it spawned on `at` and destroyed at once (never ticked). That projectile's destroy event
 // carries NaN, which the harness's telemetry cannot store: it loses the whole batch the event is in (docs/TODO.md 121), so
 // no telemetry run is open while the speed is set or put back (withShellSpeed stops any open run first): `fn` starts its
@@ -2403,15 +2517,20 @@ async function fragmentsPerformance(h, { mode, name, need }) {
   return { checks, facts: { shell: PERF_SHELL, launchTick, landing, tickBeforeMs: tickBefore, fragmentsPerShell: perShell, fragmentsOnLandingTick: onLanding, fragmentsInAll: launches.length, telemetry: true } };
 }
 
-// airburst-altitude (plain, both modes): Bullet_76mmOtomelaraC_indirect_Airburst (altitude fuse) launched at a ground cell
-// 25 cells north at OVERHEAD_SPEED (withShellSpeed: the overhead shells' XML speed is 0), ALTITUDE_SHELLS shells, nine
-// held Drifters in a 5-cell disc round the cell (on it and 8 at 3 cells), fresh for each: every shell bursts (ends without
-// an impact) and throws its spec's fragments exactly (35 Airburst_Fragment + 20 Fragment_Small), and pawns in the disc are
-// hit by its fragments (at least one a shell). Without CE also burstAtDestination: the burst point within 1 cell of the
-// cell's centre (the altitude fuse bursts over the target cell); with CE it bursts on the way down at 15 cells high, short
-// of it (a fact: burstDistance).
+// airburst-altitude (plain, both modes): Bullet_76mmOtomelaraC_indirect_Airburst (altitude fuse) fired from its turret,
+// Turret_76mmOtomelaraC_indirect_Base, manned, with Ammo_76mmOtomelaraC_Airburst, at a ground cell ALTITUDE_DISTANCE
+// cells north: one burst of ALTITUDE_SHELLS shells (fireMany: the turret is removed after them), nine held Drifters in a
+// 5-cell disc round the cell (on it and 8 at 3 cells): every shell bursts (ends without an impact), the bursts throw the
+// shell's spec's fragments exactly, ALTITUDE_SHELLS times (35 Airburst_Fragment + 20 Fragment_Small each), and pawns in
+// the disc are hit by fragments. Without CE also burstAtDestination: each burst within 1 cell of where its flight was to
+// come down (its `destination`, read in flight: the altitude fuse bursts over its landing point); with CE it bursts on
+// the way down at 15 cells high, short of it (a fact: burstDistance). Until phase 5 Task 15 the case launched the shell
+// with launch_projectile at OVERHEAD_SPEED (withShellSpeed): without CE an overhead shell flew at its XML speed, 0, and
+// arrived unarmed, a dud (docs/TODO.md 123, closed by Task 15: the charge is its speed now).
 const ALTITUDE_SHELL = 'Bullet_76mmOtomelaraC_indirect_Airburst';
 const ALTITUDE_SHELLS = scaled(3);
+const ALTITUDE_DISTANCE = 30;
+const OTO_INDIRECT = 'Turret_76mmOtomelaraC_indirect_Base';
 async function altitudeSetup(h, mode) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, [s.gunner]);
@@ -2422,42 +2541,59 @@ async function altitudeSetup(h, mode) {
   return { s, c, from };
 }
 async function airburstAltitude(h, { mode, name, need }) {
-  const { s, c, from } = await altitudeSetup(h, mode);
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, [s.gunner]);
+  const c = rangeCell(s.m, { x: 30, z: 0 });
+  const at = add(c, 0, -ALTITUDE_DISTANCE);
+  await openArea(h, c, 5);
   const ext = await airburstExtension(h, ALTITUDE_SHELL);
-  const per = [];
-  await withShellSpeed(h, [ALTITUDE_SHELL], OVERHEAD_SPEED, from, async () => {
-    for (let i = 0; i < ALTITUDE_SHELLS; i++) {
-      await startTelemetry(h, `${name}-${i}`);
-      const pawns = [await spawnHeld(h, c)];
-      for (let k = 0; k < 8; k++) {
-        const a = (45 * k * Math.PI) / 180;
-        pawns.push(await spawnHeld(h, { x: Math.round(c.x + 3 * Math.sin(a)), z: Math.round(c.z + 3 * Math.cos(a)) }));
-      }
-      const launchedAt = (await h.call('status')).ticksGame;
-      const r = await launchOne(h, { def: ALTITUDE_SHELL, x: from.x, z: from.z, launcherId: s.pirate, tx: c.x, tz: c.z, height: 1.0, targetHeight: 0 }, 1500);
-      await ceFrames(h, mode);
-      await settle(h, 120);
-      await ceFrames(h, mode);
-      await settle(h, 30);
-      const frags = await fragmentsOf(h, r.end, r.l.id, 25);
-      const byDef = {};
-      for (const f of frags) byDef[f.def] = (byDef[f.def] ?? 0) + 1;
-      const dmg = (await damageLog(h)).filter(isFragmentDamage);
-      const hit = new Set(dmg.filter((d) => pawns.includes(d.victim)).map((d) => d.victim));
-      need(`shell ${i + 1}: ended`, 1, r.end ? 1 : 0);
-      need(`shell ${i + 1}: fragments that ended`, frags.length, frags.filter((f) => f.end).length);
-      per.push({ burst: !!r.end && !r.impact, burstPoint: r.end ? { x: round(r.end.x, 2), z: round(r.end.z, 2), y: round(r.end.y, 2) } : null, burstDistance: r.end ? round(dist(r.end, { x: c.x + 0.5, z: c.z + 0.5 }), 2) : null, flightTicks: r.end ? r.end.tick - launchedAt : null, byDef, pawnsHit: hit.size, fragmentDamageEvents: dmg.length, farthest: frags.length && r.end ? round(Math.max(...frags.filter((f) => f.end).map((f) => dist(f.end, r.end))), 2) : null });
-      for (const id of pawns) await h.call('destroy_thing', { id }).catch(() => {});
+  const pawns = [await spawnHeld(h, c)];
+  for (let k = 0; k < 8; k++) {
+    const a = (45 * k * Math.PI) / 180;
+    pawns.push(await spawnHeld(h, { x: Math.round(c.x + 3 * Math.sin(a)), z: Math.round(c.z + 3 * Math.cos(a)) }));
+  }
+  const turret = await placeTurret(h, s, OTO_INDIRECT, { at, ammo: 'Ammo_76mmOtomelaraC_Airburst', heading: 0, lines: [] });
+  const dest = new Map();
+  const since = { seq: 0 };
+  const onChunk = async (hh) => {
+    const fresh = await allEvents(hh, 'launch', since.seq);
+    if (fresh.length) since.seq = fresh[fresh.length - 1].seq;
+    for (const e of fresh) {
+      if (defOf(e) !== ALTITUDE_SHELL || dest.has(e.id)) continue;
+      const x = Number(await read(hh, `thing:${e.id}`, 'destination.x').catch(() => NaN));
+      const z = Number(await read(hh, `thing:${e.id}`, 'destination.z').catch(() => NaN));
+      dest.set(e.id, { x, z });
     }
+  };
+  const { results } = await fireMany(h, [{ turret, cell: c, shots: ALTITUDE_SHELLS }], { name, limit: 6000, onChunk });
+  const r = results[0];
+  needShots(need, 'shells', r);
+  await ceFrames(h, mode);
+  await settle(h, 120);
+  await ceFrames(h, mode);
+  await settle(h, 30);
+  const ended = r.shots.filter((x) => x.end);
+  const first = ended.length ? ended.reduce((m, x) => (x.tick + x.flightTicks < m.tick + m.flightTicks ? x : m)) : null;
+  const shellIds = new Set(r.shots.map((x) => x.id));
+  const frags = first ? (await fragmentsOf(h, { x: c.x + 0.5, z: c.z + 0.5, tick: first.tick + first.flightTicks }, -1, 25)).filter((f) => !shellIds.has(f.id)) : [];
+  const byDef = {};
+  for (const f of frags) byDef[f.def] = (byDef[f.def] ?? 0) + 1;
+  need('fragments that ended', frags.length, frags.filter((f) => f.end).length);
+  const dmg = (await damageLog(h)).filter(isFragmentDamage);
+  const hit = new Set(dmg.filter((d) => pawns.includes(d.victim)).map((d) => d.victim));
+  const per = r.shots.map((x) => {
+    const d = dest.get(x.id) ?? null;
+    return { burst: !!x.end && !x.impact, burstPoint: x.end, flightTicks: x.flightTicks, destination: d, fromDestination: x.end && d && Number.isFinite(d.x) ? round(Math.hypot(x.end.x - d.x, x.end.z - d.z), 2) : null, burstDistance: x.end ? round(dist(x.end, { x: c.x + 0.5, z: c.z + 0.5 }), 2) : null };
   });
-  const exact = (b) => Object.keys(ext.spec).length > 0 && Object.entries(ext.spec).every(([d, n]) => (b[d] ?? 0) === n) && Object.keys(b).every((d) => d in ext.spec);
+  const exact = Object.keys(ext.spec).length > 0 && Object.entries(ext.spec).every(([d, n]) => (byDef[d] ?? 0) === n * ALTITUDE_SHELLS) && Object.keys(byDef).every((d) => d in ext.spec);
   const checks = {
     everyShellBursts: per.length === ALTITUDE_SHELLS && per.every((p) => p.burst),
-    fragmentsExact: per.length > 0 && per.every((p) => exact(p.byDef)),
-    discPawnsHit: per.length > 0 && per.every((p) => p.pawnsHit >= 1),
+    fragmentsExact: exact,
+    discPawnsHit: hit.size >= 1,
   };
-  if (mode !== 'ce') checks.burstAtDestination = per.length > 0 && per.every((p) => p.burstDistance !== null && p.burstDistance <= 1);
-  return { checks, facts: { shell: ALTITUDE_SHELL, speed: OVERHEAD_SPEED, extension: ext, shells: per } };
+  if (mode !== 'ce') checks.burstAtDestination = per.length > 0 && per.every((p) => p.fromDestination !== null && p.fromDestination <= 1);
+  for (const id of pawns) await h.call('destroy_thing', { id }).catch(() => {});
+  return { checks, facts: { shell: ALTITUDE_SHELL, turret: OTO_INDIRECT, distance: ALTITUDE_DISTANCE, extension: ext, byDef, pawnsHit: hit.size, fragmentDamageEvents: dmg.length, shells: per } };
 }
 
 // airburst-save-load (plain, without CE: with CE a shell saved mid-flight is destroyed on its first tick after the load,
@@ -3201,25 +3337,582 @@ async function refShield(h, { mode, name, need }) {
   return { values, facts };
 }
 
-// ref-indirect: along the range's diagonal, from its south-west part.
+// ref-indirect: along the range's diagonal, from its south-west part. The launch speed is the shell's own (its
+// `shotSpeed`, CE's projectile's and the kernel's, read while it flies: the telemetry's launch speed without CE is the
+// def's, 0 for an overhead shell); the verb's ShotSpeed, read at the first launch, is a fact.
+// It carries the plan's Task 15 cases indirect-charge and indirect-pattern as checks against its CE reference (a
+// recording run has none to check against): indirectCharge (each distance's speed equal to CE's, its ticks of flight
+// within 10% of CE's), indirectPattern (each distance's along-track SD x0.67-x1.5 of CE's, its cross-track SD x0.67-x1.5
+// of CE's or under 0.3 cells).
+async function shellSpeeds(h, since, speeds) {
+  const fresh = await allEvents(h, 'launch', since.seq);
+  if (fresh.length) since.seq = fresh[fresh.length - 1].seq;
+  for (const e of fresh) {
+    if (speeds.has(e.id) || isFragmentLaunch(e)) continue;
+    const v = Number(await read(h, `thing:${e.id}`, 'shotSpeed').catch(() => NaN));
+    speeds.set(e.id, v);
+  }
+}
+function indirectChecks(values, ref) {
+  if (!ref) return { indirectCharge: true, indirectPattern: true, note: 'no CE reference (recording): nothing to check against' };
+  const out = { indirectCharge: true, indirectPattern: true, rows: {} };
+  for (const d of Object.keys(ref)) {
+    const v = values[d] ?? {};
+    const r = ref[d];
+    const charge = v.speed === r.speed && Number.isFinite(v.flightTicks) && Math.abs(v.flightTicks - r.flightTicks) <= 0.1 * r.flightTicks;
+    const ratio = (a, b) => (Number.isFinite(a) && b > 0 ? a / b : NaN);
+    const along = ratio(v.alongSd, r.alongSd);
+    const cross = ratio(v.crossSd, r.crossSd);
+    const pattern = along >= 0.67 && along <= 1.5 && ((cross >= 0.67 && cross <= 1.5) || v.crossSd < 0.3);
+    out.indirectCharge = out.indirectCharge && charge;
+    out.indirectPattern = out.indirectPattern && pattern;
+    out.rows[d] = { charge, pattern, alongRatio: round(along, 3), crossRatio: round(cross, 3) };
+  }
+  return out;
+}
+// The three distances fire at once (fireMany), from three turrets on parallel diagonals 11 cells apart (the 220-cell
+// one from the range's south-west corner), each manned by one of the range's gunners, all set to Shooting 10 (the range's
+// gunners have no trait and no hediff), each shell the turret's own: until Task 15 one turret fired at a time.
+const INDIRECT_SPOTS = { 60: { x: -99, z: -77 }, 150: { x: -77, z: -99 }, 220: { x: -88, z: -88 } };
 async function refIndirect(h, { mode, name, need }) {
   const values = {};
   const facts = {};
-  for (const d of [60, 150, 220]) {
-    const s = await range(h, mode);
-    await dropColonists(h, s.m, [s.gunner]);
-    const at = rangeCell(s.m, { x: -88, z: -88 });
+  const s = await range(h, mode);
+  const gunners = (s.m.gunners ?? []).map((g) => g.id);
+  await dropColonists(h, s.m, gunners);
+  const groups = [];
+  for (const [j, d] of [60, 150, 220].entries()) {
+    const g = gunners[j];
+    const sk = (await read(h, `thing:${g}`, 'skills.skills', 2)).findIndex((x) => /Shooting$/.test(String(x.def)));
+    await h.call('set_member', { root: `thing:${g}`, path: `skills.skills[${sk}].levelInt`, value: 10 });
+    const at = rangeCell(s.m, INDIRECT_SPOTS[d]);
     const k = Math.round(d / Math.SQRT2);
     const cell = add(at, k, k);
     if (cell.x >= s.m.origin.x + s.m.size - 3 || cell.z >= s.m.origin.z + s.m.size - 3) throw new SetupError(`ref-indirect: the ${d}-cell target (${cell.x},${cell.z}) is off the range`);
     await openArea(h, cell, 1);
-    const turret = await placeTurret(h, s, GCT_INDIRECT, { at, heading: 45, lines: [cell] });
-    const r = await fireAndCollect(h, { turret, target: { cell }, shots: INDIRECT_SHOTS, shotGap: 300, name: `${name}-${d}`, flightLimit: 1500, limit: 120000 });
-    needShots(need, `${d} cells`, r);
-    values[`d${d}`] = { speed: median(r.shots.map((x) => x.speed)), flightTicks: median(r.shots.map((x) => x.flightTicks)), alongSd: stats(r.shots.map((x) => x.along)).sd, crossSd: stats(r.shots.map((x) => x.crossRaw)).sd };
-    facts[`d${d}`] = { distance: round(dist(at, cell), 1), n: r.shots.length, ended: r.shots.filter((x) => x.end).length, alongMean: stats(r.shots.map((x) => x.along)).mean, crossMean: stats(r.shots.map((x) => x.crossRaw)).mean, speeds: [...new Set(r.shots.map((x) => x.speed))], ticks: r.ticked };
+    const turret = await placeTurret(h, { ...s, gunner: g }, GCT_INDIRECT, { at, heading: 45, lines: [cell] });
+    groups.push({ turret, cell, shots: INDIRECT_SHOTS, d, at });
   }
-  return { values, facts };
+  const speeds = new Map();
+  const since = { seq: 0 };
+  const verbShotSpeed = {};
+  const onChunk = async (hh) => {
+    await shellSpeeds(hh, since, speeds);
+    for (const g of groups) if (verbShotSpeed[g.d] === undefined && speeds.size) verbShotSpeed[g.d] = Number(await read(hh, `thing:${g.turret.id}`, 'AttackVerb.ShotSpeed').catch(() => NaN));
+  };
+  const { results, ticked } = await fireMany(h, groups, { name, shotGap: 300, limit: 120000, flightLimit: 1500, onChunk });
+  for (const [j, g] of groups.entries()) {
+    const r = results[j];
+    const d = g.d;
+    needShots(need, `${d} cells`, r);
+    const own = r.shots.map((x) => speeds.get(x.id));
+    need(`${d} cells: shells whose speed was read`, r.shots.length, own.filter(Number.isFinite).length);
+    values[`d${d}`] = { speed: median(own), flightTicks: median(r.shots.map((x) => x.flightTicks)), alongSd: stats(r.shots.map((x) => x.along)).sd, crossSd: stats(r.shots.map((x) => x.crossRaw)).sd };
+    facts[`d${d}`] = { distance: round(dist(g.at, g.cell), 1), n: r.shots.length, ended: r.shots.filter((x) => x.end).length, alongMean: stats(r.shots.map((x) => x.along)).mean, crossMean: stats(r.shots.map((x) => x.crossRaw)).mean, speeds: [...new Set(own)], telemetrySpeeds: [...new Set(r.shots.map((x) => x.speed))], verbShotSpeed: verbShotSpeed[d] ?? null };
+  }
+  facts.ticks = ticked;
+  const ref = RECORD ? null : readReference().cases?.['ref-indirect']?.values ?? null;
+  const c = indirectChecks(values, ref);
+  facts.indirectChecks = c;
+  return { values, facts, checks: { indirectCharge: c.indirectCharge, indirectPattern: c.indirectPattern } };
+}
+
+// ------------------------------------------------------------------ indirect fire on one map (phase 5 Task 15)
+
+// A salvo of indirect turrets side by side (INDIRECT_ROW of them, INDIRECT_ROW_GAP cells apart, west to east, centred on
+// `at`), each manned by one of the range's three gunners, all three set to Shooting 10 (the range's gunners have no trait
+// and no hediff), each aimed at the ground cell `distance` north of it. Returns the groups for fireMany.
+const INDIRECT_ROW = 3;
+const INDIRECT_ROW_GAP = 16;
+async function indirectRow(h, s, def, at, distance, shots) {
+  const groups = [];
+  const gunners = (s.m.gunners ?? []).map((g) => g.id);
+  if (gunners.length < INDIRECT_ROW) throw new SetupError(`the range has ${gunners.length} gunners, not ${INDIRECT_ROW}`);
+  for (let i = 0; i < INDIRECT_ROW; i++) {
+    const g = gunners[i];
+    const k = (await read(h, `thing:${g}`, 'skills.skills', 2)).findIndex((x) => /Shooting$/.test(String(x.def)));
+    if (k < 0) throw new SetupError(`gunner ${g} has no Shooting skill record`);
+    await h.call('set_member', { root: `thing:${g}`, path: `skills.skills[${k}].levelInt`, value: 10 });
+    const p = add(at, (i - (INDIRECT_ROW - 1) / 2) * INDIRECT_ROW_GAP, 0);
+    const cell = add(p, 0, distance);
+    await openArea(h, cell, 1);
+    const turret = await placeTurret(h, { ...s, gunner: g }, def, { at: p, heading: 0, lines: [] });
+    groups.push({ turret, cell, shots });
+  }
+  return groups;
+}
+
+// The light penalty extension of the direct GCT's gun (Turret_155mmGCT_Weapon: the defaults, litPenaltyMultiplier 0,
+// darkPenaltyMultiplier 1) added to the indirect GCT's gun def (Turret_155mmGCT_indirect_Weapon, where AMC's light
+// penalty looks first; no indirect gun has one) for `fn`: a new modExtensions list of the def's own extensions and that
+// one (set_member's `from`), put back afterwards as a list of its own extensions only, read back (their count and
+// classes; a def that cannot be put back stops the script, as restoreRound does). The gun defs are reached through the
+// guns of turrets spawned on `at` and destroyed at once (the turret's `Gun`, CE's and the kernel's).
+const LIGHT_EXT = 'TurretLightPenaltyExtension';
+async function withLightExtension(h, at, fn) {
+  const extClasses = async (id) => {
+    // A def without extensions has none (null): read as null and put back as null.
+    const n = await read(h, `thing:${id}`, 'Gun.def.modExtensions.Count').catch(() => null);
+    if (n === null || n === undefined) return null;
+    const out = [];
+    for (let i = 0; i < n; i++) out.push((await h.call('read_object', { root: `thing:${id}`, path: `Gun.def.modExtensions[${i}]`, depth: 0 })).type);
+    return out;
+  };
+  // Both turrets stand at once while the list is made (the direct one 8 cells east of `at`).
+  const dAt = add(at, 8, 0);
+  await openArea(h, at, 3);
+  await openArea(h, dAt, 3);
+  const d = (await h.call('spawn_thing', { defName: GCT, x: dAt.x, z: dAt.z, faction: 'player' })).id;
+  const i = (await h.call('spawn_thing', { defName: GCT_INDIRECT, x: at.x, z: at.z, faction: 'player' })).id;
+  let before;
+  let ext;
+  try {
+    const own = (await extClasses(d)) ?? [];
+    const k = own.findIndex((c) => c.endsWith(LIGHT_EXT));
+    if (k < 0) throw new SetupError(`${GCT} has no ${LIGHT_EXT}: ${own.join(', ')}`);
+    const e = `Gun.def.modExtensions[${k}]`;
+    ext = { lit: await read(h, `thing:${d}`, `${e}.litPenaltyMultiplier`), dark: await read(h, `thing:${d}`, `${e}.darkPenaltyMultiplier`), threshold: await read(h, `thing:${d}`, `${e}.pitchDarkGlowThreshold`) };
+    before = await extClasses(i);
+    if ((before ?? []).some((c) => c.endsWith(LIGHT_EXT))) throw new SetupError(`${GCT_INDIRECT} has a ${LIGHT_EXT} already`);
+    const list = (before ?? []).map((_, j) => ({ from: { root: `thing:${i}`, path: `Gun.def.modExtensions[${j}]` } }));
+    list.push({ from: { root: `thing:${d}`, path: e } });
+    await h.call('set_member', { root: `thing:${i}`, path: 'Gun.def.modExtensions', value: list });
+    const now = await extClasses(i);
+    if (!now || now.length !== (before ?? []).length + 1 || !now[now.length - 1].endsWith(LIGHT_EXT)) throw new Error(`withLightExtension: the def reads ${now.join(', ')} after the extension was added`);
+  } finally {
+    await h.call('destroy_thing', { id: d }).catch(() => {});
+    await h.call('destroy_thing', { id: i }).catch(() => {});
+  }
+  const restore = async () => {
+    await openArea(h, at, 3);
+    const r = (await h.call('spawn_thing', { defName: GCT_INDIRECT, x: at.x, z: at.z, faction: 'player' })).id;
+    try {
+      await h.call('set_member', { root: `thing:${r}`, path: 'Gun.def.modExtensions', value: before === null ? null : before.map((_, j) => ({ from: { root: `thing:${r}`, path: `Gun.def.modExtensions[${j}]` } })) });
+      return await extClasses(r);
+    } finally {
+      await h.call('destroy_thing', { id: r }).catch(() => {});
+    }
+  };
+  try {
+    return { ext, result: await fn() };
+  } finally {
+    let now = null;
+    try { now = await restore(); } catch (e) { now = [`error: ${e.message}`]; }
+    if (JSON.stringify(now) !== JSON.stringify(before)) throw new Error(`withLightExtension: ${GCT_INDIRECT}'s mod extensions read ${JSON.stringify(now)} after the restore, not ${JSON.stringify(before)}. The def keeps the extension in this game: every later case is wrong.`);
+  }
+}
+
+// indirect-night (area indirect; both modes; compared with CE, band +-50% on the ratios). The brief asked for the
+// opposite: along-track SD at night at least 1.5 x the day's for a gun whose darkPenaltyMultiplier is 1, the visibility
+// shift of R-CE 1.3 moving the landing point along the line of fire. With CE and AMC it does not: Combat Extended's
+// ShiftTarget draws the range estimate once per burst and sets the aim point's distance to it after adding the
+// circular vector (visibility, circularError, indirectFirePenalty), so that vector turns only the shot's direction, which
+// AMC replaces with the barrel's (R-CE finding 1); no indirect gun carries a TurretLightPenaltyExtension. The
+// controller's ruling (Task 15): no visibility term on the landing point, established by this case's CE reference
+// first. So: Turret_155mmGCT_indirect_Base, a row of INDIRECT_ROW turrets (Shooting-10 gunners) at ground cells
+// NIGHT_DISTANCE (60, ref-indirect's nearest: in sight and within 75 cells, where CE's report keeps its light and weather
+// shifts) north, NIGHT_SHOTS shells per turret and condition: from 10:00 clear (day), from 22:00 (night; the date
+// shifted as ref-dark-rain does, and held between 22:00 and 23:30 while the row fires) and from 10:00 in rain (set
+// again every chunk, as ref-dark-rain does); then the night again with the direct GCT's gun's TurretLightPenaltyExtension
+// (darkPenaltyMultiplier 1) added to the indirect GCT's gun def (withLightExtension; in the day its lit multiplier, 0,
+// and the day's full glow leave nothing to compare, so its night is set against the plain day). Values: the night/day
+// and rain/day ratios of the along-track SD of all the row's shells. Checks, both modes: each ratio within 25% of 1
+// (nightWithin25, rainWithin25, lightExtensionWithin25). The sky's glow is sampled every 600 ticks (facts).
+const NIGHT_DISTANCE = 60;
+const NIGHT_SHOTS = scaled(20);
+async function indirectNightRun(h, mode, name, need, label, hour, rain) {
+  const s = await range(h, mode);
+  const gunners = (s.m.gunners ?? []).map((g) => g.id);
+  await dropColonists(h, s.m, gunners);
+  const hr = await setHour(h, gunners[0], hour);
+  const setRain = async (hh) => { for (const p of ['curWeather', 'lastWeather']) await hh.call('set_member', { root: 'static:Verse.Find', path: `CurrentMap.weatherManager.${p}`, value: 'Rain' }); };
+  if (rain) await setRain(h);
+  const groups = await indirectRow(h, s, GCT_INDIRECT, rangeCell(s.m, { x: 0, z: -80 }), NIGHT_DISTANCE, NIGHT_SHOTS);
+  await h.tick(60);
+  const sky = [await glow(h)];
+  // Every chunk: the rain set again, the sky's glow sampled, and a night held between 22:00 and 23:30 (the hour set back
+  // to 22:00 when it passes 23:30), so every night shell is fired in the dark.
+  const onChunk = async (hh, ticked) => {
+    if (rain) await setRain(hh);
+    if (hour >= 20 && (await hourFloat(hh, gunners[0])) > 23.5) await setHour(hh, gunners[0], 22);
+    if (ticked % 600 === 0) sky.push(await glow(hh));
+  };
+  const { results, ticked } = await fireMany(h, groups, { name: `${name}-${label}`, onChunk });
+  const shots = results.flatMap((r) => r.shots);
+  for (const [j, r] of results.entries()) needShots(need, `${label} turret ${j + 1}`, r);
+  return { sd: stats(shots.map((x) => x.along)).sd, facts: { hour: hr, hourAfter: round(await hourFloat(h, gunners[0]), 2), sky: { first: sky[0], min: Math.min(...sky), max: Math.max(...sky), samples: sky.length }, weather: await read(h, 'static:Verse.Find', 'CurrentMap.weatherManager.curWeather').catch(() => null), alongMean: stats(shots.map((x) => x.along)).mean, crossSd: stats(shots.map((x) => x.crossRaw)).sd, n: shots.length, ticks: ticked, speeds: [...new Set(shots.map((x) => x.speed))] } };
+}
+async function indirectNight(h, { mode, name, need }) {
+  const facts = {};
+  const sd = {};
+  for (const [label, hour, rain] of [['day', 10, false], ['night', 22, false], ['rain', 10, true]]) {
+    const r = await indirectNightRun(h, mode, name, need, label, hour, rain);
+    sd[label] = r.sd;
+    facts[label] = { alongSd: r.sd, ...r.facts };
+  }
+  const s0 = await range(h, mode);
+  const lit = await withLightExtension(h, rangeCell(s0.m, { x: 40, z: 40 }), async () => {
+    const out = {};
+    const r = await indirectNightRun(h, mode, name, need, 'light-night', 22, false);
+    out.night = { alongSd: r.sd, ...r.facts };
+    return out;
+  });
+  facts.lightExtension = { ext: lit.ext, ...lit.result };
+  const ratio = (a, b) => (Number.isFinite(a) && Number.isFinite(b) && b > 0 ? round(a / b, 3) : null);
+  const values = {
+    gct: { nightOverDay: ratio(sd.night, sd.day), rainOverDay: ratio(sd.rain, sd.day) },
+    gctLightExtension: { nightOverDay: ratio(lit.result.night.alongSd, sd.day) },
+  };
+  const within25 = (x) => Number.isFinite(x) && x >= 0.75 && x <= 1.25;
+  return { values, facts, checks: { nightWithin25: within25(values.gct.nightOverDay), rainWithin25: within25(values.gct.rainOverDay), lightExtensionWithin25: within25(values.gctLightExtension.nightOverDay) } };
+}
+
+// The roof over a cell of the current map (the RoofGrid's own array): a RoofDef name, or null.
+async function roofAt(h, m, c) {
+  const v = await read(h, 'static:Verse.Find', `CurrentMap.roofGrid.roofGrid[${c.z * m.mapSize.x + c.x}]`).catch(() => null);
+  return v === null || v === undefined ? null : String(v).replace(/^RoofDef:/, '');
+}
+const cellOf = (p) => ({ x: Math.floor(p.x), z: Math.floor(p.z) });
+const inRect = (c, r) => c.x >= r.x && c.x < r.x + r.w && c.z >= r.z && c.z < r.z + r.h;
+
+// indirect-over-walls (plain, both modes): walls range, Turret_155mmGCT_indirect_Base, manned, 45 cells south of the
+// centre, at a held hostile 3 cells behind the far wall line (wallFar + 3 north: the near walls, the sandbags and the far
+// walls stand on the line), one burst (OVER_WALL_SHOTS): targetHit (a damage event on the hostile: the shells came down
+// beyond the walls), noShellOnWall (no shell's impact is on a wall or a sandbag), noWallInTheWay (no shell ended short of
+// the far wall line).
+const OVER_WALL_SHOTS = 3;
+async function indirectOverWalls(h, { mode, name, need }) {
+  const s = await range(h, mode, 'walls');
+  await dropColonists(h, s.m, [s.gunner]);
+  const far = s.m.cells.wallFar;
+  const target = add(far, 0, 3);
+  await openArea(h, target, 1);
+  const at = rangeCell(s.m, { x: 0, z: -45 });
+  const turret = await placeTurret(h, s, GCT_INDIRECT, { at, heading: 0, lines: [] });
+  const r = await fireAndCollect(h, { turret, target: { cell: target, pawn: true }, shots: OVER_WALL_SHOTS, shotGap: 300, name, flightLimit: 1500, limit: 20000 });
+  needShots(need, 'shells', r);
+  const structureCells = Object.values(s.m.structures ?? {}).flatMap((x) => x.cells ?? []);
+  const isStructure = (c) => structureCells.some((q) => q.x === c.x && q.z === c.z);
+  const struck = [];
+  for (const x of r.shots) {
+    if (x.hit === null) continue;
+    const t = await h.thing(x.hit).catch(() => null);
+    struck.push({ id: x.hit, def: t?.def ?? null, cell: t ? { x: t.x, z: t.z } : null });
+  }
+  const dmg = await damageLog(h);
+  const onTarget = dmg.filter((d) => r.targets.includes(d.victim));
+  const farLine = s.m.structures.wallFar.cells[0].z;
+  return {
+    checks: {
+      targetHit: onTarget.length > 0,
+      noShellOnWall: struck.every((x) => !/^(Wall|Sandbags)$/.test(String(x.def))) && r.shots.every((x) => !x.end || !isStructure(cellOf(x.end))),
+      noWallInTheWay: r.shots.every((x) => x.end && cellOf(x.end).z > farLine),
+    },
+    facts: { target, farLine, ends: r.shots.map((x) => ({ end: x.end, along: x.along, crossRaw: x.crossRaw, hit: x.hit, flightTicks: x.flightTicks })), struck, damageOnTarget: onTarget.map((d) => `${d.def}:${round(d.amount, 1)}`), targets: r.targets },
+  };
+}
+
+// indirect-roofs (plain, both modes): walls range. Turret_155mmGCT_indirect_Base, manned, 40 cells south of each roof,
+// ordered onto its centre, ROOF_SHOTS shells (fireMany: the turret is removed after them): under the thin rock roof
+// (9x9 RoofRockThin, nothing under it) thinLanded (at least one shell came down under it), thinCollapsed (every such
+// cell has no roof afterwards), thinExploded (an explosion within 2 cells of every such shell's end); under the thick
+// rock roof (the 9x9 room of granite walls, a held hostile in it; the roof taken off for the order and put back over the
+// room and a ring round it while the shell flies, as CE does not fire at a cell under a thick roof; one shell: the
+// burst's next would be fired 300 ticks later at a target the roof hides again) thickLanded (a shell
+// came down on a cell under the thick roof), thickNoExplosion (no explosion within 3 cells of any such shell's end),
+// thickNoDamage (no damage event on the hostile or the room's walls while the shells came down: facts.allDamage lists
+// every damage event). Then the turret
+// under a roof (RoofConstructed set over it and 2 cells round) ordered onto a cell 40 north: roofedNoShot (no launch in
+// ROOFED_TICKS), roofedSays (its inspect string names the roof: vanilla's "Cannot fire: Roofed").
+const ROOF_SHOTS = 3;
+const ROOFED_TICKS = 1200;
+async function indirectRoofs(h, { mode, name, need }) {
+  const s = await range(h, mode, 'walls');
+  await dropColonists(h, s.m, [s.gunner]);
+  const st = s.m.structures;
+  const facts = {};
+  const checks = {};
+  const phase = async (label, rect, centre, extra, onLaunched = null, shots = ROOF_SHOTS) => {
+    const at = add(centre, 0, -40);
+    const turret = await placeTurret(h, s, GCT_INDIRECT, { at, heading: 0, lines: [] });
+    const before = await roofAt(h, s.m, centre);
+    // onLaunched runs once, in the chunk where every shell of the burst has been launched (they are all in the air).
+    let seen = 0;
+    let done = false;
+    const since = { seq: 0 };
+    const onChunk = async (hh) => {
+      if (!onLaunched || done) return;
+      const fresh = (await allEvents(hh, 'launch', since.seq));
+      if (fresh.length) since.seq = fresh[fresh.length - 1].seq;
+      seen += fresh.filter((e) => !isFragmentLaunch(e) && (e.other_id === turret.id || e.other_id === turret.gunner)).length;
+      if (seen >= shots) { done = true; await onLaunched(hh); }
+    };
+    const { results } = await fireMany(h, [{ turret, cell: centre, shots }], { name: `${name}-${label}`, limit: 6000, onChunk });
+    const r = results[0];
+    needShots(need, label, r);
+    const expl = await explosionLog(h);
+    const dmg = await damageLog(h);
+    const shells = [];
+    for (const x of r.shots) {
+      const c = x.end ? cellOf(x.end) : null;
+      const roofAfter = c ? await roofAt(h, s.m, c) : null;
+      shells.push({ end: x.end, cell: c, under: c ? (label === 'thick' ? roofAfter === 'RoofRockThick' : inRect(c, rect)) : false, roofAfter, kind: x.impact ? 'impact' : 'destroy', explosionsNear: x.end ? expl.filter((e) => Math.hypot(e.x - x.end.x, e.z - x.end.z) <= 3).length : 0, explosionsWithin2: x.end ? expl.filter((e) => Math.hypot(e.x - x.end.x, e.z - x.end.z) <= 2).length : 0 });
+    }
+    facts[label] = { roofAtCentreBefore: before, shells, explosions: expl.length, allDamage: dmg.map((d) => `${d.victimDef}#${d.victim}:${d.def}:${round(d.amount, 1)}`), ...(extra ? await extra(dmg) : {}) };
+    // The turret's gunner goes back to the next turret.
+    return { shells, dmg };
+  };
+  const thinRect = st.thinRoof.rect;
+  const thin = await phase('thin', thinRect, st.thinRoof.centre);
+  const thinUnder = thin.shells.filter((x) => x.under);
+  checks.thinLanded = thinUnder.length > 0;
+  checks.thinCollapsed = thinUnder.length > 0 && thinUnder.every((x) => x.roofAfter === null);
+  checks.thinExploded = thinUnder.length > 0 && thinUnder.every((x) => x.explosionsWithin2 > 0);
+  const room = st.thickRoofRoom;
+  const roomCentre = room.centre;
+  const hostile = await spawnHeld(h, roomCentre);
+  const roomWalls = new Set();
+  for (const c of room.walls ?? room.cells ?? []) for (const t of (await h.call('things_near', { x: c.x, z: c.z, radius: 0, def: 'Wall' })).things ?? []) roomWalls.add(t.id);
+  // With CE a turret does not fire at a cell under a thick roof (the kernel does: docs/TODO.md 124), so the room's roof is
+  // taken off for the order and put back (radius 6: the 9x9 room and a ring round it) once the burst's shells are all in
+  // the air: what is tested is how a shell comes down on a thick roof.
+  const ROOF_RADIUS = 6;
+  await h.call('set_roof', { x: roomCentre.x, z: roomCentre.z, radius: ROOF_RADIUS, roof: 'none' });
+  const thick = await phase('thick', room.rect, roomCentre, null, async (hh) => { await hh.call('set_roof', { x: roomCentre.x, z: roomCentre.z, radius: ROOF_RADIUS, roof: 'RoofRockThick' }); }, 1);
+  const thickUnder = thick.shells.filter((x) => x.under);
+  checks.thickLanded = thickUnder.length > 0;
+  checks.thickNoExplosion = thickUnder.length > 0 && thickUnder.every((x) => x.explosionsNear === 0);
+  checks.thickNoDamage = thick.dmg.every((d) => d.victim !== hostile && !roomWalls.has(d.victim));
+  facts.thick.roomWalls = roomWalls.size;
+  // The turret under a roof.
+  const at = rangeCell(s.m, { x: 0, z: -60 });
+  const turret = await placeTurret(h, s, GCT_INDIRECT, { at, heading: 0, lines: [] });
+  await h.call('set_roof', { x: at.x, z: at.z, radius: turret.half + 2, roof: 'RoofConstructed' });
+  await startTelemetry(h, `${name}-roofed`);
+  const cell = add(at, 0, 40);
+  let order = 'ok';
+  try { await h.call('turret_order_attack', { id: turret.id, x: cell.x, z: cell.z }); } catch (e) { order = e.message; }
+  await h.tick(ROOFED_TICKS);
+  const launches = (await allEvents(h, 'launch')).filter((e) => e.other_id === turret.id || e.other_id === turret.gunner);
+  const inspect = String(await read(h, `thing:${turret.id}`, 'GetInspectString()').catch(() => ''));
+  checks.roofedNoShot = launches.length === 0;
+  checks.roofedSays = /roof/i.test(inspect);
+  facts.roofed = { order, launches: launches.length, roof: await roofAt(h, s.m, at), inspect };
+  return { checks, facts };
+}
+
+// indirect-min-range (plain, both modes): flat range, Turret_155mmGCT_indirect_Base (minimum range 25), manned, no
+// order: a held hostile 15 cells north is not engaged in MIN_RANGE_TICKS (notEngaged: no launch, the turret's current
+// target never the hostile); a forced order onto the cell 15 north is refused with the game's message (orderRefused: the
+// harness's turret_order_attack reports the rejection, no forced target afterwards; refusedWithMessage: a live message
+// names the minimum range); then a held hostile 40 cells north is engaged (farEngaged: a launch at it within
+// MIN_RANGE_TICKS), so the turret was able to fire all along.
+const MIN_RANGE_TICKS = 1500;
+async function indirectMinRange(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, [s.gunner]);
+  const at = rangeCell(s.m, SPOT);
+  const turret = await placeTurret(h, s, GCT_INDIRECT, { at, heading: 0, lines: [] });
+  const minRange = Number(await read(h, `thing:${turret.id}`, 'AttackVerb.verbProps.minRange'));
+  await startTelemetry(h, name);
+  const near = await spawnHeld(h, add(at, 0, 15));
+  let targeted = false;
+  for (let t = 0; t < MIN_RANGE_TICKS; t += 60) {
+    await h.tick(60);
+    const cur = await read(h, `thing:${turret.id}`, 'CurrentTarget.Thing.thingIDNumber').catch(() => null);
+    if (cur === near) targeted = true;
+  }
+  const nearLaunches = (await allEvents(h, 'launch')).filter((e) => e.target_id === near);
+  await h.call('destroy_thing', { id: near });
+  const cell = add(at, 0, 15);
+  let order = null;
+  try { await h.call('turret_order_attack', { id: turret.id, x: cell.x, z: cell.z }); order = 'accepted'; } catch (e) { order = e.message; }
+  const forced = await read(h, `thing:${turret.id}`, 'ForcedTarget.IsValid').catch(() => null);
+  const messages = listOf(await read(h, 'static:Verse.Messages', 'liveMessages', 2).catch(() => [])).map((m) => String(m?.text ?? ''));
+  const far = await spawnHeld(h, add(at, 0, 40));
+  let farLaunches = [];
+  for (let t = 0; t < MIN_RANGE_TICKS && !farLaunches.length; t += 60) {
+    await h.tick(60);
+    farLaunches = (await allEvents(h, 'launch')).filter((e) => e.target_id === far);
+  }
+  need('a shot at the hostile beyond the minimum range', 1, farLaunches.length);
+  return {
+    checks: {
+      notEngaged: nearLaunches.length === 0 && !targeted,
+      orderRefused: order !== 'accepted' && forced === false,
+      refusedWithMessage: messages.some((t) => /minimum/i.test(t)),
+      farEngaged: farLaunches.length > 0,
+    },
+    facts: { minRange, nearLaunches: nearLaunches.length, targeted, order, forcedAfter: forced, messages: messages.slice(-5), farLaunches: farLaunches.length },
+  };
+}
+
+// indirect-save-load (plain, without CE: with CE a shell saved in flight is destroyed on its first tick after the load,
+// docs/TODO.md 110): flat range, Turret_155mmGCT_indirect_Base, manned, ordered onto the ground cell 60 north; at its
+// first launch the turret is removed (one shell), the game is saved SAVE_AFTER ticks later; the shell flies on to its end
+// (the unsaved twin), then the save is loaded and it flies on again: it ends within 2 ticks and 1 cell of its twin, the
+// same way (an impact both times), and the loaded game is at the save's tick.
+const SAVE_AFTER = 200;
+async function indirectSaveLoad(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, [s.gunner]);
+  const at = rangeCell(s.m, SPOT);
+  const cell = add(at, 0, 60);
+  await openArea(h, cell, 1);
+  const turret = await placeTurret(h, s, GCT_INDIRECT, { at, heading: 0, lines: [] });
+  await startTelemetry(h, `${name}-unsaved`);
+  await h.call('turret_order_attack', { id: turret.id, x: cell.x, z: cell.z });
+  const r = await h.call('tick_sample', { maxTicks: 3000, until: { event: 'launch' }, events: ['launch'] });
+  const l = (r.events ?? []).find((e) => e.type === 'launch') ?? null;
+  await h.call('destroy_thing', { id: turret.id }).catch(() => {});
+  need('a shell launched', 1, l ? 1 : 0);
+  if (!l) return { checks: {}, facts: { sample: r } };
+  await h.tick(SAVE_AFTER);
+  const save = `amc_indirect_save_${Date.now()}`;
+  await h.call('save_game', { name: save });
+  const savedAt = (await h.call('status')).ticksGame;
+  const runTo = async () => {
+    for (let t = 0; t < 1200; t += 10) {
+      await h.tick(10);
+      const e = await endsOf(h, l.id);
+      const x = e.impact ?? e.destroy;
+      if (x) return { tick: x.tick, x: round(x.x, 3), z: round(x.z, 3), type: x.type, hit: x.other_id };
+    }
+    return null;
+  };
+  const unsaved = await runTo();
+  await h.call('load_save', { name: save });
+  await waitPlaying(h, { intervalMs: 25 });
+  const loadedAt = (await h.call('status')).ticksGame;
+  await startTelemetry(h, `${name}-loaded`);
+  const loaded = await runTo();
+  need('the unsaved shell ended', 1, unsaved ? 1 : 0);
+  need('the loaded shell ended', 1, loaded ? 1 : 0);
+  const dTicks = unsaved && loaded ? Math.abs(unsaved.tick - loaded.tick) : null;
+  const dCells = unsaved && loaded ? round(Math.hypot(unsaved.x - loaded.x, unsaved.z - loaded.z), 3) : null;
+  return {
+    checks: {
+      loadedAtSaveTick: loadedAt === savedAt,
+      sameTick: dTicks !== null && dTicks <= 2,
+      samePlace: dCells !== null && dCells <= 1,
+      sameEnd: !!unsaved && !!loaded && unsaved.type === loaded.type && unsaved.type === 'impact',
+    },
+    facts: { launchTick: l.tick, savedAt, loadedAt, unsaved, loaded, dTicks, dCells },
+  };
+}
+
+// indirect-all-fifteen (plain, both modes): flat range, the 15 indirect turrets in a row along the range's south edge,
+// each at a target min(0.7 x its largest charge's range, 200) cells north (the range v^2/g at 45 degrees, v the largest
+// of its chargeSpeeds in cells per second, g = 9.8 x its shell's gravityFactor / 5; 200 for all fifteen), one shell each
+// (fireMany). First the 13 manned turrets at once, each ordered onto a ground cell (manned by the range's gunners and
+// seeded colonists, all set to Shooting 10); then each of the two unmanned ones alone with one held hostile on its target
+// cell (an unmanned turret chooses its own target: in one salvo the U-Msta took the U-Mark 16's hostile). Checks:
+// everyTurretFired, everyShellLanded (an impact; no error: the frame's noErrors), everyShellWithinBounds.
+// The brief's "within 6 cells of the target" is the fact within6 per gun: by the range error the brief itself specifies
+// (Combat Extended's distShift, drawn once per burst: d x (d / max(verb range, 20)) x min(0.5 x (1.5 - aiming) / sights,
+// 0.8)) four of the fifteen cannot hold it at 200 cells: the sIG 33 (verb range 250, sights 1: +-56 cells), the Type C
+// (250, sights 4: +-14), the unmanned Mark 16 (300, sights 2.9, its own aiming 0.75: +-17), and the leIG 18's sway (sway
+// factor 0.9, a Shooting-10 gunner: 1.8 degrees, 6.3 cells sideways at 200). So each shell is held to 6 cells beyond the
+// gun's own bounds: along the line 6 + its range error, sideways 6 + 200 x tan(its sway amplitude) (with CE alike: a
+// fact of the CE run in the report). The bounds are computed here from the defs' stats, as CE's report does.
+const ALL_FIFTEEN = [
+  'Turret_U152mmMsta_indirect_Base', 'Turret_75mmLEIG18_indirect_Base', 'Turret_150mmSIG33_indirect_Base', 'Turret_122mmGvozdika_indirect_Base',
+  'Turret_155mmGCT_indirect_Base', 'Turret_152mmMsta_indirect_Base', 'Turret_406mm2A3_indirect_Base', 'Turret_600mmKarlGerat_indirect_Base',
+  'Turret_76mmOtomelaraC_indirect_Base', 'Turret_100mmModel1953_indirect_Base', 'Turret_127mmMark16_indirect_Base', 'Turret_120mmTAK120_indirect_Base',
+  'Turret_127mmTypeC_indirect_Base', 'Turret_127mmOtobredaC_indirect_Base', 'Turret_U127mmMark16_indirect_Base',
+];
+const FIFTEEN_GAP = 13;
+const GUNNER_SEED = 91530;
+async function extraGunner(h, at, i) {
+  const p = await spawnGunner(h, at, 'player', 12, { seed: GUNNER_SEED + i * 17 });
+  const k = (await read(h, `thing:${p.id}`, 'skills.skills', 2)).findIndex((x) => /Shooting$/.test(String(x.def)));
+  await h.call('set_member', { root: `thing:${p.id}`, path: `skills.skills[${k}].levelInt`, value: 10 });
+  await read(h, `thing:${p.id}`, 'health.hediffSet.Clear()').catch(() => {});
+  await h.call('set_member', { root: `thing:${p.id}`, path: 'story.traits.allTraits', value: [] }).catch(() => {});
+  await h.call('draft', { pawnId: p.id, on: false }).catch(() => {});
+  return p.id;
+}
+// A stat of a def's statBases (def_dump), or `fallback`.
+async function statBase(h, defName, stat, fallback) {
+  const d = (await h.call('def_dump', { defName, type: 'ThingDef', depth: 3 })).tree;
+  const row = listOf(d?.statBases).find((x) => String(x?.stat ?? '').split(':').pop() === stat);
+  return row ? Number(row.value) : fallback;
+}
+// The aiming stat's curve (GunnerSkill.AimingCurve's points, Combat Extended's stat def).
+function aimingCurve(raw) {
+  const X = [0, 0.5, 1, 1.5, 2, 6.5];
+  const Y = [0, 0.5, 0.75, 0.875, 0.9375, 1.5];
+  if (!(raw > 0)) return 0;
+  for (let k = 1; k < X.length; k++) if (raw <= X[k]) return Y[k - 1] + ((raw - X[k - 1]) / (X[k] - X[k - 1])) * (Y[k] - Y[k - 1]);
+  return 1.5;
+}
+async function indirectAllFifteen(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  const gunners = (s.m.gunners ?? []).map((g) => g.id);
+  await dropColonists(h, s.m, gunners);
+  for (const g of gunners) {
+    const k = (await read(h, `thing:${g}`, 'skills.skills', 2)).findIndex((x) => /Shooting$/.test(String(x.def)));
+    await h.call('set_member', { root: `thing:${g}`, path: `skills.skills[${k}].levelInt`, value: 10 });
+  }
+  const manned = [];
+  const unmanned = [];
+  let used = 0;
+  for (let i = 0; i < ALL_FIFTEEN.length; i++) {
+    const def = ALL_FIFTEEN[i];
+    const at = rangeCell(s.m, { x: (i - (ALL_FIFTEEN.length - 1) / 2) * FIFTEEN_GAP, z: -93 });
+    const half = await halfSizeOf(h, def);
+    await openArea(h, at, half);
+    const probe = (await h.call('spawn_thing', { defName: def, x: at.x, z: at.z, faction: 'player', power: true })).id;
+    const tq = await h.thing(probe);
+    const isManned = tq.comps.includes('CompMannable');
+    const gunner = isManned ? (used < gunners.length ? gunners[used++] : await extraGunner(h, add(at, 0, -(half + 2)), i)) : null;
+    const charges = listOf(await read(h, `comp:${probe}:CompCharges`, 'Props.chargeSpeeds').catch(() => [])).map(Number);
+    const gf = Number(await read(h, `thing:${probe}`, 'AttackVerb.Projectile.projectile.gravityFactor').catch(() => NaN));
+    const verbRange = Number(await read(h, `thing:${probe}`, 'AttackVerb.verbProps.range'));
+    const gun = String(await read(h, `thing:${probe}`, 'AttackVerb.EquipmentSource.def.defName'));
+    const vMax = Math.max(...charges);
+    const maxRange = (vMax * vMax) / ((9.8 * gf) / 5);
+    const d = Math.round(Math.min(0.7 * maxRange, 200));
+    const cell = add(at, 0, d);
+    await openArea(h, cell, 1);
+    // The gun's own bounds at d (Combat Extended's report): its range error and its sway's sideways reach.
+    const sights = await statBase(h, gun, 'SightsEfficiency', 1);
+    const swayFactor = await statBase(h, gun, 'SwayFactor', 0);
+    const handling = isManned ? 2.5 : Math.min(4.5, await statBase(h, def, 'ShootingAccuracyTurret', 1));
+    const aiming = isManned ? 0.8 : aimingCurve(await statBase(h, def, 'AimingAccuracy', 1));
+    const factor = sights > 0 ? Math.min((0.5 * (1.5 - aiming)) / sights, 0.8) : 0.8;
+    const rangeError = Math.max(0, d * (d / Math.max(verbRange, 20)) * factor);
+    const swayReach = d * Math.tan((Math.max(0, (4.5 - handling) * swayFactor) * Math.PI) / 180);
+    const turret = await placeTurret(h, { ...s, gunner }, def, { at, heading: 0, lines: [], spawned: probe });
+    const row = { def, charges, gravityFactor: gf, maxRange: round(maxRange, 1), distance: d, manned: isManned, verbRange, sights, swayFactor, handling, aiming: round(aiming, 3), rangeError: round(rangeError, 2), swayReach: round(swayReach, 2) };
+    (isManned ? manned : unmanned).push({ group: { turret, cell, shots: 1 }, row });
+  }
+  const per = [];
+  const take = (results, list) => results.forEach((r, i) => {
+    const x = r.shots[0] ?? null;
+    const row = list[i].row;
+    const miss = x && x.end ? round(Math.hypot(x.along, x.crossRaw), 2) : null;
+    per.push({ ...row, fired: r.launches, ended: !!(x && x.end), how: x ? (x.impact ? 'impact' : x.end ? 'destroy' : 'none') : 'none', miss, along: x?.along ?? null, cross: x?.crossRaw ?? null, within6: miss !== null && miss <= 6, withinBounds: !!(x && x.end) && Math.abs(x.along) <= 6 + row.rangeError && Math.abs(x.crossRaw) <= 6 + row.swayReach, flightTicks: x?.flightTicks ?? null, stall: r.stall });
+  });
+  let ticks = 0;
+  const first = await fireMany(h, manned.map((m) => m.group), { name, limit: 6000, flightLimit: 1500 });
+  take(first.results, manned);
+  ticks += first.ticked;
+  for (const u of unmanned) {
+    u.group.pawn = await spawnHeld(h, u.group.cell);
+    const r = await fireMany(h, [u.group], { name: `${name}-${u.row.def}`, limit: 3000, flightLimit: 1500 });
+    take(r.results, [u]);
+    ticks += r.ticked;
+  }
+  for (const p of per) need(`${p.def}: a shell that ended`, 1, p.ended ? 1 : 0);
+  return {
+    checks: {
+      everyTurretFired: per.length === ALL_FIFTEEN.length && per.every((p) => p.fired >= 1),
+      everyShellLanded: per.length === ALL_FIFTEEN.length && per.every((p) => p.ended && p.how === 'impact'),
+      everyShellWithinBounds: per.length === ALL_FIFTEEN.length && per.every((p) => p.withinBounds),
+    },
+    facts: { ticks, within6: per.filter((p) => p.within6).length, notWithin6: per.filter((p) => !p.within6).map((p) => `${p.def}: ${p.miss}`), turrets: per },
+  };
 }
 
 // ref-casings
@@ -3769,6 +4462,12 @@ const TABLE = {
   'ref-traverse': C('ref-traverse', 'traverse', refTraverse, bands((k, mode) => (mode !== 'ce' && GCT_CE_ONLY.test(k) ? { none: true, why: GCT_CE_ONLY_WHY } : { rel: 0.1, abs: 2 }))),
   'ref-shield': C('ref-shield', 'shield', refShield, bands(() => SHARE)),
   'ref-indirect': C('ref-indirect', 'indirect', refIndirect, bands((k) => spreadOr(k, TIME))),
+  'indirect-night': C('indirect-night', 'indirect', indirectNight, bands(() => ({ rel: 0.5 }))),
+  'indirect-over-walls': { ...P('indirect-over-walls', indirectOverWalls), area: 'indirect' },
+  'indirect-roofs': { ...P('indirect-roofs', indirectRoofs), area: 'indirect' },
+  'indirect-min-range': { ...P('indirect-min-range', indirectMinRange), area: 'indirect' },
+  'indirect-save-load': { ...P('indirect-save-load', indirectSaveLoad, ['standalone']), area: 'indirect' },
+  'indirect-all-fifteen': { ...P('indirect-all-fifteen', indirectAllFifteen), area: 'indirect' },
   'ref-casings': C('ref-casings', 'casings', refCasings, bands((k) => (/filth/.test(k) ? SHARE : COUNT))),
   'flight-speed': { run: combatCase('flight-speed', flightSpeed, bands(() => TIME), { refFrom: 'ref-speed' }), modes: ['ce', 'standalone'], area: 'flight' },
   'flight-wall-at-tip': P('flight-wall-at-tip', flightWallAtTip),
@@ -3806,7 +4505,6 @@ const TABLE = {
 const PENDING = {
   'ref-armour': "the owner's answer to docs/TODO.md 115",
   'ref-shield': 'Task 17',
-  'ref-indirect': 'Task 15',
   'ref-casings': 'Task 18',
   'ref-guided': 'Task 16',
 };

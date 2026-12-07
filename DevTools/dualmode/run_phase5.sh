@@ -116,6 +116,8 @@ explosions  combat_scenario.mjs        ref-explosion,ref-no-damage-rounds,explos
 explosions  combat_scenario.mjs        explosion-not-ours,explosion-bullet-blast,explosion-killed-corpse
 fragments   combat_scenario.mjs        ref-fragments,ref-airburst,fragments-hurt,fragments-wall,fragments-performance
 fragments   combat_scenario.mjs        fragments-kill-target,airburst-altitude,airburst-save-load
+indirect    combat_scenario.mjs        ref-indirect,indirect-night,indirect-over-walls,indirect-roofs,indirect-min-range
+indirect    combat_scenario.mjs        indirect-save-load,indirect-all-fifteen
 "
 
 # ------------------------------------------------------------------ what the full mode runs

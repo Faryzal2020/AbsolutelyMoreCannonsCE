@@ -25,5 +25,6 @@
     <Compile Include="FragmentSprayTests.cs" />
     <Compile Include="FlightRulesTests.cs" />
     <Compile Include="AirburstRulesTests.cs" />
+    <Compile Include="IndirectRulesTests.cs" />
   </ItemGroup>
 </Project>

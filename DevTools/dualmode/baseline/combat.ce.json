@@ -127,6 +127,20 @@
         "ringHitPerShell": 5.5
       }
     },
+    "indirect-night": {
+      "recorded": "2026-12-07",
+      "amcCommit": "695bca7",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "gct": {
+          "nightOverDay": 0.982,
+          "rainOverDay": 1.01
+        },
+        "gctLightExtension": {
+          "nightOverDay": 0.982
+        }
+      }
+    },
     "ref-airburst": {
       "recorded": "2026-12-06",
       "amcCommit": "5a574b2",
