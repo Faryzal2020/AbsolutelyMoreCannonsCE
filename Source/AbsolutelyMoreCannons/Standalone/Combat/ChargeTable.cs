@@ -36,6 +36,22 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         }
 
         /// <summary>
+        /// The elevation in degrees of the high arc a shell launched at <paramref name="speed"/> flies to land
+        /// <paramref name="distance"/> away (θ with sin 2θ = d g / v², above 45°): on flat ground it comes down at the same
+        /// angle. 45 beyond the speed's range, 90 for a distance of 0 or a speed of 0 (straight down), and, without gravity, 0.
+        /// </summary>
+        public static float HighArcAngle(float speed, float distance, float gravityFactor)
+        {
+            double v = CombatMath.CellsPerSecond(speed);
+            double d = Math.Max(0f, distance);
+            if (!(v > 0.0) || d <= 0.0) return 90f;
+            double g = CombatMath.Gravity(gravityFactor);
+            if (!(g > 0.0)) return 0f;
+            double s = Math.Min(1.0, d * g / (v * v));
+            return (float)((Math.PI / 2.0 - Math.Asin(s) / 2.0) * (180.0 / Math.PI));
+        }
+
+        /// <summary>
         /// Ticks of flight of a shell launched at <paramref name="speed"/> onto the high arc that lands
         /// <paramref name="distance"/> away: elevation θ with sin 2θ = d g / v² (above 45°), time 2 v sin θ / g. Beyond
         /// the charge's range it flies the 45° arc; without gravity, straight. Never less than 1 (speed 0, distance 0).

@@ -27,9 +27,16 @@ namespace AbsolutelyMoreCannons.Standalone
         private Thing ownTurret;
         private Thing ownGunner;
         private bool preventFriendlyFire;
+        private bool fragment;
 
-        public void Begin(ProjectileCE p, Thing intended, Thing launcher, Thing turret, Thing gunner, bool preventFriendly)
+        /// <summary>
+        /// Sets the world up for a step of <paramref name="p"/>'s flight. <paramref name="launcher"/>,
+        /// <paramref name="turret"/> and <paramref name="gunner"/> are never hit (null: none); a <paramref name="fragment"/>
+        /// hits a pawn friendly to its launcher as any other (no friendly-fire factor: fragments are not aimed).
+        /// </summary>
+        public void Begin(ProjectileCE p, Thing intended, Thing launcher, Thing turret, Thing gunner, bool preventFriendly, bool fragment = false)
         {
+            this.fragment = fragment;
             projectile = p;
             map = p.Map;
             target = intended;
@@ -98,7 +105,12 @@ namespace AbsolutelyMoreCannons.Standalone
         // never when the shot prevents friendly fire.
         private float FriendlyFactor(Pawn pawn)
         {
-            Thing launcher = ownLauncher;
+            if (fragment)
+            {
+                return 1f;
+            }
+
+            Thing launcher = projectile.launcher;
             if (launcher != null && pawn.Faction != null && launcher.Faction != null && !pawn.Faction.HostileTo(launcher.Faction))
             {
                 return preventFriendlyFire ? 0f : Find.Storyteller.difficulty.friendlyFireChanceFactor;

@@ -68,6 +68,20 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>Fixes the chance rolls of this flight (<see cref="FlightRules.Hash01"/>); a test may set it.</summary>
         public int flightSeed;
 
+        /// <summary>
+        /// A fragment of a burst (phase 5 Task 14, <see cref="LaunchFragment"/>): its flight's chances apply in full beyond
+        /// 1 cell from where it was thrown (<see cref="Flight.fragment"/>), it hits pawns friendly to its launcher as any
+        /// other, and it can hit its launcher unless <see cref="canTargetSelf"/> is false.
+        /// </summary>
+        public bool fragment;
+
+        // A fragment whose ground distance is 0 (thrown down from the ground): on its first flight step it strikes its cell
+        // by vanilla's arrival (ImpactSomething) instead of flying.
+        private bool arriveInPlace;
+
+        // The ticks of the flight step being run (vanilla's flight calls ImpactSomething inside it, before FlightTicks counts them).
+        private int stepTicks;
+
         private float verticalAtTarget;
         private bool kernelFlight;
         private int walkCellX;
@@ -269,6 +283,13 @@ namespace AbsolutelyMoreCannons.Standalone
         /// </summary>
         protected override int KernelUpdateRateTicks(int vanillaRate)
         {
+            if (arriveInPlace || (ProximityFuseActive && kernelFlight && !landed))
+            {
+                // A fragment striking its own cell at once; a shell whose proximity fuse is judged every tick, as with
+                // Combat Extended (the fuse's first point is the same in any step: AirburstRules.FirstWithin).
+                return 1;
+            }
+
             if (!kernelFlight || landed)
             {
                 return vanillaRate;
@@ -388,34 +409,60 @@ namespace AbsolutelyMoreCannons.Standalone
         }
 
         /// <summary>
-        /// Launch by heading, as shared code launches fragments: flat flight from <paramref name="origin"/> (map x, z) at
-        /// <paramref name="shotRotation"/> degrees counter-clockwise from north, for <paramref name="distance"/> cells or,
-        /// when no distance is given, to the edge of the map, at <paramref name="shotSpeed"/> (the XML's unit; the def's
-        /// speed when none is given) (<see cref="LaunchKernel"/>). Elevation and height are recorded.
+        /// Launch by heading, as shared code launches fragments (an airburst's: <c>CompAirburstFragments</c>): a fragment
+        /// (<see cref="LaunchFragment"/>) thrown from <paramref name="origin"/> (map x, z) at <paramref name="shotHeight"/>
+        /// cells above the ground, at <paramref name="shotRotation"/> degrees counter-clockwise from north and
+        /// <paramref name="shotAngle"/> radians above the horizontal, at <paramref name="shotSpeed"/> (the XML's unit; the
+        /// def's speed when none is given). It flies flat to where its ballistic arc from that height meets the ground
+        /// (<see cref="FragmentSpray.GroundDistance"/>, the def's <c>gravityFactor</c>), or <paramref name="distance"/> cells
+        /// when one is given. Elevation and heading are recorded.
         /// </summary>
         public virtual void Launch(Thing launcher, Vector2 origin, float shotAngle, float shotRotation, float shotHeight = 0f,
             float shotSpeed = -1f, Thing equipment = null, float distance = -1f)
         {
-            Vector3 start = new Vector3(origin.x, 0f, origin.y);
-            float heading = CombatMath.NormalizeAngle(-shotRotation);
+            float speedXml = shotSpeed > 0f ? shotSpeed : def.projectile.speed;
+            float length = distance > 0f
+                ? distance
+                : FragmentSpray.GroundDistance(speedXml, shotAngle * Mathf.Rad2Deg, shotHeight, GravityFactorOf(def));
+            LaunchFragment(launcher, new Vector3(origin.x, 0f, origin.y), CombatMath.NormalizeAngle(-shotRotation), length, speedXml, shotHeight, equipment);
+            this.shotAngle = shotAngle;
+            this.shotRotation = shotRotation;
+        }
+
+        /// <summary>
+        /// Throws this projectile as a fragment of a burst (phase 5 Task 14): flat kernel flight from <paramref name="at"/>
+        /// (map x, z) at <paramref name="headingDeg"/> (clockwise from north) and <paramref name="speedXml"/> (the XML's unit),
+        /// coming down <paramref name="groundDistance"/> cells out, able to hit anyone on the way beyond 1 cell from
+        /// <paramref name="at"/> (<see cref="Flight.fragment"/>), its launcher too unless <see cref="canTargetSelf"/> is false;
+        /// no footprint is spared. A ground distance of 0 (or less, or not a number) strikes the cell it stands in on its
+        /// first step, by vanilla's arrival chances (<c>Projectile.ImpactSomething</c>). A distance beyond the map ends at
+        /// the map's edge. <paramref name="height"/> is where it was thrown from (recorded).
+        /// </summary>
+        public void LaunchFragment(Thing launcher, Vector3 at, float headingDeg, float groundDistance, float speedXml, float height, Thing equipment)
+        {
+            Vector3 start = new Vector3(at.x, 0f, at.z);
+            float heading = CombatMath.NormalizeAngle(headingDeg);
             Vector3 direction = Direction(heading);
-            float length = distance > 0f ? distance : DistanceToMapEdge(start, direction);
+            bool inPlace = !(groundDistance > 0f);
+            float length = inPlace ? 0.01f : Mathf.Min(groundDistance, DistanceToMapEdge(start, direction) + 1f);
             IntVec3 end = (start + direction * length).ToIntVec3();
             if (Map != null)
             {
                 end = end.ClampInsideMap(Map);
             }
 
-            float speed = CombatMath.CellsPerTick(shotSpeed > 0f ? shotSpeed : def.projectile.speed);
-            LaunchKernel(launcher, start, heading, speed, end, length, 0f, Mathf.Max(0.01f, length), equipment);
-            if (kernelFlight && shotHeight > 0f)
-            {
-                muzzleHeight = shotHeight;
-            }
-
-            this.shotAngle = shotAngle;
-            this.shotRotation = shotRotation;
+            fragment = true;
+            LaunchKernel(launcher, start, heading, CombatMath.CellsPerTick(speedXml), end, length, 0f, Mathf.Max(0.01f, length), equipment);
+            ownTurret = null;
+            ownGunner = null;
+            hasOwnRect = false;
+            muzzleHeight = Mathf.Max(0f, height);
+            arriveInPlace = inPlace;
+            shotAngle = 0f;
         }
+
+        /// <summary>A projectile def's <c>gravityFactor</c> (the kernel's <see cref="ProjectilePropertiesCE"/>; 1 when it has none).</summary>
+        public static float GravityFactorOf(ThingDef projectileDef) => (projectileDef?.projectile as ProjectilePropertiesCE)?.gravityFactor ?? 1f;
 
         /// <summary>
         /// The kernel's per-tick work: vanilla's (impact-anticipation sound, ambient sound). The projectile moves in
@@ -440,6 +487,21 @@ namespace AbsolutelyMoreCannons.Standalone
         protected override void KernelTickInterval(int delta)
         {
             lastPosition = ExactPosition;
+            stepTicks = delta;
+            if (arriveInPlace)
+            {
+                arriveInPlace = false;
+                CompsTickInterval(delta);
+                if (Destroyed || landed)
+                {
+                    return;
+                }
+
+                FlightTicks += delta;
+                ImpactSomething();
+                return;
+            }
+
             if (!kernelFlight)
             {
                 VanillaTickInterval(delta);
@@ -459,8 +521,15 @@ namespace AbsolutelyMoreCannons.Standalone
 
             lifetime -= delta;
             KernelFlightWorld world = KernelFlightWorld.Shared;
-            world.Begin(this, intendedTarget.Thing, base.launcher, ownTurret, ownGunner, preventFriendlyFire);
+            world.Begin(this, intendedTarget.Thing, fragment && canTargetSelf ? null : base.launcher, ownTurret, ownGunner, preventFriendlyFire, fragment);
             Flight f = CurrentFlight();
+            // An armed proximity fuse ends this step's flight where it bursts (anything hit before that point is hit first).
+            float fuse = ProximityFuseActive ? ProximityFuseDistance(travelled, Mathf.Min(travelled + speedCellsPerTick * delta, maxTravel)) : -1f;
+            if (fuse >= 0f)
+            {
+                f.maxTravel = Mathf.Max(travelled, fuse);
+            }
+
             FlightResult r = FlightRules.Advance(ref f, world, delta, FlightScratch);
             Store(f);
             FlightTicks += delta;
@@ -481,6 +550,18 @@ namespace AbsolutelyMoreCannons.Standalone
                     break;
                 case FlightEnd.Ground:
                     MoveTo(null, false);
+                    if (fuse >= 0f && travelled < maxTravel - 1e-4f)
+                    {
+                        AirburstHere(ProximityBurstHeight, ProximityBurstPitch);
+                        break;
+                    }
+
+                    if (BurstsAtDestination(0))
+                    {
+                        AirburstHere(DestinationBurstHeight, -ChargeTable.HighArcAngle(def.projectile.speed, travelled, GravityFactorOf(def)));
+                        break;
+                    }
+
                     ImpactThroughVanilla(null, false);
                     break;
                 default:
@@ -489,6 +570,64 @@ namespace AbsolutelyMoreCannons.Standalone
                     break;
             }
         }
+
+        /// <summary>
+        /// Vanilla's arrival (its flight's end, and a fragment that strikes its own cell): an armed altitude fuse bursts over
+        /// the destination instead (<see cref="BurstsAtDestination"/>), coming down at its arc's angle.
+        /// </summary>
+        protected override void ImpactSomething()
+        {
+            if (!kernelFlight && BurstsAtDestination(stepTicks))
+            {
+                Vector3 flat = (destination - origin).Yto0();
+                AirburstHere(DestinationBurstHeight, -ChargeTable.HighArcAngle(def.projectile.speed, flat.magnitude, GravityFactorOf(def)));
+                return;
+            }
+
+            base.ImpactSomething();
+        }
+
+        // ------------------------------------------------------------------ airburst hooks (ProjectileCE_Explosive)
+
+        /// <summary>True for a shell whose proximity fuse the flight asks about every step (<see cref="ProximityFuseDistance"/>).</summary>
+        protected virtual bool ProximityFuseActive => false;
+
+        /// <summary>
+        /// Where on this step's stretch of flight (<paramref name="from"/> to <paramref name="to"/> cells flown) the shell's
+        /// proximity fuse bursts, or -1.
+        /// </summary>
+        protected virtual float ProximityFuseDistance(float from, float to) => -1f;
+
+        /// <summary>
+        /// True when the shell bursts on reaching its destination instead of striking it (an armed altitude fuse);
+        /// <paramref name="pendingTicks"/>: ticks of the step being run not yet counted in <see cref="FlightTicks"/>.
+        /// </summary>
+        protected virtual bool BurstsAtDestination(int pendingTicks) => false;
+
+        /// <summary>The height of a burst over the destination (the altitude fuse's).</summary>
+        protected virtual float DestinationBurstHeight => 0f;
+
+        /// <summary>Bursts in the air where the projectile is (<paramref name="height"/> cells up, coming down at <paramref name="pitchDeg"/>).</summary>
+        protected virtual void AirburstHere(float height, float pitchDeg)
+        {
+            ImpactThroughVanilla(null, false);
+        }
+
+        /// <summary>The height of the flight where it is now (the 2.5D line; 0 on the ground or in vanilla's flight).</summary>
+        protected float ProximityBurstHeight => kernelFlight
+            ? AirburstRules.HeightAt(travelled, intendedDistance, muzzleHeight, groundTarget ? 0f : targetHalfHeight, verticalAtTarget, maxTravel + 1f)
+            : 0f;
+
+        /// <summary>The 2.5D line's slope in degrees (+ up): from the muzzle's height to the aim point's.</summary>
+        protected float ProximityBurstPitch => intendedDistance > 1e-3f
+            ? Mathf.Atan2((groundTarget ? 0f : targetHalfHeight) + verticalAtTarget - muzzleHeight, intendedDistance) * Mathf.Rad2Deg
+            : 0f;
+
+        /// <summary>Where the projectile is on the map now (x, z; y 0).</summary>
+        protected Vector3 FlatPosition => kernelFlight ? FlightPoint(travelled) : VanillaExactPosition.Yto0();
+
+        /// <summary>The flight's heading in degrees, clockwise from north.</summary>
+        public float HeadingDeg => headingDeg;
 
         private static readonly System.Collections.Generic.List<FlightThing> FlightScratch = new System.Collections.Generic.List<FlightThing>();
 
@@ -663,10 +802,58 @@ namespace AbsolutelyMoreCannons.Standalone
                 ExplodeOwn(cell, map, direction);
             }
 
-            GetComp<CompExplosiveCE>()?.Explode(launcher, cell, map, direction, equipmentDef, def, intendedTargetThing);
+            // Combat Extended leaves the corpse of a pawn the hit killed out of the filler's blast.
+            System.Collections.Generic.List<Thing> ignored = null;
+            if (hitThing is Pawn hitPawn && hitPawn.Dead && hitPawn.Corpse != null)
+            {
+                ignored = new System.Collections.Generic.List<Thing> { hitPawn.Corpse };
+            }
 
-            // Fragments (phase 5 Task 14) are thrown here, after both explosions.
+            GetComp<CompExplosiveCE>()?.Explode(launcher, cell, map, direction, equipmentDef, def, intendedTargetThing, ignored);
+
+            // Then the fragments (phase 5 Task 14), all in this tick: they fly from the next tick on, so nothing they do can
+            // reach back into this impact (with Combat Extended a fragment that kills the pawn the shell hit makes the
+            // impact throw: docs/TODO.md 35).
+            CompFragments fragments = GetComp<CompFragments>();
+            if (fragments != null)
+            {
+                fragments.Throw(FragmentOrigin(hitThing, map), map, launcher, BurstHeight());
+            }
         }
+
+        /// <summary>
+        /// Where an impact's fragments are thrown from: the point where the flight stands (on the thing it hit, on the ground
+        /// where it came down, an overhead shell's landing point), and for a flat shot that struck a full-fill thing (a
+        /// wall) just inside that thing's cell (its burst cell, <see cref="BurstCell"/>), so that every fragment strikes the
+        /// wall and none comes out on its far side, as with Combat Extended (every fragment of a shell that bursts on a wall
+        /// hits that wall: combat_scenario.mjs fragments-wall).
+        /// </summary>
+        protected Vector3 FragmentOrigin(Thing hitThing, Map map)
+        {
+            if (!kernelFlight)
+            {
+                Vector3 p = VanillaExactPosition.Yto0();
+                return p.InBounds(map) ? p : ImpactCell(map).ToVector3Shifted().Yto0();
+            }
+
+            if (hitThing != null && hitThing.Spawned && hitThing.Map == map && hitThing.def.Fillage == FillCategory.Full)
+            {
+                Vector3 inside = FlightPoint(travelled + 0.01f);
+                return hitThing.OccupiedRect().Contains(inside.ToIntVec3()) ? inside : hitThing.Position.ToVector3Shifted().Yto0();
+            }
+
+            Vector3 at = FlightPoint(travelled);
+            return at.InBounds(map) ? at : ImpactCell(map).ToVector3Shifted().Yto0();
+        }
+
+        /// <summary>
+        /// The height of an impact's burst, for its fragments: a flat shot's height where it stands (the 2.5D line from the
+        /// muzzle to the aim point, <see cref="AirburstRules.HeightAt"/>: the target's height where it met it, 0 where it came
+        /// down); 0 for an overhead shell (it lands).
+        /// </summary>
+        protected float BurstHeight() => kernelFlight
+            ? AirburstRules.HeightAt(travelled, intendedDistance, muzzleHeight, groundTarget ? 0f : targetHalfHeight, verticalAtTarget, maxTravel)
+            : 0f;
 
         /// <summary>
         /// The cell an impact's explosions are centred on: the projectile's cell (the kernel's flight puts it on the thing
@@ -801,6 +988,8 @@ namespace AbsolutelyMoreCannons.Standalone
             Scribe_Values.Look(ref overhead, "overhead");
             Scribe_Values.Look(ref launchTick, "launchTick", -1);
             Scribe_Values.Look(ref flightSeed, "flightSeed");
+            Scribe_Values.Look(ref fragment, "fragment");
+            Scribe_Values.Look(ref arriveInPlace, "arriveInPlace");
             Scribe_Values.Look(ref walkCellX, "walkCellX");
             Scribe_Values.Look(ref walkCellZ, "walkCellZ");
             Scribe_Values.Look(ref walkStarted, "walkStarted");
@@ -824,6 +1013,7 @@ namespace AbsolutelyMoreCannons.Standalone
             f.cellX = walkCellX;
             f.cellZ = walkCellZ;
             f.started = walkStarted;
+            f.fragment = fragment;
             if (hasOwnRect)
             {
                 f = f.WithOwnRect(ownMin.x, ownMin.z, ownMax.x, ownMax.z);
@@ -841,14 +1031,14 @@ namespace AbsolutelyMoreCannons.Standalone
             walkStarted = f.started;
         }
 
-        private Vector3 FlightPoint(float distance)
+        protected Vector3 FlightPoint(float distance)
         {
             Vector3 dir = Direction(headingDeg);
             return new Vector3(flightOrigin.x + dir.x * distance, 0f, flightOrigin.z + dir.z * distance);
         }
 
         // A heading clockwise from north as a flat unit vector (the same arithmetic as the flight rules').
-        private static Vector3 Direction(float headingDeg)
+        protected static Vector3 Direction(float headingDeg)
         {
             Flight f = Flight.Launch(0f, 0f, headingDeg, 0f, 0f, 0f, 0u, 0, 0);
             return new Vector3(f.dirX, 0f, f.dirZ);

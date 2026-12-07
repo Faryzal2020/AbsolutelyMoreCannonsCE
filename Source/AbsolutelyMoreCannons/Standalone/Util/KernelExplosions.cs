@@ -119,12 +119,23 @@ namespace AbsolutelyMoreCannons.Standalone
         [HarmonyPatch(typeof(DamageWorker), "ExplosionDamageThing")]
         public static class DamageThingPatch
         {
-            // The explosion and the thing are the method's first two arguments.
-            public static void Prefix(object[] __args, out (Explosion, Thing) __state)
+            /// <summary>
+            /// False (with one warning) when the target method is gone, so Harmony skips this class and the shared
+            /// <c>PatchAll</c> goes on (the outer class's <see cref="KernelExplosions.Prepare"/> then skips its own patch too).
+            /// </summary>
+            public static bool Prepare()
+            {
+                if (AccessTools.DeclaredMethod(typeof(DamageWorker), "ExplosionDamageThing") != null) return true;
+                Log.Warning("[AMC] Standalone: DamageWorker.ExplosionDamageThing not found; AMC's explosions deal vanilla's damage to buildings.");
+                return false;
+            }
+
+            // The explosion and the thing are the method's first two arguments (vanilla's names: explosion, t).
+            public static void Prefix(Explosion explosion, Thing t, out (Explosion, Thing) __state)
             {
                 __state = (damaging, damagingThing);
-                damaging = __args.Length > 1 ? __args[0] as Explosion : null;
-                damagingThing = __args.Length > 1 ? __args[1] as Thing : null;
+                damaging = explosion;
+                damagingThing = t;
             }
 
             public static System.Exception Finalizer(System.Exception __exception, (Explosion, Thing) __state)

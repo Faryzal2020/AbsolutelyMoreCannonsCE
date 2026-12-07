@@ -21,10 +21,11 @@ namespace AbsolutelyMoreCannons.Standalone
         /// damage def's propagation speed, the comp's <c>screenShakeFactor</c> and <c>applyDamageToExplosionCellsNeighbors</c>;
         /// <paramref name="direction"/> as vanilla's (the side a shell came from when it bursts in a wall's cell). A
         /// <c>damageAmountBase</c> below 0 takes the damage def's default damage and penetration, as vanilla does.
-        /// Nothing when the comp's radius is 0 or less, or there is no map.
+        /// Nothing when the comp's radius is 0 or less, or there is no map. <paramref name="ignoredThings"/> take no damage (the
+        /// corpse of a pawn the shell's hit killed, as with Combat Extended).
         /// </summary>
         public void Explode(Thing instigator, IntVec3 cell, Map map, float? direction = null, ThingDef weapon = null,
-            ThingDef projectile = null, Thing intendedTarget = null)
+            ThingDef projectile = null, Thing intendedTarget = null, System.Collections.Generic.List<Thing> ignoredThings = null)
         {
             CompProperties_ExplosiveCE p = Props;
             if (map == null || p.explosiveRadius <= 0f)
@@ -45,7 +46,8 @@ namespace AbsolutelyMoreCannons.Standalone
                 damageFalloff: true,
                 direction: direction,
                 propagationSpeed: damageDef.expolosionPropagationSpeed,
-                screenShakeFactor: p.screenShakeFactor);
+                screenShakeFactor: p.screenShakeFactor,
+                ignoredThings: ignoredThings);
         }
     }
 }

@@ -115,17 +115,20 @@
 //                        (docs/TODO.md 111), which 3 shells left to chance (0-5.7 between CE runs) and 10 make steady
 //                        (1.8 +- 0.6). It carries the plan's Task 13 case explosion-walls as checks, both modes:
 //                        explosionWallsNothingBeyond and explosionWalls30 (explosionWallChecks).
-//   ref-fragments        five shells (155 mm GCT HE, 203 mm SKC/34 HE, 88 mm Flak 41 HE, 76 mm HE, 20x139 HE) launched
-//                        at a ground cell, 5 each: fragments launched per shell by def, and how far from the burst they
-//                        end (median, largest, share within 1.5 cells). Band: counts within 10%, distances
-//                        x0.5-x2 or within 2 (a flat spray's ends are random and few for the small shells), shares
-//                        +-0.15.
+//   ref-fragments        (area fragments) five shells (155 mm GCT HE, 203 mm SKC/34 HE, 88 mm Flak 41 HE, 76 mm HE,
+//                        20x139 HE) launched at a ground cell, 5 each: fragments launched per shell by def, and how far
+//                        from the burst they end (median, largest, shares within 1.5 and 3 cells; missing, not 0, when a
+//                        shell threw none). Band: counts within 10%, distances x0.5-x2 or within 2 (a flat spray's ends
+//                        are random and few for the small shells), shares +-0.15. It carries the plan's Task 14 cases
+//                        fragments-counts and fragments-reach as checks, both modes (fragmentChecks): fragmentsCounts,
+//                        fragmentsReach. The reference was recorded again in Task 14 (within3 added).
 //   ref-airburst         Turret_76mmOtomelaraC_Base, manned, Ammo_76mmOtomelaraC_Airburst: AIRBURST_SHOTS shots at a
 //                        held hostile 40 cells north (median distance from the hostile where the shells ended, fragments
 //                        launched near those points per shell, counted in total); then 3 Bullet_76mmOtomelaraC_Airburst
 //                        launched at an open ground cell 25 cells away, no hostile near, walls a cell east and west of
 //                        it: fragments per shell, and dud (no fragment, no damage to either wall). Band: fragments
-//                        within 10%, distance x0.67-x1.5 or within 1, dud equal.
+//                        within 10%, distance x0.67-x1.5 or within 1, dud equal. Area fragments. It carries the plan's
+//                        Task 14 case airburst-proximity as a check, both modes: airburstProximity.
 //   ref-guided           Turret_76mmOtomelaraC_Base, manned, Ammo_76mmOtomelaraC_Guided, at a hostile walking to and
 //                        fro across the line 60 cells north (ordered between cells 5 east and 5 west), GUIDED_SHOTS
 //                        (100) shots: share that hit it (impact on it, or damage to it within a tick of the shell's
@@ -251,6 +254,25 @@
 //                        equal the first's (within 2), which are a fresh process's (the first turret's state is
 //                        dropped at its spawn too).
 //
+// Fragments and airburst (Task 14; area fragments; ref-fragments and ref-airburst above carry fragments-counts,
+// fragments-reach and airburst-proximity). Without CE every fragment of a burst is created in the burst's tick; with CE
+// they come out over rendered frames, waited for with CE only (ceFrames):
+//   fragments-hurt       (both modes; compared with CE, band +-3) a ring of 12 held pawns 4 cells from a held pawn hit by
+//                        Bullet_155mmGCT_HE (its damage set to 0: no blast), 5 shells: ring pawns hit by a fragment a shell.
+//   fragments-wall       (plain, both modes) Bullet_155mmGCT_HE and Bullet_76mmOtomelaraC_HE at a line of 9 walls:
+//                        fragmentsShooterSide (no fragment ends beyond the wall through it); with CE every fragment hits
+//                        the wall it burst on (facts.wallShare 1), and without CE too.
+//   fragments-performance (plain, both modes) ten Bullet_152mm2A65_HE landing in one tick: allLandSameTick; without CE
+//                        tickUnder250ms (the harness's elapsedMs of that tick) and fragmentsInThatTick.
+//   fragments-kill-target (plain, without CE; docs/TODO.md 35) Bullet_106mmM40_HEAT at the cell of a downed held pawn, 6
+//                        trials: impactComplete (each shell ends, both explosions and its fragments happen, no error);
+//                        Bullet_155mmGCT_HE (blast off) at a 20-hit-point wall, 3 trials: fragmentsDestroyStruckWall.
+//   airburst-altitude    (plain, both modes) Bullet_76mmOtomelaraC_indirect_Airburst launched 25 cells at OVERHEAD_SPEED
+//                        over 9 held pawns in a 5-cell disc, 3 shells: everyShellBursts, fragmentsExact (35 + 20),
+//                        discPawnsHit; without CE burstAtDestination.
+//   airburst-save-load   (plain, without CE: docs/TODO.md 110) the same shell saved between arming and burst: it bursts
+//                        once after the load, on its twin's tick and place, with the same fragments.
+//
 // The kernel's own flight (Task 9; area flight; both modes unless said; the plain ones assert their own checks, with no
 // reference, and record nothing):
 //   flight-speed         the turret's own shots at a ground cell 40 and 100 cells beyond the barrel tip (Flak 38 with
@@ -283,11 +305,14 @@
 //                        none on the ground beyond the hostile); then 10 rounds that fly over a ground cell 3 cells from the
 //                        edge (with CE flat from height 1 to 1; without CE VerticalAtTarget 1) are each removed off the map
 //                        without an impact.
-//   flight-own-turret    (plain) Turret_20mmFlak38_Base (3x3) and Turret_127mmTypeC_Base (9x9: the largest direct-fire
+//   flight-own-turret    Turret_20mmFlak38_Base (3x3) and Turret_127mmTypeC_Base (9x9: the largest direct-fire
 //                        footprint whose minimum range, 7, allows the target; the brief's Karl-Geraet has a minimum range
 //                        of 40 and only overhead shells), manned, 100 shots each at a held hostile 10 cells north: no shot
-//                        ends on the turret or its gunner, and no damage event on either but from fragments (with CE the
-//                        127 mm HE's fragments reach the turret: the fragment model's, Task 14; counted in facts). Its
+//                        ends on the turret or its gunner, and no damage event on either but from fragments (checks).
+//                        The fragments of its own shells (with CE the 127 mm HE's reach the turret, never its gunner)
+//                        are compared with CE since Task 14: fragment damage events on the turret and gunner per shot
+//                        (ownFragmentPerShot) and the share of shots followed by one (ownFragmentShotShare), band atMost
+//                        (at most CE's x1.5 or +0.05: the kernel is no more dangerous to its own crew). Its
 //                        long run keeps the field to itself (fireAndCollect: wild animals removed, a held hostile that
 //                        left its cell replaced; docs/TODO.md 114).
 //   flight-save-load     (plain, without CE: with CE the loaded 155 mm shell is destroyed on its first tick, docs/TODO.md
@@ -390,6 +415,8 @@ function flatten(o, prefix = '', out = {}) {
 }
 function inBand(v, r, b) {
   if (b.none) return true;
+  // One-sided: at most the reference times `ratio`, or plus `abs`, whichever is larger (no more than CE's).
+  if (b.atMost) return Number.isFinite(v) && Number.isFinite(r) && v <= Math.max(r * b.atMost.ratio, r + b.atMost.abs) + 1e-9;
   if (b.equal) return JSON.stringify(v) === JSON.stringify(r);
   if (!Number.isFinite(v) || !Number.isFinite(r)) return v === r;
   if (b.abs !== undefined && Math.abs(v - r) <= b.abs + 1e-9) return true;
@@ -1971,8 +1998,12 @@ async function explosionNuclearShake(h, { mode, name, need }) {
   };
 }
 
-// ref-fragments
+// ref-fragments. With CE the fragments of a shell come out over several rendered frames (frames); without CE every one
+// of them is created in the tick of the burst, so the frames are waited for with CE only.
+// A shell that threw no fragment, or whose fragments did not end, leaves its end-distance numbers missing (null), never 0:
+// the case is then not measured (checks.measured) and cannot read "in band".
 const FRAGMENT_SHELLS = ['Bullet_155mmGCT_HE', 'Bullet_203mmSKC34_HE', 'Bullet_88mmFLAK41_HE', 'Bullet_76mmOtomelaraC_HE', 'Bullet_20x139mm_HE'];
+async function ceFrames(h, mode) { if (mode === 'ce') await frames(h); }
 async function refFragments(h, { mode, name, need }) {
   const values = {};
   const facts = {};
@@ -1990,9 +2021,9 @@ async function refFragments(h, { mode, name, need }) {
       const r = await launchOne(h, { def: shell, x: from.x, z: from.z, launcherId: s.pirate, tx: burst.x, tz: burst.z, height: 1.0, targetHeight: 0 });
       // Frames first (CE throws fragments over frames), so every fragment of this shell is out, then ticks for them to
       // land, then frames and ticks again.
-      await frames(h);
+      await ceFrames(h, mode);
       await settle(h, 300);
-      await frames(h);
+      await ceFrames(h, mode);
       await settle(h, 60);
       const at = r.end ? { x: r.end.x, z: r.end.z } : null;
       const launches = (await allEvents(h, 'launch')).filter((e) => e.id !== r.l.id && at && e.tick >= r.end.tick && dist(e, at) < 3 && !per.some((p) => p.ids.has(e.id)));
@@ -2007,17 +2038,65 @@ async function refFragments(h, { mode, name, need }) {
     }
     const defs = [...new Set(per.flatMap((p) => Object.keys(p.counts)))];
     const ds = per.flatMap((p) => p.d).filter(Number.isFinite);
-    values[key] = { perShell: Object.fromEntries((defs.length ? defs : ['none']).map((d) => [d, round(per.reduce((t, p) => t + (p.counts[d] ?? 0), 0) / shells, 2)])), total: round(per.reduce((t, p) => t + p.d.length, 0) / shells, 2), endMedian: ds.length ? round(median(ds), 2) : 0, endMax: ds.length ? round(Math.max(...ds), 2) : 0, within1_5: ds.length ? round(ds.filter((x) => x <= 1.5).length / ds.length, 3) : 0 };
+    const share = (lim) => (ds.length ? round(ds.filter((x) => x <= lim).length / ds.length, 3) : null);
+    values[key] = { perShell: Object.fromEntries((defs.length ? defs : ['none']).map((d) => [d, round(per.reduce((t, p) => t + (p.counts[d] ?? 0), 0) / shells, 2)])), total: round(per.reduce((t, p) => t + p.d.length, 0) / shells, 2), endMedian: ds.length ? round(median(ds), 2) : null, endMax: ds.length ? round(Math.max(...ds), 2) : null, within1_5: share(1.5), within3: share(3) };
     facts[key] = { shells, unended: per.flatMap((p) => p.d).filter((x) => x === null).length };
   }
-  return { values, facts };
+  return { values, facts, checks: fragmentChecks(values, facts) };
+}
+
+// The plan's Task 14 cases fragments-counts and fragments-reach, as checks of ref-fragments against its own CE numbers
+// (both modes; not applicable, and passing, while recording or without a reference):
+//   fragmentsCounts: every fragment def's count per shell equals CE's exactly (the five shells);
+//   fragmentsReach: the share of fragments ending within 3 cells of the burst within +-0.15 of CE's, and the farthest
+//   within x0.5-x1.5 of CE's farthest. A downward spray (its farthest with CE under 1 cell: every fragment in the burst
+//   cell) is held to the same statement, the farthest under 1 cell: with CE such a fragment ends where its first tick of
+//   flight took it (up to 0.98 cells, its speed for a tick), without CE in the burst cell itself (its ground distance from
+//   a burst on the ground is 0), and no ratio of a cell's fraction says anything more.
+function fragmentChecks(values, facts) {
+  const stored = readReference().cases?.['ref-fragments']?.values ?? null;
+  if (stored === null || RECORD) {
+    facts.fragmentChecks = stored === null ? 'not applicable: no ref-fragments reference' : 'not applicable: recording';
+    return { fragmentsCounts: true, fragmentsReach: true };
+  }
+  const rows = {};
+  let counts = true;
+  let reach = true;
+  for (const [key, r] of Object.entries(stored)) {
+    const v = values[key] ?? {};
+    const defs = [...new Set([...Object.keys(r.perShell ?? {}), ...Object.keys(v.perShell ?? {})])];
+    const countOk = defs.every((d) => (v.perShell?.[d] ?? 0) === (r.perShell?.[d] ?? 0));
+    const w3 = Number.isFinite(v.within3) && Number.isFinite(r.within3) && Math.abs(v.within3 - r.within3) <= 0.15 + 1e-9;
+    const inCell = Number.isFinite(r.endMax) && r.endMax < 1;
+    const far = Number.isFinite(v.endMax) && Number.isFinite(r.endMax) && (inCell ? v.endMax < 1 : r.endMax > 0 && v.endMax / r.endMax >= 0.5 && v.endMax / r.endMax <= 1.5);
+    counts &&= countOk;
+    reach &&= w3 && far;
+    rows[key] = { perShell: v.perShell ?? null, cePerShell: r.perShell ?? null, countsEqual: countOk, within3: v.within3 ?? null, ceWithin3: r.within3 ?? null, within3Ok: w3, endMax: v.endMax ?? null, ceEndMax: r.endMax ?? null, farthestRule: inCell ? 'under 1 cell (CE: all in the burst cell)' : 'x0.5-x1.5', farthestOk: far };
+  }
+  facts.fragmentChecks = rows;
+  return { fragmentsCounts: counts, fragmentsReach: reach };
 }
 
 // ref-airburst. Fragments are counted in total, not per shell: with CE the shared spray throws them over several frames
 // after the burst, while the next shells are already flying.
+// It carries the plan's Task 14 case airburst-proximity as a check, both modes: airburstProximity (every shell at the
+// hostile bursts, with no impact, within proximityRadius + 1 cells of its centre; the fragments are 20 Airburst_Fragment
+// and 20 Fragment_Small a shell, the shell's spec, exactly; on open ground every shell is a dud: no fragment, no damage to
+// either wall).
+const AIRBURST_DIRECT = 'Bullet_76mmOtomelaraC_Airburst';
+async function airburstExtension(h, def) {
+  const d = (await h.call('def_dump', { defName: def, type: 'ThingDef', depth: 4 })).tree;
+  const ext = listOf(d?.modExtensions).find((e) => /AirburstExtension$/.test(String(e?.$class ?? '')));
+  const comp = listOf(d?.comps).find((c) => /CompProperties_AirburstFragments$/.test(String(c?.$class ?? '')));
+  const spec = {};
+  for (const f of listOf(comp?.fragments)) spec[String(f.thingDef ?? '').split(':').pop()] = Number(f.count ?? 1);
+  return { proximityRadius: Number(ext?.proximityRadius ?? NaN), burstAltitude: Number(ext?.burstAltitude ?? NaN), armingTicks: Number(ext?.armingTicks ?? NaN), type: String(ext?.type ?? ''), spec };
+}
 async function refAirburst(h, { mode, name, need }) {
   const values = {};
   const facts = {};
+  const ext = await airburstExtension(h, AIRBURST_DIRECT);
+  const proximity = { radius: ext.proximityRadius, spec: ext.spec };
   {
     const s = await range(h, mode);
     await dropColonists(h, s.m, [s.gunner]);
@@ -2026,17 +2105,24 @@ async function refAirburst(h, { mode, name, need }) {
     const turret = await placeTurret(h, s, OTO, { at, lines: [cell], ammo: 'Ammo_76mmOtomelaraC_Airburst' });
     const r = await fireAndCollect(h, { turret, target: { cell, pawn: true }, shots: AIRBURST_SHOTS, shotGap: 60, name: `${name}-hostile`, flightLimit: 600 });
     needShots(need, 'at a hostile', r);
-    await frames(h);
+    await ceFrames(h, mode);
     await h.tick(600);
-    await frames(h);
+    await ceFrames(h, mode);
     const shotIds = new Set(r.shots.map((x) => x.id));
     const ends = r.shots.map((x) => x.end).filter(Boolean);
     const frags = (await allEvents(h, 'launch')).filter((e) => !shotIds.has(e.id) && ends.some((p) => dist(e, p) < 6));
     const target = { x: cell.x + 0.5, z: cell.z + 0.5 };
     const byDef = {};
     for (const f of frags) byDef[defOf(f)] = (byDef[defOf(f)] ?? 0) + 1;
-    values.hostile = { fragmentsPerShell: round(frags.length / Math.max(1, r.shots.length), 2), burstDistance: round(median(r.shots.map((x) => (x.end ? dist(x.end, target) : null))), 3) };
-    facts.hostile = { shots: r.shots.length, impacts: r.shots.filter((x) => x.impact).length, burstAhead: mean(r.shots.map((x) => (x.end ? -x.along : null))), fragmentsByDef: Object.fromEntries(Object.entries(byDef).map(([k, v]) => [k, round(v / Math.max(1, r.shots.length), 2)])) };
+    const burstDistances = r.shots.map((x) => (x.end ? round(dist(x.end, target), 2) : null));
+    values.hostile = { fragmentsPerShell: round(frags.length / Math.max(1, r.shots.length), 2), burstDistance: round(median(burstDistances), 3) };
+    facts.hostile = { shots: r.shots.length, impacts: r.shots.filter((x) => x.impact).length, burstAhead: mean(r.shots.map((x) => (x.end ? -x.along : null))), burstDistances, fragmentsByDef: Object.fromEntries(Object.entries(byDef).map(([k, v]) => [k, round(v / Math.max(1, r.shots.length), 2)])) };
+    proximity.hostile = {
+      shots: r.shots.length,
+      allBurst: r.shots.length > 0 && r.shots.every((x) => x.end && !x.impact),
+      withinRadiusPlus1: burstDistances.every((d) => d !== null && d <= proximity.radius + 1 + 1e-9),
+      fragmentsExact: Object.keys(proximity.spec).length > 0 && Object.entries(proximity.spec).every(([d, n]) => (byDef[d] ?? 0) === n * r.shots.length) && Object.keys(byDef).every((d) => d in proximity.spec),
+    };
   }
   {
     // Open ground, no hostile pawn anywhere near: launched at a ground cell (the flat solution to the ground), walls
@@ -2056,9 +2142,9 @@ async function refAirburst(h, { mode, name, need }) {
     const shells = 3;
     const ends = [];
     for (let i = 0; i < shells; i++) {
-      const r = await launchOne(h, { def: 'Bullet_76mmOtomelaraC_Airburst', x: from.x, z: from.z, launcherId: s.pirate, tx: cell.x, tz: cell.z, height: 1.0, targetHeight: 0 });
+      const r = await launchOne(h, { def: AIRBURST_DIRECT, x: from.x, z: from.z, launcherId: s.pirate, tx: cell.x, tz: cell.z, height: 1.0, targetHeight: 0 });
       if (r.end) ends.push({ x: round(r.end.x, 2), z: round(r.end.z, 2), impact: !!r.impact });
-      await frames(h);
+      await ceFrames(h, mode);
       await settle(h, 300);
     }
     const frags = (await allEvents(h, 'launch')).filter((e) => /Fragment/.test(defOf(e)));
@@ -2068,9 +2154,361 @@ async function refAirburst(h, { mode, name, need }) {
     need('on open ground: shells that impacted', shells, ends.filter((e) => e.impact).length);
     values.ground = { fragmentsPerShell: round(frags.length / shells, 2), dud: frags.length === 0 && dmg.length === 0 };
     facts.ground = { ends, wallDamageEvents: dmg.length };
+    proximity.groundDud = values.ground.dud && ends.length === shells && ends.every((e) => e.impact);
   }
-  return { values, facts };
+  facts.airburstProximity = proximity;
+  const p = proximity.hostile;
+  return { values, facts, checks: { airburstProximity: p.allBurst && p.withinRadiusPlus1 && p.fragmentsExact && proximity.groundDud } };
 }
+
+// ------------------------------------------------------------------ fragments and airburst (Task 14; area fragments)
+
+// The fragments of a shell: the launch events (not the shell's own) on or after its end tick within `near` cells of its
+// end point, by def, each with its end (impact or destroy event) and what it hit.
+async function fragmentsOf(h, end, shellId, near = 3, taken = new Set()) {
+  if (!end) return [];
+  const launches = (await allEvents(h, 'launch')).filter((e) => e.id !== shellId && e.tick >= end.tick && dist(e, end) < near && !taken.has(e.id));
+  const impacts = new Map((await allEvents(h, 'impact')).map((e) => [e.id, e]));
+  const destroys = new Map((await allEvents(h, 'destroy')).map((e) => [e.id, e]));
+  return launches.map((e) => {
+    taken.add(e.id);
+    const imp = impacts.get(e.id) ?? null;
+    const fin = imp ?? destroys.get(e.id) ?? null;
+    return { id: e.id, def: defOf(e), from: { x: e.x, z: e.z }, end: fin ? { x: fin.x, z: fin.z } : null, hit: imp && imp.other_id >= 0 ? imp.other_id : null };
+  });
+}
+// A fragment's damage events: the damage defs AMC's fragments deal (Fragment, the airburst fragment's own).
+const isFragmentDamage = (d) => /Fragment/.test(d.def);
+
+// fragments-hurt (both modes; compared with CE, band +-3): a held Drifter on a cell, a ring of 12 held Drifters 4 cells
+// from it (at 15 + 30k degrees, so that none stands on the line of fire), Bullet_155mmGCT_HE (its blast off: its
+// damageAmountBase set to 0 for the case, withDefFields) launched 20 cells from the south at the middle one,
+// HURT_SHELLS shells, fresh pawns for each: the ring pawns hit by at least one fragment, per shell.
+const HURT_SHELLS = scaled(5);
+const HURT_SHELL = 'Bullet_155mmGCT_HE';
+async function fragmentsHurt(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, [s.gunner]);
+  const c = rangeCell(s.m, { x: 0, z: 30 });
+  const from = add(c, 0, -20);
+  await openArea(h, c, 5);
+  await openLine(h, from, c, 0);
+  const per = [];
+  await withDefFields(h, [{ def: HURT_SHELL, path: 'def.projectile.damageAmountBase', value: 0 }], from, async () => {
+    for (let i = 0; i < HURT_SHELLS; i++) {
+      await startTelemetry(h, `${name}-${i}`);
+      const centre = await spawnHeld(h, c);
+      const ring = [];
+      for (let k = 0; k < 12; k++) {
+        const a = ((15 + 30 * k) * Math.PI) / 180;
+        ring.push(await spawnHeld(h, { x: Math.round(c.x + 4 * Math.sin(a)), z: Math.round(c.z + 4 * Math.cos(a)) }));
+      }
+      const r = await launchOne(h, { def: HURT_SHELL, x: from.x, z: from.z, launcherId: s.pirate, targetId: centre, height: 1.0, targetHeight: 0.65 });
+      await ceFrames(h, mode);
+      await settle(h, 120);
+      await ceFrames(h, mode);
+      await settle(h, 30);
+      const frags = await fragmentsOf(h, r.end, r.l.id);
+      const dmg = (await damageLog(h)).filter(isFragmentDamage);
+      const ringHit = new Set(dmg.filter((d) => ring.includes(d.victim)).map((d) => d.victim));
+      need(`shell ${i + 1}: ended`, 1, r.end ? 1 : 0);
+      need(`shell ${i + 1}: fragments that ended`, frags.length, frags.filter((f) => f.end).length);
+      per.push({ ringHit: ringHit.size, onCentre: r.impact ? r.impact.other_id === centre : false, fragments: frags.length, ringFragmentEvents: dmg.filter((d) => ring.includes(d.victim)).length, centreFragmentEvents: dmg.filter((d) => d.victim === centre).length, farthest: round(Math.max(0, ...frags.filter((f) => f.end).map((f) => dist(f.end, r.end))), 2) });
+      for (const id of [centre, ...ring]) await h.call('destroy_thing', { id }).catch(() => {});
+    }
+  });
+  return { values: { ringHitPerShell: mean(per.map((p) => p.ringHit)) }, facts: { shells: per } };
+}
+
+// fragments-wall (plain, both modes; the dispatch's item 3): a shell that strikes a wall bursts in the wall's own cell, and
+// its fragments come out on the side it came from. A line of 9 granite walls (hit points raised) 10 cells north of the
+// launch cell; Bullet_155mmGCT_HE (a downward spray) and Bullet_76mmOtomelaraC_HE (a flat one), WALL_SHELLS each, launched
+// at the middle wall's cell. Check fragmentsShooterSide: no fragment ends beyond the wall line on a path through it (its
+// line from where it was launched to where it ended crosses the wall line within the walls). Facts: the share that hit a
+// wall, ended on the ground, or hit something else, and where they were launched from.
+const WALL_SHELLS = scaled(3);
+async function fragmentsWall(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, [s.gunner]);
+  const c = rangeCell(s.m, { x: 20, z: 0 });
+  const from = add(c, 0, -10);
+  await openArea(h, c, 4);
+  await openLine(h, from, c, 0);
+  const walls = await wallsAt(h, [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((dx) => add(c, dx, 0)));
+  const facts = {};
+  let through = 0;
+  for (const shell of ['Bullet_155mmGCT_HE', 'Bullet_76mmOtomelaraC_HE']) {
+    await startTelemetry(h, `${name}-${shell}`);
+    const all = [];
+    const taken = new Set();
+    for (let i = 0; i < WALL_SHELLS; i++) {
+      const r = await launchOne(h, { def: shell, x: from.x, z: from.z, launcherId: s.pirate, tx: c.x, tz: c.z, height: 1.0, targetHeight: 0.5 });
+      await ceFrames(h, mode);
+      await settle(h, 300);
+      await ceFrames(h, mode);
+      await settle(h, 30);
+      need(`${shell} ${i + 1}: ended`, 1, r.end ? 1 : 0);
+      need(`${shell} ${i + 1}: struck a wall`, 1, r.impact && walls.includes(r.impact.other_id) ? 1 : 0);
+      const frags = await fragmentsOf(h, r.end, r.l.id, 3, taken);
+      need(`${shell} ${i + 1}: fragments that ended`, frags.length, frags.filter((f) => f.end).length);
+      need(`${shell} ${i + 1}: fragments`, 1, frags.length);
+      all.push(...frags.map((f) => ({ ...f, shellEnd: r.end ? { x: round(r.end.x, 2), z: round(r.end.z, 2) } : null })));
+    }
+    // Through the wall: ends beyond the wall line's far face (z >= c.z + 1) on a line from its launch point that meets
+    // the wall line (z = c.z) within the walls' cells (x in [c.x - 4, c.x + 5)).
+    const isThrough = (f) => {
+      if (!f.end || f.end.z < c.z + 1) return false;
+      const dz = f.end.z - f.from.z;
+      if (Math.abs(dz) < 1e-6) return false;
+      const t = (c.z - f.from.z) / dz;
+      const x = f.from.x + (f.end.x - f.from.x) * Math.max(0, Math.min(1, t));
+      return x >= c.x - 4 && x < c.x + 5;
+    };
+    const n = Math.max(1, all.length);
+    const k = all.filter(isThrough).length;
+    through += k;
+    facts[shell] = {
+      fragments: all.length,
+      wallShare: round(all.filter((f) => walls.includes(f.hit)).length / n, 3),
+      groundShare: round(all.filter((f) => f.end && f.hit === null).length / n, 3),
+      otherShare: round(all.filter((f) => f.hit !== null && !walls.includes(f.hit)).length / n, 3),
+      through: k,
+      launchedFrom: [...new Set(all.map((f) => `${round(f.from.x, 2)},${round(f.from.z, 2)}`))].slice(0, 6),
+      shellEnds: [...new Set(all.map((f) => JSON.stringify(f.shellEnd)))],
+      launchZRange: all.length ? [round(Math.min(...all.map((f) => f.from.z)), 3), round(Math.max(...all.map((f) => f.from.z)), 3)] : null,
+      wallZ: c.z,
+    };
+  }
+  return { checks: { fragmentsShooterSide: through === 0 }, facts };
+}
+
+// fragments-performance (plain, both modes; the check without CE only): ten Bullet_152mm2A65_HE launched in one tick at
+// ten ground cells 30 cells north (3 cells apart), so that all ten land in the same tick: that tick's wall time (the
+// harness's own stopwatch around the tick, `tick`'s elapsedMs, telemetry on) is under 250 ms, every shell lands on it,
+// and every fragment of the ten is created on it (CE spreads its fragments over rendered frames: the time is a fact
+// there). The tick before it is timed too (facts.tickBeforeMs).
+const PERF_SHELL = 'Bullet_152mm2A65_HE';
+async function fragmentsPerformance(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, [s.gunner]);
+  const base = rangeCell(s.m, { x: -40, z: 30 });
+  const cells = Array.from({ length: 10 }, (_, k) => add(base, 3 * k - 13, 0));
+  for (const c of cells) await openLine(h, add(c, 0, -30), c, 0);
+  const spec = listOf((await h.call('def_dump', { defName: PERF_SHELL, type: 'ThingDef', depth: 4 })).tree?.comps).find((c) => /CompProperties_Fragments$/.test(String(c?.$class ?? '')));
+  // A ThingDefCountClass list: {thingDef, count} items (def_dump), or a def name to count map.
+  const fragList = spec?.fragments ?? {};
+  const perShell = (Array.isArray(fragList) ? fragList.map((x) => Number(x?.count ?? 0)) : Object.values(fragList).map((v) => (typeof v === 'object' ? Number(v?.count ?? 0) : Number(v)))).reduce((t, v) => t + v, 0);
+  await startTelemetry(h, name);
+  const shells = [];
+  for (const c of cells) shells.push(await h.call('launch_projectile', { def: PERF_SHELL, x: c.x, z: c.z - 30, launcherId: s.pirate, tx: c.x, tz: c.z, height: 1.0, targetHeight: 0 }));
+  const launchTick = (await h.call('status')).ticksGame;
+  // The tick they land on: the first tick at which one of them has ended. Found by ticking one at a time.
+  let tickBefore = null;
+  let landing = null;
+  for (let t = 0; t < 600 && !landing; t++) {
+    const r = await h.call('tick', { n: 1 });
+    const ended = [];
+    for (const l of shells) { const e = await endsOf(h, l.id); if (e.impact || e.destroy) ended.push(l.id); }
+    if (ended.length) landing = { tick: r.ticksGame, elapsedMs: r.elapsedMs, ended: ended.length };
+    else tickBefore = r.elapsedMs;
+  }
+  await ceFrames(h, mode);
+  await settle(h, 300);
+  await ceFrames(h, mode);
+  const launches = (await allEvents(h, 'launch')).filter((e) => !shells.some((l) => l.id === e.id) && /Fragment/.test(defOf(e)));
+  const onLanding = landing ? launches.filter((e) => e.tick === landing.tick).length : 0;
+  need('shells that landed', 10, landing ? landing.ended : 0);
+  const checks = { allLandSameTick: !!landing && landing.ended === 10 };
+  if (mode !== 'ce') {
+    checks.tickUnder250ms = !!landing && landing.elapsedMs < 250;
+    checks.fragmentsInThatTick = !!landing && perShell > 0 && onLanding === 10 * perShell;
+  }
+  return { checks, facts: { shell: PERF_SHELL, launchTick, landing, tickBeforeMs: tickBefore, fragmentsPerShell: perShell, fragmentsOnLandingTick: onLanding, fragmentsInAll: launches.length, telemetry: true } };
+}
+
+// airburst-altitude (plain, both modes): Bullet_76mmOtomelaraC_indirect_Airburst (altitude fuse) launched at a ground cell
+// 25 cells north at OVERHEAD_SPEED (withShellSpeed: the overhead shells' XML speed is 0), ALTITUDE_SHELLS shells, nine
+// held Drifters in a 5-cell disc round the cell (on it and 8 at 3 cells), fresh for each: every shell bursts (ends without
+// an impact) and throws its spec's fragments exactly (35 Airburst_Fragment + 20 Fragment_Small), and pawns in the disc are
+// hit by its fragments (at least one a shell). Without CE also burstAtDestination: the burst point within 1 cell of the
+// cell's centre (the altitude fuse bursts over the target cell); with CE it bursts on the way down at 15 cells high, short
+// of it (a fact: burstDistance).
+const ALTITUDE_SHELL = 'Bullet_76mmOtomelaraC_indirect_Airburst';
+const ALTITUDE_SHELLS = scaled(3);
+async function altitudeSetup(h, mode) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, [s.gunner]);
+  const c = rangeCell(s.m, { x: 30, z: 0 });
+  const from = add(c, 0, -25);
+  await openArea(h, c, 5);
+  await openLine(h, from, c, 0);
+  return { s, c, from };
+}
+async function airburstAltitude(h, { mode, name, need }) {
+  const { s, c, from } = await altitudeSetup(h, mode);
+  const ext = await airburstExtension(h, ALTITUDE_SHELL);
+  const per = [];
+  await withShellSpeed(h, [ALTITUDE_SHELL], OVERHEAD_SPEED, from, async () => {
+    for (let i = 0; i < ALTITUDE_SHELLS; i++) {
+      await startTelemetry(h, `${name}-${i}`);
+      const pawns = [await spawnHeld(h, c)];
+      for (let k = 0; k < 8; k++) {
+        const a = (45 * k * Math.PI) / 180;
+        pawns.push(await spawnHeld(h, { x: Math.round(c.x + 3 * Math.sin(a)), z: Math.round(c.z + 3 * Math.cos(a)) }));
+      }
+      const launchedAt = (await h.call('status')).ticksGame;
+      const r = await launchOne(h, { def: ALTITUDE_SHELL, x: from.x, z: from.z, launcherId: s.pirate, tx: c.x, tz: c.z, height: 1.0, targetHeight: 0 }, 1500);
+      await ceFrames(h, mode);
+      await settle(h, 120);
+      await ceFrames(h, mode);
+      await settle(h, 30);
+      const frags = await fragmentsOf(h, r.end, r.l.id, 25);
+      const byDef = {};
+      for (const f of frags) byDef[f.def] = (byDef[f.def] ?? 0) + 1;
+      const dmg = (await damageLog(h)).filter(isFragmentDamage);
+      const hit = new Set(dmg.filter((d) => pawns.includes(d.victim)).map((d) => d.victim));
+      need(`shell ${i + 1}: ended`, 1, r.end ? 1 : 0);
+      need(`shell ${i + 1}: fragments that ended`, frags.length, frags.filter((f) => f.end).length);
+      per.push({ burst: !!r.end && !r.impact, burstPoint: r.end ? { x: round(r.end.x, 2), z: round(r.end.z, 2), y: round(r.end.y, 2) } : null, burstDistance: r.end ? round(dist(r.end, { x: c.x + 0.5, z: c.z + 0.5 }), 2) : null, flightTicks: r.end ? r.end.tick - launchedAt : null, byDef, pawnsHit: hit.size, fragmentDamageEvents: dmg.length, farthest: frags.length && r.end ? round(Math.max(...frags.filter((f) => f.end).map((f) => dist(f.end, r.end))), 2) : null });
+      for (const id of pawns) await h.call('destroy_thing', { id }).catch(() => {});
+    }
+  });
+  const exact = (b) => Object.keys(ext.spec).length > 0 && Object.entries(ext.spec).every(([d, n]) => (b[d] ?? 0) === n) && Object.keys(b).every((d) => d in ext.spec);
+  const checks = {
+    everyShellBursts: per.length === ALTITUDE_SHELLS && per.every((p) => p.burst),
+    fragmentsExact: per.length > 0 && per.every((p) => exact(p.byDef)),
+    discPawnsHit: per.length > 0 && per.every((p) => p.pawnsHit >= 1),
+  };
+  if (mode !== 'ce') checks.burstAtDestination = per.length > 0 && per.every((p) => p.burstDistance !== null && p.burstDistance <= 1);
+  return { checks, facts: { shell: ALTITUDE_SHELL, speed: OVERHEAD_SPEED, extension: ext, shells: per } };
+}
+
+// airburst-save-load (plain, without CE: with CE a shell saved mid-flight is destroyed on its first tick after the load,
+// docs/TODO.md 110): airburst-altitude's shell and set-up (no pawns), the game saved between arming (armingTicks) and the
+// burst; it flies on and bursts (the unsaved twin), then the save is loaded and it flies on again: it bursts once (one
+// end, no impact), on the same tick and place as its twin (within 2 ticks, 0.5 cells), with the same fragments.
+async function airburstSaveLoad(h, { mode, name, need }) {
+  const { s, c, from } = await altitudeSetup(h, mode);
+  const ext = await airburstExtension(h, ALTITUDE_SHELL);
+  return withShellSpeed(h, [ALTITUDE_SHELL], OVERHEAD_SPEED, from, async () => {
+    await startTelemetry(h, `${name}-unsaved`);
+    const l = await h.call('launch_projectile', { def: ALTITUDE_SHELL, x: from.x, z: from.z, launcherId: s.pirate, tx: c.x, tz: c.z, height: 1.0, targetHeight: 0 });
+    const saveAfter = ext.armingTicks + 20;
+    await h.tick(saveAfter);
+    const before = await endsOf(h, l.id);
+    const save = `amc_airburst_save_${Date.now()}`;
+    await h.call('save_game', { name: save });
+    const savedAt = (await h.call('status')).ticksGame;
+    const runTo = async () => {
+      let end = null;
+      for (let t = 0; t < 600 && !end; t++) {
+        await h.tick(1);
+        const e = await endsOf(h, l.id);
+        if (e.impact || e.destroy) end = e;
+      }
+      await settle(h, 5);
+      const ends = [...(await allEvents(h, 'impact')), ...(await allEvents(h, 'destroy'))].filter((e) => e.id === l.id);
+      const x = end ? end.impact ?? end.destroy : null;
+      const frags = await fragmentsOf(h, x, l.id, 25);
+      const byDef = {};
+      for (const f of frags) byDef[f.def] = (byDef[f.def] ?? 0) + 1;
+      return { tick: x?.tick ?? null, x: x ? round(x.x, 3) : null, z: x ? round(x.z, 3) : null, impact: !!end?.impact, endEvents: ends.length, byDef, fragments: frags.length };
+    };
+    const unsaved = await runTo();
+    await h.call('load_save', { name: save });
+    await waitPlaying(h, { intervalMs: 25 });
+    const loadedAt = (await h.call('status')).ticksGame;
+    await startTelemetry(h, `${name}-loaded`);
+    const loaded = await runTo();
+    need('unsaved shell ended', 1, unsaved.tick !== null ? 1 : 0);
+    need('loaded shell ended', 1, loaded.tick !== null ? 1 : 0);
+    const spec = Object.values(ext.spec).reduce((t, v) => t + v, 0);
+    return {
+      checks: {
+        notBurstAtSave: !before.impact && !before.destroy,
+        loadedAtSaveTick: loadedAt === savedAt,
+        burstsOnce: !unsaved.impact && !loaded.impact && unsaved.endEvents === 1 && loaded.endEvents === 1,
+        sameTickAndPlace: unsaved.tick !== null && loaded.tick !== null && Math.abs(unsaved.tick - loaded.tick) <= 2 && Math.hypot(unsaved.x - loaded.x, unsaved.z - loaded.z) <= 0.5,
+        sameFragments: spec > 0 && unsaved.fragments === spec && loaded.fragments === spec && JSON.stringify(unsaved.byDef) === JSON.stringify(loaded.byDef),
+      },
+      facts: { savedAt, loadedAt, saveAfter, unsaved, loaded, spec: ext.spec },
+    };
+  });
+}
+
+// fragments-kill-target (plain, without CE; the dispatch's item 6, docs/TODO.md 35): a shell whose fragments kill or
+// destroy what it hit is harmless to the rest of its impact. Bullet_106mmM40_HEAT (its own explosion, its explosive comp's
+// and fragments: CE's error layout) launched by a colonist at the ground cell of a downed held Drifter (Damage Until Down),
+// KILL_TRIALS trials: each shell ends, both of its explosions happen (two explosion events) and its fragments are thrown,
+// no error. Facts: the trials where a fragment killed the pawn (with CE such a kill inside the impact throws in CE's
+// suppression code).
+const KILL_SHELL = 'Bullet_106mmM40_HEAT';
+const KILL_TRIALS = scaled(6);
+async function fragmentsKillTarget(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, [s.gunner]);
+  const c = rangeCell(s.m, { x: -20, z: 40 });
+  const from = add(c, 0, -15);
+  await openArea(h, c, 3);
+  await openLine(h, from, c, 0);
+  const trials = [];
+  for (let i = 0; i < KILL_TRIALS; i++) {
+    await startTelemetry(h, `${name}-${i}`);
+    const pawn = await spawnHeld(h, c);
+    await h.call('debug_action', { path: 'Actions\\T: Damage Until Down', pawnId: pawn }).catch(() => {});
+    // Launched by the range's Shooting-10 colonist (the player's): a hit with no launcher (and a cell, not a thing, as its
+    // target) leaves a combat log entry vanilla's grammar cannot word ("Grammar unresolvable", as for vanilla's own
+    // bullet), and a launcher of the pawn's own faction would never hit it in its cell (vanilla's arrival spares a
+    // friendly pawn within 5 cells of where the shot came from).
+    const r = await launchOne(h, { def: KILL_SHELL, x: from.x, z: from.z, launcherId: s.gunner, tx: c.x, tz: c.z });
+    await settle(h, 60);
+    const ex = (await explosionLog(h)).filter((e) => e.tick >= (r.end?.tick ?? 0) - 1);
+    const frags = await fragmentsOf(h, r.end, r.l.id);
+    const dmg = (await damageLog(h)).filter((d) => d.victim === pawn);
+    const killer = dmg.find((d) => d.killed);
+    const t = await h.thing(r.l.id).catch(() => null);
+    need(`trial ${i + 1}: shell ended`, 1, r.end ? 1 : 0);
+    trials.push({ ended: !!r.end, shellGone: !t || t.destroyed === true || t.spawned === false, explosions: ex.length, fragments: frags.length, killedBy: killer ? killer.def : null, killedByFragment: !!killer && isFragmentDamage(killer) });
+    await h.call('destroy_thing', { id: pawn }).catch(() => {});
+    const corpses = (await h.call('query_things', { class: 'Corpse', limit: 50 })).things ?? [];
+    for (const k of corpses) await h.call('destroy_thing', { id: k.id }).catch(() => {});
+  }
+  // The blast kills the downed pawn before any fragment does (each explosion's cells take damage on later ticks, and so
+  // do the fragments): a thing the shell struck is also destroyed by its fragments alone. Bullet_155mmGCT_HE, its blast
+  // off (damageAmountBase 0), at a granite wall of WEAK_WALL_HP hit points: every fragment of a shell that bursts on a wall
+  // strikes that wall (fragments-wall), and they destroy it.
+  const wallCell = add(c, 0, 4);
+  const wallFrom = add(wallCell, 0, -12);
+  await openLine(h, wallFrom, wallCell, 0);
+  const walls = [];
+  await withDefFields(h, [{ def: HURT_SHELL, path: 'def.projectile.damageAmountBase', value: 0 }], wallFrom, async () => {
+    for (let i = 0; i < WEAK_WALL_TRIALS; i++) {
+      await startTelemetry(h, `${name}-wall-${i}`);
+      const w = await h.call('spawn_thing', { defName: WALL, stuff: WALL_STUFF, x: wallCell.x, z: wallCell.z, faction: 'player' });
+      await h.call('set_member', { root: `thing:${w.id}`, path: 'HitPoints', value: WEAK_WALL_HP });
+      // Launched by the range's Pirate: a hit with no launcher logs vanilla's "Grammar unresolvable" for its combat log
+      // entry (seen once here with none; vanilla's own bullet makes the same entry).
+      const r = await launchOne(h, { def: HURT_SHELL, x: wallFrom.x, z: wallFrom.z, launcherId: s.pirate, tx: wallCell.x, tz: wallCell.z });
+      await settle(h, 30);
+      const frags = await fragmentsOf(h, r.end, r.l.id);
+      const dmg = (await damageLog(h)).filter((d) => d.victim === w.id);
+      const t = await h.thing(w.id).catch(() => null);
+      const shell = await h.thing(r.l.id).catch(() => null);
+      need(`wall trial ${i + 1}: shell ended`, 1, r.end ? 1 : 0);
+      walls.push({ struck: !!r.impact && r.impact.other_id === w.id, shellGone: !shell || shell.destroyed === true || shell.spawned === false, fragments: frags.length, fragmentEvents: dmg.filter(isFragmentDamage).length, otherEvents: dmg.filter((d) => !isFragmentDamage(d)).length, wallGone: !t || t.destroyed === true || t.spawned === false });
+      if (t && t.spawned !== false) await h.call('destroy_thing', { id: w.id }).catch(() => {});
+    }
+  });
+  return {
+    checks: {
+      impactComplete: trials.length > 0 && trials.every((t) => t.ended && t.shellGone && t.explosions >= 2 && t.fragments > 0),
+      fragmentsDestroyStruckWall: walls.length > 0 && walls.every((w) => w.struck && w.shellGone && w.fragments > 0 && w.fragmentEvents > 0 && w.wallGone),
+    },
+    facts: { shell: KILL_SHELL, trials, killedByFragment: trials.filter((t) => t.killedByFragment).length, wallShell: HURT_SHELL, wallHitPoints: WEAK_WALL_HP, walls },
+  };
+}
+const WEAK_WALL_HP = 20;
+const WEAK_WALL_TRIALS = scaled(3);
 
 // ref-guided
 async function refGuided(h, { mode, name, need }) {
@@ -3017,11 +3455,16 @@ async function flightMapEdge(h, { mode, name, need }) {
 
 // flight-own-turret: Turret_20mmFlak38_Base (3x3) and Turret_127mmTypeC_Base (9x9, the largest direct-fire footprint
 // whose minimum range allows a target this close), manned, 100 shots each at a held hostile 10 cells north of the
-// turret's cell: no shot of the turret ends on the turret or its gunner, and no damage event on either.
+// turret's cell: no shot of the turret ends on the turret or its gunner, and no damage event on either but from the
+// fragments of its own shells. Those (the plan's Review Focus 3; Task 14) are compared with CE: the fragment damage events
+// on the turret and its gunner per shot (ownFragmentPerShot) and the share of shots after which the turret or its gunner
+// took such damage (ownFragmentShotShare: events within 120 ticks of a shot's end, on the turret or gunner), each at most
+// CE's (band atMost: x1.5 or +0.05, whichever is larger: the kernel is no more dangerous to its own crew).
 const OWN_SHOTS = scaled(100);
 async function flightOwnTurret(h, { mode, name, need }) {
   const facts = {};
   const checks = {};
+  const values = {};
   for (const [k, def] of [['flak38', FLAK], ['typeC127', TYPE_C]]) {
     const s = await range(h, mode);
     await dropColonists(h, s.m, [s.gunner]);
@@ -3030,18 +3473,21 @@ async function flightOwnTurret(h, { mode, name, need }) {
     const turret = await placeTurret(h, s, def, { at, lines: [cell] });
     const r = await fireAndCollect(h, { turret, target: { cell, pawn: true }, shots: OWN_SHOTS, shotGap: 60, name: `${name}-${k}` });
     needShots(need, k, r);
+    await ceFrames(h, mode);
+    await h.tick(120);
     const own = [turret.id, turret.gunner];
     const onOwn = r.shots.filter((x) => own.includes(x.hit)).length;
     const all = (await damageLog(h)).filter((d) => own.includes(d.victim));
-    // Fragments of its own shells (with CE: the 127 mm HE's spray at 10 cells reaches the 9x9 turret) are the fragment
-    // model's (Task 14, which asserts the safe distance): recorded here, not asserted.
     const frag = all.filter((d) => /Fragment/.test(d.def));
     const dmg = all.filter((d) => !/Fragment/.test(d.def));
     checks[`${k}NoShotOnItself`] = onOwn === 0;
     checks[`${k}NoDamageOnItself`] = dmg.length === 0;
-    facts[k] = { turret: def, half: turret.half, shots: r.shots.length, onTarget: r.shots.filter((x) => x.hitTarget).length, onOwn, ownDamage: dmg.slice(0, 5).map((d) => ({ victim: d.victim, def: d.def, amount: d.amount })), ownDamageEvents: dmg.length, ownFragmentDamageEvents: frag.length, targets: r.targets.length, wildlifeRemoved: r.wildlifeRemoved };
+    const endTicks = r.shots.map((x) => (x.end ? x.tick + (x.flightTicks ?? 0) : null)).filter(Number.isFinite);
+    const shotsHurting = endTicks.filter((t) => frag.some((d) => d.tick >= t && d.tick <= t + 120)).length;
+    values[k] = { ownFragmentPerShot: round(frag.length / Math.max(1, r.shots.length), 3), ownFragmentShotShare: round(shotsHurting / Math.max(1, r.shots.length), 3) };
+    facts[k] = { turret: def, half: turret.half, shots: r.shots.length, onTarget: r.shots.filter((x) => x.hitTarget).length, onOwn, ownDamage: dmg.slice(0, 5).map((d) => ({ victim: d.victim, def: d.def, amount: d.amount })), ownDamageEvents: dmg.length, ownFragmentDamageEvents: frag.length, ownFragmentOnTurret: frag.filter((d) => d.victim === turret.id).length, ownFragmentOnGunner: frag.filter((d) => d.victim === turret.gunner).length, targets: r.targets.length, wildlifeRemoved: r.wildlifeRemoved };
   }
-  return { checks, facts };
+  return { values, checks, facts };
 }
 
 // flight-save-load: Bullet_155mmGCT_HE launched at a ground cell 100 cells north and Bullet_20x138mm_AP at a held
@@ -3192,8 +3638,14 @@ const TABLE = {
   'explosion-nuclear-shake': { ...P('explosion-nuclear-shake', explosionNuclearShake), area: 'explosions' },
   'explosion-not-ours': { ...P('explosion-not-ours', explosionNotOurs, ['standalone']), area: 'explosions' },
   'explosion-bullet-blast': C('explosion-bullet-blast', 'explosions', explosionBulletBlast, bands(() => ({ rel: 0.3 }))),
-  'ref-fragments': C('ref-fragments', 'fragments', refFragments, bands((k) => (/within1_5$/.test(k) ? SHARE : /end(Median|Max)$/.test(k) ? { ratio: [0.5, 2], abs: 2 } : COUNT))),
+  'ref-fragments': C('ref-fragments', 'fragments', refFragments, bands((k) => (/within(1_5|3)$/.test(k) ? SHARE : /end(Median|Max)$/.test(k) ? { ratio: [0.5, 2], abs: 2 } : COUNT))),
   'ref-airburst': C('ref-airburst', 'fragments', refAirburst, bands((k) => (/dud$/.test(k) ? EQUAL : /burstDistance$/.test(k) ? { ratio: [0.67, 1.5], abs: 1 } : COUNT))),
+  'fragments-hurt': C('fragments-hurt', 'fragments', fragmentsHurt, bands(() => ({ abs: 3 }))),
+  'fragments-wall': { ...P('fragments-wall', fragmentsWall), area: 'fragments' },
+  'fragments-performance': { ...P('fragments-performance', fragmentsPerformance), area: 'fragments' },
+  'fragments-kill-target': { ...P('fragments-kill-target', fragmentsKillTarget, ['standalone']), area: 'fragments' },
+  'airburst-altitude': { ...P('airburst-altitude', airburstAltitude), area: 'fragments' },
+  'airburst-save-load': { ...P('airburst-save-load', airburstSaveLoad, ['standalone']), area: 'fragments' },
   'ref-guided': C('ref-guided', 'guided', refGuided, bands(() => SHARE)),
   'ref-traverse': C('ref-traverse', 'traverse', refTraverse, bands((k, mode) => (mode !== 'ce' && GCT_CE_ONLY.test(k) ? { none: true, why: GCT_CE_ONLY_WHY } : { rel: 0.1, abs: 2 }))),
   'ref-shield': C('ref-shield', 'shield', refShield, bands(() => SHARE)),
@@ -3206,7 +3658,7 @@ const TABLE = {
   'flight-short': P('flight-short', (h, ctx) => overOrShort(h, ctx, -2), ['standalone']),
   'flight-target-gone': P('flight-target-gone', flightTargetGone),
   'flight-map-edge': P('flight-map-edge', flightMapEdge),
-  'flight-own-turret': P('flight-own-turret', flightOwnTurret),
+  'flight-own-turret': C('flight-own-turret', 'flight', flightOwnTurret, bands(() => ({ atMost: { ratio: 1.5, abs: 0.05 } }))),
   'flight-save-load': P('flight-save-load', flightSaveLoad, ['standalone']),
   'flight-step-parity': P('flight-step-parity', flightStepParity, ['standalone']),
   'traverse-mid-burst': { ...P('traverse-mid-burst', traverseMidBurst), area: 'traverse' },
@@ -3230,11 +3682,10 @@ const TABLE = {
 // damage-buildings came into its band with the tuning's bulletBuildingDamageFactor (docs/TODO.md 116, closed).
 // ref-explosion came into its band with the tuning's explosionWallMultiplier (Combat Extended removes vanilla's Wall Bomb
 // x2), its numbers that vanilla's falloff alone leaves outside excepted without CE (FALLOFF_PENDING, docs/TODO.md 120);
-// ref-no-damage-rounds with the three rounds' defs made BulletCE (question 3: they deal damage in both modes now).
+// ref-no-damage-rounds with the three rounds' defs made BulletCE (question 3: they deal damage in both modes now);
+// ref-fragments and ref-airburst with the kernel's fragments and airburst (Task 14).
 const PENDING = {
   'ref-armour': "the owner's answer to docs/TODO.md 115",
-  'ref-fragments': 'Task 14',
-  'ref-airburst': 'Task 14',
   'ref-shield': 'Task 17',
   'ref-indirect': 'Task 15',
   'ref-casings': 'Task 18',

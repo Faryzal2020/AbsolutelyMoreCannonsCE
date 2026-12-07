@@ -110,6 +110,12 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         public int ownMinX, ownMinZ, ownMaxX, ownMaxZ;
         /// <summary>The cell the shot was aimed at (vanilla's destination cell): cover next to it stops more shots.</summary>
         public int destX, destZ;
+        /// <summary>
+        /// A fragment of a burst (phase 5 Task 14): the chances to stop it apply in full beyond 1 cell from where it was
+        /// thrown and not at all within it (instead of vanilla's ramp from the muzzle), and things in its last cell are
+        /// judged as any other's (it has no aimed cell: it comes down where its arc ends).
+        /// </summary>
+        public bool fragment;
 
         /// <summary>
         /// A flight from (x, z) at <paramref name="headingDeg"/> (clockwise from north, as a turret top's rotation:
@@ -337,10 +343,11 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
                 return false;
             }
 
-            // Vanilla never rolls for things in the aimed cell itself (the arrival decides there); walls still stop.
-            bool aimedCell = x == f.destX && z == f.destZ;
-            bool nextToAimed = !aimedCell && Math.Abs(x - f.destX) <= 1 && Math.Abs(z - f.destZ) <= 1;
-            float ramp = Ramp(f.originX, f.originZ, x, z);
+            // Vanilla never rolls for things in the aimed cell itself (the arrival decides there); walls still stop. A
+            // fragment has no aimed cell and no ramp from a muzzle: FragmentRamp.
+            bool aimedCell = !f.fragment && x == f.destX && z == f.destZ;
+            bool nextToAimed = !f.fragment && !aimedCell && Math.Abs(x - f.destX) <= 1 && Math.Abs(z - f.destZ) <= 1;
+            float ramp = f.fragment ? FragmentRamp(f.originX, f.originZ, x, z) : Ramp(f.originX, f.originZ, x, z);
             int k = 0;
             for (int i = 0; i < scratch.Count; i++)
             {
@@ -412,6 +419,13 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             if (sq <= RampStartSq) return 0f;
             if (sq >= RampFullSq) return 1f;
             return (sq - RampStartSq) / (RampFullSq - RampStartSq);
+        }
+
+        /// <summary>A fragment's factor on the chances for a cell: 0 when the cell's centre is within 1 cell of where it was thrown, else 1.</summary>
+        public static float FragmentRamp(float originX, float originZ, int x, int z)
+        {
+            float dx = x + 0.5f - originX, dz = z + 0.5f - originZ;
+            return dx * dx + dz * dz <= 1f ? 0f : 1f;
         }
 
         /// <summary>Vanilla's chance that a pawn on the way stops the shot: 0.4 × body size (0.1-2), × 0.1 not standing, × friendly factor, × ramp.</summary>

@@ -110,17 +110,35 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>
         /// Where in its target a shot is aimed, as an offset from the target's centre (cells, + up): for a pawn a height
         /// drawn in its body's band (<see cref="AccuracyModel.PawnAimOffset"/>), its height being the flight's
-        /// (<see cref="CollisionVertical"/>); 0 for anything else (a building's centre, a ground cell).
+        /// (<see cref="CollisionVertical"/>); 0 for anything else (a building's centre, a ground cell). Then the round's
+        /// <c>aimHeightOffset</c> (<paramref name="projectileDef"/>; the four airburst rounds' 1.4) is added, the aim held at
+        /// 2 cells high when the target's cell is roofed on <paramref name="map"/> (<see cref="AccuracyModel.WithShellOffset"/>;
+        /// docs/TODO.md 112).
         /// </summary>
-        public static float AimOffset(LocalTargetInfo target)
+        public static float AimOffset(LocalTargetInfo target, ThingDef projectileDef = null, Map map = null)
         {
-            if (!(target.Thing is Pawn pawn))
+            float offset = 0f;
+            float centre = 0f;
+            if (target.Thing is Pawn pawn)
             {
-                return 0f;
+                var v = new CollisionVertical(pawn);
+                offset = AccuracyModel.PawnAimOffset(v.Max - v.Min, Rand.Value);
+                centre = (v.Min + v.Max) / 2f;
+            }
+            else if (target.HasThing)
+            {
+                var v = new CollisionVertical(target.Thing);
+                centre = (v.Min + v.Max) / 2f;
             }
 
-            var v = new CollisionVertical(pawn);
-            return AccuracyModel.PawnAimOffset(v.Max - v.Min, Rand.Value);
+            float shell = (projectileDef?.projectile as ProjectilePropertiesCE)?.aimHeightOffset ?? 0f;
+            if (shell == 0f)
+            {
+                return offset;
+            }
+
+            bool roofed = map != null && target.IsValid && target.Cell.InBounds(map) && target.Cell.Roofed(map);
+            return AccuracyModel.WithShellOffset(offset, centre, shell, roofed);
         }
 
         private static float GunStat(Thing gun, string defName, float fallback)

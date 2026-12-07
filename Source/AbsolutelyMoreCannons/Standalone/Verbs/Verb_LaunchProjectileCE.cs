@@ -242,7 +242,7 @@ namespace AbsolutelyMoreCannons.Standalone
         /// round. Then the rounds are taken from the magazine and one projectile of the loaded ammo is launched from the
         /// tip along the turret top's rotation (<see cref="ShotHeading"/>) turned by the shot's sideways deviation, and
         /// passing the target's distance as high above or below the target's centre as its aim point's offset
-        /// (<see cref="ShotAccuracy.AimOffset"/>) plus distance × tan(its up/down deviation) say
+        /// (<see cref="ShotAccuracy.AimOffset"/>, the round's <c>aimHeightOffset</c> included) plus distance × tan(its up/down deviation) say
         /// (<see cref="ShotAccuracy.For"/>, <see cref="AccuracyModel.VerticalAtTarget"/>; the kernel's own flight,
         /// <see cref="ProjectileCE.LaunchKernel"/>), aimed at the target. An extra shot that AMC's shared code fires in
         /// the same tick above 3600 RPM is then moved along by the pending sub-tick distance, through the shared postfix
@@ -308,7 +308,7 @@ namespace AbsolutelyMoreCannons.Standalone
             Vector3 aim = currentTarget.HasThing ? currentTarget.Thing.DrawPos : currentTarget.Cell.ToVector3Shifted();
             float distance = (aim - origin).Yto0().magnitude;
             ShotDeviation deviation = ShotAccuracy.For(this, numShotsFired);
-            float vertical = AccuracyModel.VerticalAtTarget(distance, deviation.verticalDeg, ShotAccuracy.AimOffset(currentTarget));
+            float vertical = AccuracyModel.VerticalAtTarget(distance, deviation.verticalDeg, ShotAccuracy.AimOffset(currentTarget, projectileDef, caster.Map));
             Thing spawned = GenSpawn.Spawn(projectileDef, caster.Position, caster.Map);
             var projectile = spawned as ProjectileCE;
             if (projectile != null)

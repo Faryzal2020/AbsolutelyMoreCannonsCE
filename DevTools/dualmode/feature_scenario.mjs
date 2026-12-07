@@ -153,11 +153,11 @@
 //                  without CE the replacement's magazine is 0; with CE recorded (CE gives a free magazine). No new
 //                  errors.
 //   sparks         CompScatteredSparks (only on Airburst_Fragment; its fleckDef, Fleck_SparkThrownFast, and chance are
-//                  read from the loaded def). With CE: Turret_76mmOtomelaraC_indirect_Base, manned, one round of
-//                  Ammo_76mmOtomelaraC_Airburst (its shell bursts at altitude and throws 35 Airburst_Fragment and 20
-//                  Fragment_Small), ordered onto the open ground cell at the end of its clear line (not water or
-//                  marsh). Without CE (airburst is phase 5): one Airburst_Fragment launched by launch_projectile at the
-//                  ground 10 cells north (checked not water or marsh). Each run has its own telemetry; a fleck event of the fleckDef belongs to a
+//                  read from the loaded def). In both modes (phase 5 Task 14): Turret_76mmOtomelaraC_Base, manned, one
+//                  round of Ammo_76mmOtomelaraC_Airburst (its shell, Bullet_76mmOtomelaraC_Airburst, bursts by its
+//                  proximity fuse near a hostile and throws 20 Airburst_Fragment and 20 Fragment_Small), ordered onto a
+//                  held hostile Drifter (a fresh one each shot) on the open ground cell at the end of its clear line (not
+//                  water or marsh). Each run has its own telemetry; a fleck event of the fleckDef belongs to a
 //                  fragment's impact event when it is on the same tick within 2 cells of it. Control first, the same
 //                  shot with the loaded def's chance set to 0 (set_member; put back to the def's value and checked):
 //                  the fragments impact and no fleck of the fleckDef is created at all. Then the shot as the def is:
@@ -1751,16 +1751,17 @@ async function swapEmptyAway({ port, mode }) {
 
 // ------------------------------------------------------------------ sparks
 
-// CompScatteredSparks is on one def, Airburst_Fragment. With CE the fragments come from Bullet_76mmOtomelaraC_indirect_
-// Airburst (altitude fuse; the direct gun's shell has a proximity fuse that does not burst over empty ground), fired by
-// its manned turret with one round in the magazine. Without CE (airburst is phase 5) one fragment is launched straight
-// at the ground 10 cells away; the control there also launches Airburst_Fragment_Large: the same impact effects
+// CompScatteredSparks is on one def, Airburst_Fragment. In both modes the fragments come from the real 76 mm airburst
+// shell, Bullet_76mmOtomelaraC_Airburst (proximity fuse), fired by its manned turret with one round in the magazine at a
+// held hostile (a proximity fuse does not burst over empty ground; the indirect gun's altitude-fused shell does not fly
+// without CE until indirect fire is built, phase 5 Task 15). Without CE the control also launches one
+// Airburst_Fragment_Large at the ground 10 cells short of the target cell: the same impact effects
 // (EffectProjectileExtension, whose second entry names Fleck_SparkThrownFast too), no sparks comp.
 const SPARKS_FRAGMENT = 'Airburst_Fragment';
 const SPARKS_PLAIN_FRAGMENT = 'Airburst_Fragment_Large';
-const SPARKS_TURRET = 'Turret_76mmOtomelaraC_indirect_Base';
+const SPARKS_TURRET = 'Turret_76mmOtomelaraC_Base';
 const SPARKS_AMMO = 'Ammo_76mmOtomelaraC_Airburst';
-const SPARKS_SHELL = 'Bullet_76mmOtomelaraC_indirect_Airburst';
+const SPARKS_SHELL = 'Bullet_76mmOtomelaraC_Airburst';
 const SPARKS_COMP = 'CompProperties_ScatteredSparks';
 const SPARKS_DISTANCE = 10;
 const SPARKS_RADIUS = 2;
@@ -1850,10 +1851,16 @@ function sparksAtImpacts(ev, fragmentDef, fleckDef) {
 
 // With CE: one airburst round, fired at the ground cell; ticks until the shell has burst and every fragment it threw
 // has impacted (or is gone), 30 ticks after the first fragment at least. Returns the run's events and the shell launches.
+// A held hostile on the target cell, the turret ordered onto it (a fresh one each shot: the last may be dead).
+async function sparksHostile(h, s) {
+  if (s.hostile) await h.call('destroy_thing', { id: s.hostile }).catch(() => {});
+  s.hostile = (await spawnHeldHostile(h, s.target)).id;
+  await h.call('turret_order_attack', { id: s.turretId, targetId: s.hostile });
+}
 async function sparksShell(h, s, name) {
   await startTelemetry(h, name);
   await h.call('turret_ammo', { id: s.turretId, ammoDef: SPARKS_AMMO, count: 1 });
-  await h.call('turret_order_attack', { id: s.turretId, x: s.target.x, z: s.target.z });
+  await sparksHostile(h, s);
   let ticked = 0;
   let firstFragment = null;
   let ev = [];
@@ -1909,7 +1916,7 @@ async function sparksThrowRun(h, { s, from, to }) {
   let ended = new Set();
   if (s) {
     await h.call('turret_ammo', { id: s.turretId, ammoDef: SPARKS_AMMO, count: 1 });
-    await h.call('turret_order_attack', { id: s.turretId, x: s.target.x, z: s.target.z });
+    await sparksHostile(h, s);
     let since = 0;
     let shell = false;
     let firstFragment = null;
@@ -1961,13 +1968,11 @@ async function sparks({ port, mode }) {
   let s = null;
   let from = null;
   let to = null;
-  if (ce) {
-    s = await mannedTurret(h, rng, SPARKS_TURRET, SPARKS_AMMO);
-    to = s.target;
-  } else {
-    from = spot(rng);
-    to = { x: from.x, z: from.z + SPARKS_DISTANCE };
-    await openLine(h, from, to, 0);
+  s = await mannedTurret(h, rng, SPARKS_TURRET, SPARKS_AMMO);
+  to = s.target;
+  if (!ce) {
+    // The plain fragment's control: launched at the target cell from SPARKS_DISTANCE cells short of it, on the turret's line.
+    from = { x: to.x - Math.sign(to.x - s.cell.x) * SPARKS_DISTANCE, z: to.z - Math.sign(to.z - s.cell.z) * SPARKS_DISTANCE };
   }
   const { terrain, solid } = await groundAt(h, to);
   if (!solid) throw new SetupError(`sparks: target cell (${to.x},${to.z}) is on ${terrain}`);
@@ -1977,8 +1982,8 @@ async function sparks({ port, mode }) {
   // the def's chance put back, the real run. Without CE also a fragment that has no sparks comp at all.
   const runs = {};
   const phase = async (key) => {
-    const r = ce ? await sparksShell(h, s, `sparks-${key}`) : await sparksLaunch(h, SPARKS_FRAGMENT, from, to, `sparks-${key}`);
-    runs[key] = { ...sparksAtImpacts(r.ev, SPARKS_FRAGMENT, props.fleckDef), ticked: r.ticked, ...(ce ? { shells: r.shells } : {}) };
+    const r = await sparksShell(h, s, `sparks-${key}`);
+    runs[key] = { ...sparksAtImpacts(r.ev, SPARKS_FRAGMENT, props.fleckDef), ticked: r.ticked, shells: r.shells };
     return r;
   };
   let offSet;
@@ -1986,14 +1991,14 @@ async function sparks({ port, mode }) {
   try {
     offSet = await setChance(0);
     const off = await phase('control');
-    if (ce && off.shells === 0) {
+    if (off.shells === 0) {
       return noLaunchResult(h, 'sparks', status.backend, { ...s, target: null, cursor }, off.ticked, { turret: SPARKS_TURRET, targetCell: to, terrain, props, runs });
     }
   } finally {
     restored = (await setChance(props.chance)) === props.chance;
   }
   const on = await phase('sparks');
-  if (ce && on.shells === 0) {
+  if (on.shells === 0) {
     return noLaunchResult(h, 'sparks', status.backend, { ...s, target: null, cursor }, on.ticked, { turret: SPARKS_TURRET, targetCell: to, terrain, props, runs });
   }
   if (!ce) {
@@ -2003,11 +2008,12 @@ async function sparks({ port, mode }) {
   const errors = await newErrors(h, cursor);
   // Last: the sparks step made to throw (its log error expected, and checked apart from the case's other errors).
   const thrown = await sparksThrowRun(h, { s, from, to });
-  if (ce && thrown.broken === 0 && thrown.missed === 0) {
+  if (thrown.broken === 0 && thrown.missed === 0) {
     return noLaunchResult(h, 'sparks', status.backend, { ...s, target: null, cursor }, thrown.ticked, { turret: SPARKS_TURRET, targetCell: to, terrain, props, runs, thrown });
   }
   await h.call('telemetry_stop').catch(() => {});
-  const facts = { fragment: SPARKS_FRAGMENT, props, terrain, ...(ce ? { turret: SPARKS_TURRET, ammo: SPARKS_AMMO, shell: SPARKS_SHELL, turretCell: s.cell, targetCell: to } : { from, targetCell: to }), runs, thrown: { ...thrown, errors: thrown.errors.slice(0, 3) } };
+  if (s.hostile) await h.call('destroy_thing', { id: s.hostile }).catch(() => {});
+  const facts = { fragment: SPARKS_FRAGMENT, props, terrain, turret: SPARKS_TURRET, ammo: SPARKS_AMMO, shell: SPARKS_SHELL, turretCell: s.cell, targetCell: to, ...(ce ? {} : { plainFrom: from }), runs, thrown: { ...thrown, errors: thrown.errors.slice(0, 3) } };
   const checks = {
     controlSwitchedOff: offSet === 0,
     chanceRestored: restored,
@@ -2027,7 +2033,7 @@ async function sparks({ port, mode }) {
     checks.plainImpacted = runs.plain.impacts > 0;
     checks.plainNoSparks = runs.plain.flecksOfDef === 0;
   }
-  return caseResult('sparks', status.backend, checks, facts, errors, ce ? { launches: runs.control.shells + runs.sparks.shells } : {});
+  return caseResult('sparks', status.backend, checks, facts, errors, { launches: runs.control.shells + runs.sparks.shells });
 }
 
 // ------------------------------------------------------------------ muzzle origin, high-RPM spacing

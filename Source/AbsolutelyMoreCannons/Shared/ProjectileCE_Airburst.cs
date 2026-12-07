@@ -30,9 +30,9 @@ namespace AbsolutelyMoreCannons
 
         public override void Tick()
         {
-            // PHASE5: airburst. The Standalone kernel flies flat (height always 0), so the altitude fuse would fire as
-            // soon as the shell arms. Until airburst is built there, the shell flies and lands as a plain explosive
-            // shell. Backend.IsCE is a constant: the CE payload runs the code below exactly as before.
+            // Without CE the fuses are the kernel's (Standalone/Things/ProjectileCE_Explosive.cs): they read its flight
+            // state where it moves the shell (its TickInterval), and its burst throws the fragments below. Backend.IsCE is
+            // a constant: the CE payload runs the code below exactly as before.
 #pragma warning disable CS0162 // unreachable code in one of the two payloads
             if (!Backend.IsCE)
             {

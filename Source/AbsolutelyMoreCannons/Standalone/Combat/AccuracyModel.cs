@@ -153,6 +153,24 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             => Math.Max(0f, height) * (AimBandLow + (AimBandHigh - AimBandLow) * Math.Clamp(u, 0f, 1f) - 0.5f);
 
         /// <summary>
+        /// The aim's offset from the target's centre (<paramref name="aimOffset"/>, cells, + up) with the projectile's
+        /// <c>aimHeightOffset</c> added (R-CE 2, "Aim height"), the aim's height (<paramref name="centreHeight"/> + the offset)
+        /// held at 2 cells when the target's cell is roofed (<paramref name="roofed"/>; an aim already above 2 is not lowered
+        /// further than its own height).
+        /// </summary>
+        public static float WithShellOffset(float aimOffset, float centreHeight, float aimHeightOffset, bool roofed)
+        {
+            float offset = aimOffset + aimHeightOffset;
+            if (roofed && aimHeightOffset != 0f)
+            {
+                float cap = Math.Max(2f, centreHeight + aimOffset);
+                offset = Math.Min(offset, cap - centreHeight);
+            }
+
+            return offset;
+        }
+
+        /// <summary>
         /// Cells above (+) or below (-) the target's centre where a shot reaches the target's distance: the aim's offset
         /// from the centre plus <paramref name="distance"/> × tan(<paramref name="verticalDeg"/>), the shot's up/down
         /// deviation (the "2.5D" flight's height test at the target).

@@ -260,6 +260,16 @@ namespace AbsolutelyMoreCannons
                 if (count <= 0) continue;
 
                 var routine = FragRoutine(pos, map, instigator, shellRotation, fragSpec, Props, fragCounter);
+#pragma warning disable CS0162 // unreachable code in one of the two payloads
+                // Without CE every fragment of the burst is created now, in the burst's tick (a save cannot throw them
+                // twice; the kernel's fragments fly from the next tick on). Backend.IsCE is a constant: the CE build is
+                // unchanged.
+                if (!Backend.IsCE)
+                {
+                    while (routine.MoveNext()) { }
+                    continue;
+                }
+
                 if (!CEBackend.Compatibility.Multiplayer.InMultiplayer && _monoDummy != null)
                 {
                     _monoDummy.StartCoroutine(routine);
@@ -268,6 +278,7 @@ namespace AbsolutelyMoreCannons
                 {
                     while (routine.MoveNext()) { }
                 }
+#pragma warning restore CS0162
             }
         }
 
