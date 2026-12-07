@@ -114,6 +114,8 @@ traverse    combat_scenario.mjs        ref-traverse,traverse-mid-burst,traverse-
 damage      combat_scenario.mjs        damage-secondary,damage-cookoff-scale,damage-armour-rule,damage-buildings
 explosions  combat_scenario.mjs        ref-explosion,ref-no-damage-rounds,explosion-in-wall,explosion-comp-order,explosion-overhead-ap,explosion-nuclear-shake
 explosions  combat_scenario.mjs        explosion-not-ours,explosion-bullet-blast
+fragments   combat_scenario.mjs        ref-fragments,ref-airburst,fragments-hurt,fragments-wall,fragments-performance
+fragments   combat_scenario.mjs        fragments-kill-target,airburst-altitude,airburst-save-load
 "
 
 # ------------------------------------------------------------------ what the full mode runs
