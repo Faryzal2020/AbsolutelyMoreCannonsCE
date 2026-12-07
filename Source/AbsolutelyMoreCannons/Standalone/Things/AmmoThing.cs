@@ -71,27 +71,42 @@ namespace AbsolutelyMoreCannons.Standalone
                     continue;
                 }
 
+                // The round is spent before it goes off, so an exception in its effect (a detonation's explosion, another
+                // mod's hook) cannot set the same round off again on the next tick. It leaves the stack the way the game
+                // takes items off one (SplitOff: the map mesh and the mergeables list are told), and is gone; the last
+                // round goes off from the stack itself, which is destroyed after it.
                 AmmoDef ammo = AmmoDef;
-                if (ammo.cookOffProjectile != null)
-                {
-                    AmmoBurning.CookOffRound(this, ammo);
-                }
-                else
-                {
-                    AmmoBurning.TryDetonate(this, ammo, 1);
-                }
-
                 int stack = stackCount;
                 AmmoBurnRules.SpendRound(ref stack, ref cookOffQueued);
-                if (stack <= 0)
+                bool last = stack <= 0;
+                if (!last)
                 {
-                    Destroy(DestroyMode.KillFinalize);
-                    return;
+                    SplitOff(stackCount - stack).Destroy();
                 }
 
-                // The round leaves the stack the way the game takes items off one (SplitOff: the map mesh and the
-                // mergeables list are told), and is gone.
-                SplitOff(stackCount - stack).Destroy();
+                try
+                {
+                    if (ammo.cookOffProjectile != null)
+                    {
+                        AmmoBurning.CookOffRound(this, ammo);
+                    }
+                    else
+                    {
+                        AmmoBurning.TryDetonate(this, ammo, 1);
+                    }
+                }
+                finally
+                {
+                    if (last && !Destroyed)
+                    {
+                        Destroy(DestroyMode.KillFinalize);
+                    }
+                }
+
+                if (last)
+                {
+                    return;
+                }
             }
         }
 

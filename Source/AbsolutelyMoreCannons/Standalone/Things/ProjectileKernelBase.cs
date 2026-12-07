@@ -52,11 +52,26 @@ namespace AbsolutelyMoreCannons.Standalone
             KernelTickInterval(delta);
         }
 
-        /// <summary>Vanilla's impact entry point (flight end, interception, shields); forwards to the kernel's impact.</summary>
+        /// <summary>
+        /// Vanilla's impact entry point (flight end, interception, shields); forwards to the kernel's impact. Every kernel
+        /// impact ends the projectile (the kernel has no delayed fuse): it is destroyed afterwards even when something in
+        /// the impact's chain throws (another mod's hook on <c>TakeDamage</c>, a shared impact prefix), so it cannot stay at
+        /// its flight's end and impact again on every tick (vanilla destroys first and has no such case).
+        /// </summary>
         protected sealed override void Impact(Thing hitThing, bool blockedByShield = false)
         {
             impactBlockedByShield = blockedByShield;
-            KernelImpact(hitThing);
+            try
+            {
+                KernelImpact(hitThing);
+            }
+            finally
+            {
+                if (!Destroyed)
+                {
+                    Destroy();
+                }
+            }
         }
 
         protected abstract float KernelDamageAmount { get; }

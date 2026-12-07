@@ -152,30 +152,37 @@ namespace AbsolutelyMoreCannons.Standalone
 
             at.y = Mathf.Max(0f, height);
             landed = true;
-            GenClamor.DoClamor(this, 12f, ClamorDefOf.Impact);
-            SoundDef sound = def.projectile.soundExplode ?? SoundDef.Named("Explosion_Bomb");
-            sound?.PlayOneShot(new TargetInfo(Position, map));
-            Vector3 screen = DrawPos;
-            ThingDef mote = CE_ThingDefOf.Mote_BigExplode;
-            if (mote != null)
+            // The shell is destroyed after its burst even when the throw fails (an exception in a fragment's launch): a
+            // landed shell is never moved again, so it would stay on the map, inert, for good.
+            try
             {
-                MoteMaker.MakeStaticMote(screen, map, mote, 1.8f);
-            }
+                GenClamor.DoClamor(this, 12f, ClamorDefOf.Impact);
+                SoundDef sound = def.projectile.soundExplode ?? SoundDef.Named("Explosion_Bomb");
+                sound?.PlayOneShot(new TargetInfo(Position, map));
+                Vector3 screen = DrawPos;
+                ThingDef mote = CE_ThingDefOf.Mote_BigExplode;
+                if (mote != null)
+                {
+                    MoteMaker.MakeStaticMote(screen, map, mote, 1.8f);
+                }
 
-            var v = AirburstRules.FlightVector(headingDeg, pitchDeg);
-            var cone = GetComp<CompAirburstFragments>();
-            if (cone != null)
-            {
-                cone.Throw(at, map, launcher, new Vector3(v.x, v.y, v.z), shotRotation, 1f, screen);
+                var v = AirburstRules.FlightVector(headingDeg, pitchDeg);
+                var cone = GetComp<CompAirburstFragments>();
+                if (cone != null)
+                {
+                    cone.Throw(at, map, launcher, new Vector3(v.x, v.y, v.z), shotRotation, 1f, screen);
+                }
+                else
+                {
+                    GetComp<CompFragments>()?.Throw(at, map, launcher, at.y);
+                }
             }
-            else
+            finally
             {
-                GetComp<CompFragments>()?.Throw(at, map, launcher, at.y);
-            }
-
-            if (!Destroyed)
-            {
-                Destroy();
+                if (!Destroyed)
+                {
+                    Destroy();
+                }
             }
         }
 
