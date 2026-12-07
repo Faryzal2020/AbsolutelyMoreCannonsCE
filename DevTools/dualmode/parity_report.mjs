@@ -143,7 +143,7 @@ function caseTable(name, reference, dir, ceRun) {
     lines.push('|---|---|---|---|---|---|---|---|');
     for (const r of [...rows].sort((a, b) => a.key.localeCompare(b.key, 'en', { numeric: true }))) {
       const c = ceRows.get(r.key);
-      lines.push(`| ${r.key} | ${fmt(r.reference)} | ${fmt(c?.measured)}${c?.kind === 'deterministic' ? ' (exact with CE: checked in the gate)' : ''} | ${fmt(r.measured)} | ${fmt(r.ratio)} | ${fmt(r.diff)} | ${bandText(r.band)} | ${r.inside ? 'yes' : '**no**'} |`);
+      lines.push(`| ${r.key} | ${fmt(r.reference)} | ${fmt(c?.measured)}${c?.kind === 'deterministic' ? ' (deterministic with CE: checked in the gate)' : ''} | ${fmt(r.measured)} | ${fmt(r.ratio)} | ${fmt(r.diff)} | ${bandText(r.band)} | ${r.inside ? 'yes' : '**no**'} |`);
     }
     lines.push('');
   }
