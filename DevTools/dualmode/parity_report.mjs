@@ -55,6 +55,9 @@ const PLAYER_NOTES = {
   'shield-kernel-projectile': [
     [/./, 'An AMC round fired at a seated gunner from the front: without CE only the shield decides, with CE the hull may take a low round first; the plate is pierced by this round in both modes, so a stopped round still wounds him.'],
   ],
+  'ref-casings': [
+    [/filth/, 'Casing filth: about one shot in ten leaves a heap in both modes (CE on the turret\'s own cell, without CE on a cell beside it): a player sees the same litter around a busy gun.'],
+  ],
   'toggle-off': [
     [/./, 'With prioritize closest off, a turret facing two raiders picks the farther, better-scored one somewhat less often without CE than with it (the shares above; the game\'s own target finder against CE\'s; docs/TODO.md 96): a player sees no difference in a fight.'],
   ],
