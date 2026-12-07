@@ -5598,9 +5598,12 @@ function plainCase(name, measure) {
     const t0 = Date.now();
     const counts = [];
     const need = (what, wanted, got, note = null) => counts.push({ what, wanted, got, ok: got >= wanted, ...(note ? { note } : {}) });
-    const { checks: own, facts = {}, parity = {} } = await measure(h, { mode, name, need });
+    const { checks: own, facts = {}, parity = {}, expectedErrors = null } = await measure(h, { mode, name, need });
     sortChecks(name, own, parity);
-    const errs = await newErrors(h, cursor);
+    // A case that makes the game throw on purpose (fault_inject) names the error it expects: those are facts, not failures.
+    const logged = await newErrors(h, cursor);
+    const errs = expectedErrors ? logged.filter((e) => !expectedErrors.test(e)) : logged;
+    if (expectedErrors) facts.expectedErrors = logged.filter((e) => expectedErrors.test(e));
     const seconds = Math.round((Date.now() - t0) / 1000);
     await h.call('telemetry_stop').catch(() => {});
     const shortfall = counts.filter((c) => !c.ok);
@@ -6097,6 +6100,352 @@ async function flightStepParity(h, { mode, name, need }) {
 
 // ------------------------------------------------------------------ the case table
 
+// ------------------------------------------------------------------ the phase 5 fix wave
+
+// A method of the impact chain made to throw by the harness's fault_inject (test means only: a Harmony prefix of the
+// harness, taken away again by fault_status clear). The game's tick list catches the exception and logs it once per
+// thing: that error is expected (FAULT_ERROR) and is not a failure of the case (plainCase's expectedErrors).
+const FAULT_ERROR = /RimTestHarness fault_inject/;
+const FAULT_THROWS = 3;
+async function withFault(h, method, times, fn) {
+  await h.call('fault_inject', { method, times });
+  try {
+    const out = await fn();
+    const f = (await h.call('fault_status', {})).faults.find((x) => x.method === method) ?? null;
+    return { out, fault: f };
+  } finally {
+    await h.call('fault_status', { clear: true }).catch(() => {});
+  }
+}
+const spawnedNow = async (h, id) => { const t = await h.thing(id).catch(() => null); return !!t && t.spawned !== false && !t.destroyed; };
+const KERNEL = 'AbsolutelyMoreCannons.Standalone';
+
+// flight-impact-throws (plain, without CE; the fix wave's I1): an impact that throws ends its projectile, once. Before the
+// fix the kernel applied the impact's effect and destroyed the projectile last, so a throw anywhere in the chain (another
+// mod's hook on TakeDamage, a shared impact prefix) left it alive at its flight's end, and it impacted again on every
+// tick. Each set-up on its own ground cell of the flat range, the method throwing for its next FAULT_THROWS calls:
+//   bullet     Bullet_20x138mm_AP launched at a ground cell 15 north, ProjectileCE.DamageHitThing throwing (before the
+//              hit's effect): the round is gone (bulletGone) and its impact ran once (bulletImpactOnce: one call).
+//   explosive  Bullet_76mmOtomelaraC_HE at a ground cell 15 north, ProjectileKernelBase.VanillaImpact throwing (the last
+//              step, after the explosion and the shared impact prefixes): one explosion there (oneExplosion), the shell
+//              gone (explosiveGone).
+//   airburst   Bullet_76mmOtomelaraC_Airburst at a held hostile 25 north, CompAirburstFragments.Throw throwing: the shell
+//              is gone (airburstGone: before the fix it stayed on the map, landed and inert, for good) and Throw ran
+//              once (burstOnce).
+//   stack      a stack of 20 Ammo_76mmOtomelaraC_HE with as many rounds queued as its stack limit (one goes off every
+//              tick), AmmoBurning.TryDetonate throwing once: on the tick it threw the stack is one round smaller
+//              (stackShrinks; before the fix the round was spent after its detonation, so a throw left the stack whole
+//              and its next tick detonated again).
+async function flightImpactThrows(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const c = rangeCell(s.m, SPOT);
+  const facts = {};
+  const checks = {};
+  await startTelemetry(h, name);
+
+  const bulletAt = add(c, -20, 0);
+  await openLine(h, bulletAt, add(bulletAt, 0, 15), 0);
+  const b = await withFault(h, `${KERNEL}.ProjectileCE:DamageHitThing`, FAULT_THROWS, async () => {
+    const l = await h.call('launch_projectile', { def: 'Bullet_20x138mm_AP', x: bulletAt.x, z: bulletAt.z, tx: bulletAt.x, tz: bulletAt.z + 15 });
+    await h.tick(120);
+    return { id: l.id, alive: await spawnedNow(h, l.id) };
+  });
+  need('bullet: impacts', 1, b.fault?.calls ?? 0);
+  checks.bulletGone = !b.out.alive;
+  checks.bulletImpactOnce = b.fault?.calls === 1;
+  facts.bullet = { ...b.out, fault: b.fault };
+
+  const heAt = add(c, 0, 0);
+  await openLine(h, heAt, add(heAt, 0, 15), 0);
+  const e = await withFault(h, `${KERNEL}.ProjectileKernelBase:VanillaImpact`, FAULT_THROWS, async () => {
+    const since = (await explosionLog(h)).length;
+    const cell = add(heAt, 0, 15);
+    const l = await h.call('launch_projectile', { def: 'Bullet_76mmOtomelaraC_HE', x: heAt.x, z: heAt.z, tx: cell.x, tz: cell.z });
+    await h.tick(120);
+    const blasts = (await explosionLog(h)).slice(since).filter((x) => dist(x, { x: cell.x + 0.5, z: cell.z + 0.5 }) < 3 && x.def === 'Bomb');
+    return { id: l.id, alive: await spawnedNow(h, l.id), explosions: blasts.length };
+  });
+  need('explosive: impacts', 1, e.fault?.calls ?? 0);
+  checks.oneExplosion = e.out.explosions === 1;
+  checks.explosiveGone = !e.out.alive;
+  facts.explosive = { ...e.out, fault: e.fault };
+
+  const abAt = add(c, 20, 0);
+  const hostileAt = add(abAt, 0, 25);
+  await openLine(h, abAt, add(hostileAt, 0, 5), 0);
+  const hostile = await spawnHeld(h, hostileAt);
+  const a = await withFault(h, 'AbsolutelyMoreCannons.CompAirburstFragments:Throw', FAULT_THROWS, async () => {
+    const l = await h.call('launch_projectile', { def: AIRBURST_DIRECT, x: abAt.x, z: abAt.z, targetId: hostile });
+    await h.tick(180);
+    return { id: l.id, alive: await spawnedNow(h, l.id) };
+  });
+  await h.call('destroy_thing', { id: hostile }).catch(() => {});
+  need('airburst: bursts', 1, a.fault?.calls ?? 0);
+  checks.airburstGone = !a.out.alive;
+  checks.burstOnce = a.fault?.calls === 1;
+  facts.airburst = { ...a.out, fault: a.fault };
+
+  const stackAt = add(c, 40, 0);
+  const id = await spawnStack(h, 'Ammo_76mmOtomelaraC_HE', stackAt, 20);
+  const limit = Number(await read(h, `thing:${id}`, 'def.stackLimit'));
+  const st = await withFault(h, `${KERNEL}.AmmoBurning:TryDetonate`, 1, async () => {
+    const before = await stackState(h, id);
+    await h.call('set_member', { root: `thing:${id}`, path: 'cookOffQueued', value: limit });
+    let threwAt = null;
+    for (let t = 1; t <= 30 && threwAt === null; t++) {
+      await h.tick(1);
+      const f = (await h.call('fault_status', {})).faults[0];
+      if (f && f.thrown > 0) threwAt = { tick: t, ...(await stackState(h, id)) };
+    }
+    return { before, threwAt };
+  });
+  await h.call('destroy_thing', { id }).catch(() => {});
+  need('stack: a detonation that threw', 1, st.fault?.thrown ?? 0);
+  checks.stackShrinks = st.out.threwAt !== null && !st.out.threwAt.gone && st.out.threwAt.count === st.out.before.count - 1;
+  facts.stack = { limit, ...st.out, fault: st.fault };
+  return { checks, facts, expectedErrors: FAULT_ERROR };
+}
+
+// flight-step-releases (plain, without CE; the fix wave's M6): after a flight step the kernel keeps no projectile, map or
+// thing in its shared flight state (KernelFlightWorld.Shared, ProjectileCE.FlightScratch), which before the fix held the
+// last projectile and its map until the next step, pinning an old map after a load. A round launched at a ground cell 15
+// north and flown to its end, a held hostile on its line (so the step met a pawn): the shared world names no projectile,
+// map, target or launcher, and the scratch list is empty (released).
+async function flightStepReleases(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const c = rangeCell(s.m, SPOT);
+  await startTelemetry(h, name);
+  await openLine(h, c, add(c, 0, 20), 0);
+  const hostile = await spawnHeld(h, add(c, 0, 10));
+  const r = await launchOne(h, { def: 'Bullet_20x138mm_AP', x: c.x, z: c.z, launcherId: s.pirate, tx: c.x, tz: c.z + 15 });
+  await h.tick(5);
+  await h.call('destroy_thing', { id: hostile }).catch(() => {});
+  need('round ended', 1, r.end ? 1 : 0);
+  const world = `static:${KERNEL}.KernelFlightWorld`;
+  const kept = {};
+  for (const f of ['projectile', 'map', 'target', 'ownLauncher', 'ownTurret', 'ownGunner', 'shieldTurret']) kept[f] = (await read(h, world, `Shared.${f}`, 0)) ?? null;
+  kept.seen = Number(await read(h, world, 'Shared.seen.Count'));
+  kept.scratch = Number(await read(h, `static:${KERNEL}.ProjectileCE`, 'FlightScratch.Count'));
+  return {
+    checks: { released: Object.entries(kept).every(([k, v]) => (k === 'seen' || k === 'scratch' ? v === 0 : v === null)) },
+    facts: { kept, end: r.end?.type ?? null },
+  };
+}
+
+// flight-ground-cell (both modes; parity with CE; the fix wave's I2): a direct-fire turret ordered onto a ground cell.
+// Before the fix a shot at a ground cell that passed even a little above the ground there (half of them, since every shot
+// has an up/down deviation) flew on to 1.5 x the distance + 10 cells. Now it comes down where its line from the muzzle
+// meets the ground (FlightRules.MaxTravel: d x h / (h - vertical)), and a thing standing on the aimed cell is met by the
+// arrival rule an aimed thing gets. Two set-ups on the flat range:
+//   landing  Turret_76mmOtomelaraC_Base (HE), manned, at the ground cell 40 north, GROUND_SHOTS shots: along (how far
+//            beyond the cell each ended, along the line). Check landsNear: every shot ends within GROUND_NEAR cells of
+//            the cell along the line. The bound comes from the rule, not from CE: from the OTO's barrel (about 1.2 cells
+//            up) a shot 0.25 cells high or low at 40 cells comes down 7.7 cells beyond or 6.9 short, and an aimed
+//            Shooting-10 gunner's up/down deviation there is about 0.15 cells; the defect lands half the shots 30 cells
+//            beyond.
+//   onCell   Turret_20mmFlak38_Base, manned, its round harmless (harmlessRound), at the ground cell 30 north with a held
+//            hostile standing on it, GROUND_SHOTS shots: the share that struck him. Check hitsPawnOnCell: at least one
+//            did (before the fix none could: the aimed cell's things are skipped on the way and the flight's ground end
+//            struck nothing).
+// Parity: landing.alongMean, landing.alongSd, onCell.hitShare against CE's reference.
+const GROUND_SHOTS = sized(60, 20);
+const GROUND_NEAR = 10;
+async function flightGroundCell(h, { mode, name, need }) {
+  const values = {};
+  const facts = {};
+  {
+    const s = await range(h, mode);
+    await dropColonists(h, s.m, [s.gunner]);
+    const at = rangeCell(s.m, SPOT);
+    const cell = add(at, 0, 40);
+    await openLine(h, at, add(cell, 0, 40), 0);
+    const turret = await placeTurret(h, s, OTO, { at, lines: [cell] });
+    const r = await fireAndCollect(h, { turret, target: { cell }, shots: GROUND_SHOTS, shotGap: 30, name: `${name}-landing` });
+    needShots(need, 'landing', r);
+    const along = r.shots.map((x) => x.along).filter(Number.isFinite);
+    const st = stats(along);
+    values.landing = { alongMean: mean(along), alongSd: st.sd };
+    facts.landing = { ammo: turret.ammo, n: along.length, alongMax: round(Math.max(...along), 2), alongMin: round(Math.min(...along), 2), beyond5: along.filter((x) => x > 5).length, along: along.map((x) => round(x, 2)), flewOn: along.filter((x) => x > 20).length };
+    facts.landsNear = along.length > 0 && along.every((x) => Math.abs(x) <= GROUND_NEAR);
+  }
+  {
+    const s = await range(h, mode);
+    await dropColonists(h, s.m, [s.gunner]);
+    const at = rangeCell(s.m, SPOT);
+    const cell = add(at, 0, 30);
+    await openLine(h, at, add(cell, 0, 30), 0);
+    const turret = await placeTurret(h, s, FLAK, { at, lines: [cell] });
+    const pawn = await spawnHeld(h, cell);
+    const r = await harmlessRound(h, turret, () => fireAndCollect(h, { turret, target: { cell }, shots: GROUND_SHOTS, shotGap: 24, name: `${name}-oncell` }));
+    await h.call('destroy_thing', { id: pawn }).catch(() => {});
+    needShots(need, 'onCell', r);
+    const hits = r.shots.filter((x) => x.hit === pawn).length;
+    values.onCell = { hitShare: r.shots.length ? round(hits / r.shots.length, 3) : null };
+    facts.onCell = { pawn, hits, shots: r.shots.length, hitOther: r.shots.filter((x) => x.hit !== null && x.hit !== pawn).map((x) => x.hit), along: r.shots.map((x) => x.along) };
+  }
+  return { values, facts, checks: { landsNear: facts.landsNear, hitsPawnOnCell: facts.onCell.hits > 0 } };
+}
+
+// fragments-battle-log (plain, both modes; the fix wave's I3): a fragment that hits nobody writes nothing to the battle
+// log, and one that hits a pawn is logged. Before the fix every fragment wrote an entry, and a fragment of an unmanned
+// turret's shell that hit no pawn (its entry concerns no pawn) started a whole new Battle, kept for 7 game days: 40-odd a
+// shell. An unmanned Turret_U20mmFlak38_Base is the launcher (a turret: no pawn); the shell is Bullet_203mmSKC34_HE (a
+// flat spray of 46 fragments), its blast off (damageAmountBase 0, withDefFields: no explosion entry for a pawn), launched
+// 20 cells at a ground cell:
+//   misses  BATTLE_SHELLS shells at an open cell with no pawn near: the battle log gains no battle for the fragments
+//           that hit no pawn and no turret (missesWriteNoBattle: at most one new battle for each fragment that struck a
+//           pawn or a turret, which are logged; one now and then strikes the launcher turret).
+//   hits    a ring of 12 held Drifters 4 cells round the cell (as fragments-hurt), shells until a fragment has hurt one
+//           (at most BATTLE_SHELLS + 2): every ring pawn a fragment hurt has a ranged-impact entry naming him in the
+//           battle log (pawnHitLogged).
+const BATTLE_SHELLS = 2;
+const BATTLE_SCAN = 400;
+async function battleCount(h) { return Number(await read(h, 'static:Verse.Find', 'BattleLog.Battles.Count')); }
+// The ids of the pawns named as recipients of ranged-impact entries, over the newest battles (at most BATTLE_SCAN entries).
+async function rangedRecipients(h) {
+  const out = new Set();
+  const n = await battleCount(h);
+  let scanned = 0;
+  for (let i = 0; i < n && scanned < BATTLE_SCAN; i++) {
+    const k = Number(await read(h, 'static:Verse.Find', `BattleLog.Battles[${i}].Entries.Count`));
+    for (let j = 0; j < k && scanned < BATTLE_SCAN; j++, scanned++) {
+      const p = `BattleLog.Battles[${i}].Entries[${j}]`;
+      const e = await h.call('read_object', { root: 'static:Verse.Find', path: `${p}.recipientPawn`, depth: 0 }).catch(() => null);
+      if (!e || e.value === null || !/RangedImpact/.test((await h.call('read_object', { root: 'static:Verse.Find', path: p, depth: 0 })).type ?? '')) continue;
+      const id = Number(await read(h, 'static:Verse.Find', `${p}.recipientPawn.thingIDNumber`));
+      if (Number.isFinite(id)) out.add(id);
+    }
+  }
+  return out;
+}
+async function fragmentsBattleLog(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const c = rangeCell(s.m, { x: 0, z: 30 });
+  const from = add(c, 0, -20);
+  await openArea(h, c, 5);
+  await openLine(h, from, c, 0);
+  const turret = await h.call('spawn_thing', { defName: UFLAK, x: from.x - 4, z: from.z, faction: 'player' });
+  const facts = { misses: [], hits: [] };
+  let missesWriteNoBattle = true;
+  let pawnHitLogged = false;
+  await withDefFields(h, [{ def: HURT_SHELL, path: 'def.projectile.damageAmountBase', value: 0 }], from, async () => {
+    for (let i = 0; i < BATTLE_SHELLS; i++) {
+      await startTelemetry(h, `${name}-miss-${i}`);
+      const before = await battleCount(h);
+      const r = await launchOne(h, { def: HURT_SHELL, x: from.x, z: from.z, launcherId: turret.id, tx: c.x, tz: c.z, height: 1.0, targetHeight: 0 });
+      await ceFrames(h, mode);
+      await settle(h, 150);
+      const frags = await fragmentsOf(h, r.end, r.l.id);
+      const after = await battleCount(h);
+      need(`miss shell ${i + 1}: fragments thrown`, 1, frags.length);
+      const struck = [];
+      for (const f of frags.filter((x) => x.hit !== null)) {
+        const t = await h.thing(f.hit).catch(() => null);
+        struck.push({ id: f.hit, def: t?.def ?? null, logged: !!t && (!!t.pawn || !!t.turret) });
+      }
+      const logged = struck.filter((x) => x.logged).length;
+      facts.misses.push({ fragments: frags.length, struck, battlesBefore: before, battlesAfter: after });
+      if (after - before > logged) missesWriteNoBattle = false;
+    }
+    for (let i = 0; i < BATTLE_SHELLS + 2 && !facts.hits.some((x) => x.hurt.length); i++) {
+      await startTelemetry(h, `${name}-hit-${i}`);
+      const ring = [];
+      for (let k = 0; k < 12; k++) {
+        const a = ((15 + 30 * k) * Math.PI) / 180;
+        ring.push(await spawnHeld(h, { x: Math.round(c.x + 4 * Math.sin(a)), z: Math.round(c.z + 4 * Math.cos(a)) }));
+      }
+      const r = await launchOne(h, { def: HURT_SHELL, x: from.x, z: from.z, launcherId: turret.id, tx: c.x, tz: c.z, height: 1.0, targetHeight: 0 });
+      await ceFrames(h, mode);
+      await settle(h, 150);
+      const hurt = [...new Set((await damageLog(h)).filter(isFragmentDamage).filter((d) => ring.includes(d.victim)).map((d) => d.victim))];
+      const named = hurt.length ? await rangedRecipients(h) : new Set();
+      facts.hits.push({ hurt, logged: hurt.filter((p) => named.has(p)), ended: !!r.end });
+      if (hurt.length) pawnHitLogged = hurt.every((p) => named.has(p));
+      for (const id of ring) await h.call('destroy_thing', { id }).catch(() => {});
+    }
+  });
+  await h.call('destroy_thing', { id: turret.id }).catch(() => {});
+  need('a ring pawn hurt by a fragment', 1, facts.hits.filter((x) => x.hurt.length).length);
+  return { checks: { missesWriteNoBattle, pawnHitLogged }, facts };
+}
+
+// airburst-launcher-gone (plain, without CE; the fix wave's M3): a proximity airburst shell whose launcher is destroyed in
+// flight still bursts at a hostile. Before the fix the fuse judged hostility against the launcher thing, false once it is
+// destroyed, and the shell was a dud. An unmanned Turret_U20mmFlak38_Base of the player is the launcher of
+// Bullet_76mmOtomelaraC_Airburst launched at a held Pirate 25 cells north; the turret is destroyed 3 ticks after the
+// launch; LAUNCHER_GONE_SHELLS shells: each bursts (fragments thrown near the hostile: burstsWithoutLauncher). The shell
+// remembers its launcher's faction at launch (saved).
+const LAUNCHER_GONE_SHELLS = 3;
+async function airburstLauncherGone(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const c = rangeCell(s.m, SPOT);
+  const shells = [];
+  for (let i = 0; i < LAUNCHER_GONE_SHELLS; i++) {
+    await startTelemetry(h, `${name}-${i}`);
+    const from = add(c, i * 10, 0);
+    const at = add(from, 0, 25);
+    await openLine(h, from, add(at, 0, 5), 0);
+    const hostile = await spawnHeld(h, at);
+    const turret = await h.call('spawn_thing', { defName: UFLAK, x: from.x - 3, z: from.z, faction: 'player' });
+    const l = await h.call('launch_projectile', { def: AIRBURST_DIRECT, x: from.x, z: from.z, launcherId: turret.id, targetId: hostile });
+    await h.tick(3);
+    await h.call('destroy_thing', { id: turret.id }).catch(() => {});
+    const r = await flyOne(h, l);
+    await settle(h, 60);
+    const frags = await fragmentsOf(h, r.end, l.id, 4);
+    shells.push({ id: l.id, ended: r.end?.type ?? null, fragments: frags.length, endFromHostile: r.end ? round(dist(r.end, { x: at.x + 0.5, z: at.z + 0.5 }), 2) : null });
+    await h.call('destroy_thing', { id: hostile }).catch(() => {});
+  }
+  need('shells that ended', LAUNCHER_GONE_SHELLS, shells.filter((x) => x.ended).length);
+  return { checks: { burstsWithoutLauncher: shells.every((x) => x.fragments > 0) }, facts: { shells } };
+}
+
+// indirect-reach-follows-ammo (plain, without CE; the fix wave's M5): an indirect gun's reach (the verb's EffectiveRange,
+// capped by its largest charge's 45-degree range under its shell's gravity factor) is worked out once per loaded ammo
+// and follows a change of the loaded ammo. Turret_152mmMsta_indirect_Base (two ammos), unmanned: its reach with its first ammo
+// (twice, the same: reachSteady); its second ammo's shell given a gravity factor 100 times its own for the run
+// (withDefFields) and that ammo loaded: the reach falls (followsAmmo); the first ammo loaded again: the first reach
+// (backToFirst).
+const MSTA_INDIRECT = 'Turret_152mmMsta_indirect_Base';
+async function indirectReachFollowsAmmo(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const c = rangeCell(s.m, SPOT);
+  await openArea(h, c, 4);
+  const t = await h.call('spawn_thing', { defName: MSTA_INDIRECT, x: c.x, z: c.z, faction: 'player' });
+  const root = `thing:${t.id}`;
+  const reach = async () => Number(await read(h, root, 'AttackVerb.EffectiveRange'));
+  const ammoA = await read(h, root, 'CompAmmo.CurrentAmmo.defName');
+  const n = Number(await read(h, root, 'CompAmmo.CurAmmoSet.ammoTypes.Count'));
+  let ammoB = null;
+  let shellB = null;
+  for (let i = 0; i < n && !ammoB; i++) {
+    const a = await read(h, root, `CompAmmo.CurAmmoSet.ammoTypes[${i}].ammo.defName`);
+    if (a !== ammoA) { ammoB = a; shellB = await read(h, root, `CompAmmo.CurAmmoSet.ammoTypes[${i}].projectile.defName`); }
+  }
+  if (!ammoB) throw new SetupError(`${MSTA_INDIRECT} has one ammo only`);
+  await h.call('turret_ammo', { id: t.id, ammoDef: ammoA });
+  const r1 = await reach();
+  const r1again = await reach();
+  const gravity = Number(await read(h, root, `CompAmmo.CurAmmoSet.ammoTypes[0].projectile.projectile.gravityFactor`).catch(() => 5)) || 5;
+  const r2 = await withDefFields(h, [{ def: shellB, path: 'def.projectile.gravityFactor', value: gravity * 100 }], add(c, 6, 6), async () => {
+    await h.call('turret_ammo', { id: t.id, ammoDef: ammoB });
+    return reach();
+  });
+  await h.call('turret_ammo', { id: t.id, ammoDef: ammoA });
+  const r3 = await reach();
+  await h.call('destroy_thing', { id: t.id }).catch(() => {});
+  need('reach read', 1, Number.isFinite(r1) ? 1 : 0);
+  return {
+    checks: { reachSteady: r1 === r1again, followsAmmo: Number.isFinite(r2) && r2 < r1, backToFirst: r3 === r1 },
+    facts: { ammoA, ammoB, shellB, r1, r2, r3 },
+  };
+}
+
 // The sorting of checks, in one place (the header's "Two kinds of check"):
 //   - a case's reference numbers: their kind is their band's, det() or par(), in TABLE below (bandOf);
 //   - a case's own checks: every name a measure returns under `checks` is functional (pass/fail in every run); a name
@@ -6201,6 +6550,12 @@ const TABLE = {
   'aim-after-snapshot': C('aim-after-snapshot', 'traverse', aimAfterSnapshot, bands(() => det({ abs: 3 }))),
   'traverse-save-load': { ...P('traverse-save-load', traverseSaveLoad, ['standalone']), area: 'traverse' },
   'traverse-stale-state': { ...P('traverse-stale-state', traverseStaleState, ['standalone']), area: 'traverse' },
+  'flight-impact-throws': P('flight-impact-throws', flightImpactThrows, ['standalone']),
+  'flight-step-releases': P('flight-step-releases', flightStepReleases, ['standalone']),
+  'flight-ground-cell': C('flight-ground-cell', 'flight', flightGroundCell, bands((k) => (/hitShare$/.test(k) ? SHARE : spreadOr(k, par({ abs: 2 }))))),
+  'fragments-battle-log': { ...P('fragments-battle-log', fragmentsBattleLog), area: 'fragments' },
+  'airburst-launcher-gone': { ...P('airburst-launcher-gone', airburstLauncherGone, ['standalone']), area: 'fragments' },
+  'indirect-reach-follows-ammo': { ...P('indirect-reach-follows-ammo', indirectReachFollowsAmmo, ['standalone']), area: 'indirect' },
 };
 
 // Pending cases: a case whose mechanic is not built yet without CE, and the task of the phase 5 plan that builds it. It

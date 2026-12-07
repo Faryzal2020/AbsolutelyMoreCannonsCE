@@ -119,6 +119,7 @@ phase4      targeting_scenario.mjs     full
 phase4      feature_scenario.mjs       full
 flight      combat_scenario.mjs        ref-speed,flight-speed,flight-wall-at-tip,flight-cover-near-muzzle,flight-over,flight-short
 flight      combat_scenario.mjs        flight-target-gone,flight-map-edge,flight-own-turret,flight-save-load,flight-step-parity
+flight      combat_scenario.mjs        flight-impact-throws,flight-step-releases,flight-ground-cell
 accuracy    combat_scenario.mjs        ref-dispersion,ref-burst-pattern,ref-dark-rain,ref-spread-reduction
 traverse    combat_scenario.mjs        ref-traverse,traverse-mid-burst,traverse-save-load,traverse-stale-state,aim-after-snapshot
 damage      combat_scenario.mjs        ref-armour,damage-secondary,damage-cookoff-scale,damage-armour-rule,damage-buildings
@@ -126,8 +127,10 @@ explosions  combat_scenario.mjs        ref-explosion,ref-no-damage-rounds,explos
 explosions  combat_scenario.mjs        explosion-not-ours,explosion-bullet-blast,explosion-killed-corpse
 fragments   combat_scenario.mjs        ref-fragments,ref-airburst,fragments-hurt,fragments-wall,fragments-performance
 fragments   combat_scenario.mjs        fragments-kill-target,airburst-altitude,airburst-save-load
+fragments   combat_scenario.mjs        fragments-battle-log,airburst-launcher-gone
 indirect    combat_scenario.mjs        ref-indirect,indirect-night,indirect-over-walls,indirect-roofs,indirect-min-range
 indirect    combat_scenario.mjs        indirect-save-load,indirect-all-fifteen,indirect-range-estimate,indirect-range-error
+indirect    combat_scenario.mjs        indirect-reach-follows-ammo
 guided      combat_scenario.mjs        ref-guided,guided-first-tick,guided-retarget,guided-indirect,guided-save-load
 guided      combat_scenario.mjs        guided-ground-cell,guided-overhead-retarget
 shield      combat_scenario.mjs        ref-shield,shield-penetration,shield-kernel-projectile,shield-other-pawn-untouched,shield-pawn-fire
