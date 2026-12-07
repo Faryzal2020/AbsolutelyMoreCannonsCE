@@ -2080,9 +2080,9 @@ function fragmentChecks(values, facts) {
 // ref-airburst. Fragments are counted in total, not per shell: with CE the shared spray throws them over several frames
 // after the burst, while the next shells are already flying.
 // It carries the plan's Task 14 case airburst-proximity as a check, both modes: airburstProximity (every shell at the
-// hostile bursts, with no impact, within proximityRadius + 1 cells of its centre; the fragments are 20 Airburst_Fragment
-// and 20 Fragment_Small a shell, the shell's spec, exactly; on open ground every shell is a dud: no fragment, no damage to
-// either wall).
+// hostile bursts, with no impact, within proximityRadius + 1 cells of its centre, but the last when the hostile was
+// already removed; the fragments are 20 Airburst_Fragment and 20 Fragment_Small a bursting shell, the shell's spec,
+// exactly; on open ground every shell is a dud: no fragment, no damage to either wall).
 const AIRBURST_DIRECT = 'Bullet_76mmOtomelaraC_Airburst';
 async function airburstExtension(h, def) {
   const d = (await h.call('def_dump', { defName: def, type: 'ThingDef', depth: 4 })).tree;
@@ -2117,11 +2117,18 @@ async function refAirburst(h, { mode, name, need }) {
     const burstDistances = r.shots.map((x) => (x.end ? round(dist(x.end, target), 2) : null));
     values.hostile = { fragmentsPerShell: round(frags.length / Math.max(1, r.shots.length), 2), burstDistance: round(median(burstDistances), 3) };
     facts.hostile = { shots: r.shots.length, impacts: r.shots.filter((x) => x.impact).length, burstAhead: mean(r.shots.map((x) => (x.end ? -x.along : null))), burstDistances, fragmentsByDef: Object.fromEntries(Object.entries(byDef).map(([k, v]) => [k, round(v / Math.max(1, r.shots.length), 2)])) };
+    // fireAndCollect removes the hostile once the last shot is out, so the last shell may find nothing to burst for and
+    // fly on (seen with CE: it ended 144 cells out, at the map's edge): that one shell alone is excused, and the
+    // fragments are counted for the shells that burst at the hostile.
+    const near = r.shots.map((x, i) => ({ i, burst: !!x.end && !x.impact && burstDistances[i] !== null && burstDistances[i] <= proximity.radius + 1 + 1e-9 }));
+    const bursts = near.filter((x) => x.burst).length;
+    const excused = near.filter((x) => !x.burst).map((x) => x.i);
     proximity.hostile = {
       shots: r.shots.length,
-      allBurst: r.shots.length > 0 && r.shots.every((x) => x.end && !x.impact),
-      withinRadiusPlus1: burstDistances.every((d) => d !== null && d <= proximity.radius + 1 + 1e-9),
-      fragmentsExact: Object.keys(proximity.spec).length > 0 && Object.entries(proximity.spec).every(([d, n]) => (byDef[d] ?? 0) === n * r.shots.length) && Object.keys(byDef).every((d) => d in proximity.spec),
+      burstWithinRadiusPlus1: bursts,
+      excusedLastShot: excused.length === 1 && excused[0] === r.shots.length - 1,
+      everyShellBursts: r.shots.length > 0 && (excused.length === 0 || (excused.length === 1 && excused[0] === r.shots.length - 1)),
+      fragmentsExact: bursts > 0 && Object.keys(proximity.spec).length > 0 && Object.entries(proximity.spec).every(([d, n]) => (byDef[d] ?? 0) === n * bursts) && Object.keys(byDef).every((d) => d in proximity.spec),
     };
   }
   {
@@ -2158,7 +2165,7 @@ async function refAirburst(h, { mode, name, need }) {
   }
   facts.airburstProximity = proximity;
   const p = proximity.hostile;
-  return { values, facts, checks: { airburstProximity: p.allBurst && p.withinRadiusPlus1 && p.fragmentsExact && proximity.groundDud } };
+  return { values, facts, checks: { airburstProximity: p.everyShellBursts && p.fragmentsExact && proximity.groundDud } };
 }
 
 // ------------------------------------------------------------------ fragments and airburst (Task 14; area fragments)
