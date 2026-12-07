@@ -109,11 +109,16 @@ namespace AbsolutelyMoreCannons.Standalone
         }
 
         /// <summary>
-        /// Launch speed of a shot: the speed of the projectile the loaded ammo fires (0 when there is none). Shared code
-        /// reads it by name, as from Combat Extended's verb: the high-RPM postfix spaces the extra shots of a tick by
+        /// Launch speed of a shot (the XML's unit): the speed of the projectile the loaded ammo fires (0 when there is
+        /// none); the indirect verb's is its charge's (<see cref="Verb_ShootMortarCE"/>), as Combat Extended's is. Shared
+        /// code reads it by name, as from Combat Extended's verb: the high-RPM postfix spaces the extra shots of a tick by
         /// 60 x speed / RPM (without it the postfix falls back to 100).
         /// </summary>
-        protected float ShotSpeed => Projectile?.projectile?.speed ?? 0f;
+        protected virtual float ShotSpeed => Projectile?.projectile?.speed ?? 0f;
+
+        // An overhead burst's range error (cells, + long), drawn at its first shot and kept for the rest of it, as Combat
+        // Extended draws its range estimate once per burst (IndirectRules). Saved.
+        private float burstRangeError;
 
         /// <summary>True when the magazine holds the rounds of one shot (always, for a gun that takes no ammunition).</summary>
         public bool HasAmmoForShot
@@ -307,12 +312,17 @@ namespace AbsolutelyMoreCannons.Standalone
 
             Vector3 aim = currentTarget.HasThing ? currentTarget.Thing.DrawPos : currentTarget.Cell.ToVector3Shifted();
             float distance = (aim - origin).Yto0().magnitude;
-            ShotDeviation deviation = ShotAccuracy.For(this, numShotsFired);
-            float vertical = AccuracyModel.VerticalAtTarget(distance, deviation.verticalDeg, ShotAccuracy.AimOffset(currentTarget, projectileDef, caster.Map));
             Thing spawned = GenSpawn.Spawn(projectileDef, caster.Position, caster.Map);
             var projectile = spawned as ProjectileCE;
-            if (projectile != null)
+            float speed = projectileDef.projectile.speed;
+            if (projectile != null && overhead)
             {
+                speed = LaunchOverheadShot(projectile, projectileDef, launcher, equipment, origin, aim, distance);
+            }
+            else if (projectile != null)
+            {
+                ShotDeviation deviation = ShotAccuracy.For(this, numShotsFired);
+                float vertical = AccuracyModel.VerticalAtTarget(distance, deviation.verticalDeg, ShotAccuracy.AimOffset(currentTarget, projectileDef, caster.Map));
                 projectile.LaunchKernel(launcher, origin, ShotHeading(origin, aim) + deviation.lateralDeg, CombatMath.CellsPerTick(projectileDef.projectile.speed),
                     currentTarget, distance, vertical, -1f, equipment, preventFriendlyFire);
             }
@@ -332,7 +342,7 @@ namespace AbsolutelyMoreCannons.Standalone
             else if (projectile != null)
             {
                 HarmonyPatches.Postfix_ProjectileCE_Launch_V2(projectile, launcher, new Vector2(origin.x, origin.z),
-                    projectile.shotAngle, projectile.shotRotation, 0f, projectileDef.projectile.speed, equipment, distance);
+                    projectile.shotAngle, projectile.shotRotation, 0f, speed, equipment, distance);
             }
 
             numShotsFired++;
@@ -347,6 +357,44 @@ namespace AbsolutelyMoreCannons.Standalone
 
             ShotHooks.AfterShot(this);
             return true;
+        }
+
+        /// <summary>
+        /// An overhead shot (phase 5 Task 15; R-CE 11, as Combat Extended with AMC plays it): launched at
+        /// <see cref="ShotSpeed"/> (the charge; a shell with no speed at all, the one whose 45-degree arc reaches), it comes
+        /// down where its arc for the estimated distance, its elevation moved by the shot's up/down deviation, meets the
+        /// ground (<see cref="IndirectRules.LandingDistance"/>), along the turret top's rotation turned by the shot's sideways
+        /// deviation (<see cref="ShotAccuracy"/>, Task 10's). The estimate is the muzzle's distance to the aim point plus the
+        /// burst's range error (<see cref="IndirectRules.DistShift"/> of the distance from the caster's cell to the target's,
+        /// with the verb's <c>range</c>, the shot's aiming accuracy and the gun's sights, as Combat Extended's report: drawn
+        /// at the burst's first shot and kept for the rest of it). Light, weather, <c>circularError</c> and
+        /// <c>indirectFirePenalty</c> move nothing (<see cref="IndirectRules"/>). Returns the launch speed.
+        /// </summary>
+        private float LaunchOverheadShot(ProjectileCE projectile, ThingDef projectileDef, Thing launcher, Thing equipment, Vector3 origin, Vector3 aim, float distance)
+        {
+            float gravity = ProjectileCE.GravityFactorOf(projectileDef);
+            float speed = ShotSpeed;
+            if (!(speed > 0f))
+            {
+                speed = IndirectRules.SpeedToReach(distance, gravity);
+            }
+
+            AccuracyInputs inputs = ShotAccuracy.Inputs(this, numShotsFired);
+            (float x, float y) = CombatMath.PointInUnitDisc(Rand.Value, Rand.Value);
+            ShotDeviation deviation = AccuracyModel.Combine(inputs, x, y);
+            if (numShotsFired == 0)
+            {
+                float shotDist = (currentTarget.Cell - caster.Position).LengthHorizontal;
+                float shift = IndirectRules.DistShift(shotDist, verbProps.range, inputs.aiming, inputs.sightsEfficiency);
+                burstRangeError = (2f * Rand.Value - 1f) * shift;
+            }
+
+            float estimated = Mathf.Max(0f, distance + burstRangeError);
+            float landing = IndirectRules.LandingDistance(speed, estimated, deviation.verticalDeg, gravity);
+            float heading = ShotHeading(origin, aim) + deviation.lateralDeg;
+            Vector3 to = origin.Yto0() + new Vector3(Mathf.Sin(heading * Mathf.Deg2Rad), 0f, Mathf.Cos(heading * Mathf.Deg2Rad)) * landing;
+            projectile.LaunchOverhead(launcher, origin, to, speed, currentTarget, equipment, preventFriendlyFire);
+            return speed;
         }
 
         /// <summary>
@@ -421,6 +469,7 @@ namespace AbsolutelyMoreCannons.Standalone
             Scribe_Values.Look(ref hasFired, "hasFired");
             Scribe_Values.Look(ref lastShotBearing, "lastShotBearing");
             Scribe_Values.Look(ref shotsTriedThisBurst, "shotsTriedThisBurst");
+            Scribe_Values.Look(ref burstRangeError, "burstRangeError");
         }
     }
 }

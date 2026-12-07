@@ -241,8 +241,9 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Evidence:** `Shared/CompTurretBarrel.cs` around line 240 tests `turret.GetType().Name` (a simple name) with `Contains(Backend.Namespace)`, which is never true; the `Contains("CE")` half makes it true for any turret class with "CE" in its name. Nothing reads the property.
 - **Idea:** delete it, or make it a type test (`turret is Building_TurretGunCE`) if something needs it later.
 
-### 18. Standalone: indirect shells have speed 0, so their flat flight ends on the first flight step
+### 18. Standalone: indirect shells have speed 0, so their flat flight ends on the first flight step (closed)
 
+- **Closed:** 2026-12-07 by phase 5 Task 15 (`feat: indirect fire with charges, overhead flight and range error without CE`): an overhead shell is launched at its gun's charge (`CompCharges.Pick`, `Verb_ShootMortarCE.ShotSpeed`; a shell with no charge and speed 0, as from `launch_projectile`, at the speed whose 45-degree arc reaches, `IndirectRules.SpeedToReach`) and flies the high arc's time from the muzzle to its landing point (`ProjectileCE.LaunchOverhead`); its def's speed 0 is never flown. `combat_scenario.mjs ref-indirect` without CE: the 155 mm GCT indirect at 60 / 150 / 220 cells flies 609 / 584 / 535 ticks at speed 50 (CE 612 / 588 / 540).
 - **Seen:** 2026-12-04, phase 2 Task 10, firing `Turret_152mmMsta_indirect_Base` in Standalone mode.
 - **Evidence:** `Bullet_152mm2A65_indirect_HE`/`_AB` inherit `<speed>0</speed>` (`Common/Defs/Ammo/152mm2A65.xml`, `Base152mm2A65IndirectBullet`); under CE the speed comes from the gun's `CompProperties_Charges.chargeSpeeds`. Vanilla flight with speed 0 puts the shell on its destination at once (telemetry: launch event position = target cell, impact after one flight step). The shell still lands on the aimed cell and explodes.
 - **Idea:** comes with charges and overhead flight (later phase): the charge speed is the flight speed.
@@ -519,8 +520,9 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Evidence (code):** `Shared/CompScatteredSparks.cs` calls `Rand.PushState()` and later `Rand.PopState()` without a `try`/`finally`. Since Task 7 the patches that call it catch and log any exception (so a visual effect can never cancel an impact), which means a throw between the push and the pop now leaves the game's random-state stack one level deeper instead of propagating. Pre-existing; no throw has been seen.
 - **Idea:** wrap the body in `try`/`finally` with the pop in `finally`. It changes the CE payload, so it waits for a phase that may change `Shared/`.
 
-### 76. The kernel verb's `ShotSpeed` is the projectile's speed; CE's is the charge's speed for guns with charges
+### 76. The kernel verb's `ShotSpeed` is the projectile's speed; CE's is the charge's speed for guns with charges (closed)
 
+- **Closed:** 2026-12-07 by phase 5 Task 15: `Verb_LaunchProjectileCE.ShotSpeed` is virtual and `Verb_ShootMortarCE` returns the charge for the distance from the caster's cell to the target's (`CompCharges.Pick`), the shell's own speed for a gun without charges; its doc comment says so. `ref-indirect` reads the verb's ShotSpeed (50 at all three distances, as CE's) and each shell's own `shotSpeed` (50).
 - **Seen:** 2026-12-05, phase 4 Task 8 review.
 - **Evidence (code):** `Standalone/Verbs/Verb_LaunchProjectileCE.ShotSpeed` returns the projectile def's `speed`; CE's returns the selected charge's speed for a gun with `CompCharges` (indirect guns). The only reader is the high-RPM sub-tick push in the shared `TryCastShot` postfix (`Shared/HarmonyPatches.cs`, by name), which runs only above 3600 RPM, which only `Turret_30mmGAU8Avenger_Base` reaches, and that gun has no charges. Latent. The member's doc comment says it equals CE's, which is true only for guns without charges.
 - **Idea:** take the charge into account when phase 5 builds charges, and correct the comment.
@@ -742,11 +744,18 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **The same falloff, a radius-1 blast's neighbours:** `explosion-overhead-ap` (the overhead 127 mm APHE's comp blast, Bomb 1082, radius 1, bursting in a wall of a 3x3 block): its middle wall takes 4328 a shell in both modes, its four neighbours (1 cell away, the blast's edge) 3461 a shell together without CE against 17312 with CE (x0.2: vanilla's edge is 20%, CE's curve is 100% to 1.5 cells). Not compared (a fact of the case).
 - **Left:** the three 76 mm walls are pending without CE in `ref-explosion` (`FALLOFF_PENDING`: six band values, `bomb` and `all` at 1, 2 and 3 cells, left out of its band, and the three `bomb` values out of `explosionWalls30`; the reason in `facts.compare`). The owner may choose CE's curve later (the plan's question 6); then the entry and `FALLOFF_PENDING` go.
 
-### 123. Without CE, the indirect airburst rounds are duds until indirect fire flies (phase 5 Task 15)
+### 123. Without CE, the indirect airburst rounds are duds until indirect fire flies (phase 5 Task 15) (closed)
 
+- **Closed:** 2026-12-07 by phase 5 Task 15: the overhead shell flies at its charge, so the altitude fuse arms after `armingTicks` and bursts over the landing point. `combat_scenario.mjs airburst-altitude` now fires `Bullet_76mmOtomelaraC_indirect_Airburst` from `Turret_76mmOtomelaraC_indirect_Base` (one burst of 3 at 30 cells, charge 30, 363 ticks of flight) without `withShellSpeed`: every shell bursts within 0 cells of its landing point, 3 x (35 + 20) fragments, all 9 disc pawns hit; with CE the same case passes (every shell bursts, fragments exact).
 - **Seen:** 2026-12-07, phase 5 Task 14, by reading and in `airburst-altitude`'s set-up.
 - **Evidence:** the four indirect airburst shells (`Bullet_76mmOtomelaraC_indirect_Airburst`, the 122, 152 and 203 mm ones) arm their altitude fuse after `armingTicks` 60 of flight. Without CE an overhead shell still flies vanilla's flight at its XML speed, 0 (entry 18), so it reaches its destination on its first flight step, unarmed, and is a dud (no damage, no fragment), as an airburst shell that ends its flight without a burst is (the plan's question 8). With a speed (the cases set `OVERHEAD_SPEED`, 20, through `withShellSpeed`) the kernel's altitude fuse bursts over the destination at `burstAltitude` and throws 35 + 20 fragments (`airburst-altitude`, `airburst-save-load`). The direct (proximity) airburst rounds are not affected.
 - **Owner:** phase 5 Task 15 (indirect fire on one map: per-charge speed). Its indirect cases should fire an indirect airburst round from its turret without CE.
+
+### 124. A forced order onto a cell under a thick roof: CE's indirect turret does not fire, the kernel's does (and the shell is lost on the roof)
+
+- **Seen:** 2026-12-07, phase 5 Task 15, `combat_scenario.mjs indirect-roofs`, first version (the walls range's thick-roof room's centre ordered as a ground cell).
+- **Evidence:** with CE the GCT indirect took the order and launched nothing in 6000 ticks (`thick: shots launched: 0 of 3`); without CE it fired its burst and every shell was destroyed on the roof by vanilla's rule (no explosion, no damage). Both modes keep thick-roofed pawns out of their own target search (vanilla's `NeedNotUnderThickRoof` for mortars); the difference is only for a forced target. Not read further (CE's verb presumably refuses the cell in its `CanHitTarget` for an overhead projectile).
+- **Now:** the case takes the room's roof off for the order and puts it back while the shell flies, so it tests the landing rule in both modes. Whether the kernel should refuse such an order (and say so) is open.
 
 ## Loader and build
 

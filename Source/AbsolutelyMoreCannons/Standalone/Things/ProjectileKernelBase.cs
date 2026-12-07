@@ -26,8 +26,8 @@ namespace AbsolutelyMoreCannons.Standalone
 
         /// <summary>
         /// Where the projectile is, as vanilla reads it (drawing, <c>DrawPos</c>, <see cref="RimWorld.CompProjectileInterceptor"/>,
-        /// telemetry): the kernel's own flight position with y = the draw altitude, or vanilla's own for a flight the
-        /// kernel leaves to vanilla (overhead shells).
+        /// telemetry): the kernel's own flight position (a flat shot's, or an overhead shell's on its line from the muzzle to
+        /// its landing point) with y = the draw altitude.
         /// </summary>
         public sealed override Vector3 ExactPosition => KernelDrawPosition;
 

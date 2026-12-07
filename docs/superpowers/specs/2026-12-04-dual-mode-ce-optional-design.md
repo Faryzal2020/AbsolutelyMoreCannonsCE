@@ -603,3 +603,24 @@ above).
   4. The up/down part: a pawn target is aimed at a height in its body's 45-85 % band, and a standing human is 1.0 cell
      tall without CE as with CE (it was 1.5), so the Flak 38's second-shot jolt lifts the round over a standing hostile
      as with CE. A building target is met unless the shot passes over its top; a low shot cannot pass under it.
+
+- 2026-12-07 (phase 5 Task 15, indirect fire on one map; decisions as built):
+  1. Without CE an indirect shell leaves at its gun's charge (the smallest whose 45-degree range reaches; the verb's
+     `ShotSpeed`, TODO 76), flies its high arc's time from the muzzle to its landing point, meets nothing on the way but
+     vanilla's interceptors of air projectiles, is drawn on vanilla's arc, and comes down by vanilla's roof rule (thick:
+     destroyed, no explosion; thin: collapses, then the impact) and then the impact order of Task 13. Its XML speed 0 is
+     never flown (TODO 18). The verb's reach (`EffectiveRange`) is the largest charge's, capped by its `range`; the
+     minimum range stays its `minRange`.
+  2. The landing point: the target moved along the line of fire by Combat Extended's range error (`distShift`, with the
+     verb's `range` as CE's report uses it, not the charge-capped reach; drawn once per burst, as CE does) and by the
+     shot's up/down deviation on the high arc; sideways by Task 10's deviation. **Light, weather, `circularError` and
+     `indirectFirePenalty` move nothing** (the controller's ruling on the plan's Task 15 brief, which asked for a
+     visibility shift along the line and for a night spread 1.5 x the day's): with CE, `ShiftTarget` adds the circular
+     vector (visibility, circular error, indirect penalty) to the aim point and then resets its distance to the range
+     estimate, so that vector only turns the aim, and AMC replaces the aim's direction with the barrel's. Measured with CE
+     first (combat_scenario.mjs `indirect-night`, the 155 mm GCT at 60 cells, 60 shells a condition): night/day 0.98-1.01,
+     rain/day 1.00-1.01, and with a `TurretLightPenaltyExtension` (dark multiplier 1) given to the gun, night/day
+     0.98-1.00, in three runs. (CE's own report zeroes light and weather beyond 75 cells or without line of sight; with
+     nothing to switch off, the kernel has no such rule.)
+  3. A turret under a roof does not fire overhead shells and its inspect line says so (vanilla's rule, kept). The range
+     rings are vanilla's (drawn below 90 cells, from `EffectiveRange` and `minRange`).

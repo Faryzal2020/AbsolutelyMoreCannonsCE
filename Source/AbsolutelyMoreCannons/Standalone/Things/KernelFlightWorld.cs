@@ -121,6 +121,15 @@ namespace AbsolutelyMoreCannons.Standalone
 
         public bool Intercepted(float x0, float z0, float x1, float z1)
         {
+            return Intercepted(x0, z0, x1, z1, projectile.def.projectile.SpeedTilesPerTick);
+        }
+
+        /// <summary>
+        /// Whether one of the map's interceptors stops the projectile between (x0, z0) and (x1, z1), checked in pieces of at
+        /// most <paramref name="pieceLength"/> cells (a tick's flight: an overhead shell's speed is not its def's).
+        /// </summary>
+        public bool Intercepted(float x0, float z0, float x1, float z1, float pieceLength)
+        {
             List<Thing> shields = map.listerThings.ThingsInGroup(ThingRequestGroup.ProjectileInterceptor);
             if (shields.Count == 0)
             {
@@ -129,7 +138,7 @@ namespace AbsolutelyMoreCannons.Standalone
 
             // Vanilla's check skips a segment that ends farther than radius + one tick of def speed from the shield, so a
             // long step is checked in pieces no longer than that.
-            float piece = projectile.def.projectile.SpeedTilesPerTick;
+            float piece = pieceLength;
             float length = Mathf.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0));
             int pieces = piece > 0f ? Mathf.Clamp(Mathf.CeilToInt(length / piece), 1, 64) : 1;
             for (int k = 0; k < pieces; k++)

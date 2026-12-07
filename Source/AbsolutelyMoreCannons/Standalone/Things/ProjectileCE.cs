@@ -11,7 +11,10 @@ namespace AbsolutelyMoreCannons.Standalone
     /// speed, saved with it, moved one tick at a time by <see cref="FlightRules"/> (what it meets on the way, the arrival
     /// rule for its intended target, where it comes down); vanilla's drawing and interceptors read that position
     /// through <see cref="ProjectileKernelBase"/>'s overrides of <c>ExactPosition</c> and <c>ExactRotation</c>. An
-    /// overhead shell still flies vanilla's flight (indirect fire comes in a later task). It keeps the members shared
+    /// overhead shell (phase 5 Task 15, <see cref="LaunchOverhead"/>) flies from the muzzle to its landing point in
+    /// <see cref="ChargeTable.FlightTicks"/> ticks of its launch speed (a charge's), meets nothing on the way but vanilla's
+    /// interceptors of air projectiles, is drawn on vanilla's arc, and comes down by vanilla's roof rule
+    /// (<see cref="LandOverhead"/>). It keeps the members shared
     /// code reads (flight direction, the position before the last flight step, the shot line, damage).
     /// <see cref="Impact(Thing)"/> is the one impact point shared code and its Harmony patches attach to; vanilla's
     /// <c>Impact(Thing, bool)</c> calls it once, and it ends through vanilla's impact (clamour, effecter, destroy).
@@ -60,8 +63,18 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>Distance from the muzzle to the aim point when launched.</summary>
         public float intendedDistance;
 
-        /// <summary>True for a shell that flies overhead (vanilla's flight until indirect fire is built).</summary>
+        /// <summary>True for a shell that flies overhead (<see cref="LaunchOverhead"/>).</summary>
         public bool overhead;
+
+        /// <summary>
+        /// Launch speed in the XML's unit (Combat Extended's name): the def's speed for a flat shot, the one given for a
+        /// fragment, the charge's (or the speed that reaches) for an overhead shell. Telemetry and cases read it.
+        /// </summary>
+        public float shotSpeed;
+
+        // An overhead shell's ticks from launch to landing (ChargeTable.FlightTicks); it moves along vanilla's line from
+        // `origin` (the muzzle) to `destination` (the landing point) by the share FlightTicks / overheadTicks.
+        private int overheadTicks;
 
         /// <summary>The game tick it was launched on (-1 before).</summary>
         public int launchTick = -1;
@@ -79,9 +92,6 @@ namespace AbsolutelyMoreCannons.Standalone
         // A fragment whose ground distance is 0 (thrown down from the ground): on its first flight step it strikes its cell
         // by vanilla's arrival (ImpactSomething) instead of flying.
         private bool arriveInPlace;
-
-        // The ticks of the flight step being run (vanilla's flight calls ImpactSomething inside it, before FlightTicks counts them).
-        private int stepTicks;
 
         private float verticalAtTarget;
         private bool kernelFlight;
@@ -118,7 +128,7 @@ namespace AbsolutelyMoreCannons.Standalone
             set => base.landed = value;
         }
 
-        /// <summary>True while the kernel flies this projectile (a flat shot); false for vanilla's flight (overhead).</summary>
+        /// <summary>True while the kernel flies this projectile flat; false for an overhead shell (<see cref="LaunchOverhead"/>).</summary>
         public bool KernelFlight => kernelFlight;
 
         /// <summary>
@@ -149,7 +159,7 @@ namespace AbsolutelyMoreCannons.Standalone
         /// </summary>
         public new virtual Vector3 ExactPosition
         {
-            get => kernelFlight ? FlightPoint(travelled) : VanillaExactPosition.Yto0();
+            get => kernelFlight ? FlightPoint(travelled) : OverheadPoint();
             set
             {
                 Vector3 shift = (value - ExactPosition).Yto0();
@@ -254,7 +264,9 @@ namespace AbsolutelyMoreCannons.Standalone
             {
                 if (!kernelFlight)
                 {
-                    return VanillaExactPosition;
+                    Vector3 o = OverheadPoint();
+                    o.y = def.Altitude;
+                    return o;
                 }
 
                 Vector3 p = FlightPoint(travelled);
@@ -291,6 +303,12 @@ namespace AbsolutelyMoreCannons.Standalone
                 return 1;
             }
 
+            if (!kernelFlight && overhead && !landed && overheadTicks > 0)
+            {
+                // An overhead shell is moved no later than its landing tick, on screen or off.
+                return Mathf.Min(vanillaRate, Mathf.Max(1, overheadTicks - FlightTicks));
+            }
+
             if (!kernelFlight || landed)
             {
                 return vanillaRate;
@@ -318,8 +336,8 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <paramref name="speedCellsPerTick"/>, aimed at <paramref name="intended"/> (a thing, or a ground cell)
         /// <paramref name="intendedDistance"/> cells away, passing <paramref name="verticalAtTarget"/> cells above or below
         /// the aim point there; it comes down at <paramref name="maxTravel"/> cells (0 or less: from
-        /// <see cref="FlightRules.MaxTravel"/>). An overhead shell is launched into vanilla's flight at
-        /// <paramref name="intended"/> as before. Vanilla's launch runs too (launcher, weapon, quality, stopping power,
+        /// <see cref="FlightRules.MaxTravel"/>). An overhead shell is launched by <see cref="LaunchOverhead"/> instead, to
+        /// come down where this line ends, at the speed given. Vanilla's launch runs too (launcher, weapon, quality, stopping power,
         /// sound), so everything that watches vanilla launches sees this one.
         /// </summary>
         public void LaunchKernel(Thing launcher, Vector3 muzzle, float headingDeg, float speedCellsPerTick, LocalTargetInfo intended,
@@ -333,13 +351,10 @@ namespace AbsolutelyMoreCannons.Standalone
             shotAngle = 0f;
             if (overhead)
             {
-                kernelFlight = false;
-                base.Launch(launcher, muzzle, used, intended, hitFlags, preventFriendlyFire, equipment, targetCoverDef);
-                Vector3 flat = (destination - origin).Yto0();
-                velocity = flat.sqrMagnitude > 0f ? flat.normalized * def.projectile.SpeedTilesPerTick : Vector3.zero;
-                this.headingDeg = flat.sqrMagnitude > 0f ? flat.AngleFlat() : 0f;
-                shotRotation = CombatMath.NormalizeAngle(-this.headingDeg);
-                lastPosition = ExactPosition;
+                // An overhead shell launched by heading comes down where the flat shot's line would end, at the speed given.
+                Vector3 to = muzzle + Direction(headingDeg) * (maxTravel > 0f ? maxTravel : intendedDistance);
+                float perXml = CombatMath.CellsPerTick(1f);
+                LaunchOverhead(launcher, muzzle, to, perXml > 0f ? speedCellsPerTick / perXml : 0f, intended, equipment, preventFriendlyFire, hitFlags, targetCoverDef, usedTarget);
                 return;
             }
 
@@ -376,6 +391,8 @@ namespace AbsolutelyMoreCannons.Standalone
                 ? maxTravel
                 : FlightRules.MaxTravel(this.intendedDistance, verticalAtTarget, groundTarget, targetHalfHeight, muzzleHeight);
             flightSeed = Rand.Int;
+            float cellsPerXml = CombatMath.CellsPerTick(1f);
+            shotSpeed = cellsPerXml > 0f ? this.speedCellsPerTick / cellsPerXml : 0f;
             walkCellX = Mathf.FloorToInt(flightOrigin.x);
             walkCellZ = Mathf.FloorToInt(flightOrigin.z);
             walkStarted = false;
@@ -393,6 +410,50 @@ namespace AbsolutelyMoreCannons.Standalone
         }
 
         /// <summary>
+        /// Launches an overhead shell (phase 5 Task 15): from <paramref name="muzzle"/> (map x, z) to
+        /// <paramref name="landing"/>, where it comes down (kept on the map), launched at <paramref name="speedXml"/> (the
+        /// XML's unit: a charge's; 0 or less: the speed whose 45° arc reaches, <see cref="IndirectRules.SpeedToReach"/>, so
+        /// a def's speed 0 is never flown). It flies the high arc's time (<see cref="ChargeTable.FlightTicks"/> under the
+        /// def's <c>gravityFactor</c>), along vanilla's line from origin to destination, meets nothing on the way but
+        /// vanilla's interceptors, and lands by <see cref="LandOverhead"/>. Its elevation (<see cref="shotAngle"/>, the
+        /// high arc's) and heading are recorded. Vanilla's launch runs too (launcher, weapon, quality, stopping power,
+        /// sound); its destination and ticks are then the kernel's.
+        /// </summary>
+        public void LaunchOverhead(Thing launcher, Vector3 muzzle, Vector3 landing, float speedXml, LocalTargetInfo intended, Thing equipment,
+            bool preventFriendlyFire = false, ProjectileHitFlags hitFlags = ProjectileHitFlags.All, ThingDef targetCoverDef = null,
+            LocalTargetInfo? usedTarget = null)
+        {
+            LocalTargetInfo used = usedTarget ?? intended;
+            overhead = true;
+            kernelFlight = false;
+            launchTick = Find.TickManager?.TicksGame ?? 0;
+            FlightTicks = 0;
+            Vector3 from = new Vector3(muzzle.x, 0f, muzzle.z);
+            Vector3 to = new Vector3(landing.x, 0f, landing.z);
+            if (Map != null && !to.InBounds(Map))
+            {
+                to = to.ToIntVec3().ClampInsideMap(Map).ToVector3Shifted().Yto0();
+            }
+
+            Vector3 flat = to - from;
+            float distance = flat.magnitude;
+            float gravity = GravityFactorOf(def);
+            float speed = speedXml > 0f ? speedXml : IndirectRules.SpeedToReach(distance, gravity);
+            shotSpeed = speed;
+            overheadTicks = ChargeTable.FlightTicks(speed, distance, gravity);
+            shotAngle = ChargeTable.HighArcAngle(speed, distance, gravity) * Mathf.Deg2Rad;
+            headingDeg = flat.sqrMagnitude > 0f ? flat.AngleFlat() : 0f;
+            shotRotation = CombatMath.NormalizeAngle(-headingDeg);
+            base.Launch(launcher, from, used, intended, hitFlags, preventFriendlyFire, equipment, targetCoverDef);
+            origin = from;
+            destination = to;
+            ticksToImpact = overheadTicks;
+            lifetime = overheadTicks;
+            velocity = flat.sqrMagnitude > 0f ? flat.normalized * (distance / overheadTicks) : Vector3.zero;
+            lastPosition = ExactPosition;
+        }
+
+        /// <summary>
         /// Vanilla's launch, for code that launches through it (the harness, vanilla callers): the kernel's flight from
         /// <paramref name="origin"/> towards <paramref name="usedTarget"/>'s centre at the def's speed, aimed at
         /// <paramref name="intendedTarget"/> (<see cref="LaunchKernel"/>).
@@ -402,6 +463,13 @@ namespace AbsolutelyMoreCannons.Standalone
         {
             LocalTargetInfo intended = intendedTarget.IsValid ? intendedTarget : usedTarget;
             Vector3 aim = AimPoint(usedTarget);
+            if (def.projectile.flyOverhead)
+            {
+                // An overhead shell comes down on the aim point, at the def's speed (0: the speed that reaches it).
+                LaunchOverhead(launcher, origin, aim, def.projectile.speed, intended, equipment, preventFriendlyFire, hitFlags, targetCoverDef, usedTarget);
+                return;
+            }
+
             Vector3 flat = (aim - origin).Yto0();
             float heading = flat.sqrMagnitude > 0f ? flat.AngleFlat() : 0f;
             float distance = (AimPoint(intended) - origin).Yto0().magnitude;
@@ -488,7 +556,6 @@ namespace AbsolutelyMoreCannons.Standalone
         protected override void KernelTickInterval(int delta)
         {
             lastPosition = ExactPosition;
-            stepTicks = delta;
             if (arriveInPlace)
             {
                 arriveInPlace = false;
@@ -505,12 +572,7 @@ namespace AbsolutelyMoreCannons.Standalone
 
             if (!kernelFlight)
             {
-                VanillaTickInterval(delta);
-                if (!Destroyed)
-                {
-                    FlightTicks += delta;
-                }
-
+                OverheadTickInterval(delta);
                 return;
             }
 
@@ -559,7 +621,7 @@ namespace AbsolutelyMoreCannons.Standalone
 
                     if (BurstsAtDestination(0))
                     {
-                        AirburstHere(DestinationBurstHeight, -ChargeTable.HighArcAngle(def.projectile.speed, travelled, GravityFactorOf(def)));
+                        AirburstHere(DestinationBurstHeight, -ChargeTable.HighArcAngle(shotSpeed, travelled, GravityFactorOf(def)));
                         break;
                     }
 
@@ -578,14 +640,122 @@ namespace AbsolutelyMoreCannons.Standalone
         /// </summary>
         protected override void ImpactSomething()
         {
-            if (!kernelFlight && BurstsAtDestination(stepTicks))
+            if (!kernelFlight && overhead)
             {
-                Vector3 flat = (destination - origin).Yto0();
-                AirburstHere(DestinationBurstHeight, -ChargeTable.HighArcAngle(def.projectile.speed, flat.magnitude, GravityFactorOf(def)));
+                LandOverhead();
                 return;
             }
 
             base.ImpactSomething();
+        }
+
+        /// <summary>
+        /// An overhead shell's flight step (<paramref name="delta"/> ticks, never past its landing tick): it moves along its
+        /// line, vanilla's interceptors of air projectiles may stop it (<see cref="KernelFlightWorld.Intercepted"/>, checked in
+        /// pieces no longer than a tick's flight), it leaves the map if its line does, and on its last tick it lands
+        /// (<see cref="LandOverhead"/>). Nothing else is met on the way.
+        /// </summary>
+        private void OverheadTickInterval(int delta)
+        {
+            CompsTickInterval(delta);
+            if (Destroyed || landed)
+            {
+                return;
+            }
+
+            lifetime -= delta;
+            if (overheadTicks <= 0)
+            {
+                overheadTicks = Mathf.Max(1, FlightTicks + 1);
+            }
+
+            Vector3 before = OverheadPoint();
+            int step = Mathf.Clamp(delta, 0, Mathf.Max(0, overheadTicks - FlightTicks));
+            FlightTicks += step;
+            ticksToImpact = overheadTicks - FlightTicks;
+            Vector3 after = OverheadPoint();
+            Map map = Map;
+            if (!after.InBounds(map))
+            {
+                Destroy();
+                return;
+            }
+
+            KernelFlightWorld world = KernelFlightWorld.Shared;
+            world.Begin(this, intendedTarget.Thing, base.launcher, null, null, preventFriendlyFire);
+            float perTick = (destination - origin).Yto0().magnitude / Mathf.Max(1, overheadTicks);
+            if (world.Intercepted(before.x, before.z, after.x, after.z, perTick))
+            {
+                Position = after.ToIntVec3();
+                ImpactThroughVanilla(null, true);
+                return;
+            }
+
+            Position = after.ToIntVec3();
+            if (FlightTicks >= overheadTicks)
+            {
+                ImpactSomething();
+            }
+        }
+
+        /// <summary>
+        /// An overhead shell comes down on its landing cell: an armed altitude fuse bursts over it first
+        /// (<see cref="BurstsAtDestination"/>, at its arc's angle); then vanilla's roof rule (a thick roof: the shell is
+        /// destroyed with its def's <c>soundHitThickRoof</c>, no explosion, no damage; a thin roof collapses in the cell, unless
+        /// a full-fill building stands there, and the shell goes on); then the impact (Task 13's order: the projectile's
+        /// own <see cref="Impact(Thing)"/>, with the intended thing when the shell came down in its cells and it can be hit,
+        /// else none: a bullet strikes the thing in its landing cell, an explosive bursts in it).
+        /// </summary>
+        protected void LandOverhead()
+        {
+            Map map = Map;
+            IntVec3 cell = destination.ToIntVec3();
+            if (map != null && cell.InBounds(map))
+            {
+                Position = cell;
+            }
+
+            if (BurstsAtDestination(0))
+            {
+                AirburstHere(DestinationBurstHeight, -shotAngle * Mathf.Rad2Deg);
+                return;
+            }
+
+            if (map == null)
+            {
+                Destroy();
+                return;
+            }
+
+            RoofDef roof = map.roofGrid.RoofAt(Position);
+            if (roof != null)
+            {
+                if (roof.isThickRoof)
+                {
+                    if (!def.projectile.soundHitThickRoof.NullOrUndefined())
+                    {
+                        def.projectile.soundHitThickRoof.PlayOneShot(new TargetInfo(Position, map));
+                    }
+
+                    Destroy();
+                    return;
+                }
+
+                Building edifice = Position.GetEdifice(map);
+                if (edifice == null || edifice.def.Fillage != FillCategory.Full)
+                {
+                    RoofCollapserImmediate.DropRoofInCells(Position, map);
+                }
+
+                if (Destroyed)
+                {
+                    return;
+                }
+            }
+
+            Thing aimed = usedTarget.Thing;
+            Thing hit = aimed != null && aimed.Spawned && aimed.Map == map && aimed.OccupiedRect().Contains(Position) && CanHit(aimed) ? aimed : null;
+            ImpactThroughVanilla(hit, false);
         }
 
         // ------------------------------------------------------------------ airburst hooks (ProjectileCE_Explosive)
@@ -625,7 +795,7 @@ namespace AbsolutelyMoreCannons.Standalone
             : 0f;
 
         /// <summary>Where the projectile is on the map now (x, z; y 0).</summary>
-        protected Vector3 FlatPosition => kernelFlight ? FlightPoint(travelled) : VanillaExactPosition.Yto0();
+        protected Vector3 FlatPosition => kernelFlight ? FlightPoint(travelled) : OverheadPoint();
 
         /// <summary>The flight's heading in degrees, clockwise from north.</summary>
         public float HeadingDeg => headingDeg;
@@ -833,7 +1003,7 @@ namespace AbsolutelyMoreCannons.Standalone
         {
             if (!kernelFlight)
             {
-                Vector3 p = VanillaExactPosition.Yto0();
+                Vector3 p = OverheadPoint();
                 return p.InBounds(map) ? p : ImpactCell(map).ToVector3Shifted().Yto0();
             }
 
@@ -964,6 +1134,55 @@ namespace AbsolutelyMoreCannons.Standalone
             return cell.GetFirstPawn(map);
         }
 
+        /// <summary>
+        /// Vanilla's drawing; an overhead shell is drawn on vanilla's arc (Projectile.DrawAt's: raised by the arc height
+        /// times the inverse parabola of the share flown), the share being the kernel's (vanilla's own reads the def's speed,
+        /// 0 for these shells). A def without an <c>arcHeightFactor</c> (no AMC shell sets one) takes vanilla's mortar
+        /// shells' 0.4. Vanilla's shadow under it is left out: it is drawn only for a def with a <c>shadowSize</c>, and no
+        /// AMC shell sets one.
+        /// </summary>
+        protected override void DrawAt(Vector3 drawLoc, bool flip = false)
+        {
+            if (kernelFlight || !overhead)
+            {
+                base.DrawAt(drawLoc, flip);
+                return;
+            }
+
+            float share = overheadTicks > 0 ? Mathf.Clamp01((float)FlightTicks / overheadTicks) : 1f;
+            float factor = def.projectile.arcHeightFactor > 0f ? def.projectile.arcHeightFactor : VanillaMortarArcHeightFactor;
+            float lengthSq = (destination - origin).MagnitudeHorizontalSquared();
+            if (factor * factor > lengthSq * 0.2f * 0.2f)
+            {
+                factor = Mathf.Sqrt(lengthSq) * 0.2f;
+            }
+
+            float height = factor * GenMath.InverseParabola(share);
+            Vector3 at = drawLoc + new Vector3(0f, 0f, 1f) * height;
+
+            Quaternion rotation = ExactRotation;
+            if (def.projectile.spinRate != 0f)
+            {
+                float period = 60f / def.projectile.spinRate;
+                rotation = Quaternion.AngleAxis(Find.TickManager.TicksGame % period / period * 360f, Vector3.up);
+            }
+
+            if (def.projectile.useGraphicClass)
+            {
+                Graphic.Draw(at, Rotation, this, rotation.eulerAngles.y);
+            }
+            else
+            {
+                Graphics.DrawMesh(MeshPool.GridPlane(def.graphicData.drawSize), at, rotation, DrawMat, 0);
+            }
+
+            Comps_PostDraw();
+        }
+
+        /// <summary>The arc height factor of vanilla's mortar shells (Bullet_Shell_HighExplosive), for an overhead def without one.</summary>
+        public const float VanillaMortarArcHeightFactor = 0.4f;
+
+
         protected override void KernelImpact(Thing hitThing)
         {
             Impact(hitThing);
@@ -987,6 +1206,8 @@ namespace AbsolutelyMoreCannons.Standalone
             Scribe_Values.Look(ref intendedDistance, "intendedDistance");
             Scribe_Values.Look(ref verticalAtTarget, "verticalAtTarget");
             Scribe_Values.Look(ref overhead, "overhead");
+            Scribe_Values.Look(ref shotSpeed, "shotSpeed");
+            Scribe_Values.Look(ref overheadTicks, "overheadTicks");
             Scribe_Values.Look(ref launchTick, "launchTick", -1);
             Scribe_Values.Look(ref flightSeed, "flightSeed");
             Scribe_Values.Look(ref fragment, "fragment");
@@ -1031,6 +1252,15 @@ namespace AbsolutelyMoreCannons.Standalone
             walkCellX = f.cellX;
             walkCellZ = f.cellZ;
             walkStarted = f.started;
+        }
+
+        // Where an overhead shell is: on vanilla's line from origin (the muzzle) to destination (the landing point), by the
+        // share of its flight ticks flown (the landing point before a launch, never NaN).
+        private Vector3 OverheadPoint()
+        {
+            float share = overheadTicks > 0 ? Mathf.Clamp01((float)FlightTicks / overheadTicks) : 1f;
+            Vector3 o = origin.Yto0();
+            return o + (destination.Yto0() - o) * share;
         }
 
         protected Vector3 FlightPoint(float distance)
