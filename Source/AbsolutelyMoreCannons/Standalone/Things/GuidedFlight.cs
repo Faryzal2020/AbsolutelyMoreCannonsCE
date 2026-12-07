@@ -25,10 +25,13 @@ namespace AbsolutelyMoreCannons.Standalone
     /// player's faction without one); it is made the round's intended and used target. With none it steers no more: a flat
     /// round flies straight on and comes down at that place's distance (as Combat Extended's falls there), an overhead one
     /// keeps the landing point it had. The search is made again every tick, as Combat Extended's.</item>
-    /// <item>A round aimed at a ground cell is not steered (nothing it aims at moves).</item>
+    /// <item>A round ordered onto a ground cell steers at the cell's centre, a fixed point, as Combat Extended's does: steering
+    /// takes out the shot's error (a flat round comes down on the cell; an overhead one lands on it, without its range
+    /// error).</item>
     /// </list>
-    /// A steering round is moved every tick on screen and off it (<see cref="GuidedUpdateRate"/>), so its path does not
-    /// depend on the camera. Its state is the flight's own saved fields (heading, line origin, height error, distance and
+    /// A guided round is moved every tick from launch, on screen and off it (<see cref="GuidedUpdateRate"/>), so its path,
+    /// and the place a lost target is searched around, do not depend on the camera. Steering reads a pawn's drawn
+    /// position (<c>DrawPos</c>), as Combat Extended's does (docs/TODO.md 129). Its state is the flight's own saved fields (heading, line origin, height error, distance and
     /// end, the overhead line's origin and destination, vanilla's intended and used target) and the place its target last
     /// stood (<see cref="guidedLastTargetPos"/>), saved with it.
     /// </summary>
@@ -50,12 +53,11 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>Where the guided round's target last stood (x, z), or null while it has had none.</summary>
         public Vector3? GuidedLastTargetPosition => guidedLastTargetPos.y < 0f ? (Vector3?)null : guidedLastTargetPos;
 
-        // The tick an overhead round's guidance comes on (its delay, and half of its flight).
-        private int OverheadGuidanceTick => Mathf.Max(GuidedProps?.GuidanceDelayTicks ?? 0, Mathf.CeilToInt(overheadTicks / 2f));
-
         /// <summary>
-        /// The update rate of a guided round in flight, or -1 when its rules ask nothing: a flat round every tick; an
-        /// overhead one no later than the tick its guidance comes on, then every tick.
+        /// The update rate of a guided round in flight, or -1 when its rules ask nothing: every tick, flat or overhead,
+        /// from launch, on screen and off it. So the place its target last stood (<see cref="guidedLastTargetPos"/>, the
+        /// centre of a search for another once it is gone) is the place of the last tick it stood, whatever the camera;
+        /// an overhead round's steps of up to 15 off screen would leave it up to 15 ticks old.
         /// </summary>
         private int GuidedUpdateRate(int vanillaRate)
         {
@@ -64,52 +66,65 @@ namespace AbsolutelyMoreCannons.Standalone
                 return -1;
             }
 
-            if (kernelFlight)
+            if (kernelFlight || (overhead && overheadTicks > 0))
             {
                 return 1;
             }
 
-            if (!overhead || overheadTicks <= 0)
-            {
-                return -1;
-            }
-
-            int until = OverheadGuidanceTick - FlightTicks;
-            return until <= 0 ? 1 : Mathf.Min(vanillaRate, until);
+            return -1;
         }
 
         /// <summary>
-        /// The guided round's target for this tick: its intended target while it stands (its place remembered); once that
-        /// is gone, the nearest hostile within the retarget radius of its last place (made the intended and used target);
-        /// else null.
+        /// What the guided round steers at this tick (<paramref name="point"/>, map x and z): its intended target thing
+        /// while it stands (<paramref name="thing"/>; its place remembered); a ground cell it was ordered onto (the cell's
+        /// centre, <paramref name="thing"/> null: a fixed point, steering takes out the shot's error); once a target
+        /// thing is gone, the nearest hostile within the retarget radius of its last place (made the intended and used
+        /// target). False when there is nothing to steer at.
         /// </summary>
-        private Thing GuidedTarget()
+        private bool GuidedAim(out Vector3 point, out Thing thing)
         {
             Map map = Map;
-            Thing t = intendedTarget.Thing;
-            if (GuidedFlight.Stands(t, map))
+            point = Vector3.zero;
+            thing = intendedTarget.Thing;
+            if (GuidedFlight.Stands(thing, map))
             {
-                Vector3 at = t.DrawPos;
-                guidedLastTargetPos = new Vector3(at.x, 0f, at.z);
-                return t;
+                Vector3 at = thing.DrawPos;
+                point = new Vector3(at.x, 0f, at.z);
+                guidedLastTargetPos = point;
+                return true;
             }
 
+            if (thing == null && guidedLastTargetPos.y < 0f)
+            {
+                // Never had a target thing: a ground cell ordered (or nothing).
+                if (!intendedTarget.IsValid || map == null)
+                {
+                    return false;
+                }
+
+                point = intendedTarget.Cell.ToVector3Shifted().Yto0();
+                return true;
+            }
+
+            thing = null;
             if (guidedLastTargetPos.y < 0f || map == null)
             {
-                return null;
+                return false;
             }
 
             Thing next = GuidedFlight.Nearest(map, guidedLastTargetPos, GuidedProps?.retargetRadius ?? 0f, launcher);
             if (next == null)
             {
-                return null;
+                return false;
             }
 
             intendedTarget = next;
             usedTarget = next;
             Vector3 p = next.DrawPos;
-            guidedLastTargetPos = new Vector3(p.x, 0f, p.z);
-            return next;
+            point = new Vector3(p.x, 0f, p.z);
+            guidedLastTargetPos = point;
+            thing = next;
+            return true;
         }
 
         /// <summary>
@@ -119,8 +134,7 @@ namespace AbsolutelyMoreCannons.Standalone
         private void SteerFlat()
         {
             var props = GuidedProps;
-            Thing t = GuidedTarget();
-            if (t == null)
+            if (!GuidedAim(out Vector3 c, out Thing t))
             {
                 if (guidedLastTargetPos.y >= 0f)
                 {
@@ -131,7 +145,6 @@ namespace AbsolutelyMoreCannons.Standalone
             }
 
             Vector3 at = FlightPoint(travelled);
-            Vector3 c = t.DrawPos;
             float bearing = Steering.Bearing(at.x, at.z, c.x, c.z);
             if (Steering.Passed(headingDeg, bearing))
             {
@@ -146,15 +159,26 @@ namespace AbsolutelyMoreCannons.Standalone
             velocity = dir * speedCellsPerTick;
             shotRotation = CombatMath.NormalizeAngle(-next);
 
-            // The flight now aims at the target: its height, its distance along the line, its cell, where the flight ends.
-            var vertical = new CollisionVertical(t);
-            targetHalfHeight = Mathf.Max(0f, vertical.Max - vertical.Min) / 2f;
-            groundTarget = false;
+            // The flight now aims at the target (a thing: its height; a ground cell: the ground there), its distance along
+            // the line, its cell, where the flight ends.
+            if (t != null)
+            {
+                var vertical = new CollisionVertical(t);
+                targetHalfHeight = Mathf.Max(0f, vertical.Max - vertical.Min) / 2f;
+                groundTarget = false;
+                aimCell = t.Position;
+            }
+            else
+            {
+                targetHalfHeight = 0f;
+                groundTarget = true;
+                aimCell = intendedTarget.Cell;
+            }
+
             float along = (c.x - ox) * dir.x + (c.z - oz) * dir.z;
             verticalAtTarget = Steering.Vertical(verticalAtTarget, along - travelled, props.homingAcceleration);
             intendedDistance = Mathf.Max(travelled, along);
-            maxTravel = Mathf.Max(travelled + 0.01f, FlightRules.MaxTravel(intendedDistance, verticalAtTarget, false, targetHalfHeight, muzzleHeight));
-            aimCell = t.Position;
+            maxTravel = Mathf.Max(travelled + 0.01f, FlightRules.MaxTravel(intendedDistance, verticalAtTarget, groundTarget, targetHalfHeight, muzzleHeight));
             destination = flightOrigin + dir * maxTravel;
             ticksToImpact = FlightRules.TicksToReach(travelled, maxTravel, speedCellsPerTick);
         }
@@ -196,14 +220,12 @@ namespace AbsolutelyMoreCannons.Standalone
                 return;
             }
 
-            Thing t = GuidedTarget();
-            if (t == null || Map == null)
+            if (Map == null || !GuidedAim(out Vector3 to, out Thing _))
             {
                 return;
             }
 
             Vector3 at = OverheadPoint();
-            Vector3 to = t.DrawPos.Yto0();
             if (!to.InBounds(Map))
             {
                 to = to.ToIntVec3().ClampInsideMap(Map).ToVector3Shifted().Yto0();
