@@ -112,7 +112,9 @@ namespace AbsolutelyMoreCannons.Standalone
         /// on its way, or null (fix round 1: inside its arc only the shield decides): when the shot's intended target is
         /// a <see cref="Shielded"/> seated gunner and the shot comes from inside his shield's arc
         /// (<see cref="GunShield.OwnTurretSkipped"/>), his own turret. Returns at its first test for a shot whose target
-        /// is not a pawn; draws no random number and allocates nothing.
+        /// is not a pawn; draws no random number and allocates nothing. The one definition both sides use: the kernel's
+        /// flight leaves the turret out of its cover rolls (<c>KernelFlightWorld</c>), vanilla's verb leaves it out of the
+        /// shot report's cover (<see cref="GunShieldCoverPatch"/>, fix round 2).
         /// </summary>
         public static Building OwnTurretToSkip(Thing intended, Thing launcher, float dirX, float dirZ)
         {
@@ -227,44 +229,44 @@ namespace AbsolutelyMoreCannons.Standalone
     }
 
     /// <summary>
-    /// Standalone payload only (applied by the shared <c>PatchAll</c>; fix round 1 of Task 17): inside a gun shield's arc
-    /// only the shield decides a vanilla bullet aimed at the seated gunner, so his own turret is not something the bullet
-    /// can hit on its way (<see cref="GunShieldGlue.OwnTurretToSkip"/>): a postfix on vanilla's <c>Projectile.CanHit</c>
-    /// sets false for that turret. Vanilla asks <c>CanHit</c> of every thing in every cell a projectile crosses
-    /// (<c>CheckForFreeIntercept</c>) and at its end; for any other case the postfix returns after at most four reads (the
-    /// result, the thing's type, the projectile's type, the intended target's type), allocates nothing and draws no
-    /// random number. Only for a <see cref="Bullet"/> (the projectiles the shield acts on) crossing a building while aimed
-    /// at a pawn does it look further (whether that pawn mans a shielded seat). Fail-safe: <see cref="Prepare"/>.
+    /// Standalone payload only (applied by the shared <c>PatchAll</c>; Task 17 fix round 2): inside a gun shield's arc
+    /// only the shield decides a vanilla shot at the seated gunner, so his own turret is no cover in vanilla's verb-level
+    /// cover calculation (a pawn's shot report: <c>CoverUtility.CalculateCoverGiverSet</c> and
+    /// <c>CalculateOverallBlockChance</c>, both through the private <c>TryFindAdjustedCoverInCell</c>). The gunner stands
+    /// in a cell of the turret's own footprint, so without this the turret's cells beside him give the shot report up to
+    /// its fill (0.7) as cover, and the verb's "ToCover" roll sends that share of shots into the turret before the shield
+    /// is even met. The postfix drops that one cover (<see cref="GunShieldGlue.OwnTurretToSkip"/>, the condition the
+    /// kernel's flight uses too), with the direction from the shooter's cell to the target's. What reads it: the verb's
+    /// shot (<c>Verb_LaunchProjectile.TryCastShot</c>), the hover tooltip (<c>ShotReport.GetTextReadout</c>: no cover
+    /// from his own turret inside the arc) and the AI's forced-miss scoring (<c>AttackTargetFinder</c>'s shot report). The
+    /// AI's target choice (<c>AttackTargetFinder</c>'s <c>CalculateOverallBlockChance</c> with the target's cell) passes
+    /// no thing and is unchanged. Cost for a cover check that has nothing to do with a seated gunner: the result, the
+    /// target's thing (a pawn?), the cover's type (a building?), then <see cref="GunShieldGlue.Shielded"/>'s first tests
+    /// on the pawn (dead, downed, spawned, current job ManTurret): field reads only, no allocation, no random number.
+    /// Fail-safe: <see cref="Prepare"/> skips the class with one warning if the method is gone.
     /// </summary>
-    [HarmonyPatch(typeof(Projectile), "CanHit")]
+    [HarmonyPatch(typeof(CoverUtility), "TryFindAdjustedCoverInCell")]
     public static class GunShieldCoverPatch
     {
-        private static readonly AccessTools.FieldRef<Projectile, Vector3> Origin = AccessTools.FieldRefAccess<Projectile, Vector3>("origin");
-        private static readonly AccessTools.FieldRef<Projectile, Vector3> Destination = AccessTools.FieldRefAccess<Projectile, Vector3>("destination");
-
         public static bool Prepare()
         {
-            if (AccessTools.DeclaredMethod(typeof(Projectile), "CanHit") != null && AccessTools.DeclaredField(typeof(Projectile), "origin") != null
-                && AccessTools.DeclaredField(typeof(Projectile), "destination") != null)
-            {
-                return true;
-            }
-
-            Log.Warning("[AMC] Standalone: Projectile.CanHit not found; a seated gunner's own turret stays cover for vanilla bullets in his shield's arc.");
+            if (AccessTools.DeclaredMethod(typeof(CoverUtility), "TryFindAdjustedCoverInCell") != null) return true;
+            Log.Warning("[AMC] Standalone: CoverUtility.TryFindAdjustedCoverInCell not found; a seated gunner's own turret stays cover in his shield's arc.");
             return false;
         }
 
-        public static void Postfix(Projectile __instance, Thing thing, ref bool __result)
+        public static void Postfix(IntVec3 shooterLoc, LocalTargetInfo target, ref CoverInfo result, ref bool __result)
         {
-            if (!__result || !(thing is Building) || !(__instance is Bullet) || !(__instance.intendedTarget.Thing is Pawn target))
+            if (!__result || !(target.Thing is Pawn gunner) || !(result.Thing is Building cover))
             {
                 return;
             }
 
-            Vector3 d = Destination(__instance) - Origin(__instance);
-            if (GunShieldGlue.OwnTurretToSkip(target, __instance.Launcher, d.x, d.z) == thing)
+            IntVec3 d = target.Cell - shooterLoc;
+            if (GunShieldGlue.OwnTurretToSkip(gunner, null, d.x, d.z) == cover)
             {
                 __result = false;
+                result = CoverInfo.Invalid;
             }
         }
     }

@@ -645,3 +645,10 @@ above).
      shield's roll on arrival is the one decision. Outside the arc nothing changes (TODO 132). A pierced vanilla
      bullet's hit on the gunner gets its own battle log entry, the bullet's stagger and its extra damages (each less the
      plate's mm); the body band of a pierced hit is taken on the seated box the height was rolled on.
+  6. (Fix round 2.) A pawn's vanilla shot meets the turret as cover in the verb's shot report, not in flight (an aimed
+     on-target shot never meets world things on the way, and the gunner's cell is a corner of the turret's own
+     footprint): the `Projectile.CanHit` postfix of fix round 1 is gone (it acted only on the harness's All-flags launch
+     and made rounds the verb sends at the turret as cover, and wild misses, pass through it); instead a postfix on
+     vanilla's `CoverUtility.TryFindAdjustedCoverInCell` drops the seated gunner's own turret from the shot report's
+     cover inside the shield's arc (the same condition as the kernel's flight, `GunShieldGlue.OwnTurretToSkip`). The
+     hover tooltip shows the same. Outside the arc vanilla's cover applies as for anyone.
