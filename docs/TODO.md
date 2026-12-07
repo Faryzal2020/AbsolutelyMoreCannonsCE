@@ -848,7 +848,9 @@ Items that must be settled before a public release, whatever else is parked. "Be
   Task 19's brief.
 - **Idea:** a kernel check in the haul path (a forbidden-for-hauling rule while `IsCookingOff`), with a case.
 
-### 135. With CE `flight-map-edge` can see a Flak shot land on the ground beyond its target (`nothingLandsBeyondTarget`)
+### 135. With CE `flight-map-edge` can see a Flak shot land on the ground beyond its target (`nothingLandsBeyondTarget`) (closed)
+
+- **Closed:** 2026-12-08, Task 19 concerns round (`test: flight-map-edge checks the map's edge, not where CE's shots land`). Cause: with CE a Flak shot that passes the hostile follows CE's own arc and spread and can come down in the 2 cells between him and the map's edge (2 of 20 once; 0 of 200 in the 10 CE runs after it, one game, after other cases, with 39 misses among them); nothing of Tasks 18-19 runs there. Change: the case checks the edge itself in both modes (every shot ends, none is left alive, every end point is on the map, no error) and keeps `nothingLandsBeyondTarget` as a check without CE only, where it is exact (`FlightRules.MaxTravel` brings a shot down short of the target's distance or flies it on 1.5 x the distance + 10 cells, past the edge here); with CE the count is a fact (`landedBeyond`, with each such shot's end point). 3 runs without CE pass.
 
 - **Seen:** 2026-12-08, phase 5 Task 19's CE run of every CE case of `combat_scenario.mjs` in one game (55 cases, 54
   pass, no retries): `flight-map-edge` failed `nothingLandsBeyondTarget` with CE: 2 of the U-Flak 38's 20 shots at a held

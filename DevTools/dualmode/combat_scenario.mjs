@@ -5744,10 +5744,15 @@ async function flightTargetGone(h, { mode, name, need }) {
 
 // flight-map-edge: on the flat range's map, a patch at the middle of the east edge made open ground (clear_area,
 // Concrete). Turret_U20mmFlak38_Base (unmanned) with its cell 6 cells from the east edge's cells, a held hostile 3 cells
-// from them (in front of the turret): 20 shots, each ends (on the hostile, the ground, or off the map), none on the
-// ground beyond the hostile. Then 10 rounds that fly over a ground cell 3 cells from the edge (launched 6 cells west of
-// it: with CE from height 1 to height 1, a flat shot; without CE at the cell with VerticalAtTarget 1): each is removed
-// off the map without an impact. No error.
+// from them (in front of the turret): 20 shots, each ends (on the hostile, the ground, or off the map:
+// turretShotsEnded), none is left alive after the run (noShotAlive), every end point is on the map (endsOnMap). Then 10
+// rounds that fly over a ground cell 3 cells from the edge (launched 6 cells west of it: with CE from height 1 to height
+// 1, a flat shot; without CE at the cell with VerticalAtTarget 1): each is removed off the map without an impact. No
+// error. Where a shot that passes the hostile ends is a check without CE only (nothingLandsBeyondTarget): the kernel's
+// rule (FlightRules.MaxTravel) brings a shot down short of the target's distance or flies it on 1.5 x the distance + 10
+// cells, past the edge here, so none can land in the 2 cells beyond him. With CE a shot that passes him follows CE's
+// arc and spread and may come down there (seen 2026-12-08: 2 of 20, docs/TODO.md 135): a fact (landedBeyond), not pass
+// or fail.
 async function flightMapEdge(h, { mode, name, need }) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, []);
@@ -5775,15 +5780,25 @@ async function flightMapEdge(h, { mode, name, need }) {
     await settle(h, 5);
   }
   need('over-flying rounds that ended', 10, over.filter((x) => x.end).length);
+  // Every projectile the turret launched in its run (not only the first 20) is gone by now.
+  const alive = [];
+  for (const x of r.shots) {
+    const t = await h.thing(x.id).catch(() => null);
+    if (t && !t.destroyed && t.spawned !== false) alive.push(x.id);
+  }
+  const H = size.z ?? size.y ?? W;
+  const offMap = r.shots.filter((x) => x.end && !(x.end.x >= 0 && x.end.x <= W && x.end.z >= 0 && x.end.z <= H));
   return {
     checks: {
       turretShotsEnded: r.shots.every((x) => x.end),
-      nothingLandsBeyondTarget: beyond.length === 0,
+      noShotAlive: alive.length === 0,
+      endsOnMap: offMap.length === 0,
+      ...(mode === 'ce' ? {} : { nothingLandsBeyondTarget: beyond.length === 0 }),
       // Removed without an impact beyond the cell it flew over (with CE the destroy event is at its last point on the
       // map, within a tick of flight of the edge; without CE at the edge).
       overFlyersRemoved: over.every((x) => x.end === 'destroy' && !x.impact && x.gone && x.x > cell.x + 1),
     },
-    facts: { mapWidth: W, turretCell: at, target, turretShots: r.shots.length, hits: r.shots.filter((x) => x.hitTarget).length, beyond: beyond.length, removedOffMap: r.shots.filter((x) => !x.impact).length, over },
+    facts: { mapWidth: W, turretCell: at, target, turretShots: r.shots.length, hits: r.shots.filter((x) => x.hitTarget).length, landedBeyond: beyond.length, beyondShots: beyond.map((x) => ({ id: x.id, end: x.end, along: x.along, cross: x.cross, flightTicks: x.flightTicks, origin: x.origin })), removedOffMap: r.shots.filter((x) => !x.impact).length, alive, offMap: offMap.map((x) => x.end), over },
   };
 }
 
