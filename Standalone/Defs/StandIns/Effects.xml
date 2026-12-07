@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Standalone mode only. Stand-ins for Combat Extended's effect defs that AMC's XML or code names. Timings and
-     physics are Combat Extended's; textures are the base game's (Combat Extended's art is not used). The casing
-     flecks have no landing sound: Combat Extended's casing sounds do not exist without it. -->
+     physics are Combat Extended's; Combat Extended's art is not used. The casing flecks and filth draw AMC's own casing
+     textures (placeholders until drawn: DevTools/placeholders/placeholders.txt); the other stand-ins draw base-game
+     textures. The casing flecks have no landing sound: Combat Extended's casing sounds do not exist without it. -->
 <Defs>
 
 	<FleckDef ParentName="FleckBase_Thrown">
@@ -23,7 +24,7 @@
 	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
 		<defName>Fleck_RifleAmmoCasings_HighCal</defName>
 		<graphicData>
-			<texPath>Things/Mote/ThrownDebris</texPath>
+			<texPath>Things/Mote/AMC_Casing_HighCal</texPath>
 			<renderInstanced>true</renderInstanced>
 		</graphicData>
 		<altitudeLayer>MoteOverhead</altitudeLayer>
@@ -35,7 +36,7 @@
 	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
 		<defName>Fleck_BigShell</defName>
 		<graphicData>
-			<texPath>Things/Mote/ThrownDebris</texPath>
+			<texPath>Things/Mote/AMC_Casing_BigShell</texPath>
 			<renderInstanced>true</renderInstanced>
 		</graphicData>
 		<altitudeLayer>MoteOverhead</altitudeLayer>
@@ -75,7 +76,7 @@
 		<defName>Filth_RifleAmmoCasings_HighCal</defName>
 		<label>empty cartridge cases</label>
 		<graphicData>
-			<texPath>Things/Filth/RubbleSlag</texPath>
+			<texPath>Things/Filth/AMC_Casings_HighCal</texPath>
 		</graphicData>
 	</ThingDef>
 
@@ -83,7 +84,7 @@
 		<defName>Filth_CannonAmmoCasings</defName>
 		<label>empty shell cases</label>
 		<graphicData>
-			<texPath>Things/Filth/RubbleSlag</texPath>
+			<texPath>Things/Filth/AMC_Casings_Cannon</texPath>
 		</graphicData>
 	</ThingDef>
 

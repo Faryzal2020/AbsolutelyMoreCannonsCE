@@ -258,8 +258,9 @@ namespace AbsolutelyMoreCannons.Standalone
         /// of the 8-argument <see cref="ProjectileCE.Launch(Thing, Vector2, float, float, float, float, Thing, float)"/>,
         /// called here once (the kernel does not launch through that overload). A shot whose barrel tip lies off the
         /// map is spent and removed at once, as with Combat Extended. The launcher is the gunner of a manned turret (the
-        /// turret then counts as the weapon), else the caster, as vanilla. AMC's after-shot steps run after a shot that
-        /// was fired (<see cref="ShotHooks.AfterShot"/>).
+        /// turret then counts as the weapon), else the caster, as vanilla. A fired shot throws its casing
+        /// (<see cref="Casings.Throw"/>, along the top's rotation). AMC's after-shot steps run after a shot that was
+        /// fired (<see cref="ShotHooks.AfterShot"/>).
         /// </summary>
         protected override bool TryCastShot()
         {
@@ -349,6 +350,15 @@ namespace AbsolutelyMoreCannons.Standalone
                     projectile.shotAngle, projectile.shotRotation, 0f, speed, equipment, distance);
             }
 
+            try
+            {
+                Casings.Throw(this, projectileDef, ShotHeading(origin, aim));
+            }
+            catch (System.Exception ex)
+            {
+                ShotHooks.StepFailed("casings, after the shot", ex, CasingsStepKey);
+            }
+
             numShotsFired++;
             hasFired = true;
             lastShotBearing = BearingTo(currentTarget);
@@ -418,6 +428,9 @@ namespace AbsolutelyMoreCannons.Standalone
             Vector3 flat = (aim - tip).Yto0();
             return flat.sqrMagnitude > 0f ? flat.AngleFlat() : 0f;
         }
+
+        // The ErrorOnce key of a casing that threw (ShotHooks.StepFailed).
+        private const int CasingsStepKey = 6620405;
 
         /// <summary>Cells beyond the barrel tip over which a wall refuses the shot (the line of fire judged from the muzzle).</summary>
         public const float MuzzleCheckCells = 5f;
