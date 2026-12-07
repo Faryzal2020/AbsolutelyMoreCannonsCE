@@ -46,8 +46,8 @@
 //   - measure(h, {mode, name, need}) returns {values, facts, checks, parity}. `checks` are functional: each one states
 //     what the mechanic must do and fails when it does not (and only then); it may test a random sample only against a
 //     bound a working build cannot reach by chance at the gate size. `parity` holds statistics compared with CE or
-//     reported; list each name in PARITY_CHECKS (sortChecks refuses an unlisted one). Call need(what, wanted, got) for
-//     every shot, hit or shell the case asks for.
+//     reported; list each name in PARITY_CHECKS as [<the case's name>, what it compares] (sortChecks refuses an unlisted
+//     one, or one listed under another case). Call need(what, wanted, got) for every shot, hit or shell the case asks for.
 //   - every number of `values` gets a band in TABLE with its kind: det(band) when chance cannot move it (it then fails
 //     the case outside the band, in every run), par(band) when it is a statistic of a random sample (parity only).
 //   - size every random sample with sized(full, gate): the full size is what --parity and --record-reference fire (pick
@@ -56,6 +56,10 @@
 //     sample (a deterministic case) is sized(n).
 //   - record the CE reference once (--mode=ce --case=<name> --record-reference), then run the case in both modes at gate
 //     size; the parity run puts its numbers in the report.
+//   - to appear in the parity report (parity_report.mjs, docs/parity/phase5-combat.md) a case must be declared for
+//     Standalone (not pending) and carry parity: a par() band on a number of its CE reference, or a PARITY_CHECKS entry
+//     naming the case (a plainCase with only a parity check qualifies too). Give it a place in parity_report.mjs's
+//     MECHANICS (else it is listed under "Other cases"), and a PLAYER_NOTES line once its parity has been reviewed.
 //
 // Every shot, hit, shell or launch a case asks for must be measured (combatCase's `need`; fireAndCollect's counts):
 // checks.allCounted is false, facts.shortfall names each count that fell short, and the case neither passes nor records.
@@ -226,6 +230,8 @@
 //                        until SHIELD_HITS rounds have hit him or the turret: share that hit the gunner. His wounds are
 //                        cleared after each hit, he wears marine armour (rounds do not kill him), and he and any
 //                        replacement for a dead one are the same seeded colonist (one body in the seat). Band +-0.15.
+//                        Checks: shieldFront (at most 0.5 of the front rounds reach the gunner; CE 0.27) and
+//                        rearLessProtected (the rear share above the front's; CE 0.63). Pending without CE until Task 17.
 //   ref-indirect         Turret_155mmGCT_indirect_Base, manned, at ground cells 60, 150 and 220 cells away along the
 //                        range's diagonal (north-east; a 220-cell line does not fit straight north), INDIRECT_SHOTS
 //                        shells each: the launch speed (ShotSpeed: each shell's own shotSpeed, read in flight), ticks of
@@ -237,7 +243,9 @@
 //                        0.3); and indirectSpreadSane (each distance scatters, no shell 20 cells or more off).
 //   ref-casings          Turret_20mmFlak38_Base and Turret_76mmOtomelaraC_Base, 60 shots each, manned, at a ground
 //                        cell 30 north: casing flecks (the projectile's casingMoteDefname) per shot, and casing filth
-//                        (casingFilthDefname) within 4 cells of the turret per shot. Band: flecks within 10%, filth +-0.15.
+//                        (casingFilthDefname) within 4 cells of the turret per shot. Band: flecks within 10% (the Flak
+//                        38's exact, det; the OTO 76's a rate, parity), filth +-0.15 (parity). Check: casingFlecks (both
+//                        turrets throw flecks). Pending without CE until Task 18.
 //
 // Penetration and damage (Task 12; area damage):
 //   damage-secondary     (both modes; compared with CE) Bullet_20x102mmVulcan_Incendiary and _HE (the Vulcan's),
@@ -342,8 +350,9 @@
 //   indirect-night       (both modes; compared with CE, band +-50% on the ratios) Turret_155mmGCT_indirect_Base, a row of
 //                        3 at ground cells 60 north, 20 shells each and condition: the along-track SD at night (22:00,
 //                        held in the dark) and in rain over the day's, and at night with a TurretLightPenaltyExtension
-//                        (darkPenaltyMultiplier 1) given to the gun for the case. Checks, both modes: each ratio within
-//                        25% of 1. The brief asked for the opposite (at night at least 1.5 x the day's): with CE and AMC
+//                        (darkPenaltyMultiplier 1) given to the gun for the case. Checks, both modes: each ratio at most
+//                        1.5 (nightNotWidened, rainNotWidened, lightExtensionNotWidened); parity: each within 25% of 1
+//                        (nightWithin25, rainWithin25, lightExtensionWithin25). The brief asked for the opposite (at night at least 1.5 x the day's): with CE and AMC
 //                        neither light nor weather moves an indirect shell (the controller's ruling, measured first by
 //                        this case's CE reference; its comment says how).
 //   indirect-over-walls  (plain) walls range: shells at a held hostile 7 cells behind the far wall line (clear of the
@@ -486,7 +495,7 @@ const NO_DAMAGE_HITS = sized(20);
 const ARMOUR_HITS = sized(20);
 const AIRBURST_SHOTS = sized(10);
 const GUIDED_SHOTS = sized(100, 20);
-const SHIELD_HITS = sized(60, 20);
+const SHIELD_HITS = sized(60); // the shield's functional checks need 60 rounds a direction (refShield)
 const INDIRECT_SHOTS = sized(60, 10);
 const CHUNK = 60;
 // Combat Extended throws a shell's fragments over several rendered frames, whatever the ticks: FRAMES harness calls
@@ -1013,8 +1022,8 @@ function needShots(need, label, r) {
 function sortChecks(name, checks, parity) {
   const wrong = Object.keys(checks).filter((k) => PARITY_CHECKS[k]);
   if (wrong.length) throw new SetupError(`${name}: ${wrong.join(', ')} returned as functional checks, but PARITY_CHECKS lists them as parity`);
-  const unlisted = Object.keys(parity).filter((k) => !PARITY_CHECKS[k]);
-  if (unlisted.length) throw new SetupError(`${name}: parity check ${unlisted.join(', ')} is not listed in PARITY_CHECKS`);
+  const unlisted = Object.keys(parity).filter((k) => !PARITY_CHECKS[k] || PARITY_CHECKS[k][0] !== name);
+  if (unlisted.length) throw new SetupError(`${name}: parity check ${unlisted.join(', ')} is not listed in PARITY_CHECKS under this case`);
 }
 
 // The parity part of a case's result (facts.parity): in a full-sized run (--parity) the reference rows of kind parity,
@@ -3913,8 +3922,24 @@ async function refShield(h, { mode, name, need }) {
     values[dir] = { gunnerShare: round(toGunner / Math.max(1, toGunner + toTurret), 3) };
     facts[dir] = { toGunner, toTurret, other, tries, gunners: gunners.length, round: round_, topRotationAfter: round(Number(await read(h, `thing:${turret.id}`, 'top.CurRotation').catch(() => NaN)), 2) };
   }
-  return { values, facts };
+  // Functional (fix round 1 of the gate restructure; with CE now, without CE once Task 17 builds the shield): the shield
+  // protects from the front (shieldFront: at most SHIELD_FRONT_MAX of the front rounds reach the gunner; CE 0.267) and
+  // the rear is less protected than the front (rearLessProtected: the rear share above the front's; CE 0.633). With CE
+  // the case's seeded heights give the same shares every run (0.267 / 0.683 / 0.633 in every CE run so far); were they
+  // binomial at those rates, a working build would fail shieldFront at 60 rounds about 3e-5 of the time and
+  // rearLessProtected about 2e-5. With the shield taken away (its arc 0) the front share is 0.65 and both fail. The
+  // shares against CE's are parity.
+  const share = (k) => values[k]?.gunnerShare;
+  return {
+    values,
+    facts,
+    checks: {
+      shieldFront: Number.isFinite(share('front')) && share('front') <= SHIELD_FRONT_MAX,
+      rearLessProtected: Number.isFinite(share('front')) && Number.isFinite(share('rear')) && share('rear') > share('front'),
+    },
+  };
 }
+const SHIELD_FRONT_MAX = 0.5;
 
 // ref-indirect: along the range's diagonal, from its south-west part. The launch speed is the shell's own (its
 // `shotSpeed`, CE's projectile's and the kernel's, read while it flies: the telemetry's launch speed without CE is the
@@ -4106,8 +4131,8 @@ async function withBorrowedExtension(h, at, { from, to, list, cls, fields = [] }
 // again every chunk, as ref-dark-rain does); then the night again with the direct GCT's gun's TurretLightPenaltyExtension
 // (darkPenaltyMultiplier 1) added to the indirect GCT's gun def (withLightExtension; in the day its lit multiplier, 0,
 // and the day's full glow leave nothing to compare, so its night is set against the plain day). Values: the night/day
-// and rain/day ratios of the along-track SD of all the row's shells. Checks, both modes: each ratio within 25% of 1
-// (nightWithin25, rainWithin25, lightExtensionWithin25). The sky's glow is sampled every 600 ticks (facts).
+// and rain/day ratios of the along-track SD of all the row's shells. Checks, both modes: each ratio at most 1.5;
+// parity: each within 25% of 1 (nightWithin25, rainWithin25, lightExtensionWithin25). The sky's glow is sampled every 600 ticks (facts).
 const NIGHT_DISTANCE = 60;
 const NIGHT_SHOTS = sized(20, 10);
 async function indirectNightRun(h, mode, name, need, label, hour, rain) {
@@ -4153,8 +4178,17 @@ async function indirectNight(h, { mode, name, need }) {
     gct: { nightOverDay: ratio(sd.night, sd.day), rainOverDay: ratio(sd.rain, sd.day) },
     gctLightExtension: { nightOverDay: ratio(lit.result.night.alongSd, sd.day) },
   };
+  // Functional (every run): neither night, rain nor the light extension widens the shells grossly (each ratio at most
+  // 1.5, ref-dark-rain's form: a light or weather penalty of CE's size for other weapons crosses it). Parity: each ratio
+  // within 25 % of 1 (the brief's statement, too fine for a gate-sized sample of two SDs).
   const within25 = (x) => Number.isFinite(x) && x >= 0.75 && x <= 1.25;
-  return { values, facts, checks: { nightWithin25: within25(values.gct.nightOverDay), rainWithin25: within25(values.gct.rainOverDay), lightExtensionWithin25: within25(values.gctLightExtension.nightOverDay) } };
+  const notWider = (x) => Number.isFinite(x) && x <= 1.5;
+  return {
+    values,
+    facts,
+    checks: { nightNotWidened: notWider(values.gct.nightOverDay), rainNotWidened: notWider(values.gct.rainOverDay), lightExtensionNotWidened: notWider(values.gctLightExtension.nightOverDay) },
+    parity: { nightWithin25: within25(values.gct.nightOverDay), rainWithin25: within25(values.gct.rainOverDay), lightExtensionWithin25: within25(values.gctLightExtension.nightOverDay) },
+  };
 }
 
 // The roof over a cell of the current map (the RoofGrid's own array): a RoofDef name, or null.
@@ -4506,12 +4540,14 @@ const RANGE_ERROR_MIN_SD = 8;
 
 // indirect-all-fifteen (plain, both modes): flat range, the 15 indirect turrets in a row along the range's south edge,
 // each at a target min(0.7 x its largest charge's range, 200) cells north (the range v^2/g at 45 degrees, v the largest
-// of its chargeSpeeds in cells per second, g = 9.8 x its shell's gravityFactor / 5; 200 for all fifteen), one shell each
+// of its chargeSpeeds in cells per second, g = 9.8 x its shell's gravityFactor / 5; 200 for all fifteen), shortened in
+// steps of 5 where the gun's own bound (6 + its range error) would reach within 3 cells of the map's north edge (the
+// sIG 33, the Type C and the unmanned Mark 16: facts.turrets[].distance; docs/TODO.md 131), one shell each
 // (fireMany). First the 13 manned turrets at once, each ordered onto a ground cell (manned by the range's gunners and
 // seeded colonists, all set to Shooting 10); then each of the two unmanned ones alone with one held hostile on its target
 // cell (an unmanned turret chooses its own target: in one salvo the U-Msta took the U-Mark 16's hostile). Checks:
-// everyTurretFired, everyShellLanded (an impact, or removed at the map's edge where its range error carried it; no error:
-// the frame's noErrors), everyShellWithinBounds.
+// everyTurretFired, everyShellLanded (an impact; a shell that leaves the map fails it; no error: the frame's noErrors),
+// everyShellWithinBounds.
 // The brief's "within 6 cells of the target" is the fact within6 per gun: by the range error the brief itself specifies
 // (Combat Extended's distShift, drawn once per burst: d x (d / max(verb range, 20)) x min(0.5 x (1.5 - aiming) / sights,
 // 0.8)) four of the fifteen cannot hold it at 200 cells: the sIG 33 (verb range 250, sights 1: +-56 cells), the Type C
@@ -4561,6 +4597,7 @@ async function indirectAllFifteen(h, { mode, name, need }) {
   const manned = [];
   const unmanned = [];
   let used = 0;
+  const mapSize = (await h.call('status')).mapSize;
   for (let i = 0; i < ALL_FIFTEEN.length; i++) {
     const def = ALL_FIFTEEN[i];
     const at = rangeCell(s.m, { x: (i - (ALL_FIFTEEN.length - 1) / 2) * FIFTEEN_GAP, z: -93 });
@@ -4577,32 +4614,33 @@ async function indirectAllFifteen(h, { mode, name, need }) {
     const effectiveRange = Number(await read(h, `thing:${probe}`, 'AttackVerb.EffectiveRange'));
     const vMax = Math.max(...charges);
     const maxRange = (vMax * vMax) / ((9.8 * gf) / 5);
-    const d = Math.round(Math.min(0.7 * maxRange, 200));
-    const cell = add(at, 0, d);
-    await openArea(h, cell, 1);
-    // The gun's own bounds at d (Combat Extended's report): its range error and its sway's sideways reach.
+    // The gun's own bounds (Combat Extended's report): its range error and its sway's sideways reach at d.
     const sights = await statBase(h, gun, 'SightsEfficiency', 1);
     const swayFactor = await statBase(h, gun, 'SwayFactor', 0);
     const handling = isManned ? 2.5 : Math.min(4.5, await statBase(h, def, 'ShootingAccuracyTurret', 1));
     const aiming = isManned ? 0.8 : aimingCurve(await statBase(h, def, 'AimingAccuracy', 1));
     const factor = sights > 0 ? Math.min((0.5 * (1.5 - aiming)) / sights, 0.8) : 0.8;
-    const rangeError = Math.max(0, d * (d / Math.max(verbRange, 20)) * factor);
+    const errAt = (dd) => Math.max(0, dd * (dd / Math.max(verbRange, 20)) * factor);
+    // The target distance: min(0.7 x its largest charge's range, 200), shortened in steps of 5 until the far end of the
+    // gun's own bound (d + 6 + its range error) stays FIFTEEN_EDGE_MARGIN cells inside the map's north edge, so a working
+    // shell cannot leave the map (docs/TODO.md 131: the sIG 33's +-56 cells at 200 carried one to the edge).
+    const room = mapSize.z - 1 - at.z - FIFTEEN_EDGE_MARGIN;
+    let d = Math.round(Math.min(0.7 * maxRange, 200));
+    while (d > 20 && d + 6 + errAt(d) > room) d -= 5;
+    const cell = add(at, 0, d);
+    await openArea(h, cell, 1);
+    const rangeError = errAt(d);
     const swayReach = d * Math.tan((Math.max(0, (4.5 - handling) * swayFactor) * Math.PI) / 180);
     const turret = await placeTurret(h, { ...s, gunner }, def, { at, heading: 0, lines: [], spawned: probe });
     const row = { def, charges, gravityFactor: gf, maxRange: round(maxRange, 1), effectiveRange: round(effectiveRange, 1), distance: d, manned: isManned, verbRange, sights, swayFactor, handling, aiming: round(aiming, 3), rangeError: round(rangeError, 2), swayReach: round(swayReach, 2) };
     (isManned ? manned : unmanned).push({ group: { turret, cell, shots: 1 }, row });
   }
   const per = [];
-  // A shell whose range error carries it past the map's edge is removed there without an impact (both modes: the
-  // flight-map-edge case's statement); the sIG 33's error is +-56 cells at 200, and its target is 18 cells from the north
-  // edge (docs/TODO.md 131). Such a shell counts as landed when its end is within MAP_EDGE_SLACK cells of the edge.
-  const mapSize = (await h.call('status')).mapSize;
-  const atEdge = (e) => !!e && (e.x < MAP_EDGE_SLACK || e.z < MAP_EDGE_SLACK || e.x > mapSize.x - 1 - MAP_EDGE_SLACK || e.z > mapSize.z - 1 - MAP_EDGE_SLACK);
   const take = (results, list) => results.forEach((r, i) => {
     const x = r.shots[0] ?? null;
     const row = list[i].row;
     const miss = x && x.end ? round(Math.hypot(x.along, x.crossRaw), 2) : null;
-    per.push({ ...row, fired: r.launches, ended: !!(x && x.end), how: x ? (x.impact ? 'impact' : x.end ? (atEdge(x.end) ? 'offMap' : 'destroy') : 'none') : 'none', end: x?.end ?? null, miss, along: x?.along ?? null, cross: x?.crossRaw ?? null, within6: miss !== null && miss <= 6, withinBounds: !!(x && x.end) && Math.abs(x.along) <= 6 + row.rangeError && Math.abs(x.crossRaw) <= 6 + row.swayReach, flightTicks: x?.flightTicks ?? null, stall: r.stall });
+    per.push({ ...row, fired: r.launches, ended: !!(x && x.end), how: x ? (x.impact ? 'impact' : x.end ? 'destroy' : 'none') : 'none', end: x?.end ?? null, miss, along: x?.along ?? null, cross: x?.crossRaw ?? null, within6: miss !== null && miss <= 6, withinBounds: !!(x && x.end) && Math.abs(x.along) <= 6 + row.rangeError && Math.abs(x.crossRaw) <= 6 + row.swayReach, flightTicks: x?.flightTicks ?? null, stall: r.stall });
   });
   let ticks = 0;
   const first = await fireMany(h, manned.map((m) => m.group), { name, limit: 6000, flightLimit: 1500 });
@@ -4618,7 +4656,7 @@ async function indirectAllFifteen(h, { mode, name, need }) {
   return {
     checks: {
       everyTurretFired: per.length === ALL_FIFTEEN.length && per.every((p) => p.fired >= 1),
-      everyShellLanded: per.length === ALL_FIFTEEN.length && per.every((p) => p.ended && (p.how === 'impact' || p.how === 'offMap')),
+      everyShellLanded: per.length === ALL_FIFTEEN.length && per.every((p) => p.ended && p.how === 'impact'),
       everyShellWithinBounds: per.length === ALL_FIFTEEN.length && per.every((p) => p.withinBounds),
       // Without CE the verb's reach is the largest charge's 45-degree range, capped by its range (the brief; vanilla's
       // range ring and forced-order check read the same EffectiveRange); with CE it is the verb's range (a fact).
@@ -4628,7 +4666,7 @@ async function indirectAllFifteen(h, { mode, name, need }) {
   };
 }
 
-const MAP_EDGE_SLACK = 2;
+const FIFTEEN_EDGE_MARGIN = 3;
 
 // ref-casings
 async function casingDefs(h, projectile) {
@@ -4654,7 +4692,11 @@ async function refCasings(h, { mode, name, need }) {
     values[k] = { flecksPerShot: round(flecks.length / Math.max(1, r.shots.length), 3), filthPerShot: round(filth.length / Math.max(1, r.shots.length), 3) };
     facts[k] = { projectile, casing: cd, shots: r.shots.length, flecks: flecks.length, filthThings: filth.length };
   }
-  return { values, facts };
+  // Functional (fix round 1 of the gate restructure; with CE now, without CE once Task 18 builds casings): both turrets
+  // throw casing flecks (casingFlecks: more than 0; the OTO 76's lowest rate seen is 0.42 a shot, so none in 20 by chance
+  // is about 2e-5); the Flak 38's one fleck a shot is exact (its band det(COUNT) in TABLE). Filth (0.02-0.03 a shot) is parity:
+  // 20 shots cannot require it.
+  return { values, facts, checks: { casingFlecks: Object.values(values).every((v) => Number.isFinite(v.flecksPerShot) && v.flecksPerShot > 0) } };
 }
 
 // ------------------------------------------------------------------ the kernel's flight (phase 5 Task 9)
@@ -5171,18 +5213,22 @@ async function flightStepParity(h, { mode, name, need }) {
 // The sorting of checks, in one place (the header's "Two kinds of check"):
 //   - a case's reference numbers: their kind is their band's, det() or par(), in TABLE below (bandOf);
 //   - a case's own checks: every name a measure returns under `checks` is functional (pass/fail in every run); a name
-//     it returns under `parity` must be listed here, with what it compares (sortChecks enforces both ways).
+//     it returns under `parity` must be listed here as [the case that returns it, what it compares] (sortChecks enforces
+//     both ways, and the case; parity_report.mjs reads the case from here).
 // A check that guards an error or a mechanic that does not work is never listed here.
 export const PARITY_CHECKS = {
-  aimedSkillOrderFull: 'ref-dispersion: every pair of R-CE 1.4\'s sway table in order (the gate keeps the pairs a factor of 2 apart: aimedSkillOrder)',
-  fcsOrderFull: 'ref-dispersion: each better FCS item at least 25 % tighter than the one below (the gate keeps Spacer at most 0.75 of Basic: fcsOrder)',
-  recoilOverrideShare: 'ref-burst-pattern: miss share of shots 2-4 at recoil reduction 90 at most 0.3 of the share at 0 (the gate keeps shot 2 at 90: recoilOverride)',
-  nightWithin20: 'ref-dark-rain: the night SD within 20 % of the clear day\'s (the gate keeps at most 1.5 x: nightNotWidened)',
-  rainWithin20: 'ref-dark-rain: the rain SD within 20 % of the clear day\'s (the gate keeps at most 1.5 x: rainNotWidened)',
-  damageArmourDefeating70: 'ref-armour: every defeating round deals the marine at least 0.7 of its unarmoured damage (the gate keeps 0.55: damageArmourDefeating)',
-  damageArmourUnarmoured20: 'ref-armour: every round\'s mean damage to the unarmoured pawn within 20 % of CE\'s',
-  fragmentsReach: 'ref-fragments: share within 3 cells +-0.15 of CE\'s, farthest x0.5-x1.5 of CE\'s (the gate keeps fragmentsFlyOut)',
-  indirectPattern: 'ref-indirect: along SD x0.67-x1.5 of CE\'s, cross SD x0.67-x1.5 or under 0.3 (the gate keeps indirectSpreadSane)',
+  aimedSkillOrderFull: ['ref-dispersion', 'every pair of R-CE 1.4\'s sway table in order (the gate keeps the pairs a factor of 2 apart: aimedSkillOrder)'],
+  fcsOrderFull: ['ref-dispersion', 'each better FCS item at least 25 % tighter than the one below (the gate keeps Spacer at most 0.75 of Basic: fcsOrder)'],
+  recoilOverrideShare: ['ref-burst-pattern', 'miss share of shots 2-4 at recoil reduction 90 at most 0.3 of the share at 0 (the gate keeps shot 2 at 90: recoilOverride)'],
+  nightWithin20: ['ref-dark-rain', 'the night SD within 20 % of the clear day\'s (the gate keeps at most 1.5 x: nightNotWidened)'],
+  rainWithin20: ['ref-dark-rain', 'the rain SD within 20 % of the clear day\'s (the gate keeps at most 1.5 x: rainNotWidened)'],
+  damageArmourDefeating70: ['ref-armour', 'every defeating round deals the marine at least 0.7 of its unarmoured damage (the gate keeps 0.55: damageArmourDefeating)'],
+  damageArmourUnarmoured20: ['ref-armour', 'every round\'s mean damage to the unarmoured pawn within 20 % of CE\'s'],
+  fragmentsReach: ['ref-fragments', 'share within 3 cells +-0.15 of CE\'s, farthest x0.5-x1.5 of CE\'s (the gate keeps fragmentsFlyOut)'],
+  indirectPattern: ['ref-indirect', 'along SD x0.67-x1.5 of CE\'s, cross SD x0.67-x1.5 or under 0.3 (the gate keeps indirectSpreadSane)'],
+  nightWithin25: ['indirect-night', 'the night along-track SD within 25 % of the day\'s (the gate keeps at most 1.5 x: nightNotWidened)'],
+  rainWithin25: ['indirect-night', 'the rain along-track SD within 25 % of the day\'s (the gate keeps at most 1.5 x: rainNotWidened)'],
+  lightExtensionWithin25: ['indirect-night', 'with the light extension, the night along-track SD within 25 % of the day\'s (the gate keeps at most 1.5 x: lightExtensionNotWidened)'],
 };
 
 const bands = (fn) => fn;
@@ -5241,7 +5287,7 @@ const TABLE = {
   'indirect-all-fifteen': { ...P('indirect-all-fifteen', indirectAllFifteen), area: 'indirect' },
   'indirect-range-estimate': { ...P('indirect-range-estimate', indirectRangeEstimate), area: 'indirect' },
   'indirect-range-error': C('indirect-range-error', 'indirect', indirectRangeError, bands(() => SPREAD)),
-  'ref-casings': C('ref-casings', 'casings', refCasings, bands((k) => (/filth/.test(k) ? SHARE : par({ rel: 0.1, abs: 0.5 })))),
+  'ref-casings': C('ref-casings', 'casings', refCasings, bands((k) => (k === 'flak38.flecksPerShot' ? COUNT : /filth/.test(k) ? SHARE : par({ rel: 0.1, abs: 0.5 })))),
   'flight-speed': { run: combatCase('flight-speed', flightSpeed, bands(() => TIME), { refFrom: 'ref-speed' }), bandOf: bands(() => TIME), refFrom: 'ref-speed', modes: ['ce', 'standalone'], area: 'flight' },
   'flight-wall-at-tip': P('flight-wall-at-tip', flightWallAtTip),
   'flight-cover-near-muzzle': C('flight-cover-near-muzzle', 'flight', flightCoverNearMuzzle, bands(() => SHARE)),

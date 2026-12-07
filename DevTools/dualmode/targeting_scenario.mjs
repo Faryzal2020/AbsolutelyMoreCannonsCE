@@ -39,7 +39,7 @@
 //                  target, the turret's own search (TryFindNewTarget) is asked 10 times, paused (`finder`: how often it
 //                  returns A, B or neither), and over the case the share of A in those picks (`finderAShare`): check
 //                  searchTakesBoth (both A and B are picked at least once over the case's picks: both are open to the
-//                  search). No new errors. Parity, not pass/fail (facts.parity; docs/TODO.md 96): the share of trials
+//                  search) and aFirstAtLeastOnce (A is some trial's first target). No new errors. Parity, not pass/fail (facts.parity; docs/TODO.md 96): the share of trials
 //                  with A first against CE's reference share (baseline/targeting_toggle_off.ce.json, re-recorded with
 //                  --mode=ce --case=toggle-off --record-reference, which writes the CE run's count, its trials, the
 //                  date and the HEAD commit it was recorded on, recordedOnTree), the old band 6 of 20; compared in a
@@ -502,6 +502,10 @@ async function toggleOff({ port, mode }) {
     readBeforeImpact: out.every((t) => t.beforeImpact),
     notDeciding: out.every((t) => t.committed === -1),
     searchTakesBoth: picks.A > 0 && picks.B > 0,
+    // aFirstAtLeastOnce (functional): the trials' own first targets include A at least once, so a defect in the first
+    // acquisition alone (not in the search asked directly) fails too. A working build fails it by chance with 0 of 20:
+    // 0.67^20, about 3e-4 without CE; 0.58^20, about 2e-5 with CE.
+    aFirstAtLeastOnce: aFirst >= 1,
     noErrors: errors.length === 0,
   };
   // Parity (never pass/fail since the gate restructure, docs/TODO.md 96): the share of trials with A first against CE's

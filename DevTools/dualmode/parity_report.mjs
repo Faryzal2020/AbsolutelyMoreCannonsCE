@@ -5,17 +5,19 @@
 // fragment reach) at their full sample sizes, once per mechanic, after it is built.
 //
 //   node DevTools/dualmode/parity_report.mjs [--case=<name>[,<name>...]] [--ce=run|reference] [--out=<dir>]
-//        [--report=<file>] [--from=<dir>]
+//        [--report=<file>] [--from=<dir>] [--list]
 //
-// It runs combat_scenario.mjs --parity (full size) on every case that carries parity numbers (a par() band or a
-// PARITY_CHECKS check; the cases pending without CE are left out) and targeting_scenario.mjs toggle-off --parity, in
+// It runs combat_scenario.mjs --parity (full size) on every case that carries parity numbers (a par() band on a number of
+// its CE reference, or a PARITY_CHECKS entry naming it; the cases pending without CE are left out; a case declared for
+// one mode runs in that mode only) and targeting_scenario.mjs toggle-off --parity, in
 // Standalone mode and, with --ce=run (the default), in CE mode too, each script launching and quitting its own game
 // (one game at a time). Every number is set against CE's recorded reference (baseline/combat.ce.json,
 // baseline/targeting_toggle_off.ce.json), with the date and AMC commit it was recorded on; with --ce=run a column shows
 // CE measured again in this run, so CE's own run-to-run spread can be seen next to the difference. --ce=reference skips
-// the CE game. --from=<dir> writes the report from an earlier run's outputs (its <dir>/<mode>/ files) without running.
+// the CE game. --list prints the parity-carrying cases and runs nothing. --from=<dir> writes the report from an earlier run's outputs (its <dir>/<mode>/ files) without running.
 // Outputs: <out>/<mode>/<mode>.<case>.json (default <out>: a new folder under $TMPDIR, printed), the report at --report
-// (default docs/parity/phase5-combat.md). Exit 0 when every script ran (whatever the numbers), 2 on a setup error.
+// (default docs/parity/phase5-combat.md). Exit 0 when every script ran (whatever the numbers), 2 when one ended on a setup
+// error (the report is still written from what ran).
 //
 // Each table: per number, CE's reference, CE in this run, without CE, the ratio and the difference, the old band (the
 // pass band the number had before the gate restructure of 2026-12-07) and whether the number is inside it. Under a table
@@ -38,16 +40,16 @@ const TOGGLE_REFERENCE = path.join(HERE, 'baseline', 'targeting_toggle_off.ce.js
 // Written from the parity run's own numbers when the mechanic's parity was reviewed (gate restructure, 2026-12-07).
 const PLAYER_NOTES = {
   'ref-armour': [
-    [/unarmoured\.damage$|Unarmoured20/, 'An unarmoured raider hit by an AP round or a large fragment takes about a quarter to a third less damage per hit without CE, and fewer die from one hit: a fight against unarmoured men lasts a shot or two longer (vanilla\'s injury model caps a hit at the body part\'s health; docs/TODO.md 115).'],
-    [/(APDS|_AP)\.marine\.damage$/, 'An AP round through power armour deals about a third less without CE (the same cap as on an unarmoured man; the armour itself does not stop these rounds in either mode).'],
-    [/Fragment.*marine\.(damage|deflected)$/, 'Against power armour, shell fragments that CE stops or nearly stops wound without CE (per hit: small fragment 6 against 0, airburst fragment 49 against 4, large fragment 17 against 7): armoured raiders under shellfire take noticeably more splinter wounds without CE (vanilla\'s three armour outcomes; docs/TODO.md 115).'],
+    [/unarmoured\.damage$|Unarmoured20/, 'An unarmoured raider hit by an AP round or a large fragment takes less damage per hit without CE (the ratios above), and fewer die from one hit: a fight against unarmoured men lasts a shot or two longer (vanilla\'s injury model caps a hit at the body part\'s health; docs/TODO.md 115).'],
+    [/(APDS|_AP)\.marine\.damage$/, 'An AP round through power armour deals less without CE (the same cap as on an unarmoured man; the armour itself does not stop these rounds in either mode).'],
+    [/Fragment.*marine\.(damage|deflected)$/, 'Against power armour, shell fragments that CE stops or nearly stops wound without CE (the marine rows above): armoured raiders under shellfire take noticeably more splinter wounds without CE (vanilla\'s three armour outcomes; docs/TODO.md 115).'],
   ],
   'ref-explosion': [
     [/76mmOtomelaraC_HE\.d[123]\./, 'A small shell\'s blast hurts walls one to three cells from its burst less without CE (vanilla\'s straight-line falloff, the owner\'s choice: docs/TODO.md 120): a 76 mm HE needs a few more hits to bring down a wall it lands next to.'],
     [/\.all$/, 'Stray fragment damage on walls beyond the blast differs by a few points per shell: not visible in play.'],
   ],
   'toggle-off': [
-    [/./, 'With prioritize closest off, a turret facing two raiders picks the farther, better-scored one about a third of the time without CE and about two in five with CE (the game\'s own target finder against CE\'s; docs/TODO.md 96): a player sees no difference in a fight.'],
+    [/./, 'With prioritize closest off, a turret facing two raiders picks the farther, better-scored one somewhat less often without CE than with it (the shares above; the game\'s own target finder against CE\'s; docs/TODO.md 96): a player sees no difference in a fight.'],
   ],
 };
 
@@ -77,14 +79,15 @@ function bandText(b) {
 const fmt = (v) => (v === null || v === undefined ? '–' : typeof v === 'number' ? String(Math.round(v * 10000) / 10000) : String(v));
 const gitCommit = () => { try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: HERE, encoding: 'utf8' }).trim(); } catch { return null; } };
 
-// The cases that carry parity numbers in Standalone mode: a reference key whose band is par(), or a parity check.
+// The cases that carry parity numbers in Standalone mode (declared for it, so not pending): a number of its CE reference
+// whose band is par(), or a PARITY_CHECKS entry naming the case (a plainCase with only a parity check counts).
 function parityCases(reference) {
+  const byCheck = new Set(Object.values(PARITY_CHECKS).map(([c]) => c));
   const out = [];
   for (const [n, c] of Object.entries(CASES)) {
     if (!c.modes.includes('standalone')) continue;
     const keys = Object.keys(flatten(reference.cases?.[c.refFrom ?? n]?.values ?? {}));
-    if (c.bandOf && keys.some((k) => c.bandOf(k, 'standalone').kind === 'parity')) out.push(n);
-    else if ((c.parityChecks ?? []).length) out.push(n);
+    if ((c.bandOf && keys.some((k) => c.bandOf(k, 'standalone').kind === 'parity')) || byCheck.has(n)) out.push(n);
   }
   return out;
 }
@@ -127,7 +130,9 @@ function caseTable(name, reference, dir, ceRun) {
   lines.push('');
   if (!sa) { lines.push('Not run (no Standalone output).'); lines.push(''); return lines; }
   const rows = sa.facts?.parity?.rows ?? [];
-  const ceRows = new Map((ce?.facts?.parity?.rows ?? []).map((r) => [r.key, r]));
+  // CE's own number for each row: its parity row, or (a number deterministic with CE, parity without it: ref-explosion's
+  // three 76 mm Bomb numbers) its gate comparison row (facts.compare).
+  const ceRows = new Map([...(ce?.facts?.compare ?? []), ...(ce?.facts?.parity?.rows ?? [])].map((r) => [r.key, r]));
   const meta = [`without CE: ${sa.pass ? 'functional checks pass' : 'A FUNCTIONAL CHECK FAILED'}, ${sa.facts?.seconds ?? '?'} s`];
   if (ref) meta.push(`CE reference recorded ${ref.recorded} on ${ref.amcCommit}`);
   if (ce) meta.push(`CE this run: ${ce.pass ? 'functional checks pass' : 'A FUNCTIONAL CHECK FAILED'}, ${ce.facts?.seconds ?? '?'} s`);
@@ -137,7 +142,8 @@ function caseTable(name, reference, dir, ceRun) {
     lines.push('| number | CE (reference) | CE (this run) | without CE | ratio | difference | old band | inside |');
     lines.push('|---|---|---|---|---|---|---|---|');
     for (const r of [...rows].sort((a, b) => a.key.localeCompare(b.key, 'en', { numeric: true }))) {
-      lines.push(`| ${r.key} | ${fmt(r.reference)} | ${fmt(ceRows.get(r.key)?.measured)} | ${fmt(r.measured)} | ${fmt(r.ratio)} | ${fmt(r.diff)} | ${bandText(r.band)} | ${r.inside ? 'yes' : '**no**'} |`);
+      const c = ceRows.get(r.key);
+      lines.push(`| ${r.key} | ${fmt(r.reference)} | ${fmt(c?.measured)}${c?.kind === 'deterministic' ? ' (exact with CE: checked in the gate)' : ''} | ${fmt(r.measured)} | ${fmt(r.ratio)} | ${fmt(r.diff)} | ${bandText(r.band)} | ${r.inside ? 'yes' : '**no**'} |`);
     }
     lines.push('');
   }
@@ -146,7 +152,7 @@ function caseTable(name, reference, dir, ceRun) {
   if (Object.keys(checks).length) {
     lines.push('| statement (parity check) | CE (this run) | without CE |');
     lines.push('|---|---|---|');
-    for (const [k, v] of Object.entries(checks)) lines.push(`| ${k}: ${PARITY_CHECKS[k] ?? ''} | ${k in ceChecks ? (ceChecks[k] ? 'holds' : 'does not hold') : '–'} | ${v ? 'holds' : '**does not hold**'} |`);
+    for (const [k, v] of Object.entries(checks)) lines.push(`| ${k}: ${PARITY_CHECKS[k]?.[1] ?? ''} | ${k in ceChecks ? (ceChecks[k] ? 'holds' : 'does not hold') : '–'} | ${v ? 'holds' : '**does not hold**'} |`);
     lines.push('');
   }
   const outside = rows.filter((r) => !r.inside);
@@ -216,6 +222,7 @@ const ceMode = String(args.ce ?? 'run');
 if (!['run', 'reference'].includes(ceMode)) { console.error('--ce must be run or reference'); process.exit(2); }
 const ceRun = ceMode === 'run';
 const all = parityCases(reference);
+if (args.list) { console.log(all.join('\n')); process.exit(0); }
 const cases = args.case ? String(args.case).split(',').filter((n) => n !== 'toggle-off') : all;
 const withToggle = !args.case || String(args.case).split(',').includes('toggle-off');
 const bad = cases.filter((n) => !CASES[n] || !CASES[n].modes.includes('standalone'));
@@ -231,12 +238,13 @@ if (args.from) {
   let setup = false;
   for (const mode of ceRun ? ['standalone', 'ce'] : ['standalone']) {
     let s = 0;
-    if (cases.length) { const r = run('combat_scenario.mjs', mode, cases.join(','), path.join(dir, mode)); s += r.seconds; setup ||= r.status === 2; }
+    const mine = cases.filter((n) => CASES[n].modes.includes(mode));
+    if (mine.length) { const r = run('combat_scenario.mjs', mode, mine.join(','), path.join(dir, mode)); s += r.seconds; setup ||= r.status === 2; }
     if (withToggle) { const r = run('targeting_scenario.mjs', mode, 'toggle-off', path.join(dir, mode)); s += r.seconds; setup ||= r.status === 2; }
     seconds[mode === 'ce' ? 'CE' : 'without CE'] = s;
   }
   fs.writeFileSync(path.join(dir, 'seconds.json'), `${JSON.stringify(seconds)}\n`);
-  if (setup) { console.error('parity: a script ended on a setup error; the report is written from what ran'); }
+  if (setup) { console.error('parity: a script ended on a setup error; the report is written from what ran'); process.exitCode = 2; }
 }
 if (args.from && fs.existsSync(path.join(dir, 'seconds.json'))) Object.assign(seconds, JSON.parse(fs.readFileSync(path.join(dir, 'seconds.json'), 'utf8')));
 writeReport(report, { reference, dir, ceRun: ceRun && fs.existsSync(path.join(dir, 'ce')), seconds, cases });
