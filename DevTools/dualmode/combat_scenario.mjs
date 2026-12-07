@@ -148,7 +148,13 @@
 //                        traverse-no-shot-off-target: from the order to the first launch at the new cell no launch
 //                        leaves while the top is more than 2 degrees off the bearing to the launch's own target cell,
 //                        and at that first launch the top is within 2 degrees of the new cell's bearing).
-//                        The 155 mm GCT (docs/TODO.md 106, the controller's ruling): with CE the order is given while
+//                        Settled (docs/TODO.md 122), in both modes: each order is given only when the turret is idle
+//                        (turretIdle: no forced or current target, the verb not bursting, no warm-up, no cooldown, the
+//                        top still within 1 degree of the last cell), both after the last cell's order is cleared and
+//                        60 ticks later; check turretIdle (facts.idleAtOrder). The turret's prioritize closest is off
+//                        (with it on, a turret keeps a cleared order's ground cell as its target and fires there again
+//                        after every cooldown) and the range's held Pirate is removed (an idle turret takes it).
+//                        The 155 mm GCT (docs/TODO.md 106, the controller's ruling): with CE the order was given while
 //                        the GCT fires a burst at its cleared cell (CE keeps the cell as its target after the order is
 //                        cleared and fires there again when its cooldown ends), AMC's CE-side continuous-firing postfix
 //                        writes that burst's target back into the turret's after each shot, so the top turns to the
@@ -156,7 +162,10 @@
 //                        kernel matches the turning rate and does not copy that: without CE the GCT is compared on
 //                        turn90's ticksToHeading and ticksTurning only, and its ticksToFire, its turn180 numbers and
 //                        its noShotOffTarget are checked with CE only (each such band carries its reason in
-//                        facts.compare).
+//                        facts.compare). Since the settle above (entry 122) no order meets a burst, and with CE the GCT
+//                        turns once and fires as the kernel does (turn90 226 / 322, turn180 451 / 547): the reference
+//                        in baseline/combat.ce.json, recorded under the old settle (2151, 2280 / 2376 / 2279), is to be
+//                        recorded again, and the ruling's CE-only split is the controller's to lift (entry 122).
 //   ref-shield           Turret_20mmFlak38_Base, its gunner seated, the top facing north after one burst at a cell 30
 //                        north (its own traverse state: docs/TODO.md 99), then no target; a rifle round
 //                        (CE: Bullet_556x45mmNATO_FMJ, Combat Extended's round of the vanilla assault rifle; without CE
@@ -2133,13 +2142,29 @@ async function drawPosOf(h, id) {
 }
 // The bearing (degrees, 0 north, clockwise, as a top's rotation) from a point {x, z} to the centre of cell {x, z}.
 const bearingFrom = (p, c) => ((Math.atan2(c.x + 0.5 - p.x, c.z + 0.5 - p.z) * 180) / Math.PI + 360) % 360;
+// A turret's idle test (ref-traverse): {idle, forced, current, verb, warmup, cooldown}. Idle: no forced and no current
+// target, the verb not bursting, no warm-up (which holds an aimed burst's aiming) and no cooldown.
+async function turretIdle(h, id) {
+  const tb = (await h.thing(id))?.turret ?? {};
+  const verb = String(await read(h, `thing:${id}`, 'AttackVerb.state'));
+  const s = { forced: tb.forcedTarget ?? null, current: tb.currentTarget ?? null, verb, warmup: Number(tb.warmupTicksLeft), cooldown: Number(tb.cooldownTicksLeft) };
+  return { idle: s.forced === null && s.current === null && verb === 'Idle' && s.warmup === 0 && s.cooldown === 0, ...s };
+}
 async function traverseOne(h, mode, def, distance) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, [s.gunner]);
+  // The range's held Pirate (range()) is not used here: an idle turret would take it as its next target.
+  await h.call('destroy_thing', { id: s.pirate });
   const at = rangeCell(s.m, SPOT);
   const cells = { north: add(at, 0, distance), east: add(at, distance, 0), west: add(at, -distance, 0) };
   const indirect = /indirect/.test(def);
   const turret = await placeTurret(h, s, def, { at, heading: 0, lines: indirect ? [] : Object.values(cells) });
+  // Prioritize closest off (the player's command), in both modes: while it is on, the turret keeps a cleared order's
+  // ground cell as its target and fires there again after every cooldown (docs/TODO.md 122), so it is never idle. It
+  // decides nothing while a target is forced, so the turns measured do not depend on it.
+  if ((await h.thing(turret.id))?.comps?.includes('CompTurretPrioritizeClosest')) {
+    await h.call('set_member', { root: compRoot(turret.id, 'CompTurretPrioritizeClosest'), path: 'prioritizeClosestEnabled', value: false });
+  }
   if (indirect) for (const c of Object.values(cells)) await openArea(h, c, 1);
   await startTelemetry(h, `traverse-${def}`);
   const shooters = [turret.id, turret.gunner];
@@ -2167,18 +2192,31 @@ async function traverseOne(h, mode, def, distance) {
   const out = { launches: {} };
   out.launches.north = (await firstLaunchAt(cells.north, LIMIT)) ? 1 : 0;
   if (!out.launches.north) return out;
+  out.idleAtOrder = {};
+  let last = cells.north;
   for (const [label, key, heading] of [['turn90', 'east', 90], ['turn180', 'west', 270]]) {
-    // The burst at the last cell finished, the order cleared, the cooldown over, then 60 ticks: the turret idle.
+    // The burst at the last cell finished, the order cleared, then the turret idle (turretIdle: no forced or current
+    // target, the verb not bursting, no warm-up, no cooldown; true neither during a burst, nor in its warm-up or aiming,
+    // nor in the pause after it), then 60 ticks and idle again at the order. The warm-up and cooldown alone are both 0
+    // while a burst runs: the order then met a burst (docs/TODO.md 122).
     await h.call('tick_sample', { maxTicks: 3000, until: { event: 'burst_complete' } });
     await h.call('turret_order_attack', { id: turret.id, clear: true }).catch(() => {});
     await keepGunner(h, turret.gunner);
-    for (let i = 0; i < 100; i++) {
-      const tb = (await h.thing(turret.id))?.turret ?? {};
-      const busy = [tb.cooldownTicksLeft, tb.warmupTicksLeft].some((v) => Number(v) > 0);
-      if (!busy) break;
+    let state = await turretIdle(h, turret.id);
+    for (let i = 0; i < 100 && !state.idle; i++) {
       await h.tick(30);
+      state = await turretIdle(h, turret.id);
     }
-    await h.tick(60);
+    if (state.idle) {
+      await h.tick(60);
+      state = await turretIdle(h, turret.id);
+    }
+    // Settled: the top still on the last cell (vanilla's idle turn starts 150-350 ticks after the target is lost).
+    state.topOffLastCell = round(angleDiff(Number(await read(h, `thing:${turret.id}`, 'top.CurRotation')), bearingTo(last)), 2);
+    state.idle = state.idle && state.topOffLastCell <= 1;
+    out.idleAtOrder[label] = state;
+    if (!state.idle) { out[label] = null; break; }
+    last = cells[key];
     await refill(h, turret, 100);
     const t0 = (await h.call('status')).ticksGame;
     const rot0 = Number(await read(h, `thing:${turret.id}`, 'top.CurRotation'));
@@ -2224,12 +2262,14 @@ async function refTraverse(h, { mode, need }) {
   const facts = {};
   const time = [];
   const offTarget = [];
+  const idle = [];
   const ref = readReference().cases?.['ref-traverse']?.values ?? null;
   for (const [k, def, d] of [['flak38', FLAK, 30], ['gct155', GCT, 30], ['karl600', KARL, 60]]) {
     const o = await traverseOne(h, mode, def, d);
     for (const cell of ['north', 'east', 'west']) need(`${def}: a launch at the ${cell} cell`, 1, o.launches[cell] ?? 0);
+    for (const turn of ['turn90', 'turn180']) idle.push({ key: `${k}.${turn}`, ...(o.idleAtOrder?.[turn] ?? { idle: false, why: 'not reached' }) });
     values[k] = { turn90: o.turn90 ?? null, turn180: o.turn180 ?? null };
-    facts[k] = { startHeadings: { turn90: o.turn90Start, turn180: o.turn180Start }, headingPath: { turn90: o.turn90Path, turn180: o.turn180Path }, shotsDuringTurn: { turn90: o.turn90Shots, turn180: o.turn180Shots } };
+    facts[k] = { idleAtOrder: o.idleAtOrder ?? null, startHeadings: { turn90: o.turn90Start, turn180: o.turn180Start }, headingPath: { turn90: o.turn90Path, turn180: o.turn180Path }, shotsDuringTurn: { turn90: o.turn90Shots, turn180: o.turn180Shots } };
     const ceOnly = k === 'gct155' && mode !== 'ce';
     for (const turn of ['turn90', 'turn180']) {
       const key = `${k}.${turn}.ticksToFire`;
@@ -2246,7 +2286,9 @@ async function refTraverse(h, { mode, need }) {
   }
   facts.traverseTime = time;
   facts.noShotOffTarget = offTarget;
+  facts.idleAtOrder = idle;
   const checks = {
+    turretIdle: idle.length > 0 && idle.every((x) => x.idle),
     traverseTime: time.filter((t) => t.checked).every((t) => t.ok),
     noShotOffTarget: offTarget.filter((t) => t.checked).every((t) => t.ok),
   };
