@@ -34,7 +34,16 @@
 //                  not deciding). Without CE also: the count of A is within 6 of CE's count, the reference recorded in
 //                  baseline/targeting_toggle_off.ce.json (re-record it with --mode=ce --case=toggle-off
 //                  --record-reference, which writes the CE run's count, the date and the HEAD commit it was recorded on,
-//                  recordedOnTree, there). No new errors.
+//                  recordedOnTree, there). No new errors. Recorded, not asserted (docs/TODO.md 96): per trial, right after
+//                  its first target, the turret's own search (TryFindNewTarget) asked 10 times, paused (`finder`: how
+//                  often it returns A, B or neither), and over the case the share of A in those picks (`finderAShare`).
+//                  The first target is one random pick of that search, so a low count of A with a normal share is
+//                  chance; a share near 0 would mean A was out of the search. Measured 2026-12-07 (300 runs each way
+//                  of 20 trials): A is first in 0.33 of trials without CE (the game's finder: a target's weight is how
+//                  far its score is above the best score less 30) and 0.42 with CE (CE's own finder for a turret with
+//                  a traverse speed: the score itself, divided by an angle factor that is the same for A and B here),
+//                  so without CE a run of 20 has A first at most once about 1 time in 270 and the case then fails on
+//                  withinCeReference (docs/TODO.md 96).
 //   forced-target  Turret_20mmM61Vulcan_Base (manned by a colonist), A (0, 25) forced as its target with
 //                  turret_order_attack, B nearer at (5, 9), 29 degrees off A's line: inside prioritize closest's
 //                  45-degree focus cone, outside continuous firing's 10-degree cone. Two runs of 600 ticks: (1)
@@ -404,13 +413,33 @@ async function acquisitionTrial(h, name, c, { toggleOff }) {
   const ticked = await tickUntil(h, ACQUIRE_LIMIT, 5, async () => (first = await firstTarget(h, turretId)) !== null);
   const committed = await read(h, compRoot(turretId, PC), 'committedTargetThingID');
   const impactTick = await firstImpactTick(h);
+  // The turret's own search asked again right after its first target (toggle-off only: with prioritize closest on the
+  // search would be the comp's, which may commit): how often it takes A, B or neither now (docs/TODO.md 96).
+  const finder = toggleOff ? await finderPicks(h, turretId, { x: a.x, z: a.z }, { x: b.x, z: b.z }) : null;
   await h.call('telemetry_stop').catch(() => {});
   // Evidence for a trial that goes an unexpected way (docs/TODO.md 96): each hostile as the turret left it.
   const brief = (s) => ({ onCell: s.onCell, hostile: s.hostile, dead: s.dead, downed: s.downed, job: s.job });
   const held = { a: brief(await heldState(h, a)), b: brief(await heldState(h, b)) };
   await destroyAll(h, [turretId, a.id, b.id]);
   const label = !first ? 'none' : first.id === a.id ? 'A' : first.id === b.id ? 'B' : `other:${first.id}`;
-  return { first: label, tick: first?.tick ?? null, ticked, beforeImpact: !first || impactTick === null || first.tick <= impactTick, flag, committed, held };
+  return { first: label, tick: first?.tick ?? null, ticked, beforeImpact: !first || impactTick === null || first.tick <= impactTick, flag, committed, held, ...(finder ? { finder } : {}) };
+}
+
+// The turret's TryFindNewTarget() asked FINDER_PICKS times, the game paused (read_object; a pick changes nothing on the
+// turret or its comps while prioritize closest is off, in either mode): {A, B, none, other}, by the cell of the thing it
+// returns. A trial's first target is one such pick taken on a tick; these show whether, at that moment, the search
+// could take A at all and at what rate, so an extreme count can be told apart from chance (docs/TODO.md 96).
+const FINDER_PICKS = 10;
+async function finderPicks(h, turretId, aCell, bCell) {
+  const n = { A: 0, B: 0, none: 0, other: 0 };
+  for (let i = 0; i < FINDER_PICKS; i++) {
+    const v = (await h.call('read_object', { root: `thing:${turretId}`, path: 'TryFindNewTarget().Cell', depth: 1 })).value;
+    if (v?.x === aCell.x && v?.z === aCell.z) n.A++;
+    else if (v?.x === bCell.x && v?.z === bCell.z) n.B++;
+    else if (!v || v.x < 0) n.none++;
+    else n.other++;
+  }
+  return n;
 }
 
 async function trials(h, mode, name, n, opts) {
@@ -475,8 +504,10 @@ async function toggleOff({ port, mode }) {
     };
     fs.writeFileSync(REFERENCE, `${JSON.stringify(recorded, null, 2)}\n`);
   }
+  const picks = out.reduce((s, t) => ({ A: s.A + (t.finder?.A ?? 0), all: s.all + FINDER_PICKS }), { A: 0, all: 0 });
   return caseResult('toggle-off', status.backend, checks, {
     turret: FLAK, cell: c, trials: out.length, aFirst, bFirst: out.filter((t) => t.first === 'B').length,
+    finderAShare: picks.all ? Number((picks.A / picks.all).toFixed(3)) : null, finderPicks: picks.all,
     ceReference: ref, tolerance: TOGGLE_TOLERANCE, recordedReference: recorded, perTrial: out,
   }, errors);
 }
