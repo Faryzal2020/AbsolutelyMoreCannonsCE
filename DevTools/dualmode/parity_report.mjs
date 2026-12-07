@@ -82,6 +82,7 @@ const PLAYER_NOTES = {
 
 // How a case's numbers were measured, where the case's name does not say it (printed under its heading).
 const MEASURED = {
+  'flight-ground-cell': 'a manned 76 mm OTO Melara (HE) ordered onto a ground cell 40 cells north: how far beyond the cell each shell came down, along the line (landing); a manned Flak 38, its round made harmless, ordered onto a ground cell 30 cells north with a held raider standing on it: the share of its shots that struck him (onCell). Added by the fix wave (the ground-cell rule).',
   'ref-shield': 'rifle rounds launched by the harness at the Flak 38\'s seated gunner from 12 cells (front, side, rear), each aimed at a height drawn in his 45-85 % band; without CE with the hit flags of a pawn\'s aimed on-target shot (it meets no world thing in flight). It measures the shield\'s roll on a round that arrives, not a pawn\'s shot: the verb\'s cover roll and wild misses are shield-pawn-fire\'s.',
   'shield-kernel-projectile': 'the Flak 38\'s own 20 mm AP round launched by the harness from 12 cells in front of the seated gunner (a kernel projectile without CE, its own flight and cover rolls).',
   'shield-pawn-fire': 'a drafted pawn\'s own sniper rifle (a seeded Mercenary_Sniper, ordered to attack) at the Flak 38\'s seated gunner from 12 cells north (north: inside the shield\'s arc) and 12 cells west (west: outside it; the turret\'s cells beside him are vanilla cover there), and the same pawn with the vanilla assault rifle from 28 cells north (rifleNorth28), as in play: the game\'s shot report, its cover roll, its misses. A share counts the shots that struck the gunner or his turret (a shot that struck neither is a miss and is not counted). With CE his magazine is refilled as he fires.',
@@ -103,7 +104,7 @@ const EXACT_CASES = [
 // The mechanic each case measures, in the report's order.
 const MECHANICS = [
   ['Accuracy (Task 10)', ['ref-dispersion', 'ref-burst-pattern', 'ref-dark-rain', 'ref-spread-reduction']],
-  ['Flight (Task 9)', ['flight-cover-near-muzzle', 'flight-own-turret']],
+  ['Flight (Task 9)', ['flight-cover-near-muzzle', 'flight-own-turret', 'flight-ground-cell']],
   ['Penetration and damage (Task 12)', ['ref-armour']],
   ['Explosions (Task 13)', ['ref-explosion']],
   ['Fragments and airburst (Task 14)', ['ref-fragments', 'ref-airburst', 'fragments-hurt']],
