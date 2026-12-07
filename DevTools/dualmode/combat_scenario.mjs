@@ -245,6 +245,7 @@
 //                        shot (the verb's cover roll and wild misses: shield-pawn-fire).
 //   shield-pawn-fire     (area shield, fix round 2) a drafted pawn's own vanilla weapon at the seated gunner from the
 //                        north (inside the arc) and the west (outside), and a forced attack on the turret: see the case.
+//                        Task 20, parity only: the vanilla assault rifle from 28 cells north (rifleNorth28).
 //   shield-penetration   (area shield, Task 17) ref-shield's set-up, from the front, until the shield has met SHIELD_MET
 //                        rounds of each of Bullet_30x184mm_AP (95 mm), Bullet_30x184mm_HE (explosive) and the vanilla
 //                        autopistol's round (CE Bullet_45ACP_FMJ, without CE Bullet_Autopistol). Checks, both modes,
@@ -307,12 +308,13 @@
 //                        and 3 hit by a 90-point Bomb blast: ShotFlash flecks on two ticks or more and shrinking, for a
 //                        fire stack and a blast stack at least (flashesOverTime, shrinks), no launch at all
 //                        (noProjectile); without CE a full stack on a shelf is listed for merging once a round has left
-//                        it (listedForMerging). Parity: flashes a stack over 1500 ticks, on fire and after the blast.
+//                        it (listedForMerging; a hit after which no round leaves within 600 ticks is repeated on a fresh
+//                        stack, at most 6 times). Parity: flashes a stack over 1500 ticks, on fire and after the blast.
 //   ammo-autoloader-drop (plain, both modes) AMC_Autoloader_Small with 100 Ammo_20x138mm_AP destroyed, 3 trials: it drops them
 //                        (dropsStack), and the stack is hit as it falls out (dropHit, in one trial at least: CE's 0-100
 //                        Bullet damage).
-//   ammo-safe            (plain, both modes) an undamaged stack for 5000 ticks: unchanged, nothing near it; without CE
-//                        nothing queued.
+//   ammo-safe            (plain, both modes) an undamaged stack for 5000 ticks: unchanged (its hit points less the
+//                        game's own Deterioration), nothing near it; without CE nothing queued.
 //   ammo-save-load       (plain, without CE) a stack cooking off, saved and loaded: its queue and count as saved, it goes
 //                        on, no more rounds lost than were queued.
 //
@@ -4186,15 +4188,29 @@ async function shieldKernelProjectile(h, { mode, name, need }) {
 // none of PAWN_FIRE_TURRET_SHOTS under 1e-6). With CE (the Mercenary_Sniper's magazine refilled each chunk): only
 // noStopOutsideArc; frontShieldStops is not one there (Combat Extended's aimed pawn shot passed over the shield in 30 of
 // 30, docs/TODO.md 133); its shares are parity. Shares that hit the gunner from the north and
-// from the west are parity.
+// from the west are parity. Task 20, parity only (no check): the same pawn with the vanilla assault rifle (Gun_AssaultRifle,
+// taken up by the game's Equip job) from 28 cells north (rifleNorth28): a fairer picture than a sniper rifle at 12 cells.
 const PAWN_FIRE_SHOTS = sized(60, 30);
+const PAWN_FIRE_RIFLE = 'Gun_AssaultRifle';
+const PAWN_FIRE_RIFLE_CELLS = 28;
 const PAWN_FIRE_TURRET_SHOTS = sized(10);
 const PAWN_FIRE_SEED = 7300;
-async function pawnFireSeries(h, s, { mode, turret, at, seat, from, shots, targetId, label, need }) {
+async function pawnFireSeries(h, s, { mode, turret, at, seat, from, shots, targetId, label, need, weaponDef = null }) {
   // The shooter is the player's (a drafted Mercenary_Sniper under an ordered attack: a sniper rifle, accurate at 12 cells (a seeded Mercenary_Gunner carried a pump shotgun)): a hostile one would draw the Flak
   // 38's own fire. A forced attack shoots a friendly pawn as any other: the shot report and the verb's shot are the same.
   const shooter = await h.call('spawn_pawn', { kindDef: 'Mercenary_Sniper', faction: 'player', x: from.x, z: from.z, nearest: false, seed: PAWN_FIRE_SEED });
   await h.call('draft', { pawnId: shooter.id, on: true }).catch(() => {});
+  // weaponDef (Task 20): the same pawn takes another weapon, laid on his cell, by the game's own Equip job.
+  if (weaponDef) {
+    const gun = await h.call('spawn_thing', { defName: weaponDef, x: from.x, z: from.z });
+    await h.call('order_job', { pawnId: shooter.id, jobDef: 'Equip', targetId: gun.id });
+    let held = null;
+    for (let i = 0; i < 20 && held !== weaponDef; i++) {
+      await h.tick(30);
+      held = await read(h, `thing:${shooter.id}`, 'equipment.Primary.def.defName').catch(() => null);
+    }
+    if (held !== weaponDef) throw new SetupError(`${label}: the shooter did not take up ${weaponDef} (holds ${held})`);
+  }
   const weapon = await read(h, `thing:${shooter.id}`, 'equipment.Primary.def.defName').catch(() => null);
   const report = await h.call('shot_report', { casterId: shooter.id, targetId }).catch((e) => ({ error: String(e.message ?? e) }));
   // With CE the weapon's magazine (CompAmmoUser) is refilled every chunk (his kind carries a few rounds): his shots are
@@ -4280,6 +4296,13 @@ async function shieldPawnFire(h, { mode, name, need }) {
       facts.turret = f;
     }
   }
+  // Parity only (Task 20): an ordinary rifle at a longer range, from the north (inside the arc), PAWN_FIRE_RIFLE_CELLS
+  // cells from the gunner's cell: the same seeded pawn with the vanilla assault rifle instead of the sniper rifle.
+  const far = await shieldTurret(h, mode, `${name}-rifle`, { x: 1, z: PAWN_FIRE_RIFLE_CELLS - 1 }, need, 'rifle');
+  if (far) {
+    const g = await h.thing(far.turret.gunner);
+    facts.rifle = { cells: PAWN_FIRE_RIFLE_CELLS, gunnerCell: g ? { x: g.x - far.at.x, z: g.z - far.at.z } : null, ...(await pawnFireSeries(h, far.s, { ...far, mode, shots: PAWN_FIRE_SHOTS, targetId: far.turret.gunner, label: `${name}-rifle`, need, weaponDef: PAWN_FIRE_RIFLE })) };
+  }
   const n = facts.north;
   const w = facts.west;
   const t = facts.turret;
@@ -4297,7 +4320,7 @@ async function shieldPawnFire(h, { mode, name, need }) {
       forcedAttackHitsTurret: !!t && t.toTurret >= 1,
     });
   }
-  return { values: { north: { gunnerShare: n?.gunnerShare ?? null }, west: { gunnerShare: w?.gunnerShare ?? null } }, facts, checks };
+  return { values: { north: { gunnerShare: n?.gunnerShare ?? null }, west: { gunnerShare: w?.gunnerShare ?? null }, rifleNorth28: { gunnerShare: facts.rifle?.gunnerShare ?? null } }, facts, checks };
 }
 
 const UNTOUCHED_HITS = sized(10);
@@ -5377,8 +5400,12 @@ async function ammoDetonate(h, { mode, name, need }) {
 // the gate size about 1e-6) and shrink (shrinks); nothing is launched (noProjectile: CE's default realistic cook-off fires
 // none, and neither does the kernel). Without CE also listedForMerging: a full stack (150) standing in a shelf, hit by the
 // blast, is listed among the map's mergeables once a round has left it (the game's SplitOff tells the lister; with CE's
-// own AmmoThing it is not: a fact there). Parity: flashes a stack over the 1500 ticks, on fire and after the blast.
+// own AmmoThing it is not: a fact there); a hit after which no round leaves is repeated on a fresh stack (MERGE_ATTEMPTS,
+// Task 20), so the check cannot fail a working build by chance. Parity: flashes a stack over the 1500 ticks, on fire
+// and after the blast.
 const COOKOFF_STACKS = sized(12, 3);
+const MERGE_ATTEMPTS = 6;
+const MERGE_TICKS = 600;
 async function ammoCookoff(h, { mode, name, need }) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, []);
@@ -5392,10 +5419,35 @@ async function ammoCookoff(h, { mode, name, need }) {
       stacks.push({ kind, id: t.id, c });
     }
   }
-  // The merge listing (without CE a check): a full stack on a shelf.
+  // The merge listing (without CE a check): a full stack on a shelf, hit by the same 90-point blast, before the other
+  // stacks are lit or hit (their 1500 ticks are the same in every run). A hit that queues no round (round(135 r) = 0,
+  // r < 1/270), or so few that none leaves within MERGE_TICKS, would test nothing: then the stack is destroyed and a fresh
+  // full one is hit, up to MERGE_ATTEMPTS times (all of them without a round leaving: about 0.004^6, under 1e-14). The
+  // first attempt in which a round left decides the check; one that ends with the stack gone tests nothing and is
+  // repeated too. The defect it fails: a round taken off the stack by setting its count directly (the merge lister is
+  // never told), instead of the game's SplitOff.
   const shelfCell = add(base, 0, -8);
   const shelf = await h.call('spawn_thing', { defName: 'Shelf', stuff: 'Steel', x: shelfCell.x, z: shelfCell.z, faction: 'player' }).catch((e) => ({ error: e.message }));
-  const onShelf = shelf.error ? null : await h.call('spawn_thing', { defName: AMMO_HE30, x: shelfCell.x, z: shelfCell.z, count: 150 });
+  let listed = null;
+  const mergeAttempts = [];
+  for (let a = 0; !shelf.error && listed === null && a < MERGE_ATTEMPTS; a++) {
+    const onShelf = await h.call('spawn_thing', { defName: AMMO_HE30, x: shelfCell.x, z: shelfCell.z, count: 150 });
+    await h.call('damage_thing', { id: onShelf.id, def: 'Bomb', amount: 90 });
+    let outcome = 'no round left';
+    for (let t = 0; t < MERGE_TICKS; t++) {
+      await h.tick(1);
+      const st = await stackState(h, onShelf.id);
+      if (st.gone) { outcome = 'gone'; break; }
+      if (st.count < 150) {
+        const list = await read(h, 'static:Verse.Find', 'CurrentMap.listerMergeables.mergeables', 2).catch((e) => `error: ${e.message}`);
+        listed = { attempt: a + 1, tick: t + 1, count: st.count, inList: JSON.stringify(list).includes(`"thingIDNumber":${onShelf.id}`), list: JSON.stringify(list).slice(0, 300) };
+        outcome = 'a round left';
+        break;
+      }
+    }
+    mergeAttempts.push(outcome);
+    await h.call('destroy_thing', { id: onShelf.id }).catch(() => {});
+  }
   await startTelemetry(h, name);
   const lit = [];
   for (const st of stacks) {
@@ -5403,19 +5455,6 @@ async function ammoCookoff(h, { mode, name, need }) {
     else await h.call('damage_thing', { id: st.id, def: 'Bomb', amount: 90 });
   }
   need('stacks set on fire', COOKOFF_STACKS, lit.filter(Boolean).length);
-  let listed = null;
-  if (onShelf) {
-    await h.call('damage_thing', { id: onShelf.id, def: 'Bomb', amount: 90 });
-    for (let t = 0; t < 600 && listed === null; t++) {
-      await h.tick(1);
-      const st = await stackState(h, onShelf.id);
-      if (st.gone) { listed = { gone: true }; break; }
-      if (st.count < 150) {
-        const list = await read(h, 'static:Verse.Find', 'CurrentMap.listerMergeables.mergeables', 2).catch((e) => `error: ${e.message}`);
-        listed = { count: st.count, inList: JSON.stringify(list).includes(`"thingIDNumber":${onShelf.id}`), list: JSON.stringify(list).slice(0, 300) };
-      }
-    }
-  }
   await h.tick(1500);
   const flecks = (await allEvents(h, 'fleck')).filter((e) => defOf(e) === 'ShotFlash');
   const launches = await allEvents(h, 'launch');
@@ -5433,9 +5472,9 @@ async function ammoCookoff(h, { mode, name, need }) {
       flashesOverTime: good('fire') && good('blast'),
       shrinks: per.filter((p) => p.shrank).length > 0 && good('blast'),
       noProjectile: launches.length === 0,
-      ...(mode === 'ce' ? {} : { listedForMerging: !!listed && (listed.gone === true || listed.inList === true) }),
+      ...(mode === 'ce' ? {} : { listedForMerging: !!listed && listed.inList === true }),
     },
-    facts: { per, listed, shelf: shelf.error ?? shelf.id, launches: launches.length, launchDefs: [...new Set(launches.map(defOf))].slice(0, 5) },
+    facts: { per, listed, mergeAttempts, shelf: shelf.error ?? shelf.id, launches: launches.length, launchDefs: [...new Set(launches.map(defOf))].slice(0, 5) },
   };
 }
 
@@ -5471,7 +5510,10 @@ async function ammoAutoloaderDrop(h, { mode, name, need }) {
 }
 
 // ammo-safe (both modes): an undamaged stack of 20 Ammo_76mmOtomelaraC_HE for 5000 ticks: unchanged (stackUnchanged:
-// count and hit points), no explosion, flash or launch near it (nothing); without CE nothing queued (nothingQueued).
+// its count, and its hit points less only what the game's own weathering took: an item left outdoors loses a hit point
+// now and then to Deterioration, which is not violence and queues nothing; Task 20, after a quick gate saw 100 -> 99),
+// no damage other than Deterioration (onlyDeterioration), no explosion, flash or launch near it (nothing); without CE
+// nothing queued (nothingQueued).
 async function ammoSafe(h, { mode, name, need }) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, []);
@@ -5486,9 +5528,11 @@ async function ammoSafe(h, { mode, name, need }) {
   const fl = (await allEvents(h, 'fleck')).filter((e) => defOf(e) === 'ShotFlash' && nearCell(c, 3)(e));
   const la = (await allEvents(h, 'launch')).filter(nearCell(c, 3));
   const queued = mode === 'ce' ? null : Number(await read(h, `thing:${id}`, 'CookOffQueued'));
+  const hits = (await damageLog(h)).filter((d) => d.victim === id);
+  const weathered = hits.filter((d) => /(^|:)Deterioration$/.test(d.def)).reduce((a, d) => a + (d.amount ?? 0), 0);
   return {
-    checks: { stackUnchanged: !after.gone && after.count === before.count && after.hp === before.hp, nothing: ex.length + fl.length + la.length === 0, ...(mode === 'ce' ? {} : { nothingQueued: queued === 0 }) },
-    facts: { before, after, explosions: ex.length, flashes: fl.length, launches: la.length, queued },
+    checks: { stackUnchanged: !after.gone && after.count === before.count && after.hp === before.hp - weathered, onlyDeterioration: hits.every((d) => /(^|:)Deterioration$/.test(d.def)), nothing: ex.length + fl.length + la.length === 0, ...(mode === 'ce' ? {} : { nothingQueued: queued === 0 }) },
+    facts: { before, after, damage: hits.map((d) => ({ tick: d.tick, def: d.def, amount: d.amount })), explosions: ex.length, flashes: fl.length, launches: la.length, queued },
   };
 }
 

@@ -18,7 +18,8 @@
 #   0. no game of this install is running (fails at once if one is); the CE payload is the pinned one
 #      (baseline/ce_payload.sha256); Assemblies/ and Patches/ equal c4117db's; under Common/Defs only
 #      ThingDefs_Items/Items_FCS.xml and Ammo/{20x138mm,150mmKC36,203mmSKC34}.xml (phase 5 Task 13, question 3) differ
-#      from c4117db; no untracked file under Common/Defs or Patches/ and no git-ignored .xml file there
+#      from c4117db; no untracked file under Common/Defs or Patches/ and no git-ignored .xml file there; every case of
+#      combat_scenario.mjs is in QUICK_AREAS once, under its own area
 #   1. build (loader, both payloads, build checks including check-textures) and a clean `git status` for Assemblies/ and
 #      Payload/
 #   2. unit tests (loader, translator, open-top geometry, Standalone kernel: AMC.Kernel.Tests must print ALL PASS) and
@@ -60,7 +61,8 @@
 # --quick=<area>[,<area>...]: steps 0, 1 and 2 (the CE payload pin included), the Standalone ranges, then ONE Standalone
 #   game: the turret smoke on QUICK_SMOKE_TURRETS (one turret of each kind) and the Standalone cases of the named areas
 #   (QUICK_AREAS below; cases that need a game of their own get it after the shared game). Prints
-#   `PHASE 5 QUICK GREEN (<areas>)`, never `PHASE 5 GREEN`. An area without cases yet runs the common part and says so.
+#   `PHASE 5 QUICK GREEN (<areas>)`, never `PHASE 5 GREEN`. Every area has cases (an area without any would run the
+#   common part and say so).
 # --reuse-ce: skips the CE-mode steps (the CE ranges, step 7, step 8) when the CE key below equals the one the last full
 #   green run wrote, and also the matrices (steps 4 and 5) when the matrices key does; prints which steps it skipped and
 #   `PHASE 5 GREEN (CE steps reused from <key>)`. Without a matching key it runs everything and says why. The run
@@ -102,8 +104,9 @@ Turret_600mmKarlGerat_indirect_Base"
 # case may carry its turret as <case>@<turret>); `full` = the script's Standalone cases of the full gate (PHASE3_CASES
 # for a phase 3 script; every case a phase 4 script declares for Standalone mode). Several lines of one area and script
 # add up, so adding a case is one line ("flight combat_scenario.mjs flight-over"). An area may have no line yet.
-# The phase 5 areas are filled by phase 5 Tasks 7-19, with cases of DevTools/dualmode/combat_scenario.mjs (a script with
-# feature_scenario.mjs's command line, runCli).
+# The phase 5 areas hold the cases of DevTools/dualmode/combat_scenario.mjs (a script with feature_scenario.mjs's command
+# line, runCli), added by phase 5 Tasks 7-19: every case is in exactly one area, its own (step 0 checks it), so a quick
+# run of all the phase 5 areas runs every case the full gate runs without CE.
 QUICK_AREA_NAMES="flight accuracy traverse damage explosions fragments indirect guided shield casings ammo phase3 phase4"
 QUICK_AREAS="
 phase3      standalone_fire.mjs        full
@@ -158,8 +161,9 @@ PHASE3_SCRIPTS="standalone_fire.mjs reload_scenario.mjs autoloader_scenario.mjs 
 # modes_scenario.mjs first (see the order note at the top). combat_scenario.mjs (phase 5): its cases run at gate size in
 # both modes; their functional checks pass or fail, their deterministic numbers are compared with baseline/combat.ce.json
 # (a gate never records), their parity numbers are not compared (facts.parity says "small sample"); its Standalone cases
-# are those it declares for Standalone (a case whose mechanic is not built yet without CE carries pendingUntil and is
-# not declared there). A script's row in the table counts its cases' functional results only.
+# are those it declares for Standalone (a case whose mechanic is not built yet without CE would carry pendingUntil and
+# not be declared there; since phase 5 Task 19 none does). A script's row in the table
+# counts its cases' functional results only.
 SCENARIO_SCRIPTS="modes_scenario.mjs targeting_scenario.mjs feature_scenario.mjs combat_scenario.mjs"
 
 # ------------------------------------------------------------------ arguments
@@ -664,7 +668,22 @@ untracked="$(git -C "$AMC" status --porcelain --untracked-files=all -- Common/De
 [ -z "$untracked" ] || fail "untracked or uncommitted files under Common/Defs or Patches/: $(echo "$untracked" | paste -sd, -)"
 ignored_xml="$(git -C "$AMC" ls-files --others --ignored --exclude-standard -- Common/Defs Patches | grep -i '\.xml$' || true)"
 [ -z "$ignored_xml" ] || fail "git-ignored .xml files under Common/Defs or Patches/ (the game loads them): $(echo "$ignored_xml" | paste -sd, -)"
-echo "step 0: no game running; CE payload OK; Assemblies/ and Patches/ unchanged; Common/Defs: only Items_FCS.xml and the three rounds' files; no untracked file under Common/Defs or Patches/"
+# Every case of combat_scenario.mjs belongs to exactly one quick area, its own (the case's `area`), so no case is run by
+# the full gate only; a quick line names no case the script does not have (phase 5 Task 20).
+node --input-type=module -e '
+  import { pathToFileURL } from "node:url";
+  // The script path is not the first argument (the scenario scripts run their command line when argv[1] is them).
+  const [block, scriptPath] = process.argv.slice(1);
+  const { CASES } = await import(pathToFileURL(scriptPath).href);
+  const listed = {};
+  for (const l of block.split("\n")) { const p = l.trim().split(/\s+/); if (p[1] === "combat_scenario.mjs") for (const c of p[2].split(",")) (listed[c] ??= []).push(p[0]); }
+  const bad = [];
+  for (const [n, c] of Object.entries(CASES)) if (!listed[n] || listed[n].length !== 1 || listed[n][0] !== c.area) bad.push(`${n} (area ${c.area}; quick lines: ${listed[n]?.join(" ") || "none"})`);
+  for (const n of Object.keys(listed)) if (!CASES[n]) bad.push(`${n} (in QUICK_AREAS, not a case of the script)`);
+  if (bad.length) { console.error(`combat_scenario.mjs cases and QUICK_AREAS disagree: ${bad.join("; ")}`); process.exit(1); }
+  console.log(`combat_scenario.mjs: all ${Object.keys(CASES).length} cases in their quick areas`);
+' "$QUICK_AREAS" "$HERE/combat_scenario.mjs" || fail "every case of combat_scenario.mjs must be in QUICK_AREAS once, under its own area"
+echo "step 0: no game running; CE payload OK; Assemblies/ and Patches/ unchanged; Common/Defs: only Items_FCS.xml and the three rounds' files; no untracked file under Common/Defs or Patches/; quick areas cover every combat case"
 
 step "1. build"
 bash "$AMC/Source/build.sh"
@@ -718,7 +737,7 @@ if [ -n "$QUICK" ]; then
   PAIRS="$(quick_pairs $QUICK)"
   for area in $QUICK; do
     # shellcheck disable=SC2086
-    [ -n "$(quick_pairs $area)" ] || echo "area $area has no cases yet (phase 5 Tasks 7-19 add them): the common part and the quick smoke only"
+    [ -n "$(quick_pairs $area)" ] || echo "area $area has no cases: the common part and the quick smoke only"
   done
   step "4. one Standalone game: the quick turret smoke (one turret of each kind) and the cases of: $QUICK"
   # shellcheck disable=SC2086
