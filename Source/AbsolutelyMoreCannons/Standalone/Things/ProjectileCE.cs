@@ -32,8 +32,9 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>Ticks flown since launch (counted as the game moves the projectile, so in steps off screen).</summary>
         public int FlightTicks;
 
-        // Flight options shared code sets on fragments. The kernel's flat flight has no use for them yet; kept so the
-        // values set survive for the flight model that will.
+        // Flight options shared code sets on fragments. canTargetSelf: false spares the launcher (a fragment's flight acts
+        // on it, LaunchFragment; saved). The others the kernel's flat flight has no use for yet; kept so the values set
+        // survive for the flight model that will.
         public bool canTargetSelf = true;
         public bool castShadow = true;
         public bool logMisses = true;
@@ -989,6 +990,7 @@ namespace AbsolutelyMoreCannons.Standalone
             Scribe_Values.Look(ref launchTick, "launchTick", -1);
             Scribe_Values.Look(ref flightSeed, "flightSeed");
             Scribe_Values.Look(ref fragment, "fragment");
+            Scribe_Values.Look(ref canTargetSelf, "canTargetSelf", true);
             Scribe_Values.Look(ref arriveInPlace, "arriveInPlace");
             Scribe_Values.Look(ref walkCellX, "walkCellX");
             Scribe_Values.Look(ref walkCellZ, "walkCellZ");

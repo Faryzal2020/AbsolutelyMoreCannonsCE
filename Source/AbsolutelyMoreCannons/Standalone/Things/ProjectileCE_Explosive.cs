@@ -93,7 +93,9 @@ namespace AbsolutelyMoreCannons.Standalone
             float best = -1f;
             void Consider(Thing t)
             {
-                Vector3 c = t.DrawPos;
+                // The thing's place on the map, not where it is drawn (a walking pawn's draw position is tweened):
+                // nothing in the fuse depends on drawing.
+                Vector3 c = t.TrueCenter();
                 float d = AirburstRules.FirstWithin(flightOrigin.x, flightOrigin.z, dir.x, dir.z, start, to, c.x, c.z, radius);
                 if (d >= 0f && (best < 0f || d < best))
                 {
