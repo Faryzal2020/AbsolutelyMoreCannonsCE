@@ -8,12 +8,12 @@ namespace AbsolutelyMoreCannons.Standalone
     {
         /// <summary>
         /// Vanilla armour penetration of a projectile's explosion: Combat Extended's blast penetration, 0.4 MPa per point of
-        /// the projectile's damage (<see cref="Penetration.ExplosionPenetrationMpa"/>, R-CE 4), through the tuning's blunt
-        /// constant (<see cref="Penetration.BluntToVanilla"/>).
+        /// the projectile's damage (R-CE 4), through the tuning's blunt constant:
+        /// <see cref="Penetration.ExplosionToVanilla"/>.
         /// </summary>
         public static float GetExplosionArmorPenetration(this ProjectileProperties props)
         {
-            return props == null ? 0f : Penetration.BluntToVanilla(Penetration.ExplosionPenetrationMpa(props.GetDamageAmount((Thing)null)));
+            return props == null ? 0f : Penetration.ExplosionToVanilla(props.GetDamageAmount((Thing)null));
         }
     }
 }

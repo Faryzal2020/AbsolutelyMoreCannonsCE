@@ -5,8 +5,8 @@ namespace AbsolutelyMoreCannons.Standalone
     /// <summary>
     /// A projectile that explodes where it lands (R-CE 4): its explosions (<see cref="ProjectileCE.ExplodeOnImpact"/>:
     /// its own, of the def's <c>explosionRadius</c>, damage def and amount; then its explosive comp's, when it has one),
-    /// at the impact cell, which the kernel's flight puts on the thing it hit, on the ground where its flight came down,
-    /// or, for a wall, in the cell before the wall. It deals no hit damage of its own, as with Combat Extended; with a
+    /// at the burst cell (<see cref="ProjectileCE.BurstCell"/>: the thing it hit, the wall's own cell for a wall, or the
+    /// ground where its flight came down). It deals no hit damage of its own, as with Combat Extended; with a
     /// radius of 0 and no explosive comp (no AMC def since phase 5 Task 13) it damages what it hits as a bullet does,
     /// secondary damage included.
     /// </summary>

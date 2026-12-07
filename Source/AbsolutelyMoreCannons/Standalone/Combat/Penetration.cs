@@ -39,6 +39,15 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             => wallOwn > 0f ? CombatTuning.Current.explosionWallMultiplier / wallOwn : 1f;
 
         /// <summary>
+        /// The factor on an AMC explosion's damage to one thing: <see cref="BuildingFactor"/> for an explosion of vanilla's
+        /// Bullet damage type on a building (Combat Extended's 0.25 for Bullet reaches explosions too), times
+        /// <see cref="ExplosionWallFactor"/> of the thing's own multiplier when it is vanilla's Wall (<paramref name="wallOwn"/>;
+        /// 0 for any other thing).
+        /// </summary>
+        public static float ExplosionThingFactor(bool bulletDamage, bool building, float wallOwn)
+            => BuildingFactor(bulletDamage, building) * ExplosionWallFactor(wallOwn);
+
+        /// <summary>
         /// A projectile hit's vanilla armour penetration: for a <see cref="ArmourKind.Sharp"/> damage def the round's
         /// <paramref name="sharpMm"/> through <see cref="SharpToVanilla"/>, for a <see cref="ArmourKind.Blunt"/> one its
         /// <paramref name="bluntMpa"/> through <see cref="BluntToVanilla"/>; when that field is not set (0 or less), or the

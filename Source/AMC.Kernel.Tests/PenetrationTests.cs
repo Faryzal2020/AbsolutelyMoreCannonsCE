@@ -87,6 +87,17 @@ internal static partial class Program
             Near(Penetration.ExplosionWallFactor(-1f), 1f, 0f, "no entry");
         });
 
+        Test("explosion_thing_factor", () =>
+        {
+            // CE's Bullet building factor (0.25) reaches explosions of that type; CE's wall rule replaces the Wall's own
+            // Bomb x2 by 1. One factor per thing damaged.
+            Near(Penetration.ExplosionThingFactor(true, true, 0f), 0.25f, 0f, "Bullet blast on a building");
+            Near(Penetration.ExplosionThingFactor(true, false, 0f), 1f, 0f, "Bullet blast on a pawn");
+            Near(Penetration.ExplosionThingFactor(false, true, 0f), 1f, 0f, "Bomb blast on a turret");
+            Near(Penetration.ExplosionThingFactor(false, true, 2f), 0.5f, 0f, "Bomb blast on vanilla's Wall");
+            Near(Penetration.ExplosionThingFactor(true, true, 0f) * Penetration.ExplosionThingFactor(false, false, 0f), 0.25f, 0f, "independent");
+        });
+
         Test("power_armour_is_about_21_mm", () =>
         {
             // Vanilla power armour's sharp 1.06 is about CE's 20 mm.

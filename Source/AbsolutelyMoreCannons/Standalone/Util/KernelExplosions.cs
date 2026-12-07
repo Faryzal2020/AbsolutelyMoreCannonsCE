@@ -8,27 +8,37 @@ namespace AbsolutelyMoreCannons.Standalone
 {
     /// <summary>
     /// Standalone payload only (applied by the shared <c>PatchAll</c>). AMC's explosions (the ones
-    /// <see cref="GenExplosionCE.DoExplosion"/> makes: its shells', its comps', its cook-offs') meet vanilla's Wall as
-    /// Combat Extended has it. Combat Extended removes the Wall's <c>damageMultipliers</c> (vanilla: Bomb ×2, Thump ×2),
-    /// so a shell's blast deals a wall half of what it deals without CE; vanilla's Wall def is left as it is (other mods'
-    /// explosions, and vanilla's, keep the ×2). A postfix on <see cref="Explosion.GetDamageAmountAt"/>: at a cell held by
-    /// vanilla's Wall, an AMC explosion's damage is scaled by <see cref="Penetration.ExplosionWallFactor"/> (the tuning's
-    /// <c>explosionWallMultiplier</c>, 1, in place of the wall's own entry for the explosion's damage def), before the game
-    /// applies the wall's own multiplier. Only full-fill things and what stands above them are damaged in a wall's cell
-    /// (vanilla's <c>ExplosionAffectCell</c>), so the factor reaches the wall alone.
+    /// <see cref="GenExplosionCE.DoExplosion"/> makes: its shells', its comps', its cook-offs') damage buildings as Combat
+    /// Extended's do, through two XML values of CE's that vanilla's defs do not have (vanilla's defs are left as they are,
+    /// so other mods' explosions, and vanilla's, keep vanilla's values):
+    /// <list type="bullet">
+    /// <item>CE removes vanilla's Wall's <c>damageMultipliers</c> (Bomb ×2, Thump ×2): at vanilla's Wall the tuning's
+    /// <c>explosionWallMultiplier</c> (1) stands in place of the wall's own entry (<see cref="Penetration.ExplosionWallFactor"/>);</item>
+    /// <item>CE gives vanilla's Bullet damage def a <c>buildingDamageFactor</c> of 0.25 (every building), which reaches
+    /// explosions of that type (AMC's HEAT and SAP shells' own blasts): the tuning's <c>bulletBuildingDamageFactor</c>
+    /// (<see cref="Penetration.BuildingFactor"/>), as for the kernel's Bullet hits.</item>
+    /// </list>
+    /// How: vanilla's damage worker builds each thing's explosion damage in <c>DamageWorker.ExplosionDamageThing</c> from
+    /// <see cref="Explosion.GetDamageAmountAt"/>; <see cref="DamageThingPatch"/> records the thing being damaged and
+    /// <see cref="Postfix"/> scales the amount for it (<see cref="Penetration.ExplosionThingFactor"/>) before the game
+    /// applies the def's own factors. Calls of <c>GetDamageAmountAt</c> for anything else (terrain, effects) are left alone.
     /// The mark is held in memory: an explosion saved mid-way (it lasts a few ticks) is vanilla's after a load.
-    /// Fail-safe as <see cref="AvoidGridLongRange"/>: <see cref="Prepare"/> checks the target first.
+    /// Fail-safe as <see cref="AvoidGridLongRange"/>: <see cref="Prepare"/> checks the targets first.
     /// </summary>
     [HarmonyPatch(typeof(Explosion), nameof(Explosion.GetDamageAmountAt))]
     public static class KernelExplosions
     {
         private static readonly ConditionalWeakTable<Explosion, object> Marked = new ConditionalWeakTable<Explosion, object>();
 
+        // The explosion and thing DamageWorker.ExplosionDamageThing is damaging (main thread; null outside it).
+        [System.ThreadStatic] private static Explosion damaging;
+        [System.ThreadStatic] private static Thing damagingThing;
+
         /// <summary>False (with one warning) when the target method is gone, so Harmony skips this class.</summary>
         public static bool Prepare()
         {
-            if (AccessTools.DeclaredMethod(typeof(Explosion), nameof(Explosion.GetDamageAmountAt)) != null) return true;
-            Log.Warning("[AMC] Standalone: Explosion.GetDamageAmountAt not found; AMC's explosions deal vanilla's damage to walls.");
+            if (AccessTools.DeclaredMethod(typeof(Explosion), nameof(Explosion.GetDamageAmountAt)) != null && AccessTools.DeclaredMethod(typeof(DamageWorker), "ExplosionDamageThing") != null) return true;
+            Log.Warning("[AMC] Standalone: Explosion.GetDamageAmountAt or DamageWorker.ExplosionDamageThing not found; AMC's explosions deal vanilla's damage to buildings.");
             return false;
         }
 
@@ -59,26 +69,17 @@ namespace AbsolutelyMoreCannons.Standalone
             }
         }
 
-        public static void Postfix(Explosion __instance, IntVec3 c, ref int __result)
+        public static void Postfix(Explosion __instance, ref int __result)
         {
-            if (__result <= 0 || !IsKernel(__instance))
+            Thing thing = damagingThing;
+            if (__result <= 0 || thing == null || damaging != __instance || !IsKernel(__instance))
             {
                 return;
             }
 
-            Map map = __instance.Map;
-            if (map == null || !c.InBounds(map))
-            {
-                return;
-            }
-
-            Building wall = c.GetEdifice(map);
-            if (wall == null || wall.def != ThingDefOf.Wall)
-            {
-                return;
-            }
-
-            float factor = Penetration.ExplosionWallFactor(OwnMultiplier(wall.def, __instance.damType));
+            DamageDef damType = __instance.damType;
+            float wallOwn = thing.def == ThingDefOf.Wall ? OwnMultiplier(thing.def, damType) : 0f;
+            float factor = Penetration.ExplosionThingFactor(damType == DamageDefOf.Bullet, thing.def.category == ThingCategory.Building, wallOwn);
             if (factor != 1f)
             {
                 __result = UnityEngine.Mathf.Max(1, GenMath.RoundRandom(__result * factor));
@@ -107,6 +108,31 @@ namespace AbsolutelyMoreCannons.Standalone
             }
 
             return any ? own : 0f;
+        }
+
+        /// <summary>
+        /// Records the explosion and thing vanilla's <c>DamageWorker.ExplosionDamageThing</c> is damaging, for
+        /// <see cref="Postfix"/>; cleared when it returns or throws. Vanilla's method only (an attribute patch cannot also
+        /// list targets): a damage worker that overrides it without calling it (vanilla's Vaporize) is not covered, and no AMC
+        /// explosion uses one (Bomb, BombSuper and Bullet use vanilla's).
+        /// </summary>
+        [HarmonyPatch(typeof(DamageWorker), "ExplosionDamageThing")]
+        public static class DamageThingPatch
+        {
+            // The explosion and the thing are the method's first two arguments.
+            public static void Prefix(object[] __args, out (Explosion, Thing) __state)
+            {
+                __state = (damaging, damagingThing);
+                damaging = __args.Length > 1 ? __args[0] as Explosion : null;
+                damagingThing = __args.Length > 1 ? __args[1] as Thing : null;
+            }
+
+            public static System.Exception Finalizer(System.Exception __exception, (Explosion, Thing) __state)
+            {
+                damaging = __state.Item1;
+                damagingThing = __state.Item2;
+                return __exception;
+            }
         }
     }
 }

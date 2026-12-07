@@ -641,8 +641,8 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>
         /// The explosions of an impact, in Combat Extended's order (R-CE 4; the layout of docs/TODO.md 35): first the
         /// projectile's own when its <c>explosionRadius</c> is above 0 (<see cref="ExplodeOwn"/>), then its
-        /// <see cref="CompExplosiveCE"/>'s when it has one (its own radius, damage and damage def), both at the impact
-        /// cell (<see cref="ImpactCell"/>) with the flight's direction (<see cref="ExplosionDirection"/>), then the
+        /// <see cref="CompExplosiveCE"/>'s when it has one (its own radius, damage and damage def), both at the burst
+        /// cell (<see cref="BurstCell"/>) with the flight's direction (<see cref="ExplosionDirection"/>), then the
         /// fragments (phase 5 Task 14 throws them here). A subclass applies its hit damage first (a <see cref="BulletCE"/>)
         /// and calls this before <see cref="Impact(Thing)"/>'s base. Each explosion is vanilla's: its cells take their
         /// damage on later ticks, so nothing the first one kills can stop the second (Combat Extended's suppression error of
@@ -656,7 +656,7 @@ namespace AbsolutelyMoreCannons.Standalone
                 return;
             }
 
-            IntVec3 cell = ImpactCell(map);
+            IntVec3 cell = BurstCell(hitThing, map);
             float direction = ExplosionDirection;
             if (def.projectile.explosionRadius > 0f)
             {
@@ -674,6 +674,24 @@ namespace AbsolutelyMoreCannons.Standalone
         /// it landed), else the cell under its position.
         /// </summary>
         protected IntVec3 ImpactCell(Map map) => Position.IsValid && Position.InBounds(map) ? Position : ExactPosition.ToIntVec3();
+
+        /// <summary>
+        /// The cell an impact's explosions are centred on (<see cref="ExplodeOnImpact"/>): for a flat shot that struck a
+        /// full-fill thing (a wall), the cell of that thing its flight entered, as with Combat Extended, whose shell bursts
+        /// in the wall's cell (its explosion events, phase 5 Task 13); <see cref="ExplosionDirection"/> keeps the blast on
+        /// the side the shell came from. Otherwise <see cref="ImpactCell"/> (the projectile's own cell: the thing hit, the
+        /// ground where it came down, an overhead shell's landing cell).
+        /// </summary>
+        protected IntVec3 BurstCell(Thing hitThing, Map map)
+        {
+            if (kernelFlight && hitThing != null && hitThing.Spawned && hitThing.Map == map && hitThing.def.Fillage == FillCategory.Full)
+            {
+                IntVec3 inside = FlightPoint(travelled + 0.01f).ToIntVec3();
+                return hitThing.OccupiedRect().Contains(inside) ? inside : hitThing.Position;
+            }
+
+            return ImpactCell(map);
+        }
 
         /// <summary>
         /// The flight's direction as vanilla's explosion reads it (<c>origin.AngleToFlat(destination)</c>, as
