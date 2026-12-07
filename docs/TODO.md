@@ -863,6 +863,17 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Idea:** for CE mode make the statement what CE guarantees (every shot ends; none lands beyond the map) or move the
   target so that a passing shot reaches the edge before it can come down; not retried, not changed in Task 19.
 
+### 136. Without CE a burning ammo stack cooks off about a third as fast as with CE
+
+- **Seen:** 2026-12-08, phase 5 Task 19 fix round 1, the parity run (`docs/parity/phase5-combat.md`, `ammo-cookoff`): 12
+  stacks of 150 `Ammo_30x173mmNATO_HE` set on fire, ShotFlash flecks a stack over 1500 ticks: CE 48.25 (reference) and
+  49.25 (this run), without CE 18.5. After a 90-point blast the modes are close (CE 68.67 / 65.92, without CE 86.25).
+- **Evidence:** both modes queue rounds by the same rule from each damaging hit (R-CE 12), so the difference lies in the
+  hits a burning item takes (how often and how hard the fire damages it). Not investigated (a statistic: parity, not a
+  failure; the owner's test standard).
+- **Idea:** compare the Flame hits on a burning item in both modes (`damage` events on the stack) before deciding
+  whether to match them.
+
 ### 9. A refused mod still reads its textures and sounds
 
 - Documented, not fixed. Costs start-up time in a state the player is told to fix.

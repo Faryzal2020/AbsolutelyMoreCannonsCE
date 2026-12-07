@@ -63,9 +63,11 @@ const PLAYER_NOTES = {
     [/filth/, 'Casing filth: about one shot in ten leaves a heap in both modes (CE on the turret\'s own cell, without CE on a cell beside it): a player sees the same litter around a busy gun.'],
   ],
   'ammo-detonate': [
+    [/^queued\./, 'A stack hit hard by a blast but left standing lets off single shells; with CE it often ends by going up whole after a few of them (their fragments hit it), without CE it keeps letting off single shells: the stack still goes, more slowly and with smaller blasts.'],
     [/./, 'A fire under a stack of shells sets off a single shell now and then; a stack already damaged and then destroyed goes up whole, with a blast several cells wide that wrecks walls nearby. Next to other stacks this can spread through a packed stockpile. The same in both modes.'],
   ],
   'ammo-cookoff': [
+    [/^fire\./, 'A burning stack of autocannon ammo pops about a third as often without CE (about 18 rounds in 25 seconds against CE\'s 49, 12 stacks each): it cooks off more slowly and lasts longer in a fire. Blasted stacks pop about as often in both modes; no rounds fly in either (docs/TODO.md 136).'],
     [/./, 'Burning or blasted autocannon ammo pops: flashes and bangs, a round at a time, and the stack shrinks; no rounds fly in either mode.'],
   ],
   'toggle-off': [
