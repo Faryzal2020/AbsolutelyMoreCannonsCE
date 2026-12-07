@@ -43,6 +43,9 @@ const TOGGLE_REFERENCE = path.join(HERE, 'baseline', 'targeting_toggle_off.ce.js
 // What a player would see where a number is outside its old band: by case, then by a key pattern (first match).
 // Written from the parity run's own numbers when the mechanic's parity was reviewed (gate restructure, 2026-12-07).
 const PLAYER_NOTES = {
+  'flight-ground-cell': [
+    [/alongSd$/, 'A direct gun ordered onto a ground cell: with CE every shell comes down in the same spot, a little over a cell beyond the cell; without CE the shells land within about half a cell of it, scattered by their up and down error. Both land on the cell a player chose; before the fix wave about half the shells flew some 30 cells beyond it without CE.'],
+  ],
   'ref-armour': [
     [/unarmoured\.damage$|Unarmoured20/, 'An unarmoured raider hit by an AP round or a large fragment takes less damage per hit without CE (the ratios above), and fewer die from one hit: a fight against unarmoured men lasts a shot or two longer (vanilla\'s injury model caps a hit at the body part\'s health; docs/TODO.md 115).'],
     [/(APDS|APFSDS|_AP)\.marine\.damage$/, 'An AP round through power armour deals less without CE (the same cap as on an unarmoured man; the armour itself does not stop these rounds in either mode).'],
