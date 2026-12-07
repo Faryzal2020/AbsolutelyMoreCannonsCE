@@ -547,7 +547,16 @@ namespace AbsolutelyMoreCannons.Standalone
             Find.BattleLog.Add(entry);
             if (hitThing != null)
             {
-                result = hitThing.TakeDamage(DamageInfo);
+                DamageInfo dinfo = DamageInfo;
+                // Combat Extended deals a quarter of a Bullet hit to a building (its building factor for the type);
+                // the kernel's own hits do the same through the tuning (Penetration.BuildingFactor), vanilla's def untouched.
+                float factor = Penetration.BuildingFactor(dinfo.Def == DamageDefOf.Bullet, hitThing.def.category == ThingCategory.Building);
+                if (factor != 1f)
+                {
+                    dinfo.SetAmount(dinfo.Amount * factor);
+                }
+
+                result = hitThing.TakeDamage(dinfo);
                 result.AssociateWithLog(entry);
                 if (hitThing is Pawn pawn && pawn.stances?.stagger != null && pawn.RaceProps != null
                     && (pawn.RaceProps.bulletStaggerIgnoreBodySize || pawn.BodySize <= stoppingPower + 0.001f))
@@ -587,13 +596,23 @@ namespace AbsolutelyMoreCannons.Standalone
         /// until one fails its chance, as a hit of its own on the same thing, on the body part the hit damaged last for a
         /// pawn (<paramref name="primary"/>'s <c>LastHitPart</c>), from the same launcher, weapon and angle. Its amount is
         /// scaled as the hit's (<see cref="Penetration.ScaleDamage"/>; an amount of 0 deals nothing), its penetration is
-        /// <see cref="Penetration.SecondaryToVanilla"/>'s. Nothing when the hit hit nothing or the thing is gone, and no
+        /// <see cref="Penetration.SecondaryToVanilla"/>'s. Nothing when the hit hit nothing, the thing is gone or a personal
+        /// shield absorbed the hit on a pawn, and no
         /// further entry once a pawn is dead (as with Combat Extended).
         /// </summary>
         protected void ApplySecondaryDamage(Thing hitThing, DamageWorker.DamageResult primary)
         {
             var entries = (def.projectile as ProjectilePropertiesCE)?.secondaryDamage;
             if (primary == null || hitThing == null || hitThing.Destroyed || entries == null || entries.Count == 0)
+            {
+                return;
+            }
+
+            // A hit a personal shield absorbed (a shield belt's PostPreApplyDamage) gives secondary damage nothing to follow,
+            // as with Combat Extended (R-CE 5). Vanilla's Thing.TakeDamage then returns a fresh DamageResult, while every hit
+            // the injury worker applied to a pawn, a deflected one included, names the pawn (DamageResult.AddPart): a
+            // result for a pawn that names no thing is an absorbed hit.
+            if (hitThing is Pawn && primary.hitThing == null)
             {
                 return;
             }

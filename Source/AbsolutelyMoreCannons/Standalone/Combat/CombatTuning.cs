@@ -26,6 +26,12 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         /// <summary>A projectile's XML speed is in cells per second (Combat Extended's unit); false: cells per 100 ticks (vanilla's).</summary>
         public bool speedIsCellsPerSecond = true;
 
+        /// <summary>
+        /// Multiplier on a kernel projectile's Bullet hit on a building: Combat Extended's building factor for vanilla's
+        /// Bullet damage type (0.25; vanilla's own is 1, and vanilla's def is left as it is). 1 turns it off.
+        /// </summary>
+        public float bulletBuildingDamageFactor = 0.25f;
+
         /// <summary>The values a game without the def, and the tests, use.</summary>
         public static readonly CombatTuning Defaults = new CombatTuning();
 

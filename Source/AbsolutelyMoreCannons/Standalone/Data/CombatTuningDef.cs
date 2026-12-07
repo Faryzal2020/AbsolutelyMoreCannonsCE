@@ -17,6 +17,7 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         public float damageScale = 1f;
         public float spreadScale = 1f;
         public bool speedIsCellsPerSecond = true;
+        public float bulletBuildingDamageFactor = 0.25f;
 
         // Built on first use; a play data reload makes a new def, so a new one.
         private CombatTuning tuning;
@@ -28,6 +29,7 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             damageScale = damageScale,
             spreadScale = spreadScale,
             speedIsCellsPerSecond = speedIsCellsPerSecond,
+            bulletBuildingDamageFactor = bulletBuildingDamageFactor,
         };
 
         /// <summary>The current def's values, or null when the def database holds none (CombatTuning then uses its defaults).</summary>

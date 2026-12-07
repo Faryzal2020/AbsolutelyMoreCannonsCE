@@ -6,7 +6,10 @@
        bluntPenetrationScale  vanilla armour penetration per MPa (power armour's blunt 0.45 is CE's 45 MPa)
        damageScale            multiplier on every damage amount
        spreadScale            multiplier on every shot's spread disc
-       speedIsCellsPerSecond  true: a projectile's speed is cells per second (CE's unit); false: cells per 100 ticks -->
+       speedIsCellsPerSecond  true: a projectile's speed is cells per second (CE's unit); false: cells per 100 ticks
+       bulletBuildingDamageFactor  multiplier on an AMC round's Bullet hit on a building: Combat Extended's building
+                              factor for vanilla's Bullet damage type (0.25; vanilla's is 1). Only AMC's own projectiles
+                              use it; vanilla's Bullet def and every other gun are unchanged. Set it to 1 to undo it. -->
 <Defs>
 
 	<AbsolutelyMoreCannons.Standalone.Combat.CombatTuningDef>
@@ -17,6 +20,7 @@
 		<damageScale>1</damageScale>
 		<spreadScale>1</spreadScale>
 		<speedIsCellsPerSecond>true</speedIsCellsPerSecond>
+		<bulletBuildingDamageFactor>0.25</bulletBuildingDamageFactor>
 	</AbsolutelyMoreCannons.Standalone.Combat.CombatTuningDef>
 
 </Defs>

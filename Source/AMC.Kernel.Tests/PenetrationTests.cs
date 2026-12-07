@@ -58,6 +58,16 @@ internal static partial class Program
             Near(Penetration.ScaleDamage(0f), 0f, 0f, "a harmless round stays harmless");
         });
 
+        Test("bullet_building_factor", () =>
+        {
+            // CE's Bullet damage type deals a quarter to buildings (vanilla's: 1); the kernel applies the tuning's factor
+            // to a Bullet hit on a building only.
+            Near(CombatTuning.Current.bulletBuildingDamageFactor, 0.25f, 0f, "default");
+            Near(Penetration.BuildingFactor(true, true), 0.25f, 0f, "Bullet on a building");
+            Near(Penetration.BuildingFactor(true, false), 1f, 0f, "Bullet on a pawn");
+            Near(Penetration.BuildingFactor(false, true), 1f, 0f, "another damage type on a building");
+        });
+
         Test("power_armour_is_about_21_mm", () =>
         {
             // Vanilla power armour's sharp 1.06 is about CE's 20 mm.

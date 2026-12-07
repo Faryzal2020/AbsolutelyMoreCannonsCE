@@ -47,6 +47,14 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             return sharp ? primaryVanilla : 0f;
         }
 
+        /// <summary>
+        /// The extra factor on a hit's damage for what it hit: the tuning's <c>bulletBuildingDamageFactor</c> for a hit of
+        /// vanilla's Bullet damage type on a building (Combat Extended's building factor for that type; vanilla's own
+        /// factor, 1, still applies on top), 1 for anything else.
+        /// </summary>
+        public static float BuildingFactor(bool bulletDamage, bool building)
+            => bulletDamage && building ? CombatTuning.Current.bulletBuildingDamageFactor : 1f;
+
         /// <summary>A damage amount in CE's numbers times the tuning's <c>damageScale</c>.</summary>
         public static float ScaleDamage(float amount) => amount * CombatTuning.Current.damageScale;
     }
