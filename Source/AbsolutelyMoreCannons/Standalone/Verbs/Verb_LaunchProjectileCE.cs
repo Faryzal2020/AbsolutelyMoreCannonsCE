@@ -430,7 +430,7 @@ namespace AbsolutelyMoreCannons.Standalone
         }
 
         // The ErrorOnce key of a casing that threw (ShotHooks.StepFailed).
-        private const int CasingsStepKey = 6620405;
+        private const int CasingsStepKey = 6620407;
 
         /// <summary>Cells beyond the barrel tip over which a wall refuses the shot (the line of fire judged from the muzzle).</summary>
         public const float MuzzleCheckCells = 5f;

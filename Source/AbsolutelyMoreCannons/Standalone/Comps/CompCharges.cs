@@ -51,13 +51,37 @@ namespace AbsolutelyMoreCannons.Standalone
         public float MaxRange(float gravityFactor)
         {
             float best = -1f;
-            foreach (float v in Speeds)
+            IReadOnlyList<float> list = Speeds;
+            for (int i = 0; i < list.Count; i++)
             {
-                float r = ChargeTable.MaxRange(v, gravityFactor);
+                float r = ChargeTable.MaxRange(list[i], gravityFactor);
                 if (r > best) best = r;
             }
 
             return best;
+        }
+
+        // MaxRangeFor's last answer and the loaded ammo it was worked out for.
+        private bool reachKnown;
+        private ThingDef reachAmmo;
+        private float reach;
+
+        /// <summary>
+        /// The largest charge's 45-degree range for the gun as loaded now (<see cref="MaxRange"/> under the gravity factor
+        /// of <paramref name="verb"/>'s shell), worked out again only when the loaded ammo (<paramref name="loadedAmmo"/>;
+        /// null for a gun without ammunition) changes: the verb's <c>EffectiveRange</c> asks for it twice for every target
+        /// candidate and every frame for a selected turret (the fix wave's M5).
+        /// </summary>
+        public float MaxRangeFor(ThingDef loadedAmmo, Verb verb)
+        {
+            if (!reachKnown || loadedAmmo != reachAmmo)
+            {
+                reach = MaxRange(ProjectileCE.GravityFactorOf(verb?.GetProjectile()));
+                reachAmmo = loadedAmmo;
+                reachKnown = true;
+            }
+
+            return reach;
         }
 
         /// <summary>The gravity factor of the shell the gun fires now (its primary verb's projectile; 1 without one).</summary>

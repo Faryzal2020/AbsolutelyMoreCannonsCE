@@ -21,8 +21,8 @@ namespace AbsolutelyMoreCannons.Standalone
     /// on its target's cell at arrival (<see cref="Steering.OverheadOrigin"/> keeps it where it is in the air).</item>
     /// <item>When the target is gone (destroyed, despawned, dead or downed) the round takes the nearest hostile within
     /// <c>retargetRadius</c> cells of the place where the target last stood (Combat Extended searches around the old
-    /// target too): a pawn not dead or downed, a turret, or a building of a faction, hostile to the launcher (to the
-    /// player's faction without one); it is made the round's intended and used target. With none it steers no more: a flat
+    /// target too): a pawn not dead or downed, a turret, or a building of a faction, hostile to the launcher's faction at
+    /// launch (the launcher may be gone by then; the player's faction without one); it is made the round's intended and used target. With none it steers no more: a flat
     /// round flies straight on and comes down at that place's distance (as Combat Extended's falls there), an overhead one
     /// keeps the landing point it had. The search is made again every tick, as Combat Extended's.</item>
     /// <item>A round ordered onto a ground cell steers at the cell's centre, a fixed point, as Combat Extended's does: steering
@@ -112,7 +112,7 @@ namespace AbsolutelyMoreCannons.Standalone
                 return false;
             }
 
-            Thing next = GuidedFlight.Nearest(map, guidedLastTargetPos, GuidedProps?.retargetRadius ?? 0f, launcher);
+            Thing next = GuidedFlight.Nearest(map, guidedLastTargetPos, GuidedProps?.retargetRadius ?? 0f, launcher, LaunchFaction);
             if (next == null)
             {
                 return false;
@@ -260,17 +260,18 @@ namespace AbsolutelyMoreCannons.Standalone
 
         /// <summary>
         /// The nearest thing within <paramref name="radius"/> cells of <paramref name="centre"/> (by its drawn position) hostile
-        /// to <paramref name="launcher"/> (to the player's faction without one): a pawn not dead or downed, a turret, or a
-        /// building of a faction; null when there is none or the radius is not above 0.
+        /// to <paramref name="side"/> (the launcher's faction at launch, so a launcher destroyed in flight does not stop the
+        /// round retargeting: the fix wave's M3), else to <paramref name="launcher"/> while it stands, else to the player's
+        /// faction: a pawn not dead or downed, a turret, or a building of a faction; null when there is none or the radius
+        /// is not above 0.
         /// </summary>
-        public static Thing Nearest(Map map, Vector3 centre, float radius, Thing launcher)
+        public static Thing Nearest(Map map, Vector3 centre, float radius, Thing launcher, Faction side)
         {
             if (!(radius > 0f))
             {
                 return null;
             }
 
-            Faction faction = launcher?.Faction ?? Faction.OfPlayer;
             IntVec3 centreCell = centre.ToIntVec3();
             float best = radius * radius;
             Thing found = null;
@@ -290,7 +291,9 @@ namespace AbsolutelyMoreCannons.Standalone
                         continue;
                     }
 
-                    bool hostile = launcher != null ? GenHostility.HostileTo(t, launcher) : faction != null && GenHostility.HostileTo(t, faction);
+                    bool hostile = side != null ? GenHostility.HostileTo(t, side)
+                        : launcher != null && !launcher.Destroyed ? GenHostility.HostileTo(t, launcher)
+                        : GenHostility.HostileTo(t, Faction.OfPlayer);
                     if (!hostile)
                     {
                         continue;

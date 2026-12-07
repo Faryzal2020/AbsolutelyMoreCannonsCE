@@ -38,18 +38,12 @@ namespace AbsolutelyMoreCannons.Standalone
         private static readonly MethodInfo Clamped = AccessTools.Method(typeof(AvoidGridLongRange), nameof(NumCellsInRadiusClamped));
 
         /// <summary>
-        /// Harmony asks this before it resolves the target: false (with one warning) when the target method or
+        /// Harmony asks this before it resolves the target: false (one keyed warning, or one keyed error if the check
+        /// throws: <see cref="PatchGuard"/>) when the target method is gone or overloaded or
         /// <c>GenRadial.NumCellsInRadius(float)</c> cannot be found, so the class is skipped instead of throwing.
         /// </summary>
-        public static bool Prepare()
-        {
-            string missing = null;
-            if (AccessTools.DeclaredMethod(typeof(AvoidGrid), TargetName) == null) missing = "AvoidGrid." + TargetName;
-            else if (Vanilla == null) missing = "GenRadial.NumCellsInRadius(float)";
-            if (missing == null) return true;
-            Log.Warning("[AMC] Standalone: " + missing + " not found; long-range turrets may log radial pattern errors when the avoid grid is rebuilt.");
-            return false;
-        }
+        public static bool Prepare() => PatchGuard.Check(nameof(AvoidGridLongRange), "long-range turrets may log radial pattern errors when the avoid grid is rebuilt", () =>
+            PatchGuard.One(typeof(AvoidGrid), TargetName, out _) ?? (Vanilla == null ? "GenRadial.NumCellsInRadius(float) not found" : null));
 
         /// <summary>
         /// <see cref="GenRadial.NumCellsInRadius"/> for a radius the radial table holds; the number of cells in the

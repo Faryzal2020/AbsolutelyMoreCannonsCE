@@ -161,12 +161,10 @@ namespace AbsolutelyMoreCannons.Standalone
     [HarmonyPatch(typeof(Bullet), "Impact")]
     public static class GunShieldBulletPatch
     {
-        public static bool Prepare()
-        {
-            if (AccessTools.DeclaredMethod(typeof(Bullet), "Impact") != null) return true;
-            Log.Warning("[AMC] Standalone: Bullet.Impact not found; the open-top gun shield does not stop vanilla bullets.");
-            return false;
-        }
+        /// <summary>False (one keyed warning or error, <see cref="PatchGuard"/>) when what the prefix binds is gone or changed.</summary>
+        public static bool Prepare() => PatchGuard.Check(nameof(GunShieldBulletPatch), "the open-top gun shield does not stop vanilla bullets", () =>
+            PatchGuard.One(typeof(Bullet), "Impact", out var m) ?? PatchGuard.Param(m, "hitThing", typeof(Thing))
+            ?? PatchGuard.Field(typeof(Bullet), "equipmentQuality", typeof(QualityCategory)) ?? PatchGuard.Field(typeof(Bullet), "targetCoverDef", typeof(ThingDef)));
 
         public static void Prefix(Bullet __instance, ref Thing hitThing, QualityCategory ___equipmentQuality, ThingDef ___targetCoverDef)
         {
@@ -248,12 +246,11 @@ namespace AbsolutelyMoreCannons.Standalone
     [HarmonyPatch(typeof(CoverUtility), "TryFindAdjustedCoverInCell")]
     public static class GunShieldCoverPatch
     {
-        public static bool Prepare()
-        {
-            if (AccessTools.DeclaredMethod(typeof(CoverUtility), "TryFindAdjustedCoverInCell") != null) return true;
-            Log.Warning("[AMC] Standalone: CoverUtility.TryFindAdjustedCoverInCell not found; a seated gunner's own turret stays cover in his shield's arc.");
-            return false;
-        }
+        /// <summary>False (one keyed warning or error, <see cref="PatchGuard"/>) when what the postfix binds is gone or changed.</summary>
+        public static bool Prepare() => PatchGuard.Check(nameof(GunShieldCoverPatch), "a seated gunner's own turret stays cover in his shield's arc", () =>
+            PatchGuard.One(typeof(CoverUtility), "TryFindAdjustedCoverInCell", out var m) ?? PatchGuard.Returns(m, typeof(bool))
+            ?? PatchGuard.Param(m, "shooterLoc", typeof(IntVec3)) ?? PatchGuard.Param(m, "target", typeof(LocalTargetInfo))
+            ?? PatchGuard.Param(m, "result", typeof(CoverInfo)));
 
         public static void Postfix(IntVec3 shooterLoc, LocalTargetInfo target, ref CoverInfo result, ref bool __result)
         {

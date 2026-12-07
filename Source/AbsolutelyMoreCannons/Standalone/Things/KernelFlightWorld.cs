@@ -10,7 +10,9 @@ namespace AbsolutelyMoreCannons.Standalone
     /// The game's map as the flight rules see it (<see cref="IFlightWorld"/>) for one kernel projectile's flight step:
     /// the things of a cell (vanilla's <c>CanHit</c> rules: spawned, not under a full-fill thing), the projectile
     /// interceptors (vanilla's own <see cref="CompProjectileInterceptor.CheckIntercept"/>), and the intended target as it
-    /// stands. One instance is reused (the game's ticks run on one thread); <see cref="Begin"/> sets it up for a step.
+    /// stands. One instance is reused (the game's ticks run on one thread); <see cref="Begin"/> sets it up for a step and
+    /// <see cref="End"/> lets go of everything it held (the projectile, its map, the things it saw), so nothing of a
+    /// finished step pins an old map after a load.
     /// For a shot at a ground cell the "intended target" is what stands on that cell when the step begins (a pawn, else
     /// a building of some height): the arrival rule an aimed thing gets meets it where the shot's line passes through it,
     /// from the ground to its top (<see cref="FlightTarget.aimAbove"/>; the fix wave's I2).
@@ -63,6 +65,20 @@ namespace AbsolutelyMoreCannons.Standalone
             // the way (Task 17 fix round 1; GunShieldGlue.OwnTurretToSkip). The arc is judged at each step's start.
             float rad = p.HeadingDeg * Mathf.Deg2Rad;
             shieldTurret = fragment ? null : GunShieldGlue.OwnTurretToSkip(intended, p.launcher, Mathf.Sin(rad), Mathf.Cos(rad));
+        }
+
+        /// <summary>Lets go of everything <see cref="Begin"/> and the step took hold of (the fix wave's M6).</summary>
+        public void End()
+        {
+            projectile = null;
+            map = null;
+            target = null;
+            ownLauncher = null;
+            ownTurret = null;
+            ownGunner = null;
+            shieldTurret = null;
+            standingOnCell = false;
+            seen.Clear();
         }
 
         /// <summary>

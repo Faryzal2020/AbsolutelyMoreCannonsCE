@@ -84,6 +84,10 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>Fixes the chance rolls of this flight (<see cref="FlightRules.Hash01"/>); a test may set it.</summary>
         public int flightSeed;
 
+        // The launcher's faction when it was launched (saved): hostility is judged against it (HostileToLauncher), so a
+        // launcher destroyed in flight changes nothing.
+        private Faction launchFaction;
+
         /// <summary>
         /// A fragment of a burst (phase 5 Task 14, <see cref="LaunchFragment"/>): its flight's chances apply in full beyond
         /// 1 cell from where it was thrown (<see cref="Flight.fragment"/>), it hits pawns friendly to its launcher as any
@@ -360,6 +364,7 @@ namespace AbsolutelyMoreCannons.Standalone
         {
             LocalTargetInfo used = usedTarget ?? intended;
             overhead = def.projectile.flyOverhead;
+            launchFaction = launcher?.Faction;
             launchTick = Find.TickManager?.TicksGame ?? 0;
             FlightTicks = 0;
             shotAngle = 0f;
@@ -440,6 +445,7 @@ namespace AbsolutelyMoreCannons.Standalone
             LocalTargetInfo used = usedTarget ?? intended;
             overhead = true;
             kernelFlight = false;
+            launchFaction = launcher?.Faction;
             launchTick = Find.TickManager?.TicksGame ?? 0;
             FlightTicks = 0;
             Vector3 from = new Vector3(muzzle.x, 0f, muzzle.z);
@@ -546,6 +552,26 @@ namespace AbsolutelyMoreCannons.Standalone
             shotAngle = 0f;
         }
 
+        /// <summary>
+        /// True when <paramref name="t"/> is hostile to whoever launched this projectile: to the launcher's faction at
+        /// launch (saved), as the flight's friendly-fire factor judges it, so a launcher destroyed in flight (a turret, its
+        /// gunner) changes nothing; for a launcher without a faction, to the launcher itself while it stands; else
+        /// <paramref name="whenUnknown"/> (no launcher, or a factionless one that is gone).
+        /// </summary>
+        protected bool HostileToLauncher(Thing t, bool whenUnknown)
+        {
+            if (launchFaction != null)
+            {
+                return GenHostility.HostileTo(t, launchFaction);
+            }
+
+            Thing l = launcher;
+            return l != null && !l.Destroyed ? GenHostility.HostileTo(t, l) : whenUnknown;
+        }
+
+        /// <summary>The launcher's faction when this projectile was launched (saved; null for a launcher without one).</summary>
+        public Faction LaunchFaction => launchFaction;
+
         /// <summary>A projectile def's <c>gravityFactor</c> (the kernel's <see cref="ProjectilePropertiesCE"/>; 1 when it has none).</summary>
         public static float GravityFactorOf(ThingDef projectileDef) => (projectileDef?.projectile as ProjectilePropertiesCE)?.gravityFactor ?? 1f;
 
@@ -622,19 +648,32 @@ namespace AbsolutelyMoreCannons.Standalone
             // rule (KernelFlightWorld.Begin).
             IntVec3 ground = groundTarget && !fragment ? aimCell : IntVec3.Invalid;
             world.Begin(this, intendedTarget.Thing, ground, fragment && canTargetSelf ? null : base.launcher, ownTurret, ownGunner, preventFriendlyFire, fragment);
-            Flight f = CurrentFlight();
-            // An armed proximity fuse ends this step's flight where it bursts (anything hit before that point is hit first).
-            float fuse = ProximityFuseActive ? ProximityFuseDistance(travelled, Mathf.Min(travelled + speedCellsPerTick * delta, maxTravel)) : -1f;
-            if (fuse >= 0f)
+            FlightResult r;
+            Thing hit;
+            float fuse;
+            try
             {
-                f.maxTravel = Mathf.Max(travelled, fuse);
+                Flight f = CurrentFlight();
+                // An armed proximity fuse ends this step's flight where it bursts (anything hit before that point is hit first).
+                fuse = ProximityFuseActive ? ProximityFuseDistance(travelled, Mathf.Min(travelled + speedCellsPerTick * delta, maxTravel)) : -1f;
+                if (fuse >= 0f)
+                {
+                    f.maxTravel = Mathf.Max(travelled, fuse);
+                }
+
+                r = FlightRules.Advance(ref f, world, delta, FlightScratch);
+                Store(f);
+                hit = r.end == FlightEnd.Thing || r.end == FlightEnd.Target ? world.Resolve(r.handle) : null;
+            }
+            finally
+            {
+                // The shared flight state keeps nothing of this step (the fix wave's M6).
+                world.End();
+                FlightScratch.Clear();
             }
 
-            FlightResult r = FlightRules.Advance(ref f, world, delta, FlightScratch);
-            Store(f);
             FlightTicks += delta;
             ticksToImpact = FlightRules.TicksToReach(travelled, maxTravel, speedCellsPerTick);
-            Thing hit = r.end == FlightEnd.Thing || r.end == FlightEnd.Target ? world.Resolve(r.handle) : null;
             switch (r.end)
             {
                 case FlightEnd.None:
@@ -732,7 +771,17 @@ namespace AbsolutelyMoreCannons.Standalone
             KernelFlightWorld world = KernelFlightWorld.Shared;
             world.Begin(this, intendedTarget.Thing, IntVec3.Invalid, base.launcher, null, null, preventFriendlyFire);
             float perTick = (destination - origin).Yto0().magnitude / Mathf.Max(1, overheadTicks);
-            if (world.Intercepted(before.x, before.z, after.x, after.z, perTick))
+            bool intercepted;
+            try
+            {
+                intercepted = world.Intercepted(before.x, before.z, after.x, after.z, perTick);
+            }
+            finally
+            {
+                world.End();
+            }
+
+            if (intercepted)
             {
                 Position = after.ToIntVec3();
                 ImpactThroughVanilla(null, true);
@@ -1293,6 +1342,7 @@ namespace AbsolutelyMoreCannons.Standalone
             Scribe_Values.Look(ref fragment, "fragment");
             Scribe_Values.Look(ref canTargetSelf, "canTargetSelf", true);
             Scribe_Values.Look(ref logMisses, "logMisses", true);
+            Scribe_References.Look(ref launchFaction, "launchFaction");
             Scribe_Values.Look(ref arriveInPlace, "arriveInPlace");
             Scribe_Values.Look(ref walkCellX, "walkCellX");
             Scribe_Values.Look(ref walkCellZ, "walkCellZ");

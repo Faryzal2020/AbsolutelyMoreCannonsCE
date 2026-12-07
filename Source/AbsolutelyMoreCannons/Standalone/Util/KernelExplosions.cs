@@ -34,13 +34,13 @@ namespace AbsolutelyMoreCannons.Standalone
         [System.ThreadStatic] private static Explosion damaging;
         [System.ThreadStatic] private static Thing damagingThing;
 
-        /// <summary>False (with one warning) when the target method is gone, so Harmony skips this class.</summary>
-        public static bool Prepare()
-        {
-            if (AccessTools.DeclaredMethod(typeof(Explosion), nameof(Explosion.GetDamageAmountAt)) != null && AccessTools.DeclaredMethod(typeof(DamageWorker), "ExplosionDamageThing") != null) return true;
-            Log.Warning("[AMC] Standalone: Explosion.GetDamageAmountAt or DamageWorker.ExplosionDamageThing not found; AMC's explosions deal vanilla's damage to buildings.");
-            return false;
-        }
+        /// <summary>
+        /// False (with one keyed warning, or one keyed error if the check throws: <see cref="PatchGuard"/>) when the target
+        /// method, its int result or the inner patch's target is gone or changed, so Harmony skips this class.
+        /// </summary>
+        public static bool Prepare() => PatchGuard.Check(nameof(KernelExplosions), "AMC's explosions deal vanilla's damage to buildings", () =>
+            PatchGuard.One(typeof(Explosion), nameof(Explosion.GetDamageAmountAt), out var m) ?? PatchGuard.Returns(m, typeof(int))
+            ?? DamageThingPatch.Missing());
 
         /// <summary>True when <paramref name="explosion"/> was made by <see cref="GenExplosionCE.DoExplosion"/>.</summary>
         public static bool IsKernel(Explosion explosion) => explosion != null && Marked.TryGetValue(explosion, out _);
@@ -123,12 +123,12 @@ namespace AbsolutelyMoreCannons.Standalone
             /// False (with one warning) when the target method is gone, so Harmony skips this class and the shared
             /// <c>PatchAll</c> goes on (the outer class's <see cref="KernelExplosions.Prepare"/> then skips its own patch too).
             /// </summary>
-            public static bool Prepare()
-            {
-                if (AccessTools.DeclaredMethod(typeof(DamageWorker), "ExplosionDamageThing") != null) return true;
-                Log.Warning("[AMC] Standalone: DamageWorker.ExplosionDamageThing not found; AMC's explosions deal vanilla's damage to buildings.");
-                return false;
-            }
+            public static bool Prepare() => PatchGuard.Check(nameof(DamageThingPatch), "AMC's explosions deal vanilla's damage to buildings", Missing);
+
+            /// <summary>What this patch binds and the game lacks (null: nothing): the method, its explosion and thing.</summary>
+            internal static string Missing() =>
+                PatchGuard.One(typeof(DamageWorker), "ExplosionDamageThing", out var m) ?? PatchGuard.Param(m, "explosion", typeof(Explosion))
+                ?? PatchGuard.Param(m, "t", typeof(Thing));
 
             // The explosion and the thing are the method's first two arguments (vanilla's names: explosion, t).
             public static void Prefix(Explosion explosion, Thing t, out (Explosion, Thing) __state)

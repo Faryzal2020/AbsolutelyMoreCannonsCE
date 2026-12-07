@@ -103,10 +103,12 @@ namespace AbsolutelyMoreCannons.Standalone
                 }
             }
 
+            // Hostile to the launcher's faction at launch (HostileToLauncher): a turret or gunner destroyed while the shell
+            // flies leaves its fuse as it was (the fix wave's M3); no launcher at all: every standing pawn.
             Thing intended = intendedTargetThing;
             Thing shooter = launcher;
             if (intended != null && intended.Spawned && intended.Map == map
-                && (!(intended is Pawn ip) || (!ip.Dead && !ip.Downed && (shooter == null || GenHostility.HostileTo(ip, shooter)))))
+                && (!(intended is Pawn ip) || (!ip.Dead && !ip.Downed && HostileToLauncher(ip, true))))
             {
                 Consider(intended);
             }
@@ -115,7 +117,7 @@ namespace AbsolutelyMoreCannons.Standalone
             for (int i = 0; i < pawns.Count; i++)
             {
                 Pawn p = pawns[i];
-                if (p == intended || p == shooter || p.Dead || p.Downed || (shooter != null && !GenHostility.HostileTo(p, shooter)))
+                if (p == intended || p == shooter || p.Dead || p.Downed || !HostileToLauncher(p, true))
                 {
                     continue;
                 }

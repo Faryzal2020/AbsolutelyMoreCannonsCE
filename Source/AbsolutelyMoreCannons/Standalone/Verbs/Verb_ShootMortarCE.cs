@@ -11,8 +11,24 @@ namespace AbsolutelyMoreCannons.Standalone
     /// </summary>
     public class Verb_ShootMortarCE : Verb_ShootCE
     {
-        /// <summary>The gun's charges, or null when it has none.</summary>
-        public CompCharges CompCharges => EquipmentSource?.TryGetComp<CompCharges>();
+        private CompCharges charges;
+        private Thing chargesOf;
+
+        /// <summary>The gun's charges, or null when it has none (looked up once per gun).</summary>
+        public CompCharges CompCharges
+        {
+            get
+            {
+                Thing gun = EquipmentSource;
+                if (gun != chargesOf)
+                {
+                    charges = gun?.TryGetComp<CompCharges>();
+                    chargesOf = gun;
+                }
+
+                return charges;
+            }
+        }
 
         /// <summary>
         /// The launch speed: the charge for the distance from the caster's cell to the target's (as Combat Extended reckons
@@ -36,13 +52,24 @@ namespace AbsolutelyMoreCannons.Standalone
             }
         }
 
-        /// <summary>The verb's range, capped by the largest charge's 45-degree range (<see cref="CompCharges.MaxRange"/>).</summary>
+        /// <summary>
+        /// The verb's range, capped by the largest charge's 45-degree range for the loaded ammo
+        /// (<see cref="CompCharges.MaxRangeFor"/>: worked out once per loaded ammo, as vanilla reads this twice for every
+        /// target candidate and every frame for a selected turret).
+        /// </summary>
         public override float EffectiveRange
         {
             get
             {
                 float range = base.EffectiveRange;
-                float reach = CompCharges?.MaxRange(ProjectileCE.GravityFactorOf(Projectile)) ?? -1f;
+                CompCharges c = CompCharges;
+                if (c == null)
+                {
+                    return range;
+                }
+
+                CompAmmoUser ammo = CompAmmo;
+                float reach = c.MaxRangeFor(ammo != null && ammo.UseAmmo ? ammo.CurrentAmmo : null, this);
                 return reach > 0f && reach < range ? reach : range;
             }
         }
