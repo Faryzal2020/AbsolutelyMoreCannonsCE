@@ -192,13 +192,22 @@
 // Explosions (Task 13; area explosions; both modes; read through the harness's explosion events, explosionLog). The plan's
 // explosion-walls is ref-explosion's explosionWallChecks, explosion-three-rounds is ref-no-damage-rounds' check:
 //   explosion-in-wall    (plain) a wall line of 3 with a held hostile directly behind its middle: the direct 155 mm HE and
-//                        the overhead 127 mm HE (landing on the wall's cell) at the middle wall: the walls take the blast,
-//                        the man none (explosionInWall).
+//                        the overhead 127 mm HE at the middle wall, both bursting in the wall's own cell (with CE too): the
+//                        walls take the blast, the man none (explosionInWall). The brief's "0 damage to the pawn" is
+//                        checked as no Bomb damage on him; fragment damage (fragments fly over a wall) is a fact until
+//                        Task 14. Both halves test the explosion's `direction` (the shooter's side of a wall's cell): with
+//                        it left out the man took the blast in both (Task 13 fix round 1, a throwaway build).
 //   explosion-comp-order (plain) the 106 mm HEAT on a wall: its own explosion, then its comp's; the 100 mm APHE on a pawn:
 //                        the hit, then one explosion (explosionCompOrder).
 //   explosion-overhead-ap (compared with CE, band +-30%) the overhead 127 mm APHE on a block of walls: its hit and its
 //                        comp's blast on the middle wall (explosionOverheadAp).
 //   explosion-nuclear-shake (plain) the 406 mm nuclear shell's explosion carries screenShakeFactor 8 (explosionNuclearShake).
+//   explosion-not-ours   (plain, without CE) a vanilla shell made the 76 mm HE's twin and the 76 mm HE on the same wall:
+//                        vanilla's keeps the Wall's Bomb x2 (2x AMC's) and Bullet's building factor 1 (4x AMC's), shells
+//                        in the order vanilla, AMC, AMC, vanilla (explosionNotOurs). With the kernel's rules made to reach
+//                        every explosion (a throwaway build) both ratios read 1.
+//   explosion-bullet-blast (compared with CE, band +-30%) the 106 mm HEAT's own Bullet-type blast on a wall: CE's Bullet
+//                        building factor 0.25 reaches it (explosionBulletBlast).
 // Overhead shells (XML speed 0) are launched at OVERHEAD_SPEED for the case (withShellSpeed).
 //
 // The inertial traverse (Task 11; area traverse; plain: their own checks, no reference):
@@ -1647,27 +1656,34 @@ async function explosionLog(h) {
 // would change every later indirect shot: a value that does not read back throws (the script stops, loudly), as
 // restoreRound does.
 async function withShellSpeed(h, defs, speed, at, fn) {
-  const setSpeed = async (def, v) => {
+  return withDefFields(h, defs.map((def) => ({ def, path: 'def.projectile.speed', value: speed })), at, fn);
+}
+// withDefFields: as withShellSpeed, for any field of a projectile def reached from one of its things (`path`, e.g.
+// def.projectile.damageDef; a def-typed field takes a def name and reads back as one).
+async function withDefFields(h, edits, at, fn) {
+  // read_object shows a def as "<DefType>:<defName>"; set_member takes the def name.
+  const norm = (v) => (typeof v === 'string' && /^[A-Za-z]*Def:/.test(v) ? v.slice(v.indexOf(':') + 1) : v && typeof v === 'object' && 'defName' in v ? v.defName : v);
+  const setField = async (def, path, v) => {
     const t = await h.call('spawn_thing', { defName: def, x: at.x, z: at.z });
     try {
-      const old = await read(h, `thing:${t.id}`, 'def.projectile.speed');
-      await h.call('set_member', { root: `thing:${t.id}`, path: 'def.projectile.speed', value: v });
-      return { old, now: await read(h, `thing:${t.id}`, 'def.projectile.speed') };
+      const old = norm(await read(h, `thing:${t.id}`, path));
+      await h.call('set_member', { root: `thing:${t.id}`, path, value: v });
+      return { old, now: norm(await read(h, `thing:${t.id}`, path)) };
     } finally {
       await h.call('destroy_thing', { id: t.id }).catch(() => {});
     }
   };
-  const before = {};
+  const done = [];
   try {
     await h.call('telemetry_stop').catch(() => {});
-    for (const d of defs) before[d] = (await setSpeed(d, speed)).old;
+    for (const e of edits) done.push({ ...e, old: (await setField(e.def, e.path, e.value)).old });
     return await fn();
   } finally {
     await h.call('telemetry_stop').catch(() => {});
-    for (const [d, v] of Object.entries(before)) {
+    for (const e of done.reverse()) {
       let now = null;
-      try { now = (await setSpeed(d, v)).now; } catch (e) { now = `error: ${e.message}`; }
-      if (now !== v) throw new Error(`withShellSpeed: ${d}'s speed reads ${now} after the restore, not ${v}. The def keeps the case's speed in this game: every later case is wrong.`);
+      try { now = (await setField(e.def, e.path, e.old)).now; } catch (err) { now = `error: ${err.message}`; }
+      if (String(now) !== String(e.old)) throw new Error(`withDefFields: ${e.def}'s ${e.path} reads ${now} after the restore, not ${e.old}. The def keeps the case's value in this game: every later case is wrong.`);
     }
   }
 }
@@ -1686,7 +1702,7 @@ async function wallsAt(h, cells) {
 
 // explosion-in-wall (plain, both modes): a wall line of 3 (hit points raised) 8 cells north of the launch cell, a held
 // hostile on the cell directly behind its middle wall; IN_WALL_SHELLS shells of each kind at the middle wall: the
-// direct Bullet_155mmGCT_HE (it bursts on the wall's face; without CE in the cell before it) and the overhead
+// direct Bullet_155mmGCT_HE (it bursts in the wall's cell, in both modes) and the overhead
 // Bullet_127mmMark16_indirect_HE (it lands on the wall's cell; launched at OVERHEAD_SPEED, withShellSpeed): the wall takes
 // the blast (Bomb damage on the walls), the man behind it none (no Bomb damage on him; the shell's explosion is judged
 // from the side it came from: vanilla's `direction`). Fragment damage on him (they fly over the wall) is a fact.
@@ -1829,6 +1845,93 @@ async function explosionOverheadAp(h, { mode, name, need }) {
     values,
     checks: { overheadWallDamaged: hitsOnMid >= OVERHEAD_AP_SHELLS },
     facts: { ends, hitsOnMid, explosions: log.ex.filter((e) => e.projectile === OVERHEAD_AP).map((e) => ({ x: e.x, z: e.z, radius: e.radius, def: e.def })), otherWallsPerShell: round(others.reduce((x, d) => x + d.amount, 0) / OVERHEAD_AP_SHELLS, 1) },
+  };
+}
+
+// explosion-not-ours (plain, without CE: the counterpart of the kernel's wall rules, KernelExplosions): an explosion that is
+// not AMC's keeps vanilla's damage to a wall. Vanilla's mortar shell Bullet_Shell_HighExplosive (a vanilla
+// Projectile_Explosive) is made the 76 mm HE's twin for the case (withDefFields: damageAmountBase 132, explosionRadius 2.5,
+// explosionDamageFalloff on, put back after) and both burst on the same ground cell, a granite wall (hit points raised) 1
+// cell east of it; each shell's damage to the wall is read alone. Bomb part: the vanilla shell deals the wall twice what
+// Bullet_76mmOtomelaraC_HE deals (vanilla's Wall Bomb x2 kept for it; AMC's takes explosionWallMultiplier 1): each
+// vanilla/AMC ratio in 1.9-2.1 (both see 132 x (1 - 0.8/2.5) = 89.76 at the wall, rounded at random to 89 or 90 and,
+// for AMC's, again at the halving, so a ratio lies in 712/360-720/352 = 1.98-2.05). Bullet part, both shells' damageDef set
+// to Bullet for the run: vanilla's deals four times AMC's (CE's Bullet building factor, bulletBuildingDamageFactor 0.25,
+// reaches AMC's explosion only): each ratio in 3.7-4.3 (89-90 against 22-23). Shells in the order vanilla, AMC, AMC,
+// vanilla, so a mark that leaked from one explosion to the next would fail a pair either way round.
+const VANILLA_SHELL = 'Bullet_Shell_HighExplosive';
+const TWIN_SHELL = 'Bullet_76mmOtomelaraC_HE';
+async function explosionNotOurs(h, { mode, name, need }) {
+  const checks = {};
+  const facts = {};
+  for (const [part, damageDef, band] of [['bomb', 'Bomb', [1.9, 2.1]], ['bullet', 'Bullet', [3.7, 4.3]]]) {
+    const s = await range(h, mode);
+    await dropColonists(h, s.m, []);
+    const c = rangeCell(s.m, SPOT);
+    const aim = add(c, 0, 20);
+    await openLine(h, c, add(aim, 0, 3), 0);
+    await openArea(h, aim, 2);
+    const [wall] = await wallsAt(h, [add(aim, 1, 0)]);
+    const at = rangeCell(s.m, { x: 90, z: -90 });
+    const edits = [
+      { def: VANILLA_SHELL, path: 'def.projectile.damageAmountBase', value: 132 },
+      { def: VANILLA_SHELL, path: 'def.projectile.explosionRadius', value: 2.5 },
+      { def: VANILLA_SHELL, path: 'def.projectile.explosionDamageFalloff', value: true },
+      { def: VANILLA_SHELL, path: 'def.projectile.damageDef', value: damageDef },
+      ...(damageDef === 'Bomb' ? [] : [{ def: TWIN_SHELL, path: 'def.projectile.damageDef', value: damageDef }]),
+    ];
+    const shells = await withDefFields(h, edits, at, async () => {
+      await startTelemetry(h, `${name}-${part}`);
+      const out = [];
+      for (const def of [VANILLA_SHELL, TWIN_SHELL, TWIN_SHELL, VANILLA_SHELL]) {
+        const dmg0 = (await damageLog(h)).length;
+        const ex0 = (await explosionLog(h)).length;
+        const r = await launchOne(h, { def, x: c.x, z: c.z, launcherId: s.pirate, tx: aim.x, tz: aim.z, height: 1.0, targetHeight: 0 }, 900);
+        await settle(h, 20);
+        const dmg = (await damageLog(h)).slice(dmg0).filter((d) => d.victim === wall && d.def === damageDef);
+        const ex = (await explosionLog(h)).slice(ex0).filter((e) => e.projectile === def);
+        out.push({ def, ended: !!r.end, wall: dmg.reduce((t, d) => t + d.amount, 0), events: dmg.length, burst: ex[0] ? { x: ex[0].x, z: ex[0].z, radius: ex[0].radius, damage: ex[0].damage, def: ex[0].def } : null });
+      }
+      return out;
+    });
+    need(`${part}: shells that ended`, 4, shells.filter((x) => x.ended).length);
+    const [v1, a1, a2, v2] = shells;
+    const ratios = [v1.wall / a1.wall, v2.wall / a2.wall].map((x) => round(x, 3));
+    const sameBurst = shells.every((x) => x.burst && x.burst.x === shells[0].burst.x && x.burst.z === shells[0].burst.z && x.burst.def === damageDef);
+    checks[`${part}VanillaVsAmc`] = sameBurst && ratios.every((x) => Number.isFinite(x) && x >= band[0] && x <= band[1]);
+    facts[part] = { shells, ratios, band, sameBurst };
+  }
+  return { checks, facts };
+}
+
+// explosion-bullet-blast (compared with CE, band +-30%): Bullet_106mmM40_HEAT (its own explosion: radius 1.5, damage def
+// Bullet, 248; then its comp's, Bomb) launched 8 cells at a granite wall (hit points raised), BULLET_BLAST_SHELLS shells:
+// the wall's damage per shell from the shell's own Bullet-type explosion (the shell deals no hit damage of its own).
+// Combat Extended gives vanilla's Bullet a building factor of 0.25 (Patches/Core/DamageDefs/Damages_BuildingModifiers.xml),
+// which reaches explosions of that type too; the kernel's own carry the tuning's bulletBuildingDamageFactor. The comp's
+// Bomb damage on the wall is a fact (its burst point differs between the modes: the kernel's is the cell before the wall).
+const BULLET_BLAST_SHELLS = scaled(3);
+async function explosionBulletBlast(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const c = rangeCell(s.m, SPOT);
+  const t = add(c, 0, 8);
+  await openLine(h, c, add(t, 0, 3), 0);
+  const [wall] = await wallsAt(h, [t]);
+  await startTelemetry(h, name);
+  const heat = 'Bullet_106mmM40_HEAT';
+  let ended = 0;
+  for (let i = 0; i < BULLET_BLAST_SHELLS; i++) {
+    const r = await launchOne(h, { def: heat, x: c.x, z: c.z, launcherId: s.pirate, targetId: wall, height: 1.0, targetHeight: 1.0 });
+    if (r.end) ended++;
+    await settle(h, 20);
+  }
+  need(`${heat}: shells that ended`, BULLET_BLAST_SHELLS, ended);
+  const on = (await damageLog(h)).filter((d) => d.victim === wall);
+  const per = (def) => round(on.filter((d) => d.def === def).reduce((x, d) => x + d.amount, 0) / BULLET_BLAST_SHELLS, 1);
+  return {
+    values: { wall: { bullet: per('Bullet') } },
+    facts: { bombPerShell: per('Bomb'), events: on.length, explosions: (await explosionLog(h)).filter((e) => e.projectile === heat).map((e) => ({ x: e.x, z: e.z, def: e.def, radius: e.radius })) },
   };
 }
 
@@ -3045,6 +3148,8 @@ const TABLE = {
   'explosion-comp-order': { ...P('explosion-comp-order', explosionCompOrder), area: 'explosions' },
   'explosion-overhead-ap': C('explosion-overhead-ap', 'explosions', explosionOverheadAp, bands(() => ({ rel: 0.3 }))),
   'explosion-nuclear-shake': { ...P('explosion-nuclear-shake', explosionNuclearShake), area: 'explosions' },
+  'explosion-not-ours': { ...P('explosion-not-ours', explosionNotOurs, ['standalone']), area: 'explosions' },
+  'explosion-bullet-blast': C('explosion-bullet-blast', 'explosions', explosionBulletBlast, bands(() => ({ rel: 0.3 }))),
   'ref-fragments': C('ref-fragments', 'fragments', refFragments, bands((k) => (/within1_5$/.test(k) ? SHARE : /end(Median|Max)$/.test(k) ? { ratio: [0.5, 2], abs: 2 } : COUNT))),
   'ref-airburst': C('ref-airburst', 'fragments', refAirburst, bands((k) => (/dud$/.test(k) ? EQUAL : /burstDistance$/.test(k) ? { ratio: [0.67, 1.5], abs: 1 } : COUNT))),
   'ref-guided': C('ref-guided', 'guided', refGuided, bands(() => SHARE)),
