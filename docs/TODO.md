@@ -848,6 +848,19 @@ Items that must be settled before a public release, whatever else is parked. "Be
   Task 19's brief.
 - **Idea:** a kernel check in the haul path (a forbidden-for-hauling rule while `IsCookingOff`), with a case.
 
+### 135. With CE `flight-map-edge` can see a Flak shot land on the ground beyond its target (`nothingLandsBeyondTarget`)
+
+- **Seen:** 2026-12-08, phase 5 Task 19's CE run of every CE case of `combat_scenario.mjs` in one game (55 cases, 54
+  pass, no retries): `flight-map-edge` failed `nothingLandsBeyondTarget` with CE: 2 of the U-Flak 38's 20 shots at a held
+  hostile 3 cells from the map's east edge ended with an impact on the ground beyond him (17 hits). Every other check
+  held, no error.
+- **Evidence:** the case's turret part runs only Combat Extended's code with CE (the CE payload is byte-identical,
+  `ce_payload.sha256` OK; Task 18 and 19 changed nothing that runs with CE). A CE shot that passes over or beside the
+  hostile drops along its arc and may meet the ground in the 2-3 cells before the edge; the check asks for none, which
+  CE does not promise. Earlier CE runs of the case (Task 17's: all 48 CE cases passed) saw none: a chance outcome.
+- **Idea:** for CE mode make the statement what CE guarantees (every shot ends; none lands beyond the map) or move the
+  target so that a passing shot reaches the edge before it can come down; not retried, not changed in Task 19.
+
 ### 9. A refused mod still reads its textures and sounds
 
 - Documented, not fixed. Costs start-up time in a state the player is told to fix.
