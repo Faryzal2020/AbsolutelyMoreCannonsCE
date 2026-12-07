@@ -4,7 +4,11 @@
 // runCli and helpers it uses):
 //
 //   node DevTools/dualmode/targeting_scenario.mjs --mode=<ce|standalone> --case=<name>[,<name>...|all] [--out=<dir>]
-//        [--port=<port>] [--record-reference]
+//        [--port=<port>] [--parity | --record-reference]
+//
+// A case fails only for an error or a behaviour that does not work as described; the one comparison of a random sample
+// with CE (toggle-off's share of A first) is parity: written to facts.parity, never pass/fail, compared at full size with
+// --parity (parity_report.mjs runs it).
 //
 // Hostiles are Drifters held on their cells by the harness's pawn_hold. A turret's first target is the first target
 // its telemetry records (turret_timeline: the first state row with a thing target; its first sample is a row too, so a
@@ -29,21 +33,22 @@
 //                  names B); the turret does switch to B (a launch at B within 2400 ticks of the first shot). The
 //                  comp's MinSwitchAdvantageTiles is recorded. Damage off. No new errors.
 //   toggle-off     closest-first's layout with the prioritize closest command clicked off (gizmo_click) on each new
-//                  turret before it ticks, 20 trials: how often A is first is recorded; every trial acquires A or B,
-//                  the comp's flag reads false after the click and its committedTargetThingID stays -1 (the feature is
-//                  not deciding). Without CE also: the count of A is within 6 of CE's count, the reference recorded in
-//                  baseline/targeting_toggle_off.ce.json (re-record it with --mode=ce --case=toggle-off
-//                  --record-reference, which writes the CE run's count, the date and the HEAD commit it was recorded on,
-//                  recordedOnTree, there). No new errors. Recorded, not asserted (docs/TODO.md 96): per trial, right after
-//                  its first target, the turret's own search (TryFindNewTarget) asked 10 times, paused (`finder`: how
-//                  often it returns A, B or neither), and over the case the share of A in those picks (`finderAShare`).
-//                  The first target is one random pick of that search, so a low count of A with a normal share is
-//                  chance; a share near 0 would mean A was out of the search. Measured 2026-12-07 (300 runs each way
-//                  of 20 trials): A is first in 0.33 of trials without CE (the game's finder: a target's weight is how
-//                  far its score is above the best score less 30) and 0.42 with CE (CE's own finder for a turret with
-//                  a traverse speed: the score itself, divided by an angle factor that is the same for A and B here),
-//                  so without CE a run of 20 has A first at most once about 1 time in 270 and the case then fails on
-//                  withinCeReference (docs/TODO.md 96).
+//                  turret before it ticks, 20 trials (100 with --parity or --record-reference): how often A is first is
+//                  recorded; every trial acquires A or B, the comp's flag reads false after the click and its
+//                  committedTargetThingID stays -1 (the feature is not deciding). Per trial, right after its first
+//                  target, the turret's own search (TryFindNewTarget) is asked 10 times, paused (`finder`: how often it
+//                  returns A, B or neither), and over the case the share of A in those picks (`finderAShare`): check
+//                  searchTakesBoth (both A and B are picked at least once over the case's picks: both are open to the
+//                  search). No new errors. Parity, not pass/fail (facts.parity; docs/TODO.md 96): the share of trials
+//                  with A first against CE's reference share (baseline/targeting_toggle_off.ce.json, re-recorded with
+//                  --mode=ce --case=toggle-off --record-reference, which writes the CE run's count, its trials, the
+//                  date and the HEAD commit it was recorded on, recordedOnTree), the old band 6 of 20; compared in a
+//                  --parity run. The first target is one random pick of that search. Measured 2026-12-07 (300 runs
+//                  each way of 20 trials): A is first in 0.33 of trials without CE (the game's finder: a target's
+//                  weight is how far its score is above the best score less 30) and 0.42 with CE (CE's own finder for
+//                  a turret with a traverse speed: the score itself, divided by an angle factor that is the same for A
+//                  and B here): a difference of design, which made the old pass/fail comparison fail about 1 run in
+//                  270 (docs/TODO.md 96).
 //   forced-target  Turret_20mmM61Vulcan_Base (manned by a colonist), A (0, 25) forced as its target with
 //                  turret_order_attack, B nearer at (5, 9), 29 degrees off A's line: inside prioritize closest's
 //                  45-degree focus cone, outside continuous firing's 10-degree cone. Two runs of 600 ticks: (1)
@@ -271,8 +276,13 @@ const FORCED_WAIT_LIMIT = 600;
 const FORCED_SETTLE_SHOTS = 20;
 const FORCED_SLACK_TICKS = 35;
 const CLOSEST_TRIALS = 10;
-const TOGGLE_TRIALS = 20;
+// toggle-off's trials: 20 in a gate run; 100 with --parity (the comparison of the share of A with CE's, not part of the
+// gate) and with --record-reference. The comparison is of shares (aFirst / trials), so a reference of any size serves;
+// its tolerance is the old pass band's, 6 of 20 (0.3).
+const TOGGLE_FULL = ARGS.parity === true || ARGS['record-reference'] === true;
+const TOGGLE_TRIALS = TOGGLE_FULL ? 100 : 20;
 const TOGGLE_TOLERANCE = 6;
+const TOGGLE_SHARE_TOLERANCE = TOGGLE_TOLERANCE / 20;
 const REFERENCE = path.join(HERE, 'baseline', 'targeting_toggle_off.ce.json');
 
 // ------------------------------------------------------------------ helpers
@@ -482,17 +492,30 @@ async function toggleOff({ port, mode }) {
   const { status, c, cursor, out } = await trials(h, mode, 'toggle-off', TOGGLE_TRIALS, { toggleOff: true });
   const errors = await newErrors(h, cursor);
   const aFirst = out.filter((t) => t.first === 'A').length;
+  const picks = out.reduce((s, t) => ({ A: s.A + (t.finder?.A ?? 0), B: s.B + (t.finder?.B ?? 0), all: s.all + FINDER_PICKS }), { A: 0, B: 0, all: 0 });
+  // searchTakesBoth (functional): both targets are open to the turret's own search and each is picked sometimes, over the
+  // trials' FINDER_PICKS asks each (200 in a gate run; A's share is 0.33 without CE, 0.41 with: neither count is near 0
+  // by chance). It fails when the far target is out of the search (out of range, out of sight, excluded).
   const checks = {
     clickedOff: out.every((t) => t.flag === false),
     everyTrialAcquired: out.every((t) => t.first === 'A' || t.first === 'B'),
     readBeforeImpact: out.every((t) => t.beforeImpact),
     notDeciding: out.every((t) => t.committed === -1),
+    searchTakesBoth: picks.A > 0 && picks.B > 0,
     noErrors: errors.length === 0,
   };
-  if (status.backend !== 'CE') {
-    if (!ref) throw new SetupError(`no CE reference at ${path.relative(process.cwd(), REFERENCE)}: record it with --mode=ce --case=toggle-off --record-reference`);
-    checks.withinCeReference = Math.abs(aFirst - ref.aFirst) <= TOGGLE_TOLERANCE;
-  }
+  // Parity (never pass/fail since the gate restructure, docs/TODO.md 96): the share of trials with A first against CE's
+  // reference share, within the old band's 6 of 20. The kernel uses the game's finder (A about 0.34), CE its own (0.42):
+  // a difference of design. Compared in a --parity run (100 trials); a gate run records it as a small sample.
+  const aShare = out.length ? Number((aFirst / out.length).toFixed(3)) : null;
+  const ceShare = ref?.aFirst !== undefined && ref?.trials ? Number((ref.aFirst / ref.trials).toFixed(3)) : null;
+  const parity = {
+    sample: TOGGLE_FULL ? 'full' : 'gate',
+    aFirstShare: aShare, ceAFirstShare: ceShare, diff: aShare !== null && ceShare !== null ? Number((aShare - ceShare).toFixed(3)) : null,
+    band: `+-${TOGGLE_SHARE_TOLERANCE} (the old pass band: ${TOGGLE_TOLERANCE} of 20)`,
+    inside: aShare !== null && ceShare !== null ? Math.abs(aShare - ceShare) <= TOGGLE_SHARE_TOLERANCE + 1e-9 : null,
+    ...(TOGGLE_FULL ? {} : { note: 'gate-sized run: small sample, not compared (run --parity for the comparison with CE)' }),
+  };
   let recorded = null;
   if (status.backend === 'CE' && ARGS['record-reference'] && Object.values(checks).every(Boolean)) {
     // recordedOnTree is the commit checked out (HEAD) when the reference was recorded, not the commit of this script:
@@ -504,11 +527,10 @@ async function toggleOff({ port, mode }) {
     };
     fs.writeFileSync(REFERENCE, `${JSON.stringify(recorded, null, 2)}\n`);
   }
-  const picks = out.reduce((s, t) => ({ A: s.A + (t.finder?.A ?? 0), all: s.all + FINDER_PICKS }), { A: 0, all: 0 });
   return caseResult('toggle-off', status.backend, checks, {
     turret: FLAK, cell: c, trials: out.length, aFirst, bFirst: out.filter((t) => t.first === 'B').length,
-    finderAShare: picks.all ? Number((picks.A / picks.all).toFixed(3)) : null, finderPicks: picks.all,
-    ceReference: ref, tolerance: TOGGLE_TOLERANCE, recordedReference: recorded, perTrial: out,
+    finderAShare: picks.all ? Number((picks.A / picks.all).toFixed(3)) : null, finderPicks: picks.all, finderA: picks.A, finderB: picks.B,
+    parity, ceReference: ref, recordedReference: recorded, perTrial: out,
   }, errors);
 }
 

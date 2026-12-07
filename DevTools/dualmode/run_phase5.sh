@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Usage: run_phase5.sh [outDir] [--quick=<area>[,<area>...]] [--reuse-ce]
 #
-# Phase 5 gate (supersedes run_phase4.sh, which now only says so). Full mode (no option) runs every check run_phase4.sh
+# Phase 5 gate (supersedes run_phase4.sh, which now only says so). What a failure means (the owner's direction,
+# 2026-12-07): an error, or a mechanic that does not work as described. A statistic of a random sample is never
+# pass/fail here: every scenario case runs at its gate size (about 10-30 shots, shells or trials) and checks function,
+# edge cases and deterministic numbers (tick counts, exact counts, def values, CE's deterministic references); how near
+# a random statistic comes to CE's is the parity report (DevTools/dualmode/parity_report.mjs, run by hand after a
+# mechanic is built; docs/parity/phase5-combat.md), not a step of this gate. Full mode (no option) runs every check run_phase4.sh
 # ran, with fewer game launches: one Standalone game serves the turret smoke, the phase 3 scenarios and the phase 4
 # (and phase 5) scenario scripts, one CE game the same for CE; the cases that cannot share a game keep their own (the
 # `settings` case of feature_scenario.mjs, `step-throws` of targeting_scenario.mjs, the load matrices, the CE scenario
@@ -43,7 +48,8 @@
 # attempts; an attempt that launched nothing gets one more; muzzle-origin one more for CE's suppression error in CE
 # mode; a CE-mode attempt whose only failures are no-errors checks and whose every error is one of Combat Extended's
 # known errors, docs/TODO.md 35 and 91, one more: `ce-known-error`). Every case that needed more than one attempt is
-# printed with its attempt outcomes. A case that fails or ends on a setup error fails the gate. Per run: across the
+# printed with its attempt outcomes. A case that fails or ends on a setup error fails the gate. A functional failure is
+# never retried away: only the kinds above (setup error, no launch, CE's known errors) get another attempt. Per run: across the
 # phase 4 and 5 scripts' cases of both modes at most 2 cases may need a no-launch retry and at most 2 a
 # ce-suppression-error one; across every scenario case of the run at most 2 a ce-known-error one; a third of a kind
 # fails the gate (the turret smokes keep their own limits, above).
@@ -67,7 +73,8 @@
 #     matrices  the ce key's files, AMC's Payload/Standalone and Standalone/ (loaded without CE) and the phase 5
 #               matrix's optional mods (Muzzle Flash, Vehicle Framework, Save Our Ship 2)
 #
-# Prints a table of cases per script and mode (pass / fail / skipped / retried, with each retry's kind) and the minutes
+# Prints a table of cases per script and mode (pass / fail / skipped / retried, with each retry's kind; a case passes when
+# its functional checks hold, parity numbers never count) and the minutes
 # of each step at the end. Every report, case result and snapshot is kept in outDir, which must be new or empty
 # (default: a new folder under $TMPDIR; printed at the start and the end). Leaves no RimWorld running, also when a step
 # fails.
@@ -111,7 +118,7 @@ flight      combat_scenario.mjs        ref-speed,flight-speed,flight-wall-at-tip
 flight      combat_scenario.mjs        flight-target-gone,flight-map-edge,flight-own-turret,flight-save-load,flight-step-parity
 accuracy    combat_scenario.mjs        ref-dispersion,ref-burst-pattern,ref-dark-rain,ref-spread-reduction
 traverse    combat_scenario.mjs        ref-traverse,traverse-mid-burst,traverse-save-load,traverse-stale-state,aim-after-snapshot
-damage      combat_scenario.mjs        damage-secondary,damage-cookoff-scale,damage-armour-rule,damage-buildings
+damage      combat_scenario.mjs        ref-armour,damage-secondary,damage-cookoff-scale,damage-armour-rule,damage-buildings
 explosions  combat_scenario.mjs        ref-explosion,ref-no-damage-rounds,explosion-in-wall,explosion-comp-order,explosion-overhead-ap,explosion-nuclear-shake
 explosions  combat_scenario.mjs        explosion-not-ours,explosion-bullet-blast,explosion-killed-corpse
 fragments   combat_scenario.mjs        ref-fragments,ref-airburst,fragments-hurt,fragments-wall,fragments-performance
@@ -145,9 +152,11 @@ ce         fabricator_scenario.mjs cycle,recipe-list,hauled-input
 "
 PHASE3_SCRIPTS="standalone_fire.mjs reload_scenario.mjs autoloader_scenario.mjs crafting_scenario.mjs fabricator_scenario.mjs"
 # The phase 4 and 5 scenario scripts (feature_scenario.mjs's command line), in the order they run in a shared game:
-# modes_scenario.mjs first (see the order note at the top). combat_scenario.mjs (phase 5): its CE cases measure again
-# and compare with baseline/combat.ce.json (a gate never records); its Standalone cases are those it declares for
-# Standalone (a case still outside its band carries pendingUntil and is not declared there).
+# modes_scenario.mjs first (see the order note at the top). combat_scenario.mjs (phase 5): its cases run at gate size in
+# both modes; their functional checks pass or fail, their deterministic numbers are compared with baseline/combat.ce.json
+# (a gate never records), their parity numbers are not compared (facts.parity says "small sample"); its Standalone cases
+# are those it declares for Standalone (a case whose mechanic is not built yet without CE carries pendingUntil and is
+# not declared there). A script's row in the table counts its cases' functional results only.
 SCENARIO_SCRIPTS="modes_scenario.mjs targeting_scenario.mjs feature_scenario.mjs combat_scenario.mjs"
 
 # ------------------------------------------------------------------ arguments
@@ -158,7 +167,7 @@ for a in "$@"; do
   case "$a" in
     --quick=*) QUICK="${a#--quick=}" ;;
     --reuse-ce) REUSE_CE=1 ;;
-    -*) echo "usage: run_phase5.sh [outDir] [--quick=<area>[,<area>...]] [--reuse-ce]; unknown option $a" >&2; exit 2 ;;
+    -*) echo "usage: run_phase5.sh [outDir] [--quick=<area>[,<area>...]] [--reuse-ce]; unknown option $a (a failure is an error or a mechanic not working; the comparison with CE is parity_report.mjs, not this gate)" >&2; exit 2 ;;
     *) [ -z "$OUT" ] || { echo "usage: run_phase5.sh [outDir] [--quick=...] [--reuse-ce]: one output folder" >&2; exit 2; }; OUT="$a" ;;
   esac
 done

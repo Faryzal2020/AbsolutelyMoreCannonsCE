@@ -1,25 +1,61 @@
 #!/usr/bin/env node
 // The phase 5 combat model, measured in-game through RimTestHarness in either mode. CE mode is the reference: its
-// numbers are recorded into baseline/combat.ce.json, and every case without CE (and with CE, again) compares its own
-// numbers with them in the band the case names.
+// numbers are recorded into baseline/combat.ce.json. A case FAILS only for an error or for a mechanic that does not work
+// as described; how near a random statistic comes to CE's is a report (the parity run), not a failure (the owner's
+// direction of 2026-12-07: "'Fail' is an error or non functioning function").
 //
 //   node DevTools/dualmode/combat_scenario.mjs --mode=<ce|standalone> --case=<name>[,<name>...|all] [--out=<dir>]
-//        [--port=<port>] [--record-reference]
+//        [--port=<port>] [--parity | --record-reference]
 //
 // Command line, retries and output are feature_scenario.mjs's (runCli, runCase): one JSON line per case
 // {case, mode, backend, pass, checks, facts, errors, attempts, attemptOutcomes}, --out writes <out>/<mode>.<case>.json,
 // exit 0 pass, 1 fail, 2 setup error; without --port the script launches and quits its own game.
-// --record-reference (CE mode only): each case measures and writes its numbers into baseline/combat.ce.json under its
-// name, with the date, the AMC commit and Combat Extended's version; it records and passes only when the measurement is
-// complete (every number measured, every count reached, no new error) and every check of the case's own holds (a run
-// that fails one records nothing: facts.notRecorded names what failed). Without it a case first reads its reference (none: it fails at once, "no CE
-// reference, record it first"), measures, and passes when every number is inside the case's band around the reference
-// (facts.compare lists each number: measured, reference, band, ok) and no new error was logged. In CE mode this is the
-// check that the reference can be reproduced; a gate never records.
-// Pending cases: a case that is outside its band without CE today carries `pendingUntil` (the plan task that makes it
-// pass) in CASES. It is not among the cases the script declares for Standalone mode (`modes` lists only ce), so the
+//
+// Two kinds of check (the one place that sorts them: PARITY_CHECKS and the det()/par() bands of TABLE, near the end):
+//   functional  pass/fail in every run: the mechanic happened and as described (a shot left, a shell burst, fragments
+//               flew, a turret turned before it fired, a guided round hit what it steered at), an edge case did not
+//               throw, a save and its load agree, every shot asked for was measured (allCounted), no new error was
+//               logged (noErrors); and every deterministic number (a tick count, an exact count, a def's value, a
+//               blast at a fixed distance) against CE's reference within its band (nearCe), which chance cannot move.
+//               A functional check on a random sample is set so that a working build cannot cross it by chance at
+//               the gate's size (a bound a factor of 2 or more away, "the spread is above 0 and under 10 cells"), and
+//               so that the defect it guards does cross it.
+//   parity      a statistic of a random sample (a spread, a hit share, a mean damage, a count of pawns hit) against
+//               CE's number or a band derived from it, or a fine within-mode statement of the same kind: written into
+//               facts.parity (measured, CE's reference, ratio, difference, the band, inside or not); it never enters
+//               `pass`. It is compared in a full-sized run only (--parity); a gate-sized run says "small sample, not
+//               compared" and keeps the numbers in facts.values.
+//
+// Run sizes. A gate-sized run (no option: what run_phase5.sh runs, full or --quick) fires every random sample at its gate
+// size, about 10-30 shots, shells or trials (sized(full, gate) at each count); deterministic cases keep their size.
+// --parity fires the full size (the size the references were recorded at) and compares the parity numbers: it is not
+// part of the gate; parity_report.mjs runs it in both modes and writes docs/parity/phase5-combat.md. --record-reference
+// (CE mode only, full size) measures and writes each case's numbers into baseline/combat.ce.json under its name, with
+// the date, the AMC commit and Combat Extended's version; it records only a run whose functional checks all hold
+// (facts.notRecorded names what failed). A gate run never records. Without --record-reference a case reads its
+// reference: a case with deterministic numbers and no reference fails ("no CE reference, record it first"); a case
+// whose numbers are all parity runs its functional checks without one.
+// Pending cases: a case whose mechanic is not built yet without CE carries `pendingUntil` (the plan task that builds it)
+// in CASES (PENDING). It is not among the cases the script declares for Standalone mode (`modes` lists only ce), so the
 // gate does not run it there; `--case=all` without CE names it on stderr as pending; named explicitly it runs (and fails
-// while it is pending). Each later task removes the flag for its cases.
+// while it is pending). A statistic outside its band is never a reason to be pending.
+//
+// How to add a case (Tasks 17-19 and later):
+//   - plainCase(name, measure) for a case with no CE numbers, combatCase(name, measure, bandOf) for one with; register it
+//     in TABLE with its modes and area, and add it to run_phase5.sh's QUICK_AREAS line of its area.
+//   - measure(h, {mode, name, need}) returns {values, facts, checks, parity}. `checks` are functional: each one states
+//     what the mechanic must do and fails when it does not (and only then); it may test a random sample only against a
+//     bound a working build cannot reach by chance at the gate size. `parity` holds statistics compared with CE or
+//     reported; list each name in PARITY_CHECKS (sortChecks refuses an unlisted one). Call need(what, wanted, got) for
+//     every shot, hit or shell the case asks for.
+//   - every number of `values` gets a band in TABLE with its kind: det(band) when chance cannot move it (it then fails
+//     the case outside the band, in every run), par(band) when it is a statistic of a random sample (parity only).
+//   - size every random sample with sized(full, gate): the full size is what --parity and --record-reference fire (pick
+//     it so the parity number is steady: hundreds of shots for a spread or a share); the gate size is about 10-30 (one or
+//     a few bursts, a few shells), enough for the functional checks to see the mechanic. A count that is not a random
+//     sample (a deterministic case) is sized(n).
+//   - record the CE reference once (--mode=ce --case=<name> --record-reference), then run the case in both modes at gate
+//     size; the parity run puts its numbers in the report.
 //
 // Every shot, hit, shell or launch a case asks for must be measured (combatCase's `need`; fireAndCollect's counts):
 // checks.allCounted is false, facts.shortfall names each count that fell short, and the case neither passes nor records.
@@ -50,7 +86,10 @@
 // a NullReferenceException on every tick of the round, which stops it; seen 2026-12-06 with a launcher of the player's
 // faction and with none), so a launcher of the target's faction keeps suppression out of the measurement.
 //
-// Cases (CE numbers in baseline/combat.ce.json; the brief's set-up in Task 7 of the phase 5 plan):
+// Cases (CE numbers in baseline/combat.ce.json; the brief's set-up in Task 7 of the phase 5 plan). Counts are the full
+// size; the gate's are sized() at each constant. "Band" is the band of a number against CE's; whether it is a
+// functional (deterministic) or a parity band is its det()/par() in TABLE. Checks named below are functional unless
+// PARITY_CHECKS lists them:
 //   ref-dispersion       (area accuracy; the brief's accuracy-dispersion, accuracy-aimed-skill, accuracy-fcs and the
 //                        sway half of accuracy-override, Task 10) DISPERSION_SHOTS shots each of:
 //                        Turret_20mmFlak38_Base, manned, Snapshot and Aimed Shot (the barrel's default burst of 3), at
@@ -61,11 +100,12 @@
 //                        Turret_U20mmFlak38_Base (unmanned) at a held hostile 40 north with the FCS item AMC_FCS_Basic
 //                        (uflak38), AMC_FCS_Advanced and AMC_FCS_Spacer (the turret does not fire without an FCS item,
 //                        so the brief's "no FCS" is Basic, the weakest): SD and largest |cross| (and the mean).
-//                        Band: SD x0.67-x1.5, largest x0.5-x2 (no absolute margin). Checks, both modes:
-//                        aimedSkillOrder (R-CE 1.4's table: Shooting 0 sways more than 5 and 5 more than 10 in each
-//                        aim mode, Snapshot more than Aimed at each level, Shooting 0 Aimed more than Shooting 10
-//                        Snapshot); fcsOrder (Advanced at most 0.75 of Basic's SD, Spacer at most 0.75 of Advanced's);
-//                        swayOverride (the slider at 90: at most 0.3 of the SD at 0). The brief's "Aimed at Shooting 10
+//                        Band: SD x0.67-x1.5, largest x0.5-x2 (no absolute margin; parity). Checks, both modes:
+//                        spreadSane (every set-up's SD above 0, its largest |cross| under 10 cells); aimedSkillOrder
+//                        (the pairs of R-CE 1.4's table a factor of 2 or more apart: Aimed S0 > S5 > S10, Snapshot >
+//                        Aimed at S5 and S10; parity aimedSkillOrderFull: every pair of the table); fcsOrder (Spacer at
+//                        most 0.75 of Basic's SD; parity fcsOrderFull: Advanced at most 0.75 of Basic's, Spacer at most
+//                        0.75 of Advanced's); swayOverride (the slider at 90: at most 0.3 of the SD at 0). The brief's "Aimed at Shooting 10
 //                        under 0.1 cells at 40" is not a check: with CE that SD is 0.17 (a Shooting-10 colonist's
 //                        aiming accuracy is 0.8 after CE's stat curve, so Aimed Shot leaves a fifth of his sway: 0.36
 //                        degrees), and the band against CE's number holds it instead (task 10 report).
@@ -76,15 +116,19 @@
 //                        mode, docs/TODO.md 64, and its default 3 would leave shots 4-8 out): per shot index 1-10 the
 //                        share of shots that hit the hostile (impact on it), and the share of shots 2-4 that miss; then
 //                        RECOIL_BURSTS (30) bursts with the recoil reduction slider at 90: their shots 2-4 miss share.
-//                        Band +-0.15 (shots 1 and 2 +-0.2). Check, both modes: recoilOverride (the miss share of shots
-//                        2-4 at 90 at most 0.3 of the share at 0: CE cannot show a shot's height, so the jolt that lifts
-//                        shot 2 over the hostile is measured by what both modes show).
+//                        Band +-0.15 (shots 1 and 2 +-0.2). Checks, both modes (CE cannot show a shot's height, so the
+//                        jolt that lifts shot 2 over the hostile is measured by what both modes show): recoilJolt (shot 1
+//                        hits in at least 0.8 of the bursts, shot 2 in at most 0.6), recoilOverride (at 90 shot 2 hits in
+//                        at least 0.6); parity recoilOverrideShare (the miss share of shots 2-4 at 90 at most 0.3 of the
+//                        share at 0).
 //   ref-dark-rain        (area accuracy; the brief's accuracy-dark-rain) ref-dispersion's Flak 38, Aimed Shot, from 10:00
 //                        clear, from 22:00 (the date shifted through TickManager.gameStartAbsTick) and from 10:00 in
 //                        rain (weather and previous weather set to Rain again every chunk of ticks):
 //                        SD of cross for each, and the night/clear and rain/clear ratios; the sky glow is recorded.
-//                        Band on the SDs x0.67-x1.5. Checks, both modes: nightWithin20, rainWithin20 (each ratio in
-//                        0.8-1.2: question 1, darkness and weather do not move an AMC turret's shot sideways).
+//                        Band on the SDs x0.67-x1.5. Checks, both modes: spreadSane, conditionsHeld (the night's sky
+//                        glow under half the day's, rain held), nightNotWidened, rainNotWidened (each ratio at most
+//                        1.5); parity nightWithin20, rainWithin20 (each ratio in 0.8-1.2: question 1, darkness and
+//                        weather do not move an AMC turret's shot sideways).
 //   ref-spread-reduction (area accuracy; the brief's accuracy-spread-reduction) Turret_155mmGCT_Base at the ground cell
 //                        100 north, the sway and recoil reduction sliders at 100, the spread slider at 0 and then at 90:
 //                        SD of cross each, and their ratio. Band on the SDs x0.67-x1.5. Check, both modes:
@@ -105,17 +149,21 @@
 //                        each, a fresh pawn for every hit: share deflected (a hit that neither killed the pawn nor added
 //                        an injury or missing part other than a blunt one: Bruise, Crack, Crush), mean damage dealt to
 //                        the pawn per hit (damage events on it). Band: share +-0.15; damage x0.67-x1.5 or within 3.
-//                        Area damage. It carries the plan's Task 12 case damage-armour (the same 11 rounds on the same two
-//                        pawns) as checks, both modes, against ref-armour's own CE numbers (damageArmourChecks):
-//                        damageArmourUnarmoured20, damageArmourDefeating70, damageArmourStopped50.
+//                        Area damage; both modes (no longer pending since the gate restructure: its numbers outside the
+//                        band without CE, docs/TODO.md 115, are parity). Checks: everyRoundDamages (each round hurts the
+//                        unarmoured pawn), and the plan's Task 12 case damage-armour (damageArmourChecks):
+//                        damageArmourDefeating (each defeating round deals the marine at least 0.55 of its unarmoured
+//                        damage), damageArmourStopped50; parity damageArmourDefeating70 (the brief's 0.7),
+//                        damageArmourUnarmoured20 (against ref-armour's own CE numbers).
 //   ref-explosion        Bullet_155mmGCT_HE and Bullet_76mmOtomelaraC_HE launched at a ground cell 20 cells away; a first
 //                        shell finds the burst point; walls (hit points raised) then stand 1 cell east, 2 west, 3 north
 //                        and (3 east, 4 north) of the burst point's cell, EXPLOSION_SHELLS_PER_NUMBER (10) shells each:
-//                        mean damage per shell on each wall, Bomb only and all damage. Band x0.67-x1.5, or within 5;
-//                        without CE a number in FALLOFF_PENDING is left out, with its reason (vanilla's falloff,
-//                        question 6). The 76 mm's far wall (d5) is beyond its blast: its `all` is stray fragment damage
-//                        (docs/TODO.md 111), which 3 shells left to chance (0-5.7 between CE runs) and 10 make steady
-//                        (1.8 +- 0.6). It carries the plan's Task 13 case explosion-walls as checks, both modes:
+//                        mean damage per shell on each wall, Bomb only and all damage. Band x0.67-x1.5, or within 5:
+//                        deterministic for Bomb (a blast at a fixed distance), parity for `all` (it adds stray
+//                        fragments) and, without CE, for the three numbers in FALLOFF_PENDING (vanilla's falloff,
+//                        question 6, docs/TODO.md 120). The 76 mm's far wall (d5) is beyond its blast: its `all` is stray
+//                        fragment damage (docs/TODO.md 111), which 3 shells (the gate's size) leave to chance (0-5.7
+//                        between CE runs) and 10 make steady (1.8 +- 0.6). It carries the plan's Task 13 case explosion-walls as checks, both modes:
 //                        explosionWallsNothingBeyond and explosionWalls30 (explosionWallChecks).
 //   ref-fragments        (area fragments) five shells (155 mm GCT HE, 203 mm SKC/34 HE, 88 mm Flak 41 HE, 76 mm HE,
 //                        20x139 HE) launched at a ground cell, 5 each (25 of the 20x139 HE: FRAGMENT_SHELL_COUNT):
@@ -123,8 +171,10 @@
 //                        from the burst they end (median, largest, shares within 1.5 and 3 cells; missing, not 0, when a
 //                        shell threw none). Band: counts within 10%, distances x0.5-x2 or within 2 (a flat spray's ends
 //                        are random and few for the small shells), shares +-0.15. It carries the plan's Task 14 cases
-//                        fragments-counts and fragments-reach as checks, both modes (fragmentChecks): fragmentsCounts,
-//                        fragmentsReach. The reference was recorded again in Task 14 (within3 added).
+//                        fragments-counts and fragments-reach, both modes (fragmentChecks): fragmentsCounts (exact, CE's
+//                        count), fragmentsFlyOut (every shell throws fragments; a downward spray's farthest under 1
+//                        cell, a flat one's beyond 3), parity fragmentsReach. The reference was recorded again in Task 14
+//                        (within3 added).
 //   ref-airburst         Turret_76mmOtomelaraC_Base, manned, Ammo_76mmOtomelaraC_Airburst: AIRBURST_SHOTS shots at a
 //                        held hostile 40 cells north (median distance from the hostile where the shells ended, fragments
 //                        launched near those points per shell, counted in total); then 3 Bullet_76mmOtomelaraC_Airburst
@@ -142,7 +192,8 @@
 //                        at 60 cells 30 of 30. Only steering hits the walker (CE: 0.92). Without CE it also carries
 //                        the plan's Task 16 case guided-walking-target's twin as a check: the same round with its
 //                        homingAcceleration set to 0 for the run, fired the same way: unguidedTwinLower (the guided
-//                        share at least 0.25 above the twin's: the brief's "at least 5 fewer of 20" at 100 rounds). Its
+//                        share at least 0.25 above the twin's: the brief's "at least 5 fewer of 20" at 100 rounds). Both
+//                        modes: guidedHitsWalker (the guided share at least 0.5; a round that does not steer 0.04-0.14). Its
 //                        own firing loop removes wild animals every WILDLIFE_EVERY ticks, as the shared one.
 //   ref-traverse         Turret_20mmFlak38_Base, Turret_155mmGCT_Base, Turret_600mmKarlGerat_indirect_Base, manned: the
 //                        turret is first ordered onto a ground cell north and left to fire there and settle (so its
@@ -182,7 +233,8 @@
 //                        indirect. Since Task 15 the three distances fire at once from three turrets on parallel
 //                        diagonals (fireMany). It carries the plan's Task 15 cases indirect-charge and indirect-pattern
 //                        as checks against its CE reference (indirectChecks): indirectCharge (speed equal to CE's, ticks
-//                        within 10%), indirectPattern (along SD x0.67-x1.5 of CE's, cross SD x0.67-x1.5 or under 0.3).
+//                        within 10%), parity indirectPattern (along SD x0.67-x1.5 of CE's, cross SD x0.67-x1.5 or under
+//                        0.3); and indirectSpreadSane (each distance scatters, no shell 20 cells or more off).
 //   ref-casings          Turret_20mmFlak38_Base and Turret_76mmOtomelaraC_Base, 60 shots each, manned, at a ground
 //                        cell 30 north: casing flecks (the projectile's casingMoteDefname) per shot, and casing filth
 //                        (casingFilthDefname) within 4 cells of the turret per shot. Band: flecks within 10%, filth +-0.15.
@@ -262,7 +314,7 @@
 // Fragments and airburst (Task 14; area fragments; ref-fragments and ref-airburst above carry fragments-counts,
 // fragments-reach and airburst-proximity). Without CE every fragment of a burst is created in the burst's tick; with CE
 // they come out over rendered frames, waited for with CE only (ceFrames):
-//   fragments-hurt       (both modes; compared with CE, band +-3) a ring of 12 held pawns 4 cells from a held pawn hit by
+//   fragments-hurt       (both modes; compared with CE, band +-3, parity; checks fragmentsThrown, ringHurt) a ring of 12 held pawns 4 cells from a held pawn hit by
 //                        Bullet_203mmSKC34_HE (a flat spray; its damage set to 0: no blast), 20 shells: ring pawns
 //                        hit by a fragment a shell. First made with the 155 mm HE, whose downward spray never reaches
 //                        the ring (0 in both modes), then tried with the 76 mm HE (CE about 2): changed in Task 14's
@@ -306,9 +358,10 @@
 //   indirect-range-estimate (plain, both modes) the verbs' own range estimates: drawn at a burst's first shell and kept
 //                        for the rest of it, within the gun's distShift; drawn every shell for a turret that tracks
 //                        mid-burst (AMC's CanTrackMidBurst: a TurretTrackingExtension or an FCS with trackingAbility).
-//   indirect-range-error (both modes; compared with CE, band x0.67-x1.5) where the range error dominates: three sIG 33
-//                        at 150 cells (distShift 31.5), 60 single-shell bursts: along-track SD; every miss within
-//                        distShift + 10.
+//   indirect-range-error (both modes; compared with CE, band x0.67-x1.5, parity) where the range error dominates: three
+//                        sIG 33 at 150 cells (distShift 31.5), 60 single-shell bursts: along-track SD; checks every miss
+//                        within distShift + 10 (sigWithinShift), the SD at least 8 cells (rangeErrorActs: 3.7 with the
+//                        error taken out).
 //   indirect-all-fifteen (plain) each of the 15 indirect turrets lands one shell at a target 200 cells north (min(0.7 x
 //                        its largest charge's range, 200)), within 6 cells beyond the gun's own range error and sway
 //                        (the brief's "within 6 cells" is a fact: four guns' own errors exceed it at 200 cells);
@@ -358,7 +411,8 @@
 //   flight-cover-near-muzzle
 //                        walls range: its sandbag line (hit points raised) 3 cells beyond the barrel tip of
 //                        Turret_U20mmFlak38_Base (unmanned, 14 cells north of the centre), a held hostile 7 cells beyond
-//                        the sandbags; 60 shots: the share stopped by the sandbags. Band +-0.15 (docs/TODO.md 78).
+//                        the sandbags; 60 shots: the share stopped by the sandbags. Band +-0.15, parity (docs/TODO.md
+//                        78). Check noneStoppedNearMuzzle (no shot stopped: no cover chance within 5 cells of the muzzle).
 //   flight-over, flight-short
 //                        (plain, without CE) Bullet_20x138mm_AP launched 30 cells at a held hostile, VerticalAtTarget set
 //                        to +2 / -2 right after the launch; 5 rounds: each ends on the ground beyond / before the hostile,
@@ -419,35 +473,42 @@ const TARGET_KIND = 'Drifter';
 const HOLD = 1000000;
 // Where a case's turret stands (offset from the range's centre, x east, z north) and its target direction.
 const SPOT = { x: -30, z: -60 };
-// AMC_COMBAT_SHOT_SCALE (environment; development only): scales the shot and burst counts below, for trying a case out
-// quickly; --record-reference refuses any scale but 1, and at another scale a case compares nothing (it prints its
-// numbers and fails: checks.fullScale false).
-const SCALE = Number(process.env.AMC_COMBAT_SHOT_SCALE ?? 1) || 1;
-const scaled = (n) => Math.max(1, Math.round(n * SCALE));
-const DISPERSION_SHOTS = scaled(200);
-const BURSTS = scaled(100);
-const NO_DAMAGE_HITS = scaled(20);
-const ARMOUR_HITS = scaled(20);
-const AIRBURST_SHOTS = scaled(10);
-const GUIDED_SHOTS = scaled(100);
-const SHIELD_HITS = scaled(60);
-const INDIRECT_SHOTS = scaled(60);
+// The run's size (see the header: "Run sizes"). A gate-sized run (no option; what run_phase5.sh runs) fires each random
+// sample at its gate size; --parity and --record-reference fire the full size, the size the references were recorded
+// at. The size is read from the command line when the module loads, so the counts below are constants of the run (an
+// importer, such as run_phase5.sh reading CASES, gets the gate sizes). sized(full, gate): gate defaults to full, for a
+// count that is not a random sample (a deterministic case keeps its size).
+const FULL = process.argv.slice(2).some((a) => a === '--parity' || a === '--record-reference');
+const sized = (full, gate = full) => (FULL ? full : gate);
+const DISPERSION_SHOTS = sized(200, 30);
+const BURSTS = sized(100, 10);
+const NO_DAMAGE_HITS = sized(20);
+const ARMOUR_HITS = sized(20);
+const AIRBURST_SHOTS = sized(10);
+const GUIDED_SHOTS = sized(100, 20);
+const SHIELD_HITS = sized(60, 20);
+const INDIRECT_SHOTS = sized(60, 10);
 const CHUNK = 60;
 // Combat Extended throws a shell's fragments over several rendered frames, whatever the ticks: FRAMES harness calls
 // (each is answered in a frame of its own, on the main thread) let every fragment of a burst out.
 const FRAMES = 30;
 async function frames(h, n = FRAMES) { for (let i = 0; i < n; i++) await h.call('status', {}, 10000); }
 
-// Bands: how a number measured is compared with its reference.
-const SPREAD = { ratio: [0.67, 1.5], abs: 0.05 };
-const SHARE = { abs: 0.15 };
-const TIME = { rel: 0.1 };
-const EQUAL = { equal: true };
-const COUNT = { rel: 0.1, abs: 0.5 };
+// Bands: how a number measured is compared with its reference, and of which kind the comparison is (the header's "Two
+// kinds of check"). det(): a deterministic number (a tick count, an exact count, a def's value, damage at a fixed
+// distance): compared in every run and pass/fail (the frame's check nearCe). par(): a statistic of a random sample:
+// compared only in a full-sized run, written to facts.parity, never pass/fail.
+const det = (b) => ({ ...b, kind: 'deterministic' });
+const par = (b) => ({ ...b, kind: 'parity' });
+const SPREAD = par({ ratio: [0.67, 1.5], abs: 0.05 });
+const SHARE = par({ abs: 0.15 });
+const TIME = det({ rel: 0.1 });
+const EQUAL = det({ equal: true });
+const COUNT = det({ rel: 0.1, abs: 0.5 });
 // The accuracy cases' bands (phase 5 Task 10): a cross-track SD within x0.67-x1.5 of CE's, its largest |cross| within
 // x0.5-x2; no absolute margin, so a small spread (the U-Flak 38's, about 0.04 cells) is held to the same ratio.
-const DISPERSION_SD = { ratio: [0.67, 1.5] };
-const DISPERSION_MAX = { ratio: [0.5, 2] };
+const DISPERSION_SD = par({ ratio: [0.67, 1.5] });
+const DISPERSION_MAX = par({ ratio: [0.5, 2] });
 
 // ------------------------------------------------------------------ the reference file
 
@@ -489,13 +550,17 @@ function inBand(v, r, b) {
   if (b.rel !== undefined) return Math.abs(v - r) <= Math.abs(r) * b.rel + 1e-9;
   return false;
 }
-// Compares every number of the reference with the one measured; `bandOf(key)` gives its band.
+// Compares every number of the reference with the one measured; `bandOf(key)` gives its band (and kind). Each row also
+// carries the ratio and the difference (measured against reference), for the parity report.
 function compare(values, ref, bandOf) {
   const m = flatten(values);
   const rows = [];
   for (const [k, r] of Object.entries(flatten(ref))) {
     const b = bandOf(k);
-    rows.push({ key: k, measured: m[k] ?? null, reference: r, band: b, ok: inBand(m[k], r, b) });
+    if (b?.kind !== 'deterministic' && b?.kind !== 'parity') throw new SetupError(`the band of ${k} has no kind: give it with det() or par() in the case table`);
+    const v = m[k] ?? null;
+    const num = Number.isFinite(v) && Number.isFinite(r);
+    rows.push({ key: k, kind: b.kind, measured: v, reference: r, ratio: num && r !== 0 ? round(v / r, 3) : null, diff: num ? round(v - r, 4) : null, band: b, ok: inBand(v, r, b) });
   }
   return rows;
 }
@@ -941,58 +1006,86 @@ function needShots(need, label, r) {
 
 // ------------------------------------------------------------------ case frame
 
+// Sorts what a case's measure returned into the result: `checks` are functional (each must hold, in every run), `parity`
+// are statistics compared with CE or reported (never pass/fail; each name must be listed in PARITY_CHECKS, the one
+// table of them, and no name there may come back as a functional check). A name in the wrong place is a setup error,
+// so a later case cannot slip a statistic into the gate or a functional check out of it.
+function sortChecks(name, checks, parity) {
+  const wrong = Object.keys(checks).filter((k) => PARITY_CHECKS[k]);
+  if (wrong.length) throw new SetupError(`${name}: ${wrong.join(', ')} returned as functional checks, but PARITY_CHECKS lists them as parity`);
+  const unlisted = Object.keys(parity).filter((k) => !PARITY_CHECKS[k]);
+  if (unlisted.length) throw new SetupError(`${name}: parity check ${unlisted.join(', ')} is not listed in PARITY_CHECKS`);
+}
+
+// The parity part of a case's result (facts.parity): in a full-sized run (--parity) the reference rows of kind parity,
+// each with its band and whether it is inside, and the case's own parity checks; in a gate-sized run only the note that
+// nothing was compared (the numbers are still in facts.values), and the case's own parity checks marked small-sample.
+function parityFacts(rows, own) {
+  const sample = FULL ? 'full' : 'gate';
+  const out = { sample };
+  if (!FULL) out.note = 'gate-sized run: small sample, not compared (run --parity for the comparison with CE)';
+  else if (rows) out.rows = rows.filter((r) => !r.ok).concat(rows.filter((r) => r.ok)).map((r) => ({ ...r, inside: r.ok }));
+  if (Object.keys(own).length) out.checks = Object.fromEntries(Object.entries(own).map(([k, v]) => [k, FULL ? v : { value: v, smallSample: true }]));
+  return out;
+}
+
 /**
- * One case: reads the reference (unless recording), runs `measure(h, ctx)` which returns {values, facts}, then records
- * or compares. A case result as feature_scenario.mjs's caseResult: {case, backend, pass, details: {checks, facts, errors}}.
+ * One case compared with CE's numbers (baseline/combat.ce.json): runs `measure(h, ctx)`, which returns {values, facts,
+ * checks, parity}, then records (--record-reference) or compares. `bandOf(key, mode)` gives each number's band and its
+ * kind (det(): pass/fail in every run, check nearCe; par(): facts.parity, compared in a full-sized run only). A case
+ * result as feature_scenario.mjs's caseResult: {case, backend, pass, details: {checks, facts, errors}}.
  */
 function combatCase(name, measure, bandOf, { refFrom = null } = {}) {
   return async ({ port, mode }) => {
     const h = client(port);
     const backend = (await h.call('status')).backend;
     const ref = readReference().cases?.[refFrom ?? name] ?? null;
-    if (!RECORD && !ref && SCALE === 1) {
-      return { case: name, backend, pass: false, details: { checks: { ceReference: false }, facts: { error: `no CE reference, record it first (--mode=ce --case=${name} --record-reference)` }, errors: [] } };
-    }
     const cursor = await logCursor(h);
     const t0 = Date.now();
     // Every shot, hit or shell a case asks for must be measured (need): a case short of one fails, and is not recorded,
     // whatever its numbers (a round that never hit would otherwise read as "no damage").
     const counts = [];
     const need = (what, wanted, got, note = null) => counts.push({ what, wanted, got, ok: got >= wanted, ...(note ? { note } : {}) });
-    const { values, facts = {}, checks: extra = {} } = await measure(h, { mode, name, need });
+    const { values, facts = {}, checks: own = {}, parity: ownParity = {} } = await measure(h, { mode, name, need });
+    sortChecks(name, own, ownParity);
     const errs = await newErrors(h, cursor);
     const seconds = Math.round((Date.now() - t0) / 1000);
     await h.call('telemetry_stop').catch(() => {});
     const complete = Object.values(flatten(values)).every((v) => v !== null && v !== undefined && !(typeof v === 'number' && !Number.isFinite(v)));
     const shortfall = counts.filter((c) => !c.ok);
-    const checks = { measured: complete, allCounted: counts.length > 0 && !shortfall.length, noErrors: errs.length === 0, ...extra };
+    const checks = { measured: complete, allCounted: counts.length > 0 && !shortfall.length, noErrors: errs.length === 0, ...own };
     let rows = null;
-    // A reference is recorded only from a run that passes everything it can check without one: every number measured,
-    // every count reached, no new error, and every check of the case's own (aimedSkillOrder, recoilOverride, ...); a
-    // run that fails one records nothing and names it (facts.notRecorded).
+    // A reference is recorded only from a run that passes every functional check it can make without one: every number
+    // measured, every count reached, no new error, and every check of the case's own (aimedSkillOrder, recoilOverride,
+    // ...); a run that fails one records nothing and names it (facts.notRecorded). Parity checks do not stop a record.
     const notRecorded = [...(complete ? [] : ['measured']), ...(checks.allCounted ? [] : ['allCounted']), ...(errs.length ? ['noErrors'] : []),
-      ...Object.entries(extra).filter(([, v]) => !v).map(([k]) => k)];
+      ...Object.entries(own).filter(([, v]) => !v).map(([k]) => k)];
     if (RECORD) facts.notRecorded = notRecorded;
     if (RECORD && refFrom) {
       // A case compared with another case's reference records nothing of its own; with --record-reference it is measured.
       checks.recorded = notRecorded.length === 0;
     } else if (RECORD) {
       if (mode !== 'ce') throw new SetupError('--record-reference records CE mode only');
-      if (SCALE !== 1) throw new SetupError(`--record-reference with AMC_COMBAT_SHOT_SCALE ${SCALE}: references are recorded at scale 1`);
       const ok = notRecorded.length === 0;
       if (ok) recordReference(name, values);
       checks.recorded = ok;
-    } else if (SCALE !== 1) {
-      checks.fullScale = false;
-    } else {
+    } else if (ref) {
       // refFrom: only the numbers this case measures are compared with the other case's.
       const refValues = refFrom ? Object.fromEntries(Object.entries(flatten(ref.values)).filter(([k]) => k in flatten(values))) : ref.values;
       rows = compare(values, refValues, (k) => bandOf(k, mode));
-      checks.inBand = rows.every((r) => r.ok);
+      const exact = rows.filter((r) => r.kind === 'deterministic');
+      if (exact.length) checks.nearCe = exact.every((r) => r.ok);
+    } else if (Object.keys(flatten(values)).some((k) => bandOf(k, mode).kind === 'deterministic')) {
+      // A deterministic number has nothing to be compared with: the case fails until its reference is recorded. A case
+      // whose numbers are all parity runs its functional checks without one.
+      checks.ceReference = false;
+      facts.error = `no CE reference, record it first (--mode=ce --case=${refFrom ?? name} --record-reference)`;
     }
+    const exactRows = rows ? rows.filter((r) => r.kind === 'deterministic') : null;
+    const parityRows = rows ? rows.filter((r) => r.kind === 'parity') : null;
     return {
       case: name, backend, pass: Object.values(checks).every(Boolean),
-      details: { checks, facts: { ...(shortfall.length ? { shortfall: shortfall.map((c) => `${c.what}: ${c.got} of ${c.wanted}${c.note ? ` (${c.note})` : ''}`) } : {}), counts, seconds, ...(SCALE !== 1 ? { shotScale: SCALE } : {}), values, compare: rows ? rows.filter((r) => !r.ok).concat(rows.filter((r) => r.ok)) : null, reference: ref ? { recorded: ref.recorded, amcCommit: ref.amcCommit, ceVersion: ref.ceVersion } : null, ...facts }, errors: errs.slice(0, 5) },
+      details: { checks, facts: { ...(shortfall.length ? { shortfall: shortfall.map((c) => `${c.what}: ${c.got} of ${c.wanted}${c.note ? ` (${c.note})` : ''}`) } : {}), counts, seconds, sample: FULL ? 'full' : 'gate', values, compare: exactRows ? exactRows.filter((r) => !r.ok).concat(exactRows.filter((r) => r.ok)) : null, parity: RECORD ? undefined : parityFacts(parityRows, ownParity), reference: ref ? { recorded: ref.recorded, amcCommit: ref.amcCommit, ceVersion: ref.ceVersion } : null, ...facts }, errors: errs.slice(0, 5) },
     };
   };
 }
@@ -1052,7 +1145,11 @@ async function refDispersion(h, { mode, name, need }) {
   const gt = (a, b) => Number.isFinite(sd(a)) && Number.isFinite(sd(b)) && sd(a) > sd(b);
   const atMost = (a, b, share) => Number.isFinite(sd(a)) && Number.isFinite(sd(b)) && sd(b) > 0 && sd(a) <= share * sd(b);
   // R-CE 1.4's table: Shooting 0 sways more than 5, and 5 more than 10, in each aim mode; Snapshot more than Aimed at
-  // each level; and Shooting 0 Aimed (2.52 degrees) more than Shooting 10 Snapshot (1.8).
+  // each level; and Shooting 0 Aimed (2.52 degrees) more than Shooting 10 Snapshot (1.8). Functional (aimedSkillOrder,
+  // every run): the pairs whose SDs differ by a factor of 2 or more with CE (Aimed S0 1.15 > S5 0.41 > S10 0.17;
+  // Snapshot over Aimed at S5 1.03/0.41 and S10 0.82/0.17), which a gate-sized sample cannot put the wrong way round by
+  // chance and which fail when skill or aim mode stops moving the sway. Parity (aimedSkillOrderFull): every pair of the
+  // table, some of which differ by 1.25 only (S5 over S10 Snapshot, S0 Snapshot over Aimed).
   const order = {
     snapshotS0overS5: gt('flak38S0Snapshot', 'flak38S5Snapshot'),
     snapshotS5overS10: gt('flak38S5Snapshot', 'flak38Snapshot'),
@@ -1063,17 +1160,35 @@ async function refDispersion(h, { mode, name, need }) {
     s10SnapshotOverAimed: gt('flak38Snapshot', 'flak38Aimed'),
     s0AimedOverS10Snapshot: gt('flak38S0Aimed', 'flak38Snapshot'),
   };
+  const ROBUST_ORDER = ['aimedS0overS5', 'aimedS5overS10', 's5SnapshotOverAimed', 's10SnapshotOverAimed'];
+  // FCS items: functional fcsOrder, the Spacer item at most 0.75 of the Basic one's SD (CE 0.23; a gate-sized sample of the
+  // U-Flak's 0.03-cell spread gave 0.22-0.37); parity fcsOrderFull, each
+  // better item at least 25 % tighter than the one below (Advanced/Basic is 0.6 with CE: too near 0.75 for a small sample).
   const fcs = { advancedAtMost075Basic: atMost('uflak38Advanced', 'uflak38', 0.75), spacerAtMost075Advanced: atMost('uflak38Spacer', 'uflak38Advanced', 0.75) };
   const sway = { sway90AtMost03Sway0: atMost('flak38SnapshotSway90', 'flak38Snapshot', 0.3) };
+  // spreadSane (functional): every set-up's shots deviate (SD above 0: a model that stopped deviating fails) and none
+  // misses by SPREAD_SANE_MAX cells or more at its distance (CE's largest is 2.1 at 40 cells; a working build is far
+  // from it).
+  const sane = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, Number.isFinite(v.sd) && v.sd > 0 && Number.isFinite(v.max) && v.max < SPREAD_SANE_MAX]));
   facts.aimedSkillOrder = order;
   facts.fcsOrder = fcs;
+  facts.spreadSane = sane;
   facts.swayOverride = { ...sway, ratio: sd('flak38Snapshot') ? round(sd('flak38SnapshotSway90') / sd('flak38Snapshot'), 3) : null };
   return {
     values,
     facts,
-    checks: { aimedSkillOrder: Object.values(order).every(Boolean), fcsOrder: Object.values(fcs).every(Boolean), swayOverride: sway.sway90AtMost03Sway0 },
+    checks: {
+      spreadSane: Object.values(sane).every(Boolean),
+      aimedSkillOrder: ROBUST_ORDER.every((k) => order[k]),
+      fcsOrder: atMost('uflak38Spacer', 'uflak38', 0.75),
+      swayOverride: sway.sway90AtMost03Sway0,
+    },
+    parity: { aimedSkillOrderFull: Object.values(order).every(Boolean), fcsOrderFull: Object.values(fcs).every(Boolean) },
   };
 }
+// The largest miss (|cross| or |along|, cells) a working build's shot stays under at a case's distance: a gross bound,
+// not a band around CE (CE's largest cross at 40 cells is 2.1, at 100 cells 0.43).
+const SPREAD_SANE_MAX = 10;
 
 // ref-burst-pattern
 // One run: Flak 38, Shooting-10 gunner, Aimed Shot, `bursts` bursts of 10 at a held hostile 40 cells north. Returns the
@@ -1105,18 +1220,28 @@ async function burstRun(h, mode, need, label, { bursts, name, settings = null })
 // of them). With CE no shot's height can be read, so the recoil's vertical effect is measured by what both modes show:
 // the share of shots 2-4 that miss the standing hostile (shot 2's jolt lifts it over him). Check: at 90 at most 0.3 of
 // the share at 0 (recoilOverride).
-const RECOIL_BURSTS = scaled(30);
+const RECOIL_BURSTS = sized(30, 20);
 async function refBurstPattern(h, { mode, name, need }) {
   const base = await burstRun(h, mode, need, 'Flak 38', { bursts: BURSTS, name });
   const r90 = await burstRun(h, mode, need, 'Flak 38, recoil 90', { bursts: RECOIL_BURSTS, name: `${name}-recoil90`, settings: { recoilReductionPercent: 90 } });
   const r = base.r;
   const sizes = {};
   for (const x of r.shots) sizes[x.burst] = Math.max(sizes[x.burst] ?? 0, x.index);
-  const recoilOverride = Number.isFinite(base.missShare2to4) && Number.isFinite(r90.missShare2to4) && base.missShare2to4 > 0 && r90.missShare2to4 <= 0.3 * base.missShare2to4;
+  const recoilOverrideShare = Number.isFinite(base.missShare2to4) && Number.isFinite(r90.missShare2to4) && base.missShare2to4 > 0 && r90.missShare2to4 <= 0.3 * base.missShare2to4;
+  // Functional, every run: the mounted recoil's jolt lifts shot 2 over the hostile (recoilJolt: shot 1 hits in at least
+  // 0.8 of the bursts, shot 2 in at most 0.6; CE 1.0 and 0.06), and the recoil reduction slider at 90 takes the jolt away
+  // (recoilOverride: shot 2 hits in at least 0.6 of the bursts at 90; CE about 0.98). Both fail when the jolt is gone or
+  // the slider does nothing, and neither is near its bound by chance at BURSTS bursts. The old miss-share ratio (shots
+  // 2-4 at 90 at most 0.3 of the share at 0) is parity (recoilOverrideShare): at a gate-sized sample one stray miss at
+  // 90 moves it across.
+  const s2 = (x) => x.byIndex.shot2;
+  const recoilJolt = Number.isFinite(base.byIndex.shot1) && Number.isFinite(s2(base)) && base.byIndex.shot1 >= 0.8 && s2(base) <= 0.6;
+  const recoilOverride = Number.isFinite(s2(r90)) && s2(r90) >= 0.6;
   return {
     values: { hitShare: base.byIndex, missShare2to4: base.missShare2to4, recoil90: { missShare2to4: r90.missShare2to4 } },
-    facts: { bursts: Object.keys(sizes).length, burstSizes: [...new Set(Object.values(sizes))], ticks: r.ticked, targets: r.targets.length, alongByIndex: Object.fromEntries([1, 2, 3, 4].map((i) => [`shot${i}`, stats(r.shots.filter((x) => x.index === i).map((x) => x.along)).mean])), recoil90: { hitShare: r90.byIndex, ticks: r90.r.ticked }, recoilOverride: { missShare0: base.missShare2to4, missShare90: r90.missShare2to4 } },
-    checks: { recoilOverride },
+    facts: { bursts: Object.keys(sizes).length, burstSizes: [...new Set(Object.values(sizes))], ticks: r.ticked, targets: r.targets.length, alongByIndex: Object.fromEntries([1, 2, 3, 4].map((i) => [`shot${i}`, stats(r.shots.filter((x) => x.index === i).map((x) => x.along)).mean])), recoil90: { hitShare: r90.byIndex, ticks: r90.r.ticked }, recoilOverride: { missShare0: base.missShare2to4, missShare90: r90.missShare2to4, shot1: base.byIndex.shot1, shot2: s2(base), shot2At90: s2(r90) } },
+    checks: { recoilJolt, recoilOverride },
+    parity: { recoilOverrideShare },
   };
 }
 
@@ -1166,10 +1291,24 @@ async function refDarkRain(h, { mode, name, need }) {
   }
   facts.nightOverClear = values.clear.sd ? round(values.night.sd / values.clear.sd, 3) : null;
   facts.rainOverClear = values.clear.sd ? round(values.rain.sd / values.clear.sd, 3) : null;
-  // The brief's accuracy-dark-rain (question 1: darkness and rain do not move an AMC turret's shot sideways): the night
-  // and the rain SD within 20 % of the clear day's, in both modes.
+  // The brief's accuracy-dark-rain (question 1: darkness and rain do not move an AMC turret's shot sideways). Functional,
+  // every run: each condition's shots deviate and stay under SPREAD_SANE_MAX (spreadSane), the night was dark and the
+  // rain held (conditionsHeld: the sky's glow at night under half the day's, the weather Rain after the rain's shots),
+  // and neither the night nor the rain widens the shot grossly (nightNotWidened, rainNotWidened: the SD at most 1.5 x
+  // the clear day's; CE 0.97 and 0.96, a working build's gate-sized sample stays well under it, and a darkness or rain
+  // penalty of the size CE gives other weapons would cross it). Parity: the night and the rain SD within 20 % of the
+  // clear day's (nightWithin20, rainWithin20: the brief's statement, too fine for a gate-sized sample).
   const within20 = (x) => Number.isFinite(x) && x >= 0.8 && x <= 1.2;
-  return { values, facts, checks: { nightWithin20: within20(facts.nightOverClear), rainWithin20: within20(facts.rainOverClear) } };
+  const notWider = (x) => Number.isFinite(x) && x <= 1.5;
+  const sane = Object.values(facts).filter((f) => f && typeof f === 'object' && 'max' in f).every((f) => Number.isFinite(f.max) && f.max < SPREAD_SANE_MAX)
+    && Object.values(values).every((v) => Number.isFinite(v.sd) && v.sd > 0);
+  const held = Number.isFinite(facts.night?.sky) && Number.isFinite(facts.clear?.sky) && facts.night.sky < 0.5 * facts.clear.sky && /Rain/.test(String(facts.rain?.weatherAfter ?? ''));
+  return {
+    values,
+    facts,
+    checks: { spreadSane: sane, conditionsHeld: held, nightNotWidened: notWider(facts.nightOverClear), rainNotWidened: notWider(facts.rainOverClear) },
+    parity: { nightWithin20: within20(facts.nightOverClear), rainWithin20: within20(facts.rainOverClear) },
+  };
 }
 
 // ref-spread-reduction
@@ -1368,13 +1507,17 @@ async function refArmour(h, { mode, name, need }) {
       hits[key][target] = per;
     }
   }
-  return { values, facts, checks: damageArmourChecks(values, hits, facts, mode) };
+  const { damageArmourUnarmoured20, damageArmourDefeating70, ...armourChecks } = damageArmourChecks(values, hits, facts, mode);
+  // everyRoundDamages (functional): every round deals the unarmoured pawn damage (a round that hits and hurts no one is
+  // a mechanic not working); the marine numbers are the two checks below.
+  const everyRoundDamages = Object.values(values).every((v) => Number.isFinite(v?.unarmoured?.damage) && v.unarmoured.damage > 0);
+  return { values, facts, checks: { everyRoundDamages, ...armourChecks }, parity: { damageArmourUnarmoured20, damageArmourDefeating70 } };
 }
 
-// The brief's damage-armour (phase 5 Task 12), as checks of ref-armour (the same 11 rounds on the same two pawns),
-// against CE's numbers in baseline/combat.ce.json (ref-armour's own reference; in CE mode they check that CE reproduces
-// itself):
-//   damageArmourUnarmoured20: every round's mean damage to the unarmoured pawn within +-20% of CE's;
+// The brief's damage-armour (phase 5 Task 12), as checks of ref-armour (the same 11 rounds on the same two pawns):
+//   damageArmourUnarmoured20 (parity, compared with CE's numbers in baseline/combat.ce.json, ref-armour's own
+//     reference): every round's mean damage to the unarmoured pawn within +-20% of CE's;
+// and two functional checks, each a statement about this mode's own hits:
 //   damageArmourDefeating70: every round R-CE section 3's table shows defeating power armour with at least 70% of its
 //     damage (20x139 APDS to 105 mm APFSDS: 85-100% with the blunt part) deals the marine pawn at least 70% of its own
 //     unarmoured damage. The 20x102 Vulcan AP is left out: the table gives it 68% (14.7 sharp + 15.0 blunt of 44) and CE
@@ -1386,6 +1529,10 @@ async function refArmour(h, { mode, name, need }) {
 //     or, with CE only, when it dealt at most half of the round's mean unarmoured damage (CE's armour has no three-way
 //     outcome). damageArmourUnarmoured20 is not applicable (passes) while recording or without a reference.
 // facts.damageArmour lists each round's numbers behind them.
+// damageArmourDefeating (functional): every defeating round deals the marine at least DEFEATING_FLOOR of its
+// unarmoured damage: an armour step that halves or stops these rounds falls under it; a working build's 10-20 hits give
+// 0.76-1.0 in both modes. The brief's 0.7 (damageArmourDefeating70) is parity: CE itself reads 0.76 at 10 hits.
+const DEFEATING_FLOOR = 0.55;
 const DEFEATING_ROUNDS = ['20x139mm_APDS', '30x165mm_APDS', '40x365mm_AP', '57mmOQF_APDS', '88mmFLAK41_APHE', '105mmL7A3_APFSDS'];
 const STOPPED_ROUNDS = ['Fragment_Small', 'Fragment_Large', 'Airburst_Fragment'];
 function damageArmourChecks(values, hits, facts, mode) {
@@ -1397,6 +1544,7 @@ function damageArmourChecks(values, hits, facts, mode) {
   const rows = {};
   let unarmoured = true;
   let defeating = true;
+  let defeatingFloor = true;
   let stopped = true;
   for (const key of Object.keys(values)) {
     const v = values[key];
@@ -1409,8 +1557,10 @@ function damageArmourChecks(values, hits, facts, mode) {
     if (DEFEATING_ROUNDS.includes(key)) {
       const ratio = Number.isFinite(u) && u > 0 && Number.isFinite(v?.marine?.damage) ? round(v.marine.damage / u, 3) : null;
       const ok = ratio !== null && ratio >= 0.7;
+      const gross = ratio !== null && ratio >= DEFEATING_FLOOR;
       defeating &&= ok;
-      Object.assign(row, { marineOverUnarmoured: ratio, ceMarineOverUnarmoured: ru ? round(r.marine.damage / ru, 3) : null, atLeast70: ok });
+      defeatingFloor &&= gross;
+      Object.assign(row, { marineOverUnarmoured: ratio, ceMarineOverUnarmoured: ru ? round(r.marine.damage / ru, 3) : null, atLeast70: ok, atLeastFloor: gross });
     }
     if (STOPPED_ROUNDS.includes(key)) {
       const per = hits[key]?.marine ?? [];
@@ -1427,7 +1577,7 @@ function damageArmourChecks(values, hits, facts, mode) {
   }
   facts.damageArmour = rows;
   if (!compareRef) facts.damageArmourUnarmoured20 = stored === null ? 'not applicable: no ref-armour reference' : 'not applicable: recording';
-  return { damageArmourUnarmoured20: unarmoured, damageArmourDefeating70: defeating, damageArmourStopped50: stopped };
+  return { damageArmourUnarmoured20: unarmoured, damageArmourDefeating70: defeating, damageArmourDefeating: defeatingFloor, damageArmourStopped50: stopped };
 }
 
 // damage-secondary (phase 5 Task 12): the four rounds with secondary damage that AMC's Vulcan and GAU-8 fire, launched
@@ -1437,7 +1587,7 @@ function damageArmourChecks(values, hits, facts, mode) {
 // +-0.15. Check, both modes: perHitIsChance (the brief's "one extra damage event of the secondary def per hit, by its
 // chance, within +-0.15", on the wall and on the hits that did not kill the pawn).
 const SECONDARY_ROUNDS = [['Bullet_20x102mmVulcan_Incendiary', 'Flame_Secondary'], ['Bullet_20x102mmVulcan_HE', 'Bomb_Secondary'], ['Bullet_30x173mmNATO_Incendiary', 'Flame_Secondary'], ['Bullet_30x173mmNATO_HE', 'Bomb_Secondary']];
-const SECONDARY_HITS = scaled(20);
+const SECONDARY_HITS = sized(20);
 async function damageSecondary(h, { mode, name, need }) {
   const values = {};
   const facts = {};
@@ -1515,7 +1665,7 @@ async function damageSecondary(h, { mode, name, need }) {
   return { values, facts, checks: { perHitIsChance, ...sh.checks } };
 }
 
-const SHIELD_SECONDARY_HITS = scaled(10);
+const SHIELD_SECONDARY_HITS = sized(10);
 async function shieldSecondary(h, mode, name, need) {
   const round_ = 'Bullet_20x102mmVulcan_Incendiary';
   const secDef = 'Flame_Secondary';
@@ -1585,7 +1735,7 @@ async function shieldSecondary(h, mode, name, need) {
 // below minPenForCookOff" is that branch, whose base chance AMC's comp sets to 0.0005, not 0), ap30AboveLowPen (every
 // 30 mm AP hit gets more than that ceiling). And TODO 43's Standalone half: bombExplosive (a damage_thing Bomb hit gets
 // more than ten times the chance of a Blunt hit of the same amount: the explosive branch, not the blunt one).
-const COOKOFF_HITS = scaled(10);
+const COOKOFF_HITS = sized(10);
 async function damageCookoffScale(h, { mode, name, need }) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, []);
@@ -1664,7 +1814,7 @@ async function damageCookoffScale(h, { mode, name, need }) {
 // deflected or halved). Before Task 12 the APDS carried vanilla's 0.63 (its damage x 0.015) and a fifth of its hits were
 // deflected: aboveNeverStopped fails without the conversion. The outcome flags do not depend on how much of the hit the
 // body part's health let through.
-const ARMOUR_RULE_HITS = scaled(20);
+const ARMOUR_RULE_HITS = sized(20);
 async function damageArmourRule(h, { mode, name, need }) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, [s.gunner]);
@@ -1703,7 +1853,7 @@ async function damageArmourRule(h, { mode, name, need }) {
 // damage-buildings (phase 5 Task 12): five rounds launched 8 cells at a granite wall (hit points raised), BUILDING_HITS
 // hits each: damage dealt to the wall per hit (every damage event on it). Band +-20%.
 const BUILDING_ROUNDS = ['Fragment_Large', 'Bullet_20x102mmVulcan_AP', 'Bullet_20x139mm_APDS', 'Bullet_40x365mm_AP', 'Bullet_105mmL7A3_APFSDS'];
-const BUILDING_HITS = scaled(10);
+const BUILDING_HITS = sized(10);
 async function damageBuildings(h, { mode, name, need }) {
   const values = {};
   const facts = {};
@@ -1740,10 +1890,11 @@ async function damageBuildings(h, { mode, name, need }) {
 // then stand at their offsets from that point's cell, so their distances from the burst are the same in both modes.
 const EXPLOSION_SHELLS = ['Bullet_155mmGCT_HE', 'Bullet_76mmOtomelaraC_HE'];
 const WALL_OFFSETS = { d1: { x: 1, z: 0 }, d2: { x: -2, z: 0 }, d3: { x: 0, z: 3 }, d5: { x: 3, z: 4 } };
-// Shells per number. The 76 mm's far wall (d5, 4.7 cells from the burst, beyond its blast) takes only stray fragment
-// damage (with CE about 2.4 a shell, 0-8 per shell): over 3 shells its mean ranged 0-5.7 between runs (docs/TODO.md 111);
-// over 10 the band's 5 is several standard errors away.
-const EXPLOSION_SHELLS_PER_NUMBER = scaled(10);
+// Shells per number: 10 at full size, 3 in a gate run (the blast, Bomb, is the same every shell). The 76 mm's far wall
+// (d5, 4.7 cells from the burst, beyond its blast) takes only stray fragment damage (with CE about 2.4 a shell, 0-8 per
+// shell): over 3 shells its mean ranged 0-5.7 between runs (docs/TODO.md 111), over 10 the band's 5 is several standard
+// errors away; it is parity (`all`), so only the full size compares it.
+const EXPLOSION_SHELLS_PER_NUMBER = sized(10, 3);
 async function refExplosion(h, { mode, name, need }) {
   const values = {};
   const facts = {};
@@ -1901,7 +2052,7 @@ async function wallsAt(h, cells) {
 // Bullet_127mmMark16_indirect_HE (it lands on the wall's cell; launched at OVERHEAD_SPEED, withShellSpeed): the wall takes
 // the blast (Bomb damage on the walls), the man behind it none (no Bomb damage on him; the shell's explosion is judged
 // from the side it came from: vanilla's `direction`). Fragment damage on him (they fly over the wall) is a fact.
-const IN_WALL_SHELLS = scaled(3);
+const IN_WALL_SHELLS = sized(3);
 const IN_WALL_KINDS = { direct: 'Bullet_155mmGCT_HE', overhead: 'Bullet_127mmMark16_indirect_HE' };
 async function explosionInWall(h, { mode, name, need }) {
   const checks = {};
@@ -1954,7 +2105,7 @@ async function explosionInWall(h, { mode, name, need }) {
 // Bomb) at a held hostile (a fresh one each shell): per shell the hit (its Bullet damage event on the hostile) comes
 // before one explosion, the comp's (apheHitThenOneExplosion). A shell's events are those from its launch to the next
 // shell's launch.
-const COMP_ORDER_SHELLS = scaled(3);
+const COMP_ORDER_SHELLS = sized(3);
 async function explosionCompOrder(h, { mode, name, need }) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, []);
@@ -2010,7 +2161,7 @@ async function explosionCompOrder(h, { mode, name, need }) {
 // 6 killed with the round's own damage), KILLED_CORPSE_TRIALS trials: in every trial whose hit killed the man (at least one must) no Bomb damage event
 // falls on a corpse (killedCorpseNotBlasted). Without CE the hit is dealt before the explosions (BulletCE.Impact), so the
 // man is dead when the comp explodes (ProjectileCE.ExplodeOnImpact passes his corpse as ignored).
-const KILLED_CORPSE_TRIALS = scaled(8);
+const KILLED_CORPSE_TRIALS = sized(8);
 async function explosionKilledCorpse(h, { mode, name, need }) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, []);
@@ -2049,7 +2200,7 @@ async function explosionKilledCorpse(h, { mode, name, need }) {
 // 3x3 block of granite walls (hit points raised) 20 cells away: damage per shell on the middle wall, of the hit (Bullet)
 // and of the blast (Bomb), and in all. Check, both modes: overheadWallDamaged (every shell's hit damaged the wall).
 const OVERHEAD_AP = 'Bullet_127mmMark16_indirect_APHE';
-const OVERHEAD_AP_SHELLS = scaled(3);
+const OVERHEAD_AP_SHELLS = sized(3);
 async function explosionOverheadAp(h, { mode, name, need }) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, []);
@@ -2147,7 +2298,7 @@ async function explosionNotOurs(h, { mode, name, need }) {
 // Combat Extended gives vanilla's Bullet a building factor of 0.25 (Patches/Core/DamageDefs/Damages_BuildingModifiers.xml),
 // which reaches explosions of that type too; the kernel's own carry the tuning's bulletBuildingDamageFactor. The comp's
 // Bomb damage on the wall is a fact (its burst point differs between the modes: the kernel's is the cell before the wall).
-const BULLET_BLAST_SHELLS = scaled(3);
+const BULLET_BLAST_SHELLS = sized(3);
 async function explosionBulletBlast(h, { mode, name, need }) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, []);
@@ -2205,10 +2356,12 @@ async function explosionNuclearShake(h, { mode, name, need }) {
 // the case is then not measured (checks.measured) and cannot read "in band".
 const FRAGMENT_SHELLS = ['Bullet_155mmGCT_HE', 'Bullet_203mmSKC34_HE', 'Bullet_88mmFLAK41_HE', 'Bullet_76mmOtomelaraC_HE', 'Bullet_20x139mm_HE'];
 async function ceFrames(h, mode) { if (mode === 'ce') await frames(h); }
-// Shells per kind: 5, but 25 of the 20x139 HE, which throws 1 + 1 fragments: with 5 its farthest fragment was the
+// Shells per kind at full size: 5, but 25 of the 20x139 HE (gate run: 3, and 10 of the 20x139 HE; the counts per shell
+// are exact, the reach is parity), which throws 1 + 1 fragments: with 5 its farthest fragment was the
 // largest of five Fragment_Large ends spread over 6-64 cells, which fell below half of CE's in about 1 run of 70 (seen
 // in Task 14's concerns round: 24.4 against CE's 61.8; CE's own runs read 63.8, 61.8 and 39.9).
-const FRAGMENT_SHELL_COUNT = { Bullet_20x139mm_HE: 25 };
+const FRAGMENT_SHELL_COUNT = { Bullet_20x139mm_HE: sized(25, 10) };
+const FRAGMENT_SHELLS_EACH = sized(5, 3);
 async function refFragments(h, { mode, name, need }) {
   const values = {};
   const facts = {};
@@ -2220,7 +2373,7 @@ async function refFragments(h, { mode, name, need }) {
     const from = add(burst, 0, -20);
     await openLine(h, from, burst, 0);
     await startTelemetry(h, `${name}-${key}`);
-    const shells = FRAGMENT_SHELL_COUNT[shell] ?? 5;
+    const shells = FRAGMENT_SHELL_COUNT[shell] ?? FRAGMENT_SHELLS_EACH;
     const per = [];
     for (let i = 0; i < shells; i++) {
       const r = await launchOne(h, { def: shell, x: from.x, z: from.z, launcherId: s.pirate, tx: burst.x, tz: burst.z, height: 1.0, targetHeight: 0 });
@@ -2247,13 +2400,23 @@ async function refFragments(h, { mode, name, need }) {
     values[key] = { perShell: Object.fromEntries((defs.length ? defs : ['none']).map((d) => [d, round(per.reduce((t, p) => t + (p.counts[d] ?? 0), 0) / shells, 2)])), total: round(per.reduce((t, p) => t + p.d.length, 0) / shells, 2), endMedian: ds.length ? round(median(ds), 2) : null, endMax: ds.length ? round(Math.max(...ds), 2) : null, within1_5: share(1.5), within3: share(3) };
     facts[key] = { shells, unended: per.flatMap((p) => p.d).filter((x) => x === null).length };
   }
-  return { values, facts, checks: fragmentChecks(values, facts) };
+  const { fragmentsCounts, fragmentsReach } = fragmentChecks(values, facts);
+  // fragmentsFlyOut (functional, no reference needed): every shell throws fragments, a downward spray (DOWNWARD_SPRAY)
+  // keeps them in its burst cell (the farthest under 1 cell) and a flat spray throws them out of it (the farthest beyond
+  // 3 cells: CE 21-125, every gate-sized sample of a working build tens of cells). It fails when no fragment is thrown
+  // or a spray goes the wrong way.
+  const flyOut = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, Number.isFinite(v?.total) && v.total > 0 && Number.isFinite(v.endMax) && (DOWNWARD_SPRAY.has(k) ? v.endMax < 1 : v.endMax > 3)]));
+  facts.fragmentsFlyOut = flyOut;
+  return { values, facts, checks: { fragmentsCounts, fragmentsFlyOut: Object.values(flyOut).every(Boolean) }, parity: { fragmentsReach } };
 }
+// The shells of ref-fragments whose spray goes down into the burst cell (CE: every fragment ends within 0.99 cells).
+const DOWNWARD_SPRAY = new Set(['155mmGCT_HE', '88mmFLAK41_HE']);
 
 // The plan's Task 14 cases fragments-counts and fragments-reach, as checks of ref-fragments against its own CE numbers
 // (both modes; not applicable, and passing, while recording or without a reference):
-//   fragmentsCounts: every fragment def's count per shell equals CE's exactly (the five shells);
-//   fragmentsReach: the share of fragments ending within 3 cells of the burst within +-0.15 of CE's, and the farthest
+//   fragmentsCounts (functional: a def's count, exact): every fragment def's count per shell equals CE's exactly (the
+//   five shells);
+//   fragmentsReach (parity: where random fragments end): the share of fragments ending within 3 cells of the burst within +-0.15 of CE's, and the farthest
 //   within x0.5-x1.5 of CE's farthest. A downward spray (its farthest with CE under 1 cell: every fragment in the burst
 //   cell) is held to the same statement, the farthest under 1 cell: with CE such a fragment ends where its first tick of
 //   flight took it (up to 0.98 cells, its speed for a tick), without CE in the burst cell itself (its ground distance from
@@ -2399,7 +2562,7 @@ const isFragmentDamage = (d) => /Fragment/.test(d.def);
 // gave CE 1.85, 1.3 and 2.0 pawns a shell over three runs of 20 shells: within +-3 of 0, so the band could fail upward
 // only. Now the shell is the 203 mm SKC/34 HE, a flat spray (0~10 degrees) of 40 + 6 fragments, so CE's count lies well
 // inside 0-12 and the comparison can fail either way.
-const HURT_SHELLS = scaled(20);
+const HURT_SHELLS = sized(20, 10);
 const HURT_SHELL = 'Bullet_203mmSKC34_HE';
 // The shell of fragments-kill-target's wall part (a downward spray: every fragment strikes the wall it burst on).
 const WALL_KILL_SHELL = 'Bullet_155mmGCT_HE';
@@ -2435,7 +2598,14 @@ async function fragmentsHurt(h, { mode, name, need }) {
     }
   });
   const hits = per.map((p) => p.ringHit);
-  return { values: { ringHitPerShell: mean(hits) }, facts: { shell: HURT_SHELL, ringHitPerShellList: hits, ringHitSd: stats(hits).sd, shells: per } };
+  // Functional (every run): every shell throws fragments (fragmentsThrown) and they hurt the ring (ringHurt: at least one
+  // ring pawn hit by a fragment over the shells; CE about 5.5 a shell). The count per shell is parity (CE's number, band
+  // +-3 in the table).
+  return {
+    values: { ringHitPerShell: mean(hits) },
+    facts: { shell: HURT_SHELL, ringHitPerShellList: hits, ringHitSd: stats(hits).sd, shells: per },
+    checks: { fragmentsThrown: per.length > 0 && per.every((p) => p.fragments > 0), ringHurt: hits.some((x) => x > 0) },
+  };
 }
 
 // fragments-wall (plain, both modes; the dispatch's item 3): a shell that strikes a wall bursts in the wall's own cell, and
@@ -2444,7 +2614,7 @@ async function fragmentsHurt(h, { mode, name, need }) {
 // at the middle wall's cell. Check fragmentsShooterSide: no fragment ends beyond the wall line on a path through it (its
 // line from where it was launched to where it ended crosses the wall line within the walls). Facts: the share that hit a
 // wall, ended on the ground, or hit something else, and where they were launched from.
-const WALL_SHELLS = scaled(3);
+const WALL_SHELLS = sized(3);
 async function fragmentsWall(h, { mode, name, need }) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, [s.gunner]);
@@ -2555,7 +2725,7 @@ async function fragmentsPerformance(h, { mode, name, need }) {
 // with launch_projectile at OVERHEAD_SPEED (withShellSpeed): without CE an overhead shell flew at its XML speed, 0, and
 // arrived unarmed, a dud (docs/TODO.md 123, closed by Task 15: the charge is its speed now).
 const ALTITUDE_SHELL = 'Bullet_76mmOtomelaraC_indirect_Airburst';
-const ALTITUDE_SHELLS = scaled(3);
+const ALTITUDE_SHELLS = sized(3);
 const ALTITUDE_DISTANCE = 30;
 const OTO_INDIRECT = 'Turret_76mmOtomelaraC_indirect_Base';
 async function altitudeSetup(h, mode) {
@@ -2721,7 +2891,7 @@ async function airburstSaveLoad(h, { mode, name, need }) {
 // no error. Facts: the trials where a fragment killed the pawn (with CE such a kill inside the impact throws in CE's
 // suppression code).
 const KILL_SHELL = 'Bullet_106mmM40_HEAT';
-const KILL_TRIALS = scaled(6);
+const KILL_TRIALS = sized(6);
 async function fragmentsKillTarget(h, { mode, name, need }) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, [s.gunner]);
@@ -2786,7 +2956,7 @@ async function fragmentsKillTarget(h, { mode, name, need }) {
   };
 }
 const WEAK_WALL_HP = 20;
-const WEAK_WALL_TRIALS = scaled(3);
+const WEAK_WALL_TRIALS = sized(3);
 
 // ------------------------------------------------------------------ the guided round (Task 16; area guided)
 const GUIDED = 'Bullet_76mmOtomelaraC_Guided';
@@ -2882,8 +3052,12 @@ async function refGuided(h, { mode, name, need }) {
     facts.unguidedTwin = { hitShare: twin.share, ...twin.facts };
     checks.unguidedTwinLower = Number.isFinite(guided.share) && Number.isFinite(twin.share) && guided.share - twin.share >= TWIN_GAP - 1e-9;
   }
+  // guidedHitsWalker (functional, both modes): the guided round hits the walker in at least GUIDED_MIN_SHARE of its shots
+  // (CE 0.86-0.96; a round that does not steer 0.04-0.14). The share against CE's is parity.
+  checks.guidedHitsWalker = Number.isFinite(guided.share) && guided.share >= GUIDED_MIN_SHARE;
   return { values, facts, checks };
 }
+const GUIDED_MIN_SHARE = 0.5;
 
 // guided-first-tick (plain, both modes; the plan's question 8): FIRST_TICK_ROUNDS guided rounds (launch_projectile, the
 // range's Pirate launcher, so no round suppresses its target with CE) each from its own column at a ground cell 20 cells
@@ -2892,7 +3066,7 @@ async function refGuided(h, { mode, name, need }) {
 // meet the hostile 20 cells away only if it steers from its first tick. Check steersFromFirstTick: every round hits the
 // hostile (an impact on him, or damage to him within a tick of the round's end). With CE the round is launched at the
 // hostile's centre height (0.9), toward which it steers.
-const FIRST_TICK_ROUNDS = scaled(5);
+const FIRST_TICK_ROUNDS = sized(5);
 async function guidedFirstTick(h, { mode, name, need }) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, []);
@@ -2926,7 +3100,7 @@ async function guidedFirstTick(h, { mode, name, need }) {
 // trial; RETARGET_SECOND cells, which tells a search around the first's last place from one around the round); with none: it ends within RETARGET_NEAR cells of the first's cell (checks landsNearLast). RETARGET_TRIALS
 // trials of each, each from its own turret on its own column; the round deals no damage (harmless: damage 0, so a hit on
 // the second does not decide anything by a wound).
-const RETARGET_TRIALS = scaled(3);
+const RETARGET_TRIALS = sized(3);
 const RETARGET_NEAR = 3;
 // 15 cells, not 10 (fix round 1): with the second 10 cells from the first a round searching around its own position (the
 // brief's wording) would find him too, a few ticks later, and still end within 2 cells; at 15 only a search around the
@@ -2986,7 +3160,7 @@ async function guidedRetarget(h, { mode, name, need }) {
 // each shell's end against the walker's cell at that tick (read every tick: tick_sample); check landsOnWalker: at least
 // INDIRECT_GUIDED_MIN of them within 2 cells of it (the brief's 14 of 20). The walker, killed or downed, is replaced (the
 // shells in flight at him then take the new one, within the round's retarget radius).
-const INDIRECT_GUIDED_SHELLS = scaled(20);
+const INDIRECT_GUIDED_SHELLS = sized(20);
 const INDIRECT_GUIDED_MIN = Math.ceil(INDIRECT_GUIDED_SHELLS * 0.7);
 async function guidedIndirect(h, { mode, name, need }) {
   const s = await range(h, mode);
@@ -3056,8 +3230,8 @@ async function guidedIndirect(h, { mode, name, need }) {
 // the direct rounds 1.02 beyond it (CE's flat solution meets the ground there), so 1.5 for both. CE's twins are facts
 // only: with its homing at 0 CE's guided worker still leaves the lerped arc for a ballistic one once its guidance would
 // come on, and its overhead twin lands about 30 cells short, its direct twin about 13 (not the range error).
-const GROUND_OVERHEAD_SHELLS = scaled(6);
-const GROUND_DIRECT_SHOTS = scaled(10);
+const GROUND_OVERHEAD_SHELLS = sized(6);
+const GROUND_DIRECT_SHOTS = sized(10);
 const GROUND_OVERHEAD_NEAR = 1.5;
 const GROUND_DIRECT_NEAR = 1.5;
 const GROUND_CENTRE = 0.1;
@@ -3819,8 +3993,13 @@ async function refIndirect(h, { mode, name, need }) {
   const ref = RECORD ? null : readReference().cases?.['ref-indirect']?.values ?? null;
   const c = indirectChecks(values, ref);
   facts.indirectChecks = c;
-  return { values, facts, checks: { indirectCharge: c.indirectCharge, indirectPattern: c.indirectPattern } };
+  // indirectSpreadSane (functional): at each distance the shells scatter (along SD above 0) and none lands
+  // INDIRECT_SANE_MAX cells or more from its cell along or across (CE's SDs 0.14-1.9 cells).
+  const sane = Object.fromEntries(results.map((r, j) => [`d${groups[j].d}`, Number.isFinite(values[`d${groups[j].d}`].alongSd) && values[`d${groups[j].d}`].alongSd > 0 && r.shots.every((x) => Number.isFinite(x.along) && Math.abs(x.along) < INDIRECT_SANE_MAX && Math.abs(x.crossRaw) < INDIRECT_SANE_MAX)]));
+  facts.indirectSpreadSane = sane;
+  return { values, facts, checks: { indirectCharge: c.indirectCharge, indirectSpreadSane: Object.values(sane).every(Boolean) }, parity: { indirectPattern: c.indirectPattern } };
 }
+const INDIRECT_SANE_MAX = 20;
 
 // ------------------------------------------------------------------ indirect fire on one map (phase 5 Task 15)
 
@@ -3930,7 +4109,7 @@ async function withBorrowedExtension(h, at, { from, to, list, cls, fields = [] }
 // and rain/day ratios of the along-track SD of all the row's shells. Checks, both modes: each ratio within 25% of 1
 // (nightWithin25, rainWithin25, lightExtensionWithin25). The sky's glow is sampled every 600 ticks (facts).
 const NIGHT_DISTANCE = 60;
-const NIGHT_SHOTS = scaled(20);
+const NIGHT_SHOTS = sized(20, 10);
 async function indirectNightRun(h, mode, name, need, label, hour, rain) {
   const s = await range(h, mode);
   const gunners = (s.m.gunners ?? []).map((g) => g.id);
@@ -4292,7 +4471,7 @@ async function indirectRangeEstimate(h, { mode, name, need }) {
 // indirect-range-estimate (the verbs' own estimates; with CE the Type C's two shells of a burst land 7.5 cells apart
 // along the line on average, its recoil's work, so the landing points cannot show it).
 const RANGE_ERROR_SIG = 3;
-const RANGE_ERROR_SHOTS = scaled(20);
+const RANGE_ERROR_SHOTS = sized(20, 10);
 const SIG_INDIRECT = 'Turret_150mmSIG33_indirect_Base';
 async function indirectRangeError(h, { mode, name, need }) {
   const s = await range(h, mode);
@@ -4318,9 +4497,12 @@ async function indirectRangeError(h, { mode, name, need }) {
   return {
     values: { sig33: { alongSd: st.sd } },
     facts: { ticks: ticked, sigShift: round(sigShift, 2), n: sig.length, bursts: new Set(sig.map((x) => `${x.origin.x},${x.burst}`)).size, alongMean: st.mean, maxAbsAlong: st.max, crossSd: stats(sig.map((x) => x.crossRaw)).sd },
-    checks: { sigWithinShift: sig.length > 0 && sig.every((x) => Number.isFinite(x.along) && Math.abs(x.along) <= sigShift + 10) },
+    // rangeErrorActs (functional): the range error moves the landing point along the line, the along-track SD at least
+    // RANGE_ERROR_MIN_SD cells (CE 16.6-19.1, the kernel 18.4-18.7; with the error taken out 3.7, Task 15's review I1).
+    checks: { sigWithinShift: sig.length > 0 && sig.every((x) => Number.isFinite(x.along) && Math.abs(x.along) <= sigShift + 10), rangeErrorActs: Number.isFinite(st.sd) && st.sd >= RANGE_ERROR_MIN_SD },
   };
 }
+const RANGE_ERROR_MIN_SD = 8;
 
 // indirect-all-fifteen (plain, both modes): flat range, the 15 indirect turrets in a row along the range's south edge,
 // each at a target min(0.7 x its largest charge's range, 200) cells north (the range v^2/g at 45 degrees, v the largest
@@ -4328,7 +4510,8 @@ async function indirectRangeError(h, { mode, name, need }) {
 // (fireMany). First the 13 manned turrets at once, each ordered onto a ground cell (manned by the range's gunners and
 // seeded colonists, all set to Shooting 10); then each of the two unmanned ones alone with one held hostile on its target
 // cell (an unmanned turret chooses its own target: in one salvo the U-Msta took the U-Mark 16's hostile). Checks:
-// everyTurretFired, everyShellLanded (an impact; no error: the frame's noErrors), everyShellWithinBounds.
+// everyTurretFired, everyShellLanded (an impact, or removed at the map's edge where its range error carried it; no error:
+// the frame's noErrors), everyShellWithinBounds.
 // The brief's "within 6 cells of the target" is the fact within6 per gun: by the range error the brief itself specifies
 // (Combat Extended's distShift, drawn once per burst: d x (d / max(verb range, 20)) x min(0.5 x (1.5 - aiming) / sights,
 // 0.8)) four of the fifteen cannot hold it at 200 cells: the sIG 33 (verb range 250, sights 1: +-56 cells), the Type C
@@ -4410,11 +4593,16 @@ async function indirectAllFifteen(h, { mode, name, need }) {
     (isManned ? manned : unmanned).push({ group: { turret, cell, shots: 1 }, row });
   }
   const per = [];
+  // A shell whose range error carries it past the map's edge is removed there without an impact (both modes: the
+  // flight-map-edge case's statement); the sIG 33's error is +-56 cells at 200, and its target is 18 cells from the north
+  // edge (docs/TODO.md 131). Such a shell counts as landed when its end is within MAP_EDGE_SLACK cells of the edge.
+  const mapSize = (await h.call('status')).mapSize;
+  const atEdge = (e) => !!e && (e.x < MAP_EDGE_SLACK || e.z < MAP_EDGE_SLACK || e.x > mapSize.x - 1 - MAP_EDGE_SLACK || e.z > mapSize.z - 1 - MAP_EDGE_SLACK);
   const take = (results, list) => results.forEach((r, i) => {
     const x = r.shots[0] ?? null;
     const row = list[i].row;
     const miss = x && x.end ? round(Math.hypot(x.along, x.crossRaw), 2) : null;
-    per.push({ ...row, fired: r.launches, ended: !!(x && x.end), how: x ? (x.impact ? 'impact' : x.end ? 'destroy' : 'none') : 'none', miss, along: x?.along ?? null, cross: x?.crossRaw ?? null, within6: miss !== null && miss <= 6, withinBounds: !!(x && x.end) && Math.abs(x.along) <= 6 + row.rangeError && Math.abs(x.crossRaw) <= 6 + row.swayReach, flightTicks: x?.flightTicks ?? null, stall: r.stall });
+    per.push({ ...row, fired: r.launches, ended: !!(x && x.end), how: x ? (x.impact ? 'impact' : x.end ? (atEdge(x.end) ? 'offMap' : 'destroy') : 'none') : 'none', end: x?.end ?? null, miss, along: x?.along ?? null, cross: x?.crossRaw ?? null, within6: miss !== null && miss <= 6, withinBounds: !!(x && x.end) && Math.abs(x.along) <= 6 + row.rangeError && Math.abs(x.crossRaw) <= 6 + row.swayReach, flightTicks: x?.flightTicks ?? null, stall: r.stall });
   });
   let ticks = 0;
   const first = await fireMany(h, manned.map((m) => m.group), { name, limit: 6000, flightLimit: 1500 });
@@ -4430,7 +4618,7 @@ async function indirectAllFifteen(h, { mode, name, need }) {
   return {
     checks: {
       everyTurretFired: per.length === ALL_FIFTEEN.length && per.every((p) => p.fired >= 1),
-      everyShellLanded: per.length === ALL_FIFTEEN.length && per.every((p) => p.ended && p.how === 'impact'),
+      everyShellLanded: per.length === ALL_FIFTEEN.length && per.every((p) => p.ended && (p.how === 'impact' || p.how === 'offMap')),
       everyShellWithinBounds: per.length === ALL_FIFTEEN.length && per.every((p) => p.withinBounds),
       // Without CE the verb's reach is the largest charge's 45-degree range, capped by its range (the brief; vanilla's
       // range ring and forced-order check read the same EffectiveRange); with CE it is the verb's range (a fact).
@@ -4439,6 +4627,8 @@ async function indirectAllFifteen(h, { mode, name, need }) {
     facts: { ticks, within6: per.filter((p) => p.within6).length, notWithin6: per.filter((p) => !p.within6).map((p) => `${p.def}: ${p.miss}`), turrets: per },
   };
 }
+
+const MAP_EDGE_SLACK = 2;
 
 // ref-casings
 async function casingDefs(h, projectile) {
@@ -4449,7 +4639,7 @@ async function casingDefs(h, projectile) {
 async function refCasings(h, { mode, name, need }) {
   const values = {};
   const facts = {};
-  for (const [k, def, shots, gap] of [['flak38', FLAK, scaled(60), 24], ['oto76', OTO, scaled(60), 60]]) {
+  for (const [k, def, shots, gap] of [['flak38', FLAK, sized(60, 20), 24], ['oto76', OTO, sized(60, 20), 60]]) {
     const s = await range(h, mode);
     await dropColonists(h, s.m, [s.gunner]);
     const at = rangeCell(s.m, SPOT);
@@ -4483,8 +4673,9 @@ async function tipOffsetOf(h, def) {
   return Number(ext?.firingAnimation?.projectileSpawnOffset ?? 0);
 }
 
-// A plain case of this script: `measure` returns {checks, facts}; it passes when every check holds, every count it asked
-// for was measured (need) and no new error was logged. Nothing is compared with a reference or recorded.
+// A plain case of this script: `measure` returns {checks, facts, parity}; it passes when every (functional) check holds,
+// every count it asked for was measured (need) and no new error was logged. Nothing is compared with a reference or
+// recorded; its parity checks, if any (PARITY_CHECKS), go to facts.parity as combatCase's do.
 function plainCase(name, measure) {
   return async ({ port, mode }) => {
     const h = client(port);
@@ -4493,7 +4684,8 @@ function plainCase(name, measure) {
     const t0 = Date.now();
     const counts = [];
     const need = (what, wanted, got, note = null) => counts.push({ what, wanted, got, ok: got >= wanted, ...(note ? { note } : {}) });
-    const { checks: own, facts = {} } = await measure(h, { mode, name, need });
+    const { checks: own, facts = {}, parity = {} } = await measure(h, { mode, name, need });
+    sortChecks(name, own, parity);
     const errs = await newErrors(h, cursor);
     const seconds = Math.round((Date.now() - t0) / 1000);
     await h.call('telemetry_stop').catch(() => {});
@@ -4501,7 +4693,7 @@ function plainCase(name, measure) {
     const checks = { ...own, allCounted: counts.length > 0 && !shortfall.length, noErrors: errs.length === 0 };
     return {
       case: name, backend, pass: Object.values(checks).every(Boolean),
-      details: { checks, facts: { ...(shortfall.length ? { shortfall: shortfall.map((c) => `${c.what}: ${c.got} of ${c.wanted}`) } : {}), counts, seconds, ...facts }, errors: errs.slice(0, 5) },
+      details: { checks, facts: { ...(shortfall.length ? { shortfall: shortfall.map((c) => `${c.what}: ${c.got} of ${c.wanted}`) } : {}), counts, seconds, sample: FULL ? 'full' : 'gate', ...(Object.keys(parity).length ? { parity: parityFacts(null, parity) } : {}), ...facts }, errors: errs.slice(0, 5) },
     };
   };
 }
@@ -4645,7 +4837,7 @@ async function flightWallAtTip(h, { mode, name, need }) {
 // barrel tip of Turret_U20mmFlak38_Base (unmanned, its centre 14 cells north of the range's centre), a held hostile 7
 // cells beyond the sandbags (the wall line at +30 behind it); the sandbags' hit points raised so none breaks. 60 shots:
 // the share that ended on a sandbag. Band +-0.15 (docs/TODO.md 78).
-const COVER_SHOTS = scaled(60);
+const COVER_SHOTS = sized(60, 20);
 async function flightCoverNearMuzzle(h, { mode, name, need }) {
   const s = await range(h, mode, 'walls');
   await dropColonists(h, s.m, []);
@@ -4667,8 +4859,12 @@ async function flightCoverNearMuzzle(h, { mode, name, need }) {
   needShots(need, 'shots', r);
   const stopped = r.shots.filter((x) => bags.includes(x.hit)).length;
   const tipZ = at.z + 0.5 + offset;
+  // noneStoppedNearMuzzle (functional): no shot is stopped by cover 3 cells beyond the barrel tip (the kernel's rule:
+  // vanilla's distance ramp from the muzzle, no cover chance within 5 cells, docs/TODO.md 78; with CE 0 of 60 too). The
+  // share against CE's is parity.
   return {
     values: { stoppedShare: round(stopped / Math.max(1, r.shots.length), 3) },
+    checks: { noneStoppedNearMuzzle: r.shots.length > 0 && stopped === 0 },
     facts: { turret: UFLAK, tipZ, sandbagZ: C0.z + 20, cellsBeyondTip: round(C0.z + 20 - Math.floor(tipZ), 1), shots: r.shots.length, stopped, onTarget: r.shots.filter((x) => x.hitTarget).length, ground: r.shots.filter((x) => x.impact && x.hit === null).length, other: r.shots.filter((x) => x.hit !== null && !x.hitTarget && !bags.includes(x.hit)).length },
   };
 }
@@ -4794,7 +4990,7 @@ async function flightMapEdge(h, { mode, name, need }) {
 // the turret per shot (ownFragmentOnTurretPerShot, band x0.5-x1.5, or within 0.05 for a turret whose shells throw none),
 // and the share of shots after which the turret or gunner took such damage (ownFragmentShotShare: events within 120
 // ticks of a shot's end; band atMost: x1.5 or +0.05, the kernel no more dangerous to its own crew).
-const OWN_SHOTS = scaled(100);
+const OWN_SHOTS = sized(100, 20);
 async function flightOwnTurret(h, { mode, name, need }) {
   const facts = {};
   const checks = {};
@@ -4972,35 +5168,56 @@ async function flightStepParity(h, { mode, name, need }) {
 
 // ------------------------------------------------------------------ the case table
 
+// The sorting of checks, in one place (the header's "Two kinds of check"):
+//   - a case's reference numbers: their kind is their band's, det() or par(), in TABLE below (bandOf);
+//   - a case's own checks: every name a measure returns under `checks` is functional (pass/fail in every run); a name
+//     it returns under `parity` must be listed here, with what it compares (sortChecks enforces both ways).
+// A check that guards an error or a mechanic that does not work is never listed here.
+export const PARITY_CHECKS = {
+  aimedSkillOrderFull: 'ref-dispersion: every pair of R-CE 1.4\'s sway table in order (the gate keeps the pairs a factor of 2 apart: aimedSkillOrder)',
+  fcsOrderFull: 'ref-dispersion: each better FCS item at least 25 % tighter than the one below (the gate keeps Spacer at most 0.75 of Basic: fcsOrder)',
+  recoilOverrideShare: 'ref-burst-pattern: miss share of shots 2-4 at recoil reduction 90 at most 0.3 of the share at 0 (the gate keeps shot 2 at 90: recoilOverride)',
+  nightWithin20: 'ref-dark-rain: the night SD within 20 % of the clear day\'s (the gate keeps at most 1.5 x: nightNotWidened)',
+  rainWithin20: 'ref-dark-rain: the rain SD within 20 % of the clear day\'s (the gate keeps at most 1.5 x: rainNotWidened)',
+  damageArmourDefeating70: 'ref-armour: every defeating round deals the marine at least 0.7 of its unarmoured damage (the gate keeps 0.55: damageArmourDefeating)',
+  damageArmourUnarmoured20: 'ref-armour: every round\'s mean damage to the unarmoured pawn within 20 % of CE\'s',
+  fragmentsReach: 'ref-fragments: share within 3 cells +-0.15 of CE\'s, farthest x0.5-x1.5 of CE\'s (the gate keeps fragmentsFlyOut)',
+  indirectPattern: 'ref-indirect: along SD x0.67-x1.5 of CE\'s, cross SD x0.67-x1.5 or under 0.3 (the gate keeps indirectSpreadSane)',
+};
+
 const bands = (fn) => fn;
 const spreadOr = (k, other) => (/(^|\.)(sd|max|alongSd|crossSd)$/.test(k) ? SPREAD : other);
-const C = (name, area, measure, bandOf, extra = {}) => ({ run: combatCase(name, measure, bandOf), modes: ['ce', 'standalone'], area, ...extra });
+// A case compared with CE (combatCase); its bandOf is kept on the entry for parity_report.mjs.
+const C = (name, area, measure, bandOf, extra = {}) => ({ run: combatCase(name, measure, bandOf), bandOf, modes: ['ce', 'standalone'], area, ...extra });
 // A plain case of the flight area (plainCase: its own checks, no reference).
 const P = (name, measure, modes = ['ce', 'standalone']) => ({ run: plainCase(name, measure), modes, area: 'flight' });
 
 const TABLE = {
   'ref-dispersion': C('ref-dispersion', 'accuracy', refDispersion, bands((k) => (/\.max$/.test(k) ? DISPERSION_MAX : DISPERSION_SD))),
-  'ref-burst-pattern': C('ref-burst-pattern', 'accuracy', refBurstPattern, bands((k) => (/^hitShare\.shot[12]$/.test(k) ? { abs: 0.2 } : SHARE))),
+  'ref-burst-pattern': C('ref-burst-pattern', 'accuracy', refBurstPattern, bands((k) => (/^hitShare\.shot[12]$/.test(k) ? par({ abs: 0.2 }) : SHARE))),
   'ref-dark-rain': C('ref-dark-rain', 'accuracy', refDarkRain, bands(() => DISPERSION_SD)),
-  'ref-spread-reduction': C('ref-spread-reduction', 'accuracy', refSpreadReduction, bands((k) => (k === 'ratio90over0' ? { none: true } : DISPERSION_SD))),
+  'ref-spread-reduction': C('ref-spread-reduction', 'accuracy', refSpreadReduction, bands((k) => (k === 'ratio90over0' ? par({ none: true }) : DISPERSION_SD))),
   'ref-no-damage-rounds': C('ref-no-damage-rounds', 'explosions', refNoDamageRounds, bands(() => EQUAL)),
   'ref-speed': C('ref-speed', 'flight', refSpeed, bands(() => TIME)),
-  'ref-armour': C('ref-armour', 'damage', refArmour, bands((k) => (/deflected$/.test(k) ? SHARE : { ratio: [0.67, 1.5], abs: 3 }))),
-  'damage-secondary': C('damage-secondary', 'damage', damageSecondary, bands(() => SHARE)),
+  'ref-armour': C('ref-armour', 'damage', refArmour, bands((k) => (/deflected$/.test(k) ? SHARE : par({ ratio: [0.67, 1.5], abs: 3 })))),
+  // damage-secondary: every entry's chance is 1, so one secondary event per hit is exact (deterministic), not a share.
+  'damage-secondary': C('damage-secondary', 'damage', damageSecondary, bands(() => det({ abs: 0.15 }))),
   'damage-cookoff-scale': { run: plainCase('damage-cookoff-scale', damageCookoffScale), modes: ['standalone'], area: 'damage' },
   'damage-armour-rule': { run: plainCase('damage-armour-rule', damageArmourRule), modes: ['standalone'], area: 'damage' },
-  'damage-buildings': C('damage-buildings', 'damage', damageBuildings, bands(() => ({ rel: 0.2 }))),
-  'ref-explosion': C('ref-explosion', 'explosions', refExplosion, bands((k, mode) => (mode !== 'ce' && FALLOFF_PENDING[k.replace(/\.all$/, '.bomb')] ? { none: true, why: FALLOFF_WHY } : { ratio: [0.67, 1.5], abs: 5 }))),
+  'damage-buildings': C('damage-buildings', 'damage', damageBuildings, bands(() => det({ rel: 0.2 }))),
+  // ref-explosion: the blast (`.bomb`) at a fixed distance is deterministic; `.all` adds stray fragments (parity); without CE
+  // the three numbers vanilla's falloff moves (FALLOFF_PENDING) are parity, with their reason.
+  'ref-explosion': C('ref-explosion', 'explosions', refExplosion, bands((k, mode) => (/\.all$/.test(k) ? par({ ratio: [0.67, 1.5], abs: 5 }) : mode !== 'ce' && FALLOFF_PENDING[k] ? par({ ratio: [0.67, 1.5], abs: 5, why: FALLOFF_WHY }) : det({ ratio: [0.67, 1.5], abs: 5 })))),
   'explosion-in-wall': { ...P('explosion-in-wall', explosionInWall), area: 'explosions' },
   'explosion-comp-order': { ...P('explosion-comp-order', explosionCompOrder), area: 'explosions' },
-  'explosion-overhead-ap': C('explosion-overhead-ap', 'explosions', explosionOverheadAp, bands(() => ({ rel: 0.3 }))),
+  'explosion-overhead-ap': C('explosion-overhead-ap', 'explosions', explosionOverheadAp, bands(() => det({ rel: 0.3 }))),
   'explosion-nuclear-shake': { ...P('explosion-nuclear-shake', explosionNuclearShake), area: 'explosions' },
   'explosion-killed-corpse': { ...P('explosion-killed-corpse', explosionKilledCorpse, ['standalone']), area: 'explosions' },
   'explosion-not-ours': { ...P('explosion-not-ours', explosionNotOurs, ['standalone']), area: 'explosions' },
-  'explosion-bullet-blast': C('explosion-bullet-blast', 'explosions', explosionBulletBlast, bands(() => ({ rel: 0.3 }))),
-  'ref-fragments': C('ref-fragments', 'fragments', refFragments, bands((k) => (/within(1_5|3)$/.test(k) ? SHARE : /end(Median|Max)$/.test(k) ? { ratio: [0.5, 2], abs: 2 } : COUNT))),
-  'ref-airburst': C('ref-airburst', 'fragments', refAirburst, bands((k) => (/dud$/.test(k) ? EQUAL : /burstDistance$/.test(k) ? { ratio: [0.67, 1.5], abs: 1 } : COUNT))),
-  'fragments-hurt': C('fragments-hurt', 'fragments', fragmentsHurt, bands(() => ({ abs: 3 }))),
+  'explosion-bullet-blast': C('explosion-bullet-blast', 'explosions', explosionBulletBlast, bands(() => det({ rel: 0.3 }))),
+  'ref-fragments': C('ref-fragments', 'fragments', refFragments, bands((k) => (/within(1_5|3)$/.test(k) ? SHARE : /end(Median|Max)$/.test(k) ? par({ ratio: [0.5, 2], abs: 2 }) : COUNT))),
+  'ref-airburst': C('ref-airburst', 'fragments', refAirburst, bands((k) => (/dud$/.test(k) ? EQUAL : /burstDistance$/.test(k) ? par({ ratio: [0.67, 1.5], abs: 1 }) : COUNT))),
+  'fragments-hurt': C('fragments-hurt', 'fragments', fragmentsHurt, bands(() => par({ abs: 3 }))),
   'fragments-wall': { ...P('fragments-wall', fragmentsWall), area: 'fragments' },
   'fragments-performance': { ...P('fragments-performance', fragmentsPerformance), area: 'fragments' },
   'fragments-kill-target': { ...P('fragments-kill-target', fragmentsKillTarget, ['standalone']), area: 'fragments' },
@@ -5013,10 +5230,10 @@ const TABLE = {
   'guided-save-load': { ...P('guided-save-load', guidedSaveLoad, ['standalone']), area: 'guided' },
   'guided-ground-cell': { ...P('guided-ground-cell', guidedGroundCell), area: 'guided' },
   'guided-overhead-retarget': { ...P('guided-overhead-retarget', guidedOverheadRetarget, ['standalone']), area: 'guided' },
-  'ref-traverse': C('ref-traverse', 'traverse', refTraverse, bands(() => ({ rel: 0.1, abs: 2 }))),
+  'ref-traverse': C('ref-traverse', 'traverse', refTraverse, bands(() => det({ rel: 0.1, abs: 2 }))),
   'ref-shield': C('ref-shield', 'shield', refShield, bands(() => SHARE)),
   'ref-indirect': C('ref-indirect', 'indirect', refIndirect, bands((k) => spreadOr(k, TIME))),
-  'indirect-night': C('indirect-night', 'indirect', indirectNight, bands(() => ({ rel: 0.5 }))),
+  'indirect-night': C('indirect-night', 'indirect', indirectNight, bands(() => par({ rel: 0.5 }))),
   'indirect-over-walls': { ...P('indirect-over-walls', indirectOverWalls), area: 'indirect' },
   'indirect-roofs': { ...P('indirect-roofs', indirectRoofs), area: 'indirect' },
   'indirect-min-range': { ...P('indirect-min-range', indirectMinRange), area: 'indirect' },
@@ -5024,41 +5241,30 @@ const TABLE = {
   'indirect-all-fifteen': { ...P('indirect-all-fifteen', indirectAllFifteen), area: 'indirect' },
   'indirect-range-estimate': { ...P('indirect-range-estimate', indirectRangeEstimate), area: 'indirect' },
   'indirect-range-error': C('indirect-range-error', 'indirect', indirectRangeError, bands(() => SPREAD)),
-  'ref-casings': C('ref-casings', 'casings', refCasings, bands((k) => (/filth/.test(k) ? SHARE : COUNT))),
-  'flight-speed': { run: combatCase('flight-speed', flightSpeed, bands(() => TIME), { refFrom: 'ref-speed' }), modes: ['ce', 'standalone'], area: 'flight' },
+  'ref-casings': C('ref-casings', 'casings', refCasings, bands((k) => (/filth/.test(k) ? SHARE : par({ rel: 0.1, abs: 0.5 })))),
+  'flight-speed': { run: combatCase('flight-speed', flightSpeed, bands(() => TIME), { refFrom: 'ref-speed' }), bandOf: bands(() => TIME), refFrom: 'ref-speed', modes: ['ce', 'standalone'], area: 'flight' },
   'flight-wall-at-tip': P('flight-wall-at-tip', flightWallAtTip),
   'flight-cover-near-muzzle': C('flight-cover-near-muzzle', 'flight', flightCoverNearMuzzle, bands(() => SHARE)),
   'flight-over': P('flight-over', (h, ctx) => overOrShort(h, ctx, 2), ['standalone']),
   'flight-short': P('flight-short', (h, ctx) => overOrShort(h, ctx, -2), ['standalone']),
   'flight-target-gone': P('flight-target-gone', flightTargetGone),
   'flight-map-edge': P('flight-map-edge', flightMapEdge),
-  'flight-own-turret': C('flight-own-turret', 'flight', flightOwnTurret, bands((k) => (/ownFragmentOnTurretPerShot$/.test(k) ? { ratio: [0.5, 1.5], abs: 0.05 } : { atMost: { ratio: 1.5, abs: 0.05 } }))),
+  'flight-own-turret': C('flight-own-turret', 'flight', flightOwnTurret, bands((k) => (/ownFragmentOnTurretPerShot$/.test(k) ? par({ ratio: [0.5, 1.5], abs: 0.05 }) : par({ atMost: { ratio: 1.5, abs: 0.05 } })))),
   'flight-save-load': P('flight-save-load', flightSaveLoad, ['standalone']),
   'flight-step-parity': P('flight-step-parity', flightStepParity, ['standalone']),
   'traverse-mid-burst': { ...P('traverse-mid-burst', traverseMidBurst), area: 'traverse' },
-  'aim-after-snapshot': C('aim-after-snapshot', 'traverse', aimAfterSnapshot, bands(() => ({ abs: 3 }))),
+  'aim-after-snapshot': C('aim-after-snapshot', 'traverse', aimAfterSnapshot, bands(() => det({ abs: 3 }))),
   'traverse-save-load': { ...P('traverse-save-load', traverseSaveLoad, ['standalone']), area: 'traverse' },
   'traverse-stale-state': { ...P('traverse-stale-state', traverseStaleState, ['standalone']), area: 'traverse' },
 };
 
-// Cases outside their band without CE today (Task 7's Standalone run, 2026-12-06), and the task of the phase 5 plan
-// that makes each pass (by the plan's task list: flight 9, accuracy 10, traverse 11, penetration and damage 12,
-// explosions and the three rounds' defs 13, fragments and airburst 14, indirect 15, shield 17, casings 18). Each task
-// removes the flag of its cases. ref-speed came into its band with the kernel's own flight (Task 9); the four accuracy
-// cases (ref-dispersion, ref-burst-pattern, ref-dark-rain, ref-spread-reduction) with the kernel's accuracy model
-// (Task 10); ref-traverse with the kernel's inertial traverse (Task 11); ref-guided with the guided round's steering
-// (Task 16: before it the round missed the walker).
-// ref-armour stays outside its band after Task 12 for reasons the tuning constants cannot reach (the owner's question,
-// docs/TODO.md 115): vanilla's injury model deals and kills less per hit than CE's on an unarmoured man, and vanilla's
-// three armour outcomes let fragments through power armour by half where CE stops them. Its Task 12 checks that do hold
-// (damageArmourDefeating70, damageArmourStopped50), and what they do not show, are described under docs/TODO.md 115.
-// damage-buildings came into its band with the tuning's bulletBuildingDamageFactor (docs/TODO.md 116, closed).
-// ref-explosion came into its band with the tuning's explosionWallMultiplier (Combat Extended removes vanilla's Wall Bomb
-// x2), its numbers that vanilla's falloff alone leaves outside excepted without CE (FALLOFF_PENDING, docs/TODO.md 120);
-// ref-no-damage-rounds with the three rounds' defs made BulletCE (question 3: they deal damage in both modes now);
-// ref-fragments and ref-airburst with the kernel's fragments and airburst (Task 14).
+// Pending cases: a case whose mechanic is not built yet without CE, and the task of the phase 5 plan that builds it. It
+// is declared for CE mode only (where its numbers are recorded and its functional checks run); named explicitly it runs
+// without CE too (and fails while it is pending). Each task removes the flag of its cases. Since the gate restructure
+// (2026-12-07) a statistic outside its band is not a reason to be pending: such a number goes to the parity report, and
+// the case runs its functional checks in both modes (ref-armour, docs/TODO.md 115; ref-explosion's three 76 mm numbers,
+// docs/TODO.md 120, were never pending as a case).
 const PENDING = {
-  'ref-armour': "the owner's answer to docs/TODO.md 115",
   'ref-shield': 'Task 17',
   'ref-casings': 'Task 18',
 };
@@ -5071,6 +5277,10 @@ async function main() {
   const mode = String(args.mode || '');
   if (RECORD && mode !== 'ce') {
     console.log(JSON.stringify({ case: args.case ?? null, mode, pass: false, setupError: '--record-reference records CE mode only' }));
+    process.exit(2);
+  }
+  if (RECORD && args.parity) {
+    console.log(JSON.stringify({ case: args.case ?? null, mode, pass: false, setupError: '--record-reference and --parity do not go together (both run full size; record first, then compare)' }));
     process.exit(2);
   }
   let table = CASES;
