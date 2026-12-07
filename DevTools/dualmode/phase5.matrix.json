@@ -629,11 +629,12 @@
           "dumpCombatTuning.tree.spreadScale": 1,
           "dumpCombatTuning.tree.speedIsCellsPerSecond": true,
           "dumpCombatTuning.tree.bulletBuildingDamageFactor": 0.25,
+          "dumpCombatTuning.tree.explosionWallMultiplier": 1,
           "dumpFlakBase.tree.thingClass": "CE~.Building_TurretGunCE",
           "translated.entries.length": 1,
           "patchAllErrors.entries.length": 0,
-          "harmony.count": 61,
-          "harmonyBarrel.count": 54,
+          "harmony.count": 62,
+          "harmonyBarrel.count": 55,
           "harmonyAccuracy.count": 3,
           "harmonyBridge.count": 2,
           "translatorPatch.count": 1,
@@ -671,7 +672,7 @@
           "dumpAmmo152HE.tree.description": "Ammunitions for 152.4mm 2A65 weapon type\n\nHigh explosive: Bursts on impact and throws fragments over a wide area.\n\nFired by: 2S19 Msta Gun, Auto 2S19 Msta Gun"
         }
       },
-      "comment": "First clean Standalone load. standIn* probes cover stand-ins found only by name at run time (no load error if missing). harmony* counts are pinned per owner (the owner filter is a substring match, so harmony.count includes the translator's one patch). harmonyBarrel is 52 since phase 2 Task 11: the shared PatchAll also applies the Standalone-only AvoidGridLongRange transpiler (51 + 1). dumpCasingOffset / dumpBarrelOffsets show UnityEngine.Vector2 fields of kernel extensions filled from XML. dumpShell, dumpBullet (Bullet_20x139mm_APDS, a BulletCE projectile on the stand-in BaseBulletCE parent, since phase 3 Task 9; it was the explosive Bullet_20x138mm_AP) and the dumpCe*/dumpFrag*/dumpStat*/dumpDamage*/dumpAmmoCat* probes are the stand-in drift check: the same probes run in ce-right-order, where those names are Combat Extended's own defs, and def_parity.mjs compares the values (intended differences in parity.ignore.json). They add no def, so no pinned count changed. The ammoCategoryWarnings probe (phase 3 Task 5) was removed in the final fix wave: it looked for a warning the code no longer has (the startup check that warned about ammo types sharing a category was removed when the ammo menu began listing such types one by one), so it could not fail. Since phase 4 Task 6 harmony is 59 and harmonyAccuracy 3 (were 60 and 4): the FCS range bonus, AccuracyControl's postfix on Verb.CanHitTargetFrom(IntVec3, LocalTargetInfo), is removed in both modes (the FCS shortens the pause between bursts instead, in the existing BurstComplete postfix: no new patch). Since phase 4 Task 8 harmony is 60 and harmonyBarrel 53: the kernel verb now has IncrementBarrelCount, so the shared postfix Postfix_Verb_LaunchProjectileCE_IncrementBarrelCount (projectiles leave from the barrel tip) lands on it. Since phase 4 Task 9 harmony is 61 and harmonyBarrel 54: the kernel turret now declares its own TryFindNewTarget (its own target choice), so the shared postfix Postfix_TurretGun_TryFindNewTarget, applied to the most-derived TryFindNewTarget of vanilla's turret and of each kernel turret type, lands on the override as well as on vanilla's. Since phase 5 Task 8 the case also lists and dumps the Standalone-only CombatTuningDef AMC_CombatTuning (Standalone/Defs/AMC_CombatTuning.xml, the combat model's conversion constants): exactly one, with its starting values. It is not a ThingDef, so no pinned ThingDef count changed; CE mode has no such def, and def_parity.mjs leaves the two probes out (they ran in one case only)."
+      "comment": "First clean Standalone load. standIn* probes cover stand-ins found only by name at run time (no load error if missing). harmony* counts are pinned per owner (the owner filter is a substring match, so harmony.count includes the translator's one patch). harmonyBarrel is 52 since phase 2 Task 11: the shared PatchAll also applies the Standalone-only AvoidGridLongRange transpiler (51 + 1). dumpCasingOffset / dumpBarrelOffsets show UnityEngine.Vector2 fields of kernel extensions filled from XML. dumpShell, dumpBullet (Bullet_20x139mm_APDS, a BulletCE projectile on the stand-in BaseBulletCE parent, since phase 3 Task 9; it was the explosive Bullet_20x138mm_AP) and the dumpCe*/dumpFrag*/dumpStat*/dumpDamage*/dumpAmmoCat* probes are the stand-in drift check: the same probes run in ce-right-order, where those names are Combat Extended's own defs, and def_parity.mjs compares the values (intended differences in parity.ignore.json). They add no def, so no pinned count changed. The ammoCategoryWarnings probe (phase 3 Task 5) was removed in the final fix wave: it looked for a warning the code no longer has (the startup check that warned about ammo types sharing a category was removed when the ammo menu began listing such types one by one), so it could not fail. Since phase 4 Task 6 harmony is 59 and harmonyAccuracy 3 (were 60 and 4): the FCS range bonus, AccuracyControl's postfix on Verb.CanHitTargetFrom(IntVec3, LocalTargetInfo), is removed in both modes (the FCS shortens the pause between bursts instead, in the existing BurstComplete postfix: no new patch). Since phase 4 Task 8 harmony is 60 and harmonyBarrel 53: the kernel verb now has IncrementBarrelCount, so the shared postfix Postfix_Verb_LaunchProjectileCE_IncrementBarrelCount (projectiles leave from the barrel tip) lands on it. Since phase 4 Task 9 harmony is 61 and harmonyBarrel 54: the kernel turret now declares its own TryFindNewTarget (its own target choice), so the shared postfix Postfix_TurretGun_TryFindNewTarget, applied to the most-derived TryFindNewTarget of vanilla's turret and of each kernel turret type, lands on the override as well as on vanilla's. Since phase 5 Task 8 the case also lists and dumps the Standalone-only CombatTuningDef AMC_CombatTuning (Standalone/Defs/AMC_CombatTuning.xml, the combat model's conversion constants): exactly one, with its starting values. It is not a ThingDef, so no pinned ThingDef count changed; CE mode has no such def, and def_parity.mjs leaves the two probes out (they ran in one case only). Since phase 5 Task 13 harmony is 62 and harmonyBarrel 55: the shared PatchAll also applies the Standalone-only KernelExplosions postfix on Explosion.GetDamageAmountAt (AMC's explosions meet vanilla's Wall as Combat Extended has it); the tuning def gained explosionWallMultiplier 1."
     },
     {
       "name": "standalone-reload",
@@ -935,9 +936,10 @@
           "dumpCombatTuning.tree.spreadScale": 1,
           "dumpCombatTuning.tree.speedIsCellsPerSecond": true,
           "dumpCombatTuning.tree.bulletBuildingDamageFactor": 0.25,
+          "dumpCombatTuning.tree.explosionWallMultiplier": 1,
           "patchAllErrors.entries.length": 0,
-          "harmony.count": 61,
-          "harmonyBarrel.count": 54,
+          "harmony.count": 62,
+          "harmonyBarrel.count": 55,
           "harmonyAccuracy.count": 3,
           "harmonyBridge.count": 2,
           "translatorPatch.count": 1,

@@ -32,6 +32,13 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         /// </summary>
         public float bulletBuildingDamageFactor = 0.25f;
 
+        /// <summary>
+        /// What vanilla's Wall multiplies an AMC explosion's damage by, in place of its own <c>damageMultipliers</c> entry
+        /// for the explosion's damage def (vanilla's Wall: Bomb 2, Thump 2). Combat Extended removes those entries, so 1;
+        /// 2 gives vanilla's for Bomb.
+        /// </summary>
+        public float explosionWallMultiplier = 1f;
+
         /// <summary>The values a game without the def, and the tests, use.</summary>
         public static readonly CombatTuning Defaults = new CombatTuning();
 

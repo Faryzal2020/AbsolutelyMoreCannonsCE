@@ -88,10 +88,13 @@
 //                        SD of cross each, and their ratio. Band on the SDs x0.67-x1.5. Check, both modes:
 //                        spread90AtMost03Spread0 (question 2, answered: the spread reduction acts on the shot in both
 //                        modes; the CE reference was recorded again on the CE build that does so, Task 10).
-//   ref-no-damage-rounds Bullet_20x138mm_AP, Bullet_150mmKC36_APHE and Bullet_203mmSKC34_APHE launched 8 cells at a
-//                        granite wall (its hit points raised so that nothing is capped) and at a held Drifter,
-//                        NO_DAMAGE_HITS hits each: damage events on the target per round. Band: whether any damage was
-//                        dealt must equal the reference.
+//   ref-no-damage-rounds (area explosions) Bullet_20x138mm_AP, Bullet_150mmKC36_APHE and Bullet_203mmSKC34_APHE launched 8
+//                        cells at a granite wall (its hit points raised so that nothing is capped) and at a held Drifter,
+//                        NO_DAMAGE_HITS hits each, and Bullet_20x139mm_APDS as a control: damage events on the target per
+//                        round. Band: whether any damage was dealt must equal the reference. With CE the three dealt none
+//                        until Task 13 made their defs BulletCE (question 3; docs/TODO.md 105, closed): the reference was
+//                        recorded again then. It carries the plan's Task 13 case explosion-three-rounds as a check, both
+//                        modes: explosionThreeRounds (each of the three damages the wall and the pawn).
 //   ref-speed            Bullet_20x138mm_AP, Bullet_155mmGCT_HE and Bullet_105mmL7A3_APFSDS launched from height 1.1 at
 //                        a ground cell 40 and 100 cells away (3 each): median ticks from launch to impact, and the
 //                        speed in cells per tick that gives. Band +-10%.
@@ -106,9 +109,12 @@
 //   ref-explosion        Bullet_155mmGCT_HE and Bullet_76mmOtomelaraC_HE launched at a ground cell 20 cells away; a first
 //                        shell finds the burst point; walls (hit points raised) then stand 1 cell east, 2 west, 3 north
 //                        and (3 east, 4 north) of the burst point's cell, EXPLOSION_SHELLS_PER_NUMBER (10) shells each:
-//                        mean damage per shell on each wall, Bomb only and all damage. Band x0.67-x1.5, or within 5.
-//                        The 76 mm's far wall (d5) is beyond its blast: its `all` is stray fragment damage (docs/TODO.md
-//                        111), which 3 shells left to chance (0-5.7 between CE runs) and 10 make steady (1.8 +- 0.6).
+//                        mean damage per shell on each wall, Bomb only and all damage. Band x0.67-x1.5, or within 5;
+//                        without CE a number in FALLOFF_PENDING is left out, with its reason (vanilla's falloff,
+//                        question 6). The 76 mm's far wall (d5) is beyond its blast: its `all` is stray fragment damage
+//                        (docs/TODO.md 111), which 3 shells left to chance (0-5.7 between CE runs) and 10 make steady
+//                        (1.8 +- 0.6). It carries the plan's Task 13 case explosion-walls as checks, both modes:
+//                        explosionWallsNothingBeyond and explosionWalls30 (explosionWallChecks).
 //   ref-fragments        five shells (155 mm GCT HE, 203 mm SKC/34 HE, 88 mm Flak 41 HE, 76 mm HE, 20x139 HE) launched
 //                        at a ground cell, 5 each: fragments launched per shell by def, and how far from the burst they
 //                        end (median, largest, share within 1.5 cells). Band: counts within 10%, distances
@@ -182,6 +188,18 @@
 //                        Fragment_Small (0.10) mostly deflected or halved, 20x139 APDS (2.85) never.
 //   damage-buildings     (both modes; compared with CE) five rounds at a granite wall, 10 hits each: damage per hit.
 //                        Band +-20%.
+//
+// Explosions (Task 13; area explosions; both modes; read through the harness's explosion events, explosionLog). The plan's
+// explosion-walls is ref-explosion's explosionWallChecks, explosion-three-rounds is ref-no-damage-rounds' check:
+//   explosion-in-wall    (plain) a wall line of 3 with a held hostile directly behind its middle: the direct 155 mm HE and
+//                        the overhead 127 mm HE (landing on the wall's cell) at the middle wall: the walls take the blast,
+//                        the man none (explosionInWall).
+//   explosion-comp-order (plain) the 106 mm HEAT on a wall: its own explosion, then its comp's; the 100 mm APHE on a pawn:
+//                        the hit, then one explosion (explosionCompOrder).
+//   explosion-overhead-ap (compared with CE, band +-30%) the overhead 127 mm APHE on a block of walls: its hit and its
+//                        comp's blast on the middle wall (explosionOverheadAp).
+//   explosion-nuclear-shake (plain) the 406 mm nuclear shell's explosion carries screenShakeFactor 8 (explosionNuclearShake).
+// Overhead shells (XML speed 0) are launched at OVERHEAD_SPEED for the case (withShellSpeed).
 //
 // The inertial traverse (Task 11; area traverse; plain: their own checks, no reference):
 //   traverse-mid-burst   (both modes) Turret_155mmGCT_Base, manned, ordered onto a granite wall (hit points raised) 30
@@ -407,12 +425,12 @@ async function allEvents(h, type, since = 0) {
   }
 }
 
-/** The damage events of the open telemetry run: {tick, victim (id), instigator, amount (dealt), before, ap, def, victimDef, killed, downed}. */
+/** The damage events of the open telemetry run: {seq, tick, victim (id), instigator, amount (dealt), before, ap, def, victimDef, killed, downed}. */
 export async function damageLog(h) {
   return (await allEvents(h, 'damage')).map((e) => {
     const [def, ...kv] = String(e.detail ?? '').split('|');
     const f = Object.fromEntries(kv.map((p) => [p.slice(0, p.indexOf('=')), p.slice(p.indexOf('=') + 1)]));
-    return { tick: e.tick, victim: e.id, instigator: e.other_id, amount: e.f1, ap: e.f2, def, victimDef: f.victim, before: Number(f.before), outcome: f.outcome, downed: f.downed === 'True' || f.downed === 'true', killed: f.killed === 'True' || f.killed === 'true' };
+    return { seq: e.seq, tick: e.tick, victim: e.id, instigator: e.other_id, amount: e.f1, ap: e.f2, def, victimDef: f.victim, before: Number(f.before), outcome: f.outcome, downed: f.downed === 'True' || f.downed === 'true', killed: f.killed === 'True' || f.killed === 'true' };
   });
 }
 
@@ -1044,7 +1062,10 @@ async function refNoDamageRounds(h, { mode, name, need }) {
     values[key] = { wallDamaged: res.wall.damageDealt > 0, pawnDamaged: res.pawn.damageDealt > 0 };
     facts[key] = res;
   }
-  return { values, facts };
+  // explosion-three-rounds (Task 13, question 3): each of the three rounds deals damage on the wall and on the pawn, in
+  // both modes (their defs are BulletCE since Task 13; before, with CE, none of them dealt any).
+  const three = NO_DAMAGE_ROUNDS.slice(0, 3).map((r) => values[r.replace(/^Bullet_/, '')]);
+  return { values, facts, checks: { explosionThreeRounds: three.every((v) => v?.wallDamaged === true && v?.pawnDamaged === true) } };
 }
 
 // ref-speed
@@ -1561,8 +1582,281 @@ async function refExplosion(h, { mode, name, need }) {
       const on = dmg.filter((d) => d.victim === id);
       values[key][k] = { bomb: round(on.filter((d) => /^Bomb/.test(d.def)).reduce((t, d) => t + d.amount, 0) / shells, 1), all: round(on.reduce((t, d) => t + d.amount, 0) / shells, 1) };
     }
+    facts[key].reach = EXPLOSION_REACH[shell];
+    facts[key].beyondReach = Object.keys(WALL_OFFSETS).filter((k) => wallDist[k].length && wallDist[k].every((d) => d > EXPLOSION_REACH[shell]));
   }
-  return { values, facts };
+  return { values, facts, checks: explosionWallChecks(values, facts, mode) };
+}
+
+// explosion-walls (Task 13), as checks of ref-explosion: explosionWallsNothingBeyond (both modes: no Bomb damage on a
+// wall farther from every burst than the shell's reach, its radius plus a cell's diagonal: the neighbouring cells both
+// modes add, applyDamageToExplosionCellsNeighbors; the 76 mm's d5 wall) and explosionWalls30 (each wall's Bomb damage
+// per shell within +-30% of CE's reference; a reference of 0 is held by the first check; without CE a number in
+// FALLOFF_PENDING is left out, with its reason in facts).
+const EXPLOSION_REACH = { Bullet_155mmGCT_HE: 5.5 + Math.SQRT2, Bullet_76mmOtomelaraC_HE: 2.5 + Math.SQRT2 };
+// Numbers of ref-explosion that stay outside +-30% (and its band) of CE's without CE once every named cause of the
+// difference is closed, for vanilla's falloff alone (question 6: the falloff is vanilla's, a straight line to 20% at the
+// edge, where CE's curve gives full damage to 1.5 cells, the owner's choice): left out without CE, with this reason.
+const FALLOFF_WHY = "vanilla's falloff (question 6, the owner's choice): a straight line from the centre to 20% at the radius; CE's curve keeps full damage to 1.5 cells, half at 2.5 (docs/TODO.md 120)";
+const FALLOFF_PENDING = {
+  '76mmOtomelaraC_HE.d1.bomb': FALLOFF_WHY,
+  '76mmOtomelaraC_HE.d2.bomb': FALLOFF_WHY,
+  '76mmOtomelaraC_HE.d3.bomb': FALLOFF_WHY,
+};
+function explosionWallChecks(values, facts, mode) {
+  const ref = readReference().cases?.['ref-explosion']?.values ?? null;
+  const beyond = [];
+  const rows = [];
+  for (const [shell, reach] of Object.entries(EXPLOSION_REACH)) {
+    const key = shell.replace(/^Bullet_/, '');
+    for (const k of facts[key]?.beyondReach ?? []) beyond.push({ key: `${key}.${k}.bomb`, bomb: values[key]?.[k]?.bomb ?? null, reach: round(reach, 2) });
+    for (const k of Object.keys(WALL_OFFSETS)) {
+      const id = `${key}.${k}.bomb`;
+      const m = values[key]?.[k]?.bomb;
+      const r = ref?.[key]?.[k]?.bomb;
+      if (!ref || r === 0) continue;
+      const pending = mode !== 'ce' && FALLOFF_PENDING[id];
+      rows.push({ key: id, measured: m ?? null, reference: r, ratio: Number.isFinite(m) && r ? round(m / r, 3) : null, ok: pending ? null : Number.isFinite(m) && Math.abs(m - r) <= 0.3 * r, ...(pending ? { pending: FALLOFF_WHY } : {}) });
+    }
+  }
+  facts.explosionWalls = { beyond, rows, reference: ref ? 'ref-explosion' : 'none yet (recording)' };
+  return {
+    explosionWallsNothingBeyond: beyond.length > 0 && beyond.every((b) => b.bomb === 0),
+    explosionWalls30: rows.every((r) => r.ok !== false),
+  };
+}
+
+// ------------------------------------------------------------------ explosions (Task 13; area explosions)
+
+/** The explosion events of the open telemetry run (the harness's): {seq, tick, id, instigator, x, z, radius, damage, def, projectile, weapon, target, ap, shake, propagation, falloff, neighbours, cls}. */
+async function explosionLog(h) {
+  return (await allEvents(h, 'explosion')).map((e) => {
+    const [def, ...kv] = String(e.detail ?? '').split('|');
+    const f = Object.fromEntries(kv.map((p) => [p.slice(0, p.indexOf('=')), p.slice(p.indexOf('=') + 1)]));
+    return { seq: e.seq, tick: e.tick, id: e.id, instigator: e.other_id, x: e.x, z: e.z, radius: round(e.f1, 3), damage: e.f2, def, projectile: f.projectile, weapon: f.weapon, target: Number(f.target), ap: Number(f.ap), shake: Number(f.shake), propagation: Number(f.propagation), falloff: f.falloff === 'true', neighbours: f.neighbours === 'true', cls: f.class };
+  });
+}
+
+// The overhead shells' XML speed is 0 (with CE their speed comes from the gun's charges), and launch_projectile launches
+// at the def's speed: withShellSpeed sets `speed` (cells per second with CE; the kernel's overhead flight, vanilla's,
+// reads cells per 100 ticks) on each def for `fn` and puts the old value back, reading it back. The def is reached
+// through a projectile of it spawned on `at` and destroyed at once (never ticked). That projectile's destroy event
+// carries NaN, which the harness's telemetry cannot store: it loses the whole batch the event is in (docs/TODO.md 121), so
+// no telemetry run is open while the speed is set or put back (withShellSpeed stops any open run first): `fn` starts its
+// own run and reads its events before it returns. The gate runs every case of a mode in one game, so a speed left behind
+// would change every later indirect shot: a value that does not read back throws (the script stops, loudly), as
+// restoreRound does.
+async function withShellSpeed(h, defs, speed, at, fn) {
+  const setSpeed = async (def, v) => {
+    const t = await h.call('spawn_thing', { defName: def, x: at.x, z: at.z });
+    try {
+      const old = await read(h, `thing:${t.id}`, 'def.projectile.speed');
+      await h.call('set_member', { root: `thing:${t.id}`, path: 'def.projectile.speed', value: v });
+      return { old, now: await read(h, `thing:${t.id}`, 'def.projectile.speed') };
+    } finally {
+      await h.call('destroy_thing', { id: t.id }).catch(() => {});
+    }
+  };
+  const before = {};
+  try {
+    await h.call('telemetry_stop').catch(() => {});
+    for (const d of defs) before[d] = (await setSpeed(d, speed)).old;
+    return await fn();
+  } finally {
+    await h.call('telemetry_stop').catch(() => {});
+    for (const [d, v] of Object.entries(before)) {
+      let now = null;
+      try { now = (await setSpeed(d, v)).now; } catch (e) { now = `error: ${e.message}`; }
+      if (now !== v) throw new Error(`withShellSpeed: ${d}'s speed reads ${now} after the restore, not ${v}. The def keeps the case's speed in this game: every later case is wrong.`);
+    }
+  }
+}
+const OVERHEAD_SPEED = 20;
+
+/** Granite walls (player's, hit points raised) on `cells`; their ids. */
+async function wallsAt(h, cells) {
+  const ids = [];
+  for (const c of cells) {
+    const w = await h.call('spawn_thing', { defName: WALL, stuff: WALL_STUFF, x: c.x, z: c.z, faction: 'player' });
+    await h.call('set_member', { root: `thing:${w.id}`, path: 'HitPoints', value: 1000000 });
+    ids.push(w.id);
+  }
+  return ids;
+}
+
+// explosion-in-wall (plain, both modes): a wall line of 3 (hit points raised) 8 cells north of the launch cell, a held
+// hostile on the cell directly behind its middle wall; IN_WALL_SHELLS shells of each kind at the middle wall: the
+// direct Bullet_155mmGCT_HE (it bursts on the wall's face; without CE in the cell before it) and the overhead
+// Bullet_127mmMark16_indirect_HE (it lands on the wall's cell; launched at OVERHEAD_SPEED, withShellSpeed): the wall takes
+// the blast (Bomb damage on the walls), the man behind it none (no Bomb damage on him; the shell's explosion is judged
+// from the side it came from: vanilla's `direction`). Fragment damage on him (they fly over the wall) is a fact.
+const IN_WALL_SHELLS = scaled(3);
+const IN_WALL_KINDS = { direct: 'Bullet_155mmGCT_HE', overhead: 'Bullet_127mmMark16_indirect_HE' };
+async function explosionInWall(h, { mode, name, need }) {
+  const checks = {};
+  const facts = {};
+  for (const [kind, shell] of Object.entries(IN_WALL_KINDS)) {
+    const s = await range(h, mode);
+    await dropColonists(h, s.m, []);
+    const c = rangeCell(s.m, SPOT);
+    const mid = add(c, 0, 8);
+    const behind = add(c, 0, 9);
+    await openLine(h, c, add(c, 0, 11), 0);
+    await openArea(h, mid, 1);
+    const walls = await wallsAt(h, [add(mid, -1, 0), mid, add(mid, 1, 0)]);
+    let man = await spawnHeld(h, behind);
+    const men = [man];
+    const ends = [];
+    // The shells, then the run's events (read before withShellSpeed puts the speed back).
+    const fly = async () => {
+      await startTelemetry(h, `${name}-${kind}`);
+      for (let i = 0; i < IN_WALL_SHELLS; i++) {
+        const r = await launchOne(h, { def: shell, x: c.x, z: c.z, launcherId: s.pirate, targetId: walls[1], height: 1.0, targetHeight: 1.0 }, 900);
+        if (r.end) ends.push({ type: r.end.type, hit: r.impact?.other_id ?? null, x: round(r.end.x, 2), z: round(r.end.z, 2) });
+        await settle(h, 30);
+        if ((await pawnState(h, man)) !== 'up') { await h.call('destroy_thing', { id: man }).catch(() => {}); man = await spawnHeld(h, behind); men.push(man); }
+      }
+      return { dmg: await damageLog(h), ex: await explosionLog(h) };
+    };
+    const log = kind === 'overhead' ? await withShellSpeed(h, [shell], OVERHEAD_SPEED, rangeCell(s.m, { x: 90, z: -90 }), fly) : await fly();
+    need(`${shell}: shells that ended`, IN_WALL_SHELLS, ends.length);
+    const dmg = log.dmg;
+    const onWalls = dmg.filter((d) => walls.includes(d.victim));
+    const onMen = dmg.filter((d) => men.includes(d.victim));
+    const ex = log.ex.filter((e) => e.projectile === shell);
+    checks[`${kind}WallTookBlast`] = onWalls.some((d) => /^Bomb/.test(d.def));
+    checks[`${kind}NoBlastBehind`] = !onMen.some((d) => /^Bomb/.test(d.def));
+    facts[kind] = {
+      shell, ends, explosions: ex.map((e) => ({ x: e.x, z: e.z, radius: e.radius })),
+      wallBomb: round(onWalls.filter((d) => /^Bomb/.test(d.def)).reduce((t, d) => t + d.amount, 0), 1),
+      manDamageByDef: Object.fromEntries([...new Set(onMen.map((d) => d.def))].map((d) => [d, round(onMen.filter((x) => x.def === d).reduce((t, x) => t + x.amount, 0), 1)])),
+      men: men.length,
+    };
+  }
+  return { checks, facts };
+}
+
+// explosion-comp-order (plain, both modes; R-CE 4, the layout of docs/TODO.md 35): COMP_ORDER_SHELLS of
+// Bullet_106mmM40_HEAT (an explosion of its own, radius 1.5, Bullet; an explosive comp, radius 1, Bomb) launched 8 cells at
+// a granite wall: per shell two explosions, the projectile's first (radius 1.5, Bullet), then the comp's (radius 1, Bomb)
+// (heatProjectileThenComp); then COMP_ORDER_SHELLS of Bullet_100mmBS3_APHE (a BulletCE with an explosive comp, radius 1,
+// Bomb) at a held hostile (a fresh one each shell): per shell the hit (its Bullet damage event on the hostile) comes
+// before one explosion, the comp's (apheHitThenOneExplosion). A shell's events are those from its launch to the next
+// shell's launch.
+const COMP_ORDER_SHELLS = scaled(3);
+async function explosionCompOrder(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const c = rangeCell(s.m, SPOT);
+  const t = add(c, 0, 8);
+  await openLine(h, c, add(t, 0, 3), 0);
+  const facts = {};
+  const perShell = (launches, events, def) => launches.map((l, i) => events.filter((e) => e.seq > l.seq && (i + 1 >= launches.length || e.seq < launches[i + 1].seq)));
+  // HEAT on a wall
+  await startTelemetry(h, `${name}-heat`);
+  const [wall] = await wallsAt(h, [t]);
+  const heat = 'Bullet_106mmM40_HEAT';
+  let ended = 0;
+  for (let i = 0; i < COMP_ORDER_SHELLS; i++) {
+    const r = await launchOne(h, { def: heat, x: c.x, z: c.z, launcherId: s.pirate, targetId: wall, height: 1.0, targetHeight: 1.0 });
+    if (r.end) ended++;
+    await settle(h, 20);
+  }
+  need(`${heat}: shells that ended`, COMP_ORDER_SHELLS, ended);
+  let launches = (await allEvents(h, 'launch')).filter((e) => defOf(e) === heat);
+  let ex = perShell(launches, (await explosionLog(h)).filter((e) => e.projectile === heat));
+  facts.heat = ex.map((list) => list.map((e) => ({ seq: e.seq, tick: e.tick, def: e.def, radius: e.radius, damage: e.damage })));
+  const heatOk = ex.length === COMP_ORDER_SHELLS && ex.every((list) => list.length === 2 && list[0].radius === 1.5 && list[0].def === 'Bullet' && list[1].radius === 1 && list[1].def === 'Bomb' && list[0].seq < list[1].seq);
+  await h.call('destroy_thing', { id: wall }).catch(() => {});
+  // APHE on a pawn
+  await startTelemetry(h, `${name}-aphe`);
+  const aphe = 'Bullet_100mmBS3_APHE';
+  const men = [];
+  ended = 0;
+  for (let i = 0; i < COMP_ORDER_SHELLS; i++) {
+    const man = await spawnHeld(h, t);
+    men.push(man);
+    const r = await launchOne(h, { def: aphe, x: c.x, z: c.z, launcherId: s.pirate, targetId: man, height: 0.65, targetHeight: 0.65 });
+    if (r.impact?.other_id === man) ended++;
+    await settle(h, 20);
+    await h.call('destroy_thing', { id: man }).catch(() => {});
+  }
+  need(`${aphe}: shells that hit the hostile`, COMP_ORDER_SHELLS, ended);
+  launches = (await allEvents(h, 'launch')).filter((e) => defOf(e) === aphe);
+  const dmg = await damageLog(h);
+  ex = perShell(launches, (await explosionLog(h)).filter((e) => e.projectile === aphe));
+  const hits = perShell(launches, dmg.filter((d) => men.includes(d.victim) && d.def === 'Bullet'));
+  facts.aphe = ex.map((list, i) => ({ hit: hits[i]?.[0] ? { seq: hits[i][0].seq, amount: hits[i][0].amount, killed: hits[i][0].killed } : null, explosions: list.map((e) => ({ seq: e.seq, def: e.def, radius: e.radius, damage: e.damage })) }));
+  const apheOk = ex.length === COMP_ORDER_SHELLS && ex.every((list, i) => list.length === 1 && list[0].def === 'Bomb' && list[0].radius === 1 && hits[i]?.length > 0 && hits[i][0].seq < list[0].seq);
+  return { checks: { heatProjectileThenComp: heatOk, apheHitThenOneExplosion: apheOk }, facts };
+}
+
+// explosion-overhead-ap (compared with CE, band +-30%): OVERHEAD_AP_SHELLS Bullet_127mmMark16_indirect_APHE (an overhead
+// BulletCE with an explosive comp, radius 1, Bomb 1082; launched at OVERHEAD_SPEED, withShellSpeed) at the middle of a
+// 3x3 block of granite walls (hit points raised) 20 cells away: damage per shell on the middle wall, of the hit (Bullet)
+// and of the blast (Bomb), and in all. Check, both modes: overheadWallDamaged (every shell's hit damaged the wall).
+const OVERHEAD_AP = 'Bullet_127mmMark16_indirect_APHE';
+const OVERHEAD_AP_SHELLS = scaled(3);
+async function explosionOverheadAp(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const c = rangeCell(s.m, SPOT);
+  const t = add(c, 0, 20);
+  await openLine(h, c, add(t, 0, 3), 0);
+  await openArea(h, t, 1);
+  const cells = [];
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) cells.push(add(t, dx, dz));
+  const walls = await wallsAt(h, cells);
+  const mid = walls[4];
+  const ends = [];
+  const log = await withShellSpeed(h, [OVERHEAD_AP], OVERHEAD_SPEED, rangeCell(s.m, { x: 90, z: -90 }), async () => {
+    await startTelemetry(h, name);
+    for (let i = 0; i < OVERHEAD_AP_SHELLS; i++) {
+      const r = await launchOne(h, { def: OVERHEAD_AP, x: c.x, z: c.z, launcherId: s.pirate, targetId: mid, height: 1.0, targetHeight: 1.0 }, 900);
+      if (r.end) ends.push({ type: r.end.type, hit: r.impact?.other_id ?? null, x: round(r.end.x, 2), z: round(r.end.z, 2) });
+      await settle(h, 20);
+    }
+    return { dmg: await damageLog(h), ex: await explosionLog(h) };
+  });
+  need(`${OVERHEAD_AP}: shells that ended`, OVERHEAD_AP_SHELLS, ends.length);
+  const dmg = log.dmg;
+  const on = dmg.filter((d) => d.victim === mid);
+  const per = (re) => round(on.filter((d) => re.test(d.def)).reduce((x, d) => x + d.amount, 0) / OVERHEAD_AP_SHELLS, 1);
+  const values = { midWall: { bullet: per(/^Bullet$/), bomb: per(/^Bomb/), all: per(/./) } };
+  const hitsOnMid = on.filter((d) => d.def === 'Bullet').length;
+  const others = dmg.filter((d) => walls.includes(d.victim) && d.victim !== mid);
+  return {
+    values,
+    checks: { overheadWallDamaged: hitsOnMid >= OVERHEAD_AP_SHELLS },
+    facts: { ends, hitsOnMid, explosions: log.ex.filter((e) => e.projectile === OVERHEAD_AP).map((e) => ({ x: e.x, z: e.z, radius: e.radius, def: e.def })), otherWallsPerShell: round(others.reduce((x, d) => x + d.amount, 0) / OVERHEAD_AP_SHELLS, 1) },
+  };
+}
+
+// explosion-nuclear-shake (plain, both modes): Bullet_406mm2A3_indirect_Nuclear (screenShakeFactor 8) launched at a ground
+// cell 30 cells away (at OVERHEAD_SPEED, withShellSpeed): its explosion (radius 50) carries screenShakeFactor 8, read from
+// the explosion thing (the harness's explosion event). The other parameters read there are facts. AMC's nuclear
+// detonation that follows (its four zones) is not waited for: the next case loads its range again.
+const NUKE_SHELL = 'Bullet_406mm2A3_indirect_Nuclear';
+async function explosionNuclearShake(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const c = rangeCell(s.m, SPOT);
+  const t = add(c, 0, 30);
+  await openLine(h, c, t, 0);
+  let r = null;
+  const all = await withShellSpeed(h, [NUKE_SHELL], OVERHEAD_SPEED, rangeCell(s.m, { x: 90, z: -90 }), async () => {
+    await startTelemetry(h, name);
+    r = await launchOne(h, { def: NUKE_SHELL, x: c.x, z: c.z, launcherId: s.pirate, tx: t.x, tz: t.z, height: 1.0, targetHeight: 0 }, 900);
+    await settle(h, 2);
+    return explosionLog(h);
+  });
+  need(`${NUKE_SHELL}: the shell ended`, 1, r?.end ? 1 : 0);
+  const ex = all.filter((e) => e.projectile === NUKE_SHELL);
+  const big = ex.find((e) => e.radius >= 49) ?? null;
+  return {
+    checks: { nuclearShake8: big !== null && Math.abs(big.shake - 8) < 1e-3 },
+    facts: { end: r?.end ? { type: r.end.type, x: round(r.end.x, 2), z: round(r.end.z, 2) } : null, explosions: ex },
+  };
 }
 
 // ref-fragments
@@ -2739,14 +3033,18 @@ const TABLE = {
   'ref-burst-pattern': C('ref-burst-pattern', 'accuracy', refBurstPattern, bands((k) => (/^hitShare\.shot[12]$/.test(k) ? { abs: 0.2 } : SHARE))),
   'ref-dark-rain': C('ref-dark-rain', 'accuracy', refDarkRain, bands(() => DISPERSION_SD)),
   'ref-spread-reduction': C('ref-spread-reduction', 'accuracy', refSpreadReduction, bands((k) => (k === 'ratio90over0' ? { none: true } : DISPERSION_SD))),
-  'ref-no-damage-rounds': C('ref-no-damage-rounds', 'damage', refNoDamageRounds, bands(() => EQUAL)),
+  'ref-no-damage-rounds': C('ref-no-damage-rounds', 'explosions', refNoDamageRounds, bands(() => EQUAL)),
   'ref-speed': C('ref-speed', 'flight', refSpeed, bands(() => TIME)),
   'ref-armour': C('ref-armour', 'damage', refArmour, bands((k) => (/deflected$/.test(k) ? SHARE : { ratio: [0.67, 1.5], abs: 3 }))),
   'damage-secondary': C('damage-secondary', 'damage', damageSecondary, bands(() => SHARE)),
   'damage-cookoff-scale': { run: plainCase('damage-cookoff-scale', damageCookoffScale), modes: ['standalone'], area: 'damage' },
   'damage-armour-rule': { run: plainCase('damage-armour-rule', damageArmourRule), modes: ['standalone'], area: 'damage' },
   'damage-buildings': C('damage-buildings', 'damage', damageBuildings, bands(() => ({ rel: 0.2 }))),
-  'ref-explosion': C('ref-explosion', 'explosions', refExplosion, bands(() => ({ ratio: [0.67, 1.5], abs: 5 }))),
+  'ref-explosion': C('ref-explosion', 'explosions', refExplosion, bands((k, mode) => (mode !== 'ce' && FALLOFF_PENDING[k.replace(/\.all$/, '.bomb')] ? { none: true, why: FALLOFF_WHY } : { ratio: [0.67, 1.5], abs: 5 }))),
+  'explosion-in-wall': { ...P('explosion-in-wall', explosionInWall), area: 'explosions' },
+  'explosion-comp-order': { ...P('explosion-comp-order', explosionCompOrder), area: 'explosions' },
+  'explosion-overhead-ap': C('explosion-overhead-ap', 'explosions', explosionOverheadAp, bands(() => ({ rel: 0.3 }))),
+  'explosion-nuclear-shake': { ...P('explosion-nuclear-shake', explosionNuclearShake), area: 'explosions' },
   'ref-fragments': C('ref-fragments', 'fragments', refFragments, bands((k) => (/within1_5$/.test(k) ? SHARE : /end(Median|Max)$/.test(k) ? { ratio: [0.5, 2], abs: 2 } : COUNT))),
   'ref-airburst': C('ref-airburst', 'fragments', refAirburst, bands((k) => (/dud$/.test(k) ? EQUAL : /burstDistance$/.test(k) ? { ratio: [0.67, 1.5], abs: 1 } : COUNT))),
   'ref-guided': C('ref-guided', 'guided', refGuided, bands(() => SHARE)),
@@ -2783,10 +3081,11 @@ const TABLE = {
 // three armour outcomes let fragments through power armour by half where CE stops them. Its Task 12 checks that do hold
 // (damageArmourDefeating70, damageArmourStopped50), and what they do not show, are described under docs/TODO.md 115.
 // damage-buildings came into its band with the tuning's bulletBuildingDamageFactor (docs/TODO.md 116, closed).
+// ref-explosion came into its band with the tuning's explosionWallMultiplier (Combat Extended removes vanilla's Wall Bomb
+// x2), its numbers that vanilla's falloff alone leaves outside excepted without CE (FALLOFF_PENDING, docs/TODO.md 120);
+// ref-no-damage-rounds with the three rounds' defs made BulletCE (question 3: they deal damage in both modes now).
 const PENDING = {
-  'ref-no-damage-rounds': 'Task 13',
   'ref-armour': "the owner's answer to docs/TODO.md 115",
-  'ref-explosion': 'Task 13',
   'ref-fragments': 'Task 14',
   'ref-airburst': 'Task 14',
   'ref-shield': 'Task 17',

@@ -68,6 +68,25 @@ internal static partial class Program
             Near(Penetration.BuildingFactor(false, true), 1f, 0f, "another damage type on a building");
         });
 
+        Test("explosion_penetration", () =>
+        {
+            // R-CE 4: an explosion carries 0.4 x its damage in MPa, through the blunt constant: the 155 mm HE's 549 is
+            // 219.6 MPa, 2.196 vanilla; the 76 mm HE's 132 is 0.528.
+            Near(Penetration.ExplosionToVanilla(549f), 2.196f, 1e-4f, "155 mm HE");
+            Near(Penetration.ExplosionToVanilla(132f), 0.528f, 1e-5f, "76 mm HE");
+            Near(Penetration.ExplosionToVanilla(0f), 0f, 0f, "no damage, no penetration");
+        });
+
+        Test("explosion_wall_factor", () =>
+        {
+            // Combat Extended removes vanilla's Wall damageMultipliers (Bomb x2): the tuning's explosionWallMultiplier 1
+            // replaces the wall's own 2, so an AMC explosion's damage at a wall's cell is halved before the game doubles it.
+            Near(CombatTuning.Current.explosionWallMultiplier, 1f, 0f, "default");
+            Near(Penetration.ExplosionWallFactor(2f), 0.5f, 0f, "Bomb on vanilla's Wall");
+            Near(Penetration.ExplosionWallFactor(0f), 1f, 0f, "a damage def the wall has no entry for");
+            Near(Penetration.ExplosionWallFactor(-1f), 1f, 0f, "no entry");
+        });
+
         Test("power_armour_is_about_21_mm", () =>
         {
             // Vanilla power armour's sharp 1.06 is about CE's 20 mm.

@@ -160,7 +160,7 @@
 	<ThingDef ParentName="Base203mmSKC34Bullet">
 		<defName>Bullet_203mmSKC34_APHE</defName>
 		<label>20.3 cm Pzgr. L/4,4 shell (APHE)</label>
-		<thingClass>CombatExtended.ProjectileCE_Explosive</thingClass>
+		<thingClass>CombatExtended.BulletCE</thingClass>
 		<graphicData>
 			<texPath>Things/Projectile/LargeShell</texPath>
 			<graphicClass>Graphic_Single</graphicClass>

@@ -74,6 +74,18 @@
         }
       }
     },
+    "explosion-overhead-ap": {
+      "recorded": "2026-12-07",
+      "amcCommit": "c3220e5",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "midWall": {
+          "bullet": 205.7,
+          "bomb": 4328,
+          "all": 4533.7
+        }
+      }
+    },
     "flight-cover-near-muzzle": {
       "recorded": "2026-12-06",
       "amcCommit": "954646e",
@@ -453,21 +465,21 @@
       }
     },
     "ref-no-damage-rounds": {
-      "recorded": "2026-12-06",
-      "amcCommit": "5a574b2",
+      "recorded": "2026-12-07",
+      "amcCommit": "c3220e5",
       "ceVersion": "16.7.4.0",
       "values": {
         "20x138mm_AP": {
-          "wallDamaged": false,
-          "pawnDamaged": false
+          "wallDamaged": true,
+          "pawnDamaged": true
         },
         "150mmKC36_APHE": {
-          "wallDamaged": false,
-          "pawnDamaged": false
+          "wallDamaged": true,
+          "pawnDamaged": true
         },
         "203mmSKC34_APHE": {
-          "wallDamaged": false,
-          "pawnDamaged": false
+          "wallDamaged": true,
+          "pawnDamaged": true
         },
         "20x139mm_APDS": {
           "wallDamaged": true,

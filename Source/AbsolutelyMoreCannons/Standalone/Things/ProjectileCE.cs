@@ -638,6 +638,126 @@ namespace AbsolutelyMoreCannons.Standalone
             }
         }
 
+        /// <summary>
+        /// The explosions of an impact, in Combat Extended's order (R-CE 4; the layout of docs/TODO.md 35): first the
+        /// projectile's own when its <c>explosionRadius</c> is above 0 (<see cref="ExplodeOwn"/>), then its
+        /// <see cref="CompExplosiveCE"/>'s when it has one (its own radius, damage and damage def), both at the impact
+        /// cell (<see cref="ImpactCell"/>) with the flight's direction (<see cref="ExplosionDirection"/>), then the
+        /// fragments (phase 5 Task 14 throws them here). A subclass applies its hit damage first (a <see cref="BulletCE"/>)
+        /// and calls this before <see cref="Impact(Thing)"/>'s base. Each explosion is vanilla's: its cells take their
+        /// damage on later ticks, so nothing the first one kills can stop the second (Combat Extended's suppression error of
+        /// docs/TODO.md 35 has no counterpart).
+        /// </summary>
+        protected void ExplodeOnImpact(Thing hitThing)
+        {
+            Map map = Map;
+            if (map == null)
+            {
+                return;
+            }
+
+            IntVec3 cell = ImpactCell(map);
+            float direction = ExplosionDirection;
+            if (def.projectile.explosionRadius > 0f)
+            {
+                ExplodeOwn(cell, map, direction);
+            }
+
+            GetComp<CompExplosiveCE>()?.Explode(launcher, cell, map, direction, equipmentDef, def, intendedTargetThing);
+
+            // Fragments (phase 5 Task 14) are thrown here, after both explosions.
+        }
+
+        /// <summary>
+        /// The cell an impact's explosions are centred on: the projectile's cell (the kernel's flight puts it on the thing
+        /// hit, on the ground where it came down, or, for a wall, in the cell before the wall; an overhead shell's is where
+        /// it landed), else the cell under its position.
+        /// </summary>
+        protected IntVec3 ImpactCell(Map map) => Position.IsValid && Position.InBounds(map) ? Position : ExactPosition.ToIntVec3();
+
+        /// <summary>
+        /// The flight's direction as vanilla's explosion reads it (<c>origin.AngleToFlat(destination)</c>, as
+        /// <c>Projectile_Explosive</c> passes it): an explosion in a cell that cannot be seen over (a wall's) hurts only
+        /// the cells in sight of the side the shell came from.
+        /// </summary>
+        protected float ExplosionDirection => Vector3.zero.AngleToFlat(Direction(headingDeg));
+
+        /// <summary>
+        /// The projectile's own explosion (R-CE 4; vanilla's <c>Projectile_Explosive.Explode</c> with every parameter):
+        /// the def's <c>explosionEffect</c>, then an explosion of <c>explosionRadius</c> with its damage def and
+        /// <see cref="DamageAmount"/>, penetration <see cref="Penetration.ExplosionToVanilla"/> of the def's damage, its
+        /// sound, spawns, gas, fire chance, falloff (vanilla's), the damage def's propagation speed,
+        /// <c>screenShakeFactor</c> and <c>doExplosionVFX</c>, then the single filth vanilla's shell leaves.
+        /// </summary>
+        protected void ExplodeOwn(IntVec3 cell, Map map, float direction)
+        {
+            ProjectileProperties props = def.projectile;
+            if (props.explosionEffect != null)
+            {
+                Effecter effecter = props.explosionEffect.Spawn();
+                if (props.explosionEffectLifetimeTicks != 0)
+                {
+                    map.effecterMaintainer.AddEffecterToMaintain(effecter, cell, props.explosionEffectLifetimeTicks);
+                }
+                else
+                {
+                    effecter.Trigger(new TargetInfo(cell, map), new TargetInfo(cell, map));
+                    effecter.Cleanup();
+                }
+            }
+
+            DamageDef damageDef = DamageDef;
+            GenExplosionCE.DoExplosion(cell, map, props.explosionRadius, damageDef, launcher,
+                damAmount: Mathf.RoundToInt(DamageAmount),
+                armorPenetration: Penetration.ExplosionToVanilla(VanillaDamageAmount),
+                explosionSound: props.soundExplode,
+                weapon: equipmentDef,
+                projectile: def,
+                intendedTarget: intendedTargetThing,
+                postExplosionSpawnThingDef: props.postExplosionSpawnThingDef ?? (props.explosionSpawnsSingleFilth ? null : props.filth),
+                postExplosionSpawnChance: props.postExplosionSpawnChance,
+                postExplosionSpawnThingCount: props.postExplosionSpawnThingCount,
+                postExplosionGasType: props.postExplosionGasType,
+                applyDamageToExplosionCellsNeighbors: props.applyDamageToExplosionCellsNeighbors,
+                preExplosionSpawnThingDef: props.preExplosionSpawnThingDef,
+                preExplosionSpawnChance: props.preExplosionSpawnChance,
+                preExplosionSpawnThingCount: props.preExplosionSpawnThingCount,
+                chanceToStartFire: props.explosionChanceToStartFire,
+                damageFalloff: props.explosionDamageFalloff,
+                doVisualEffects: props.doExplosionVFX,
+                direction: direction,
+                propagationSpeed: damageDef.expolosionPropagationSpeed,
+                postExplosionSpawnThingDefWater: props.postExplosionSpawnThingDefWater,
+                screenShakeFactor: props.screenShakeFactor,
+                postExplosionSpawnSingleThingDef: props.postExplosionSpawnSingleThingDef,
+                preExplosionSpawnSingleThingDef: props.preExplosionSpawnSingleThingDef);
+            if (props.explosionSpawnsSingleFilth && props.filth != null && props.filthCount.TrueMax > 0 && Rand.Chance(props.filthChance) && !cell.Filled(map))
+            {
+                FilthMaker.TryMakeFilth(cell, map, props.filth, props.filthCount.RandomInRange);
+            }
+        }
+
+        /// <summary>
+        /// The one thing an overhead shell that came down on <paramref name="cell"/> strikes (R-VAN 2.3: vanilla's
+        /// overhead flight strikes nothing): the building standing there (the cell's edifice: a wall, a turret), else a
+        /// pawn there, else nothing.
+        /// </summary>
+        protected static Thing LandingCellThing(IntVec3 cell, Map map)
+        {
+            if (map == null || !cell.IsValid || !cell.InBounds(map))
+            {
+                return null;
+            }
+
+            Building building = cell.GetEdifice(map);
+            if (building != null)
+            {
+                return building;
+            }
+
+            return cell.GetFirstPawn(map);
+        }
+
         protected override void KernelImpact(Thing hitThing)
         {
             Impact(hitThing);

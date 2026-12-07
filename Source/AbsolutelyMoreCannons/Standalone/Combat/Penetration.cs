@@ -24,6 +24,21 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         public static float ExplosionPenetrationMpa(float damage) => 0.4f * damage;
 
         /// <summary>
+        /// The vanilla armour penetration of an AMC explosion of <paramref name="damage"/> (CE's numbers): its
+        /// <see cref="ExplosionPenetrationMpa"/> through <see cref="BluntToVanilla"/>.
+        /// </summary>
+        public static float ExplosionToVanilla(float damage) => BluntToVanilla(ExplosionPenetrationMpa(damage));
+
+        /// <summary>
+        /// The factor on an AMC explosion's damage at a cell held by vanilla's Wall whose own <c>damageMultipliers</c>
+        /// entry for the explosion's damage def is <paramref name="wallOwn"/> (Bomb: 2): the tuning's
+        /// <c>explosionWallMultiplier</c> in its place (vanilla's game multiplies by the wall's own entry afterwards);
+        /// 1 when the wall has no entry for the def (0 or less).
+        /// </summary>
+        public static float ExplosionWallFactor(float wallOwn)
+            => wallOwn > 0f ? CombatTuning.Current.explosionWallMultiplier / wallOwn : 1f;
+
+        /// <summary>
         /// A projectile hit's vanilla armour penetration: for a <see cref="ArmourKind.Sharp"/> damage def the round's
         /// <paramref name="sharpMm"/> through <see cref="SharpToVanilla"/>, for a <see cref="ArmourKind.Blunt"/> one its
         /// <paramref name="bluntMpa"/> through <see cref="BluntToVanilla"/>; when that field is not set (0 or less), or the

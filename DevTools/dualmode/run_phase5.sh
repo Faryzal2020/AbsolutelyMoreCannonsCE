@@ -12,8 +12,8 @@
 # Steps (full mode):
 #   0. no game of this install is running (fails at once if one is); the CE payload is the pinned one
 #      (baseline/ce_payload.sha256); Assemblies/ and Patches/ equal c4117db's; under Common/Defs only
-#      ThingDefs_Items/Items_FCS.xml differs from c4117db; no untracked file under Common/Defs or Patches/ and no
-#      git-ignored .xml file there
+#      ThingDefs_Items/Items_FCS.xml and Ammo/{20x138mm,150mmKC36,203mmSKC34}.xml (phase 5 Task 13, question 3) differ
+#      from c4117db; no untracked file under Common/Defs or Patches/ and no git-ignored .xml file there
 #   1. build (loader, both payloads, build checks including check-textures) and a clean `git status` for Assemblies/ and
 #      Payload/
 #   2. unit tests (loader, translator, open-top geometry, Standalone kernel: AMC.Kernel.Tests must print ALL PASS) and
@@ -112,6 +112,7 @@ flight      combat_scenario.mjs        flight-target-gone,flight-map-edge,flight
 accuracy    combat_scenario.mjs        ref-dispersion,ref-burst-pattern,ref-dark-rain,ref-spread-reduction
 traverse    combat_scenario.mjs        ref-traverse,traverse-mid-burst,traverse-save-load,traverse-stale-state,aim-after-snapshot
 damage      combat_scenario.mjs        damage-secondary,damage-cookoff-scale,damage-armour-rule,damage-buildings
+explosions  combat_scenario.mjs        ref-explosion,ref-no-damage-rounds,explosion-in-wall,explosion-comp-order,explosion-overhead-ap,explosion-nuclear-shake
 "
 
 # ------------------------------------------------------------------ what the full mode runs
@@ -631,16 +632,19 @@ step "0. CE payload pinned; Assemblies/, Patches/ and Common/Defs as phase 4 all
   || fail "the CE payload differs from the pinned hash (DevTools/dualmode/baseline/ce_payload.sha256)"
 git -C "$AMC" diff --quiet "$BASE_COMMIT" -- Assemblies Patches \
   || fail "Assemblies/ or Patches/ differ from $BASE_COMMIT: $(git -C "$AMC" diff --stat "$BASE_COMMIT" -- Assemblies Patches | tail -n 1)"
+# Items_FCS.xml (phase 4) and the three rounds' files (phase 5 Task 13, question 3: Bullet_20x138mm_AP,
+# Bullet_150mmKC36_APHE and Bullet_203mmSKC34_APHE made BulletCE, so that they deal damage with CE too).
+DEFS_ALLOWED="Common/Defs/Ammo/150mmKC36.xml Common/Defs/Ammo/203mmSKC34.xml Common/Defs/Ammo/20x138mm.xml Common/Defs/ThingDefs_Items/Items_FCS.xml"
 defs_changed="$(git -C "$AMC" diff --name-only "$BASE_COMMIT" -- Common/Defs)"
-[ "$defs_changed" = "Common/Defs/ThingDefs_Items/Items_FCS.xml" ] \
-  || fail "under Common/Defs only ThingDefs_Items/Items_FCS.xml may differ from $BASE_COMMIT; differing: ${defs_changed:-nothing}"
+[ "$(echo $defs_changed)" = "$DEFS_ALLOWED" ] \
+  || fail "under Common/Defs only $DEFS_ALLOWED may differ from $BASE_COMMIT; differing: ${defs_changed:-nothing}"
 # `git diff` against a commit does not see an untracked file, which the game would load all the same; nor a git-ignored
 # .xml file (the ignored *.xml.bak files there are not loaded).
 untracked="$(git -C "$AMC" status --porcelain --untracked-files=all -- Common/Defs Patches)"
 [ -z "$untracked" ] || fail "untracked or uncommitted files under Common/Defs or Patches/: $(echo "$untracked" | paste -sd, -)"
 ignored_xml="$(git -C "$AMC" ls-files --others --ignored --exclude-standard -- Common/Defs Patches | grep -i '\.xml$' || true)"
 [ -z "$ignored_xml" ] || fail "git-ignored .xml files under Common/Defs or Patches/ (the game loads them): $(echo "$ignored_xml" | paste -sd, -)"
-echo "step 0: no game running; CE payload OK; Assemblies/ and Patches/ unchanged; Common/Defs: only Items_FCS.xml; no untracked file under Common/Defs or Patches/"
+echo "step 0: no game running; CE payload OK; Assemblies/ and Patches/ unchanged; Common/Defs: only Items_FCS.xml and the three rounds' files; no untracked file under Common/Defs or Patches/"
 
 step "1. build"
 bash "$AMC/Source/build.sh"
