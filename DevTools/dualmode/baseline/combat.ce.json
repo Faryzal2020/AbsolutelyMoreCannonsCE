@@ -9,13 +9,29 @@
         "aimAfterSnapshotBursts": 46
       }
     },
+    "ammo-cookoff": {
+      "recorded": "2026-12-07",
+      "amcCommit": "de9d384",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "fire": {
+          "flashesPerStack": 48.25
+        },
+        "blast": {
+          "flashesPerStack": 68.67
+        }
+      }
+    },
     "ammo-detonate": {
       "recorded": "2026-12-07",
-      "amcCommit": "db96565",
+      "amcCommit": "de9d384",
       "ceVersion": "16.7.4.0",
       "values": {
         "wholeStack": {
           "radius": 6.779
+        },
+        "queued": {
+          "endedWhole": 0.25
         },
         "wallDamagePerBlast": 1073.6,
         "fire": {

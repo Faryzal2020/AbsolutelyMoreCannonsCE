@@ -296,11 +296,18 @@
 //                        destroyed by one (a granite wall 2 cells east): every stack gone (stackGone, exact), the whole
 //                        stack goes up in one trial at least (exploded; CE's chance 0.75 a trial), with the round's
 //                        damage def (explosionsOfItsRound) and a radius above twice the round's (scaledRadius; the
-//                        radius itself det +-2% of CE's: 2.5 x 20^(1/3)); then a stack set on fire for 2000 ticks. Parity:
+//                        radius itself det +-2% of CE's: 2.5 x 20^(1/3)); 8 stacks hit by an 80-point blast and left
+//                        standing: a queued round goes up at the round's own radius in one trial at least
+//                        (queuedRoundExplodes; none in 8 is about 1e-11), the stack shrinks where it does
+//                        (queuedRoundsShrinkStack); without CE no bigger blast follows (queuedOnlySingleRounds; with CE
+//                        such stacks often end in a whole-stack blast: queued.endedWhole, parity); then a
+//                        stack set on fire for 2000 ticks. Parity:
 //                        the wall's damage a whole-stack blast, the burning stack's explosions (x0.5-x2 or +-5).
-//   ammo-cookoff         (plain, both modes) 150 Ammo_30x173mmNATO_HE set on fire and 150 hit by a 30-point Bomb blast:
-//                        ShotFlash flecks at each on two ticks or more (flashesOverTime), each shrinks (shrinks), no
-//                        launch at all (noProjectile).
+//   ammo-cookoff         (both modes; parity on its numbers) 3 (full 12) stacks of 150 Ammo_30x173mmNATO_HE set on fire
+//                        and 3 hit by a 90-point Bomb blast: ShotFlash flecks on two ticks or more and shrinking, for a
+//                        fire stack and a blast stack at least (flashesOverTime, shrinks), no launch at all
+//                        (noProjectile); without CE a full stack on a shelf is listed for merging once a round has left
+//                        it (listedForMerging). Parity: flashes a stack over 1500 ticks, on fire and after the blast.
 //   ammo-autoloader-drop (plain, both modes) AMC_Autoloader_Small with 100 Ammo_20x138mm_AP destroyed, 3 trials: it drops them
 //                        (dropsStack), and the stack is hit as it falls out (dropHit, in one trial at least: CE's 0-100
 //                        Bullet damage).
@@ -5293,6 +5300,8 @@ async function watchStack(h, id, total, chunk = 60) {
 // burning stack.
 const DETONATE_TRIALS = 8;
 const AMMO_FIRE_TICKS = 2000;
+const QUEUED_TRIALS = 8;
+const QUEUED_TICKS = 600;
 async function ammoDetonate(h, { mode, name, need }) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, []);
@@ -5315,6 +5324,25 @@ async function ammoDetonate(h, { mode, name, need }) {
     trials.push({ gone: (await stackState(h, t.id)).gone || kill.destroyed === true, explosions: ex.length, whole: whole.length, radius: whole[0]?.radius ?? null, def: whole[0]?.def ?? null, wallDamage });
   }
   const up = trials.filter((t) => t.whole > 0);
+  // Left standing (fix round 1): QUEUED_TRIALS times a fresh stack hit by an 80-point Bomb blast (20 hit points left)
+  // queues round(25 x 0.8 x r) rounds (r 0-1) that go off one at a time over QUEUED_TICKS, each a one-round detonation
+  // with CE's 0.75 (the stack is below full health): an explosion of the round's own radius (scale 1). A trial sees none
+  // only when nothing was queued (r < 0.025) or every queued round failed its 0.75: about 0.042 a trial, so none in 8
+  // trials is about 1e-11. Every round queued goes off in the trial (one queued round: chance 1/25 a tick, still
+  // queued after 600 ticks about 2e-11).
+  const queuedTrials = [];
+  for (let i = 0; i < QUEUED_TRIALS; i++) {
+    await startTelemetry(h, `${name}-queued-${i}`);
+    const t = await h.call('spawn_thing', { defName: AMMO_HE76, x: c.x, z: c.z, count: 20 });
+    await h.call('damage_thing', { id: t.id, def: 'Bomb', amount: 80 });
+    await h.tick(QUEUED_TICKS);
+    const ex = (await explosionLog(h)).filter(nearCell(c, 1.5));
+    const single = ex.filter((e) => Math.abs(e.radius - own) <= own * 0.05);
+    const st = await stackState(h, t.id);
+    queuedTrials.push({ explosions: ex.length, single: single.length, radii: [...new Set(ex.map((e) => e.radius))], left: st.gone ? 0 : st.count, gone: st.gone });
+    if (!st.gone) await h.call('destroy_thing', { id: t.id }).catch(() => {});
+  }
+  const fired = queuedTrials.filter((t) => t.single > 0);
   // On fire.
   await startTelemetry(h, `${name}-fire`);
   const fc = add(c, 0, 15);
@@ -5325,52 +5353,89 @@ async function ammoDetonate(h, { mode, name, need }) {
   const fireEx = (await explosionLog(h)).filter(nearCell(fc, 1.5));
   need('trials', DETONATE_TRIALS, trials.length);
   return {
-    values: { wholeStack: { radius: up.length ? up[0].radius : null }, wallDamagePerBlast: up.length ? round(up.reduce((a, t) => a + t.wallDamage, 0) / up.length, 1) : null, fire: { explosions: fireEx.length } },
+    values: { wholeStack: { radius: up.length ? up[0].radius : null }, queued: { endedWhole: round(queuedTrials.filter((t) => t.explosions > t.single).length / queuedTrials.length, 3) }, wallDamagePerBlast: up.length ? round(up.reduce((a, t) => a + t.wallDamage, 0) / up.length, 1) : null, fire: { explosions: fireEx.length } },
     checks: {
       stackGone: trials.every((t) => t.gone),
       exploded: up.length > 0,
       explosionsOfItsRound: up.length > 0 && up.every((t) => !dd || t.def === dd),
       scaledRadius: up.length > 0 && up.every((t) => t.radius > own * 2),
+      queuedRoundExplodes: fired.length > 0,
+      queuedRoundsShrinkStack: fired.length > 0 && fired.every((t) => t.left < 20),
+      // Without CE a queued round's blast and fragments spare its own stack, so a stack left standing only lets off single
+      // rounds. With CE they do not always (seen 2026-12-08: 7 of 8 such stacks were destroyed after a few rounds and the
+      // rest went up whole, radius 2.5 x count^(1/3)): the share of trials ending in a whole-stack blast is parity.
+      ...(mode === 'ce' ? {} : { queuedOnlySingleRounds: queuedTrials.every((t) => t.explosions === t.single) }),
     },
-    facts: { ownRadius: own, damageDef: dd, trials, upShare: round(up.length / trials.length, 3), fire: { lit, trace: trace.filter((_, i) => i % 5 === 4), explosions: fireEx.slice(0, 10).map((e) => ({ tick: e.tick, radius: e.radius, damage: e.damage })), end: await stackState(h, id) } },
+    facts: { ownRadius: own, damageDef: dd, trials, upShare: round(up.length / trials.length, 3), queuedTrials, fire: { lit, trace: trace.filter((_, i) => i % 5 === 4), explosions: fireEx.slice(0, 10).map((e) => ({ tick: e.tick, radius: e.radius, damage: e.damage })), end: await stackState(h, id) } },
   };
 }
 
-// ammo-cookoff (both modes): two stacks of 150 Ammo_30x173mmNATO_HE (cookOffProjectile, no detonateProjectile): one set
-// on fire, one hit by a 30-point Bomb blast (damage_thing). Each gives ShotFlash flecks at its cell on at least two
-// different ticks (flashesOverTime), shrinks or is gone (shrinks), and nothing is launched (noProjectile: CE's default
-// realistic cook-off fires none, and neither does the kernel).
+// ammo-cookoff (both modes): COOKOFF_STACKS stacks of 150 Ammo_30x173mmNATO_HE (its stack limit; cookOffProjectile, no
+// detonateProjectile) set on fire, and as many hit by a 90-point Bomb blast (damage_thing), 6 cells apart on concrete,
+// for 1500 ticks. Functional: a fire stack and a blast stack each give ShotFlash flecks at their cell on at least two
+// different ticks (flashesOverTime: a blast stack misses it only when it queued under 2 rounds, r < 0.011, so all 3 at
+// the gate size about 1e-6) and shrink (shrinks); nothing is launched (noProjectile: CE's default realistic cook-off fires
+// none, and neither does the kernel). Without CE also listedForMerging: a full stack (150) standing in a shelf, hit by the
+// blast, is listed among the map's mergeables once a round has left it (the game's SplitOff tells the lister; with CE's
+// own AmmoThing it is not: a fact there). Parity: flashes a stack over the 1500 ticks, on fire and after the blast.
+const COOKOFF_STACKS = sized(12, 3);
 async function ammoCookoff(h, { mode, name, need }) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, []);
-  const fireCell = rangeCell(s.m, AMMO_SPOT);
-  const blastCell = add(fireCell, 10, 0);
-  const fire = await spawnStack(h, AMMO_HE30, fireCell, 150);
-  const blast = await spawnStack(h, AMMO_HE30, blastCell, 150);
-  await startTelemetry(h, name);
-  const lit = await h.call('ignite_thing', { id: fire, size: 1 });
-  const hit = await h.call('damage_thing', { id: blast, def: 'Bomb', amount: 30 });
-  need('stack set on fire', 1, lit.burning ? 1 : 0);
-  const trace = [];
-  for (let t = 0; t < 1500; t += 60) {
-    await h.tick(60);
-    trace.push([t + 60, (await stackState(h, fire)).count, (await stackState(h, blast)).count]);
+  const base = rangeCell(s.m, AMMO_SPOT);
+  await h.call('clear_area', { x: base.x - 3, z: base.z - 3, w: COOKOFF_STACKS * 6 + 6, h: 20, terrain: 'Concrete' });
+  const stacks = [];
+  for (let i = 0; i < COOKOFF_STACKS; i++) {
+    for (const [kind, dz] of [['fire', 0], ['blast', 10]]) {
+      const c = add(base, i * 6, dz);
+      const t = await h.call('spawn_thing', { defName: AMMO_HE30, x: c.x, z: c.z, count: 150 });
+      stacks.push({ kind, id: t.id, c });
+    }
   }
+  // The merge listing (without CE a check): a full stack on a shelf.
+  const shelfCell = add(base, 0, -8);
+  const shelf = await h.call('spawn_thing', { defName: 'Shelf', stuff: 'Steel', x: shelfCell.x, z: shelfCell.z, faction: 'player' }).catch((e) => ({ error: e.message }));
+  const onShelf = shelf.error ? null : await h.call('spawn_thing', { defName: AMMO_HE30, x: shelfCell.x, z: shelfCell.z, count: 150 });
+  await startTelemetry(h, name);
+  const lit = [];
+  for (const st of stacks) {
+    if (st.kind === 'fire') lit.push((await h.call('ignite_thing', { id: st.id, size: 1 })).burning);
+    else await h.call('damage_thing', { id: st.id, def: 'Bomb', amount: 90 });
+  }
+  need('stacks set on fire', COOKOFF_STACKS, lit.filter(Boolean).length);
+  let listed = null;
+  if (onShelf) {
+    await h.call('damage_thing', { id: onShelf.id, def: 'Bomb', amount: 90 });
+    for (let t = 0; t < 600 && listed === null; t++) {
+      await h.tick(1);
+      const st = await stackState(h, onShelf.id);
+      if (st.gone) { listed = { gone: true }; break; }
+      if (st.count < 150) {
+        const list = await read(h, 'static:Verse.Find', 'CurrentMap.listerMergeables.mergeables', 2).catch((e) => `error: ${e.message}`);
+        listed = { count: st.count, inList: JSON.stringify(list).includes(`"thingIDNumber":${onShelf.id}`), list: JSON.stringify(list).slice(0, 300) };
+      }
+    }
+  }
+  await h.tick(1500);
   const flecks = (await allEvents(h, 'fleck')).filter((e) => defOf(e) === 'ShotFlash');
   const launches = await allEvents(h, 'launch');
-  const per = {};
-  for (const [k, id, c] of [['fire', fire, fireCell], ['blast', blast, blastCell]]) {
-    const mine = flecks.filter(nearCell(c, 1));
-    const end = await stackState(h, id);
-    per[k] = { flashes: mine.length, flashTicks: new Set(mine.map((e) => e.tick)).size, end, shrank: end.gone || end.count < 150 };
+  const per = [];
+  for (const st of stacks) {
+    const mine = flecks.filter(nearCell(st.c, 1));
+    const end = await stackState(h, st.id);
+    per.push({ kind: st.kind, flashes: mine.length, flashTicks: new Set(mine.map((e) => e.tick)).size, end: end.gone ? 0 : end.count, shrank: end.gone || end.count < 150 });
   }
+  const good = (kind) => per.some((p) => p.kind === kind && p.flashTicks >= 2 && p.shrank);
+  const meanFlashes = (kind) => round(mean(per.filter((p) => p.kind === kind).map((p) => p.flashes)), 2);
   return {
+    values: { fire: { flashesPerStack: meanFlashes('fire') }, blast: { flashesPerStack: meanFlashes('blast') } },
     checks: {
-      flashesOverTime: Object.values(per).every((p) => p.flashTicks >= 2),
-      shrinks: Object.values(per).every((p) => p.shrank),
+      flashesOverTime: good('fire') && good('blast'),
+      shrinks: per.filter((p) => p.shrank).length > 0 && good('blast'),
       noProjectile: launches.length === 0,
+      ...(mode === 'ce' ? {} : { listedForMerging: !!listed && (listed.gone === true || listed.inList === true) }),
     },
-    facts: { per, hit, launches: launches.length, launchDefs: [...new Set(launches.map(defOf))].slice(0, 5), trace: trace.filter((_, i) => i % 5 === 4) },
+    facts: { per, listed, shelf: shelf.error ?? shelf.id, launches: launches.length, launchDefs: [...new Set(launches.map(defOf))].slice(0, 5) },
   };
 }
 
@@ -6074,7 +6139,7 @@ const TABLE = {
   'casings-filth': { ...P('casings-filth', casingsFilth, ['standalone']), area: 'casings' },
   'casings-none': { ...P('casings-none', casingsNone), area: 'casings' },
   'ammo-detonate': C('ammo-detonate', 'ammo', ammoDetonate, bands((k) => (k === 'wholeStack.radius' ? det({ rel: 0.02 }) : par({ ratio: [0.5, 2], abs: 5 })))),
-  'ammo-cookoff': { ...P('ammo-cookoff', ammoCookoff), area: 'ammo' },
+  'ammo-cookoff': C('ammo-cookoff', 'ammo', ammoCookoff, bands(() => par({ ratio: [0.5, 2], abs: 3 }))),
   'ammo-autoloader-drop': { ...P('ammo-autoloader-drop', ammoAutoloaderDrop), area: 'ammo' },
   'ammo-safe': { ...P('ammo-safe', ammoSafe), area: 'ammo' },
   'ammo-save-load': { ...P('ammo-save-load', ammoSaveLoad, ['standalone']), area: 'ammo' },
