@@ -764,6 +764,18 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Likely cause (not confirmed):** the game's random state is not saved, so the round's hit rolls a different wound after the load; whether the hostile is still standing (or down, or dead) when the shell passes decides whether the flight's chance to meet a pawn on its line applies. The case's flat shells are untouched by Task 15 (it changed overhead shells only).
 - **Idea:** make the hostile survive the round (a harmless round, as other cases do) so both runs meet the same standing pawn.
 
+### 126. Without CE an altitude-fuse shell over a thick roof bursts and throws its fragments from under the roof
+
+- **Seen:** 2026-12-07, phase 5 Task 15 review (by reading; no case covers it).
+- **Evidence:** `ProjectileCE.LandOverhead` lets an armed altitude fuse burst (`BurstsAtDestination`, `AirburstHere`) before vanilla's roof rule, so a shell coming down on a cell under a thick roof bursts `burstAltitude` cells up and its fragments fly from there, through the roof. Whether Combat Extended stops such a shell or its fragments at the roof is not checked.
+- **Idea:** a case with the indirect 76 mm airburst at the walls range's thick-roof room (as `indirect-roofs` does with the GCT) in both modes; then decide whether the roof rule comes first.
+
+### 127. A save made before phase 5 Task 15 with an overhead shell in flight lands the shell on its next tick
+
+- **Seen:** 2026-12-07, phase 5 Task 15 review (the reviewer's reading; no case loads such a save).
+- **Evidence:** such a shell has no saved `overheadTicks` (0), so `ProjectileCE.OverheadTickInterval` takes its flight as one tick long and it lands on the next tick, where its old vanilla flight left it (its `destination`), without an error. Before Task 15 the same shells landed on their first flight step anyway (TODO 18), so nothing is lost that such a save had.
+- **Idea:** none needed unless a player reports it.
+
 ## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds

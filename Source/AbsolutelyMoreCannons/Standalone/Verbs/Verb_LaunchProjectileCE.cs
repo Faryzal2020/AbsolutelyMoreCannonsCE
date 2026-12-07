@@ -116,8 +116,12 @@ namespace AbsolutelyMoreCannons.Standalone
         /// </summary>
         protected virtual float ShotSpeed => Projectile?.projectile?.speed ?? 0f;
 
-        // An overhead burst's range error (cells, + long), drawn at its first shot and kept for the rest of it, as Combat
-        // Extended draws its range estimate once per burst (IndirectRules). Saved.
+        // An overhead burst's range estimate: the uniform draw u (IndirectRules.EstimatedDistance), drawn at its first
+        // shot and kept for the rest of it, as Combat Extended draws its estimate once per burst; drawn again every shot
+        // for a turret that tracks mid-burst (TurretTrackingUtility.CanTrackMidBurst: its def's TurretTrackingExtension,
+        // or an FCS item with trackingAbility), as AMC's ShiftTarget prefix does with CE. burstRangeError is the error the
+        // last shot was launched with (cells, + long; read by test tools). Saved.
+        private float burstRangeU = 0.5f;
         private float burstRangeError;
 
         /// <summary>True when the magazine holds the rounds of one shot (always, for a gun that takes no ammunition).</summary>
@@ -367,7 +371,8 @@ namespace AbsolutelyMoreCannons.Standalone
         /// deviation (<see cref="ShotAccuracy"/>, Task 10's). The estimate is the muzzle's distance to the aim point plus the
         /// burst's range error (<see cref="IndirectRules.DistShift"/> of the distance from the caster's cell to the target's,
         /// with the verb's <c>range</c>, the shot's aiming accuracy and the gun's sights, as Combat Extended's report: drawn
-        /// at the burst's first shot and kept for the rest of it). Light, weather, <c>circularError</c> and
+        /// at the burst's first shot and kept for the rest of it, or drawn every shot for a turret that tracks mid-burst,
+        /// <see cref="TurretTrackingUtility.CanTrackMidBurst"/>, as AMC does with CE). Light, weather, <c>circularError</c> and
         /// <c>indirectFirePenalty</c> move nothing (<see cref="IndirectRules"/>). Returns the launch speed.
         /// </summary>
         private float LaunchOverheadShot(ProjectileCE projectile, ThingDef projectileDef, Thing launcher, Thing equipment, Vector3 origin, Vector3 aim, float distance)
@@ -382,14 +387,15 @@ namespace AbsolutelyMoreCannons.Standalone
             AccuracyInputs inputs = ShotAccuracy.Inputs(this, numShotsFired);
             (float x, float y) = CombatMath.PointInUnitDisc(Rand.Value, Rand.Value);
             ShotDeviation deviation = AccuracyModel.Combine(inputs, x, y);
-            if (numShotsFired == 0)
+            if (numShotsFired == 0 || TurretTrackingUtility.CanTrackMidBurst(caster))
             {
-                float shotDist = (currentTarget.Cell - caster.Position).LengthHorizontal;
-                float shift = IndirectRules.DistShift(shotDist, verbProps.range, inputs.aiming, inputs.sightsEfficiency);
-                burstRangeError = (2f * Rand.Value - 1f) * shift;
+                burstRangeU = Rand.Value;
             }
 
-            float estimated = Mathf.Max(0f, distance + burstRangeError);
+            float shotDist = (currentTarget.Cell - caster.Position).LengthHorizontal;
+            float shift = IndirectRules.DistShift(shotDist, verbProps.range, inputs.aiming, inputs.sightsEfficiency);
+            float estimated = IndirectRules.EstimatedDistance(distance, shift, burstRangeU);
+            burstRangeError = estimated - distance;
             float landing = IndirectRules.LandingDistance(speed, estimated, deviation.verticalDeg, gravity);
             float heading = ShotHeading(origin, aim) + deviation.lateralDeg;
             Vector3 to = origin.Yto0() + new Vector3(Mathf.Sin(heading * Mathf.Deg2Rad), 0f, Mathf.Cos(heading * Mathf.Deg2Rad)) * landing;
@@ -470,6 +476,7 @@ namespace AbsolutelyMoreCannons.Standalone
             Scribe_Values.Look(ref lastShotBearing, "lastShotBearing");
             Scribe_Values.Look(ref shotsTriedThisBurst, "shotsTriedThisBurst");
             Scribe_Values.Look(ref burstRangeError, "burstRangeError");
+            Scribe_Values.Look(ref burstRangeU, "burstRangeU", 0.5f);
         }
     }
 }

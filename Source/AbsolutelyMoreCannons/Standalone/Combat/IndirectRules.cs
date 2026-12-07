@@ -46,7 +46,9 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         /// Where a shell launched at <paramref name="speed"/> comes down: the high arc for <paramref name="estimated"/>
         /// (<see cref="ChargeTable.HighArcAngle"/>; 45° beyond the speed's reach), its elevation moved by
         /// <paramref name="verticalDeg"/> (+ up), meets the ground at v² sin 2θ / g (flat ground, from the ground). Never
-        /// below 0; 0 for a speed of 0; without gravity, the estimate.
+        /// below 0; 0 for a speed of 0; without gravity, the estimate. An elevation the deviation pushes past straight up
+        /// is held at <see cref="MaxElevationDeg"/>: the shell comes down just in front of the gun, never on its muzzle (a
+        /// real shell would fall behind it; the kernel keeps every shell on its line of fire).
         /// </summary>
         public static float LandingDistance(float speed, float estimated, float verticalDeg, float gravityFactor)
         {
@@ -62,10 +64,14 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
                 return Math.Max(0f, estimated);
             }
 
-            double theta = (ChargeTable.HighArcAngle(speed, Math.Max(0f, estimated), gravityFactor) + verticalDeg) * Math.PI / 180.0;
+            double deg = Math.Min(MaxElevationDeg, ChargeTable.HighArcAngle(speed, Math.Max(0f, estimated), gravityFactor) + verticalDeg);
+            double theta = deg * Math.PI / 180.0;
             double r = v * v * Math.Sin(2.0 * theta) / g;
             return r > 0.0 && !double.IsNaN(r) ? (float)r : 0f;
         }
+
+        /// <summary>The steepest elevation a shell leaves at (degrees): a hair short of straight up.</summary>
+        public const float MaxElevationDeg = 89.9f;
 
         /// <summary>
         /// The speed (the XML's unit) whose 45° arc just reaches <paramref name="distance"/>: √(d g), a hair above, at least
