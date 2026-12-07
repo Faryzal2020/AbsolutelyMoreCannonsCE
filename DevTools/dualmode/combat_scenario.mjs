@@ -178,6 +178,8 @@
 //   damage-cookoff-scale (plain, without CE) the cook-off chance of Turret_U20mmFlak38_Base's comp for 10 hits each of a
 //                        vanilla charge rifle round (7 mm) and Bullet_30x184mm_AP (95 mm), read from the harness's
 //                        cookoff_chance events: rifleLowPen, ap30AboveLowPen; and bombExplosive (docs/TODO.md 43).
+//   damage-armour-rule   (plain, without CE) the kernel's armour rule from vanilla's outcome flags on a marine pawn:
+//                        Fragment_Small (0.10) mostly deflected or halved, 20x139 APDS (2.85) never.
 //   damage-buildings     (both modes; compared with CE) five rounds at a granite wall, 10 hits each: damage per hit.
 //                        Band +-20%.
 //
@@ -1141,7 +1143,7 @@ async function refArmour(h, { mode, name, need }) {
       hits[key][target] = per;
     }
   }
-  return { values, facts, checks: damageArmourChecks(values, hits, facts) };
+  return { values, facts, checks: damageArmourChecks(values, hits, facts, mode) };
 }
 
 // The brief's damage-armour (phase 5 Task 12), as checks of ref-armour (the same 11 rounds on the same two pawns),
@@ -1156,12 +1158,17 @@ async function refArmour(h, { mode, name, need }) {
 //   damageArmourStopped50: every round the table shows stopped by it (the three fragments it deflects) is deflected or
 //     halved in at least half of its hits on the marine pawn. A hit counts when ref-armour reads it deflected (no injury
 //     but a blunt one), when vanilla's armour step said deflected or halved (the damage event's outcome, without CE),
-//     or when it dealt at most half of the round's mean unarmoured damage (CE's armour has no three-way outcome).
+//     or, with CE only, when it dealt at most half of the round's mean unarmoured damage (CE's armour has no three-way
+//     outcome). damageArmourUnarmoured20 is not applicable (passes) while recording or without a reference.
 // facts.damageArmour lists each round's numbers behind them.
 const DEFEATING_ROUNDS = ['20x139mm_APDS', '30x165mm_APDS', '40x365mm_AP', '57mmOQF_APDS', '88mmFLAK41_APHE', '105mmL7A3_APFSDS'];
 const STOPPED_ROUNDS = ['Fragment_Small', 'Fragment_Large', 'Airburst_Fragment'];
-function damageArmourChecks(values, hits, facts) {
-  const ref = readReference().cases?.['ref-armour']?.values ?? {};
+function damageArmourChecks(values, hits, facts, mode) {
+  // With no reference yet, or while recording one, there is nothing to compare with: damageArmourUnarmoured20 is not
+  // applicable then (true, named in facts.damageArmourUnarmoured20), so a CE update can always be recorded.
+  const stored = readReference().cases?.['ref-armour']?.values ?? null;
+  const ref = stored ?? {};
+  const compareRef = stored !== null && !RECORD;
   const rows = {};
   let unarmoured = true;
   let defeating = true;
@@ -1171,7 +1178,7 @@ function damageArmourChecks(values, hits, facts) {
     const r = ref[key];
     const u = v?.unarmoured?.damage;
     const ru = r?.unarmoured?.damage;
-    const ok20 = Number.isFinite(u) && Number.isFinite(ru) && Math.abs(u - ru) <= 0.2 * ru + 1e-9;
+    const ok20 = !compareRef || (Number.isFinite(u) && Number.isFinite(ru) && Math.abs(u - ru) <= 0.2 * ru + 1e-9);
     unarmoured &&= ok20;
     const row = { unarmoured: u, ceUnarmoured: ru ?? null, within20: ok20 };
     if (DEFEATING_ROUNDS.includes(key)) {
@@ -1183,7 +1190,10 @@ function damageArmourChecks(values, hits, facts) {
     if (STOPPED_ROUNDS.includes(key)) {
       const per = hits[key]?.marine ?? [];
       const half = Number.isFinite(u) ? u / 2 : null;
-      const share = per.length ? round(per.filter((x) => x.deflected || x.vanillaDeflectedOrHalved || (half !== null && x.dealt <= half)).length / per.length, 3) : null;
+      // The "at most half the unarmoured mean" reading only with CE, whose armour step reports no outcome; without CE a
+      // full hit on a small part can deal less than half the mean, so vanilla's own outcome decides there.
+      const byDealt = (x) => mode === 'ce' && half !== null && x.dealt <= half;
+      const share = per.length ? round(per.filter((x) => x.deflected || x.vanillaDeflectedOrHalved || byDealt(x)).length / per.length, 3) : null;
       const ok = share !== null && share >= 0.5;
       stopped &&= ok;
       Object.assign(row, { marineDeflectedOrHalved: share, atLeast50: ok });
@@ -1191,6 +1201,7 @@ function damageArmourChecks(values, hits, facts) {
     rows[key] = row;
   }
   facts.damageArmour = rows;
+  if (!compareRef) facts.damageArmourUnarmoured20 = stored === null ? 'not applicable: no ref-armour reference' : 'not applicable: recording';
   return { damageArmourUnarmoured20: unarmoured, damageArmourDefeating70: defeating, damageArmourStopped50: stopped };
 }
 
@@ -1270,7 +1281,72 @@ async function damageSecondary(h, { mode, name, need }) {
     }
   }
   // The brief's check: one extra damage event of the secondary def per hit, by its chance, within +-0.15.
-  return { values, facts, checks: { perHitIsChance } };
+  // A personal shield (docs/TODO.md, Task 12 review): a held, stripped Drifter wearing a charged shield belt is hit
+  // SHIELD_SECONDARY_HITS times by the Vulcan's incendiary round (a fresh pawn and belt each hit): no Flame_Secondary
+  // while the shield absorbs the hit (CE applies none then, R-CE 5); the same set-up without the belt takes one per
+  // living hit. Checks, both modes: shieldAbsorbedNoSecondary, noBeltSecondary. Facts only, nothing compared with CE.
+  const sh = await shieldSecondary(h, mode, name, need);
+  facts.shield = sh.facts;
+  return { values, facts, checks: { perHitIsChance, ...sh.checks } };
+}
+
+const SHIELD_SECONDARY_HITS = scaled(10);
+async function shieldSecondary(h, mode, name, need) {
+  const round_ = 'Bullet_20x102mmVulcan_Incendiary';
+  const secDef = 'Flame_Secondary';
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, [s.gunner]);
+  const c = rangeCell(s.m, SPOT);
+  const cell = add(c, 0, 6);
+  await openLine(h, c, cell, 0);
+  await startTelemetry(h, `${name}-shield`);
+  const out = {};
+  for (const belt of [true, false]) {
+    const per = [];
+    let tries = 0;
+    while (per.length < SHIELD_SECONDARY_HITS && tries < SHIELD_SECONDARY_HITS * 3) {
+      tries++;
+      const pawn = await spawnHeld(h, cell);
+      await h.call('pawn_apparel', { id: pawn, strip: true, wear: belt ? ['Apparel_ShieldBelt'] : [] });
+      let shieldRoot = null;
+      let energy0 = null;
+      if (belt) {
+        // The worn belt is not a spawned thing: its CompShield is reached through the pawn.
+        const comps = listOf(await read(h, `thing:${pawn}`, 'apparel.WornApparel[0].comps', 2));
+        const k = comps.findIndex((x) => /CompShield$/.test(String(x?.$class ?? '')));
+        if (k < 0) throw new SetupError(`the worn Apparel_ShieldBelt has no CompShield: ${JSON.stringify(comps).slice(0, 200)}`);
+        shieldRoot = `apparel.WornApparel[0].comps[${k}]`;
+        const max = Number(await read(h, `thing:${pawn}`, `${shieldRoot}.EnergyMax`));
+        await h.call('set_member', { root: `thing:${pawn}`, path: `${shieldRoot}.energy`, value: max });
+        await h.call('set_member', { root: `thing:${pawn}`, path: `${shieldRoot}.ticksToReset`, value: -1 });
+        energy0 = Number(await read(h, `thing:${pawn}`, `${shieldRoot}.Energy`));
+      }
+      const dmg0 = (await damageLog(h)).length;
+      const r = await launchOne(h, { def: round_, x: c.x, z: c.z, launcherId: s.pirate, targetId: pawn, height: 0.65, targetHeight: 0.65 });
+      await settle(h, 5);
+      const dmg = (await damageLog(h)).slice(dmg0).filter((d) => d.victim === pawn);
+      if (r.impact?.other_id === pawn || dmg.length) {
+        const energy1 = belt ? Number(await read(h, `thing:${pawn}`, `${shieldRoot}.Energy`).catch(() => NaN)) : null;
+        const absorbed = belt && Number.isFinite(energy0) && !(energy1 >= energy0) && dmg.filter((d) => d.def !== secDef).every((d) => d.amount === 0);
+        per.push({ secondary: dmg.filter((d) => d.def === secDef).length, absorbed, primaryKilled: dmg.some((d) => d.def !== secDef && d.killed), energy0, energy1, dealt: round(dmg.reduce((t, d) => t + d.amount, 0), 1) });
+      }
+      await h.call('destroy_thing', { id: pawn }).catch(() => {});
+    }
+    need(`${round_} hits on the ${belt ? 'shielded' : 'unshielded'} pawn`, SHIELD_SECONDARY_HITS, per.length);
+    out[belt ? 'belt' : 'noBelt'] = per;
+  }
+  const absorbed = out.belt.filter((x) => x.absorbed);
+  const living = out.noBelt.filter((x) => !x.primaryKilled);
+  return {
+    checks: {
+      shieldAbsorbedNoSecondary: absorbed.length >= Math.ceil(SHIELD_SECONDARY_HITS / 2) && absorbed.every((x) => x.secondary === 0),
+      noBeltSecondary: living.length > 0 && living.every((x) => x.secondary === 1),
+    },
+    facts: {
+      belt: { hits: out.belt.length, absorbed: absorbed.length, secondaryWhenAbsorbed: absorbed.reduce((t, x) => t + x.secondary, 0), sample: out.belt.slice(0, 4) },
+      noBelt: { hits: out.noBelt.length, living: living.length, secondaryPerLivingHit: living.length ? round(living.reduce((t, x) => t + x.secondary, 0) / living.length, 3) : null },
+    },
+  };
 }
 
 // damage-cookoff-scale (phase 5 Task 12; Standalone): the cook-off chance AMC's turret comp computes for a hit
@@ -1352,6 +1428,51 @@ async function damageCookoffScale(h, { mode, name, need }) {
     bombExplosive: Number.isFinite(branch.Bomb) && Number.isFinite(branch.Blunt) && branch.Bomb > 10 * branch.Blunt,
   };
   return { checks, facts: { props, lowPenCeiling: round(ceiling, 6), ...res, branch, replaced } };
+}
+
+// damage-armour-rule (phase 5 Task 12 review; plain, without CE): the kernel's own armour rule, read from vanilla's armour
+// outcome of each hit (the damage event's outcome), not compared with CE (that is ref-armour's pending part). A held,
+// stripped Drifter in marine armour and helmet (a fresh one every hit), ARMOUR_RULE_HITS hits each of Fragment_Small (2 mm:
+// 0.10 at the tuning's 0.05, far under the armour's 1.06) and Bullet_20x139mm_APDS (57 mm: 2.85, far above), launched 6
+// cells at his centre. Checks: belowMostlyStopped (at least 70% of the fragment's hits deflected or halved: vanilla's rule
+// deflects under half the armour left, halves under all of it, so about 95% at 0.10), aboveNeverStopped (no APDS hit
+// deflected or halved). Before Task 12 the APDS carried vanilla's 0.63 (its damage x 0.015) and a fifth of its hits were
+// deflected: aboveNeverStopped fails without the conversion. The outcome flags do not depend on how much of the hit the
+// body part's health let through.
+const ARMOUR_RULE_HITS = scaled(20);
+async function damageArmourRule(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, [s.gunner]);
+  const c = rangeCell(s.m, SPOT);
+  const cell = add(c, 0, 6);
+  await openLine(h, c, cell, 0);
+  await startTelemetry(h, name);
+  const res = {};
+  for (const [key, round_] of [['below', 'Fragment_Small'], ['above', 'Bullet_20x139mm_APDS']]) {
+    const per = [];
+    let tries = 0;
+    while (per.length < ARMOUR_RULE_HITS && tries < ARMOUR_RULE_HITS * 3) {
+      tries++;
+      const pawn = await spawnHeld(h, cell);
+      await h.call('pawn_apparel', { id: pawn, strip: true, wear: MARINE });
+      const dmg0 = (await damageLog(h)).length;
+      const r = await launchOne(h, { def: round_, x: c.x, z: c.z, launcherId: s.pirate, targetId: pawn, height: 0.65, targetHeight: 0.65 });
+      await settle(h, 5);
+      const own = (await damageLog(h)).slice(dmg0).filter((d) => d.victim === pawn && d.instigator === s.pirate);
+      if (r.impact?.other_id === pawn || own.length) per.push({ outcomes: own.map((d) => d.outcome), ap: own[0]?.ap ?? null, dealt: round(own.reduce((t, d) => t + d.amount, 0), 1) });
+      await h.call('destroy_thing', { id: pawn }).catch(() => {});
+    }
+    need(`${round_} hits on the marine pawn`, ARMOUR_RULE_HITS, per.length);
+    const stopped = per.filter((x) => x.outcomes.some((o) => o === 'deflected' || o === 'halved')).length;
+    res[key] = { round: round_, hits: per.length, tries, stoppedShare: per.length ? round(stopped / per.length, 3) : null, penetration: [...new Set(per.map((x) => round(x.ap, 3)))], outcomes: [...new Set(per.flatMap((x) => x.outcomes))], dealt: per.map((x) => x.dealt) };
+  }
+  return {
+    checks: {
+      belowMostlyStopped: res.below.stoppedShare !== null && res.below.stoppedShare >= 0.7,
+      aboveNeverStopped: res.above.stoppedShare === 0,
+    },
+    facts: res,
+  };
 }
 
 // damage-buildings (phase 5 Task 12): five rounds launched 8 cells at a granite wall (hit points raised), BUILDING_HITS
@@ -2623,6 +2744,7 @@ const TABLE = {
   'ref-armour': C('ref-armour', 'damage', refArmour, bands((k) => (/deflected$/.test(k) ? SHARE : { ratio: [0.67, 1.5], abs: 3 }))),
   'damage-secondary': C('damage-secondary', 'damage', damageSecondary, bands(() => SHARE)),
   'damage-cookoff-scale': { run: plainCase('damage-cookoff-scale', damageCookoffScale), modes: ['standalone'], area: 'damage' },
+  'damage-armour-rule': { run: plainCase('damage-armour-rule', damageArmourRule), modes: ['standalone'], area: 'damage' },
   'damage-buildings': C('damage-buildings', 'damage', damageBuildings, bands(() => ({ rel: 0.2 }))),
   'ref-explosion': C('ref-explosion', 'explosions', refExplosion, bands(() => ({ ratio: [0.67, 1.5], abs: 5 }))),
   'ref-fragments': C('ref-fragments', 'fragments', refFragments, bands((k) => (/within1_5$/.test(k) ? SHARE : /end(Median|Max)$/.test(k) ? { ratio: [0.5, 2], abs: 2 } : COUNT))),
@@ -2656,15 +2778,14 @@ const TABLE = {
 // (Task 10); ref-traverse with the kernel's inertial traverse (Task 11; the 155 mm GCT under the ruling on
 // docs/TODO.md 106, its header). ref-guided passed only through vanilla's flight hitting its target on arrival; without steering the round
 // misses the walker (Task 16).
-// ref-armour and damage-buildings stay outside their bands after Task 12 for reasons the tuning constants cannot reach
-// (the owner's question, docs/TODO.md 115 and 116): vanilla's injury model deals and kills less per hit than CE's on an
-// unarmoured man, and vanilla's three armour outcomes let fragments through power armour by half where CE stops them
-// (115); CE gives the Bullet damage def a building factor of 0.25, vanilla 1, so AMC's bullets hit walls 4 times as hard
-// (116). Their Task 12 checks that do hold (damageArmourDefeating70, damageArmourStopped50) are shown in the report.
+// ref-armour stays outside its band after Task 12 for reasons the tuning constants cannot reach (the owner's question,
+// docs/TODO.md 115): vanilla's injury model deals and kills less per hit than CE's on an unarmoured man, and vanilla's
+// three armour outcomes let fragments through power armour by half where CE stops them. Its Task 12 checks that do hold
+// (damageArmourDefeating70, damageArmourStopped50), and what they do not show, are described under docs/TODO.md 115.
+// damage-buildings came into its band with the tuning's bulletBuildingDamageFactor (docs/TODO.md 116, closed).
 const PENDING = {
   'ref-no-damage-rounds': 'Task 13',
   'ref-armour': "the owner's answer to docs/TODO.md 115",
-  'damage-buildings': "the owner's answer to docs/TODO.md 116",
   'ref-explosion': 'Task 13',
   'ref-fragments': 'Task 14',
   'ref-airburst': 'Task 14',
