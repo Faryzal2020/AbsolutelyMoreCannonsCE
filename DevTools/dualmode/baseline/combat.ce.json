@@ -106,25 +106,25 @@
     },
     "flight-own-turret": {
       "recorded": "2026-12-07",
-      "amcCommit": "2e0ca8d",
+      "amcCommit": "39d4e1e",
       "ceVersion": "16.7.4.0",
       "values": {
         "flak38": {
-          "ownFragmentPerShot": 0,
+          "ownFragmentOnTurretPerShot": 0,
           "ownFragmentShotShare": 0
         },
         "typeC127": {
-          "ownFragmentPerShot": 5.23,
+          "ownFragmentOnTurretPerShot": 5.45,
           "ownFragmentShotShare": 1
         }
       }
     },
     "fragments-hurt": {
       "recorded": "2026-12-07",
-      "amcCommit": "2e0ca8d",
+      "amcCommit": "39d4e1e",
       "ceVersion": "16.7.4.0",
       "values": {
-        "ringHitPerShell": 0
+        "ringHitPerShell": 5.5
       }
     },
     "ref-airburst": {
@@ -409,7 +409,7 @@
     },
     "ref-fragments": {
       "recorded": "2026-12-07",
-      "amcCommit": "2e0ca8d",
+      "amcCommit": "39d4e1e",
       "ceVersion": "16.7.4.0",
       "values": {
         "155mmGCT_HE": {
@@ -418,8 +418,8 @@
             "Fragment_Small": 7
           },
           "total": 47,
-          "endMedian": 0.75,
-          "endMax": 0.99,
+          "endMedian": 0.73,
+          "endMax": 0.98,
           "within1_5": 1,
           "within3": 1
         },
@@ -429,10 +429,10 @@
             "Fragment_Small": 6
           },
           "total": 46,
-          "endMedian": 57.33,
-          "endMax": 126.06,
-          "within1_5": 0.017,
-          "within3": 0.035
+          "endMedian": 56.83,
+          "endMax": 125.12,
+          "within1_5": 0.004,
+          "within3": 0.026
         },
         "88mmFLAK41_HE": {
           "perShell": {
@@ -440,7 +440,7 @@
             "Fragment_Small": 1
           },
           "total": 20,
-          "endMedian": 0.79,
+          "endMedian": 0.74,
           "endMax": 0.98,
           "within1_5": 1,
           "within3": 1
@@ -451,10 +451,10 @@
             "Fragment_Small": 1
           },
           "total": 13,
-          "endMedian": 62.77,
-          "endMax": 122.24,
-          "within1_5": 0,
-          "within3": 0
+          "endMedian": 49.89,
+          "endMax": 123.21,
+          "within1_5": 0.031,
+          "within3": 0.077
         },
         "20x139mm_HE": {
           "perShell": {
@@ -462,8 +462,8 @@
             "Fragment_Small": 1
           },
           "total": 2,
-          "endMedian": 24.13,
-          "endMax": 61.79,
+          "endMedian": 21.29,
+          "endMax": 62.78,
           "within1_5": 0,
           "within3": 0
         }

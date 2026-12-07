@@ -113,7 +113,7 @@ accuracy    combat_scenario.mjs        ref-dispersion,ref-burst-pattern,ref-dark
 traverse    combat_scenario.mjs        ref-traverse,traverse-mid-burst,traverse-save-load,traverse-stale-state,aim-after-snapshot
 damage      combat_scenario.mjs        damage-secondary,damage-cookoff-scale,damage-armour-rule,damage-buildings
 explosions  combat_scenario.mjs        ref-explosion,ref-no-damage-rounds,explosion-in-wall,explosion-comp-order,explosion-overhead-ap,explosion-nuclear-shake
-explosions  combat_scenario.mjs        explosion-not-ours,explosion-bullet-blast
+explosions  combat_scenario.mjs        explosion-not-ours,explosion-bullet-blast,explosion-killed-corpse
 fragments   combat_scenario.mjs        ref-fragments,ref-airburst,fragments-hurt,fragments-wall,fragments-performance
 fragments   combat_scenario.mjs        fragments-kill-target,airburst-altitude,airburst-save-load
 "
