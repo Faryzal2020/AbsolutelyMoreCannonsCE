@@ -1,10 +1,12 @@
 # AMC dual-mode (Combat Extended optional) — design
 
 Date: 2026-12-04
-Status: in progress. Phase 1 (restructure, loader), phase 2 (Standalone foundation), phase 3 (ammo loop) and phase 4
-(shared features on the kernel) are built and pass their gates (`DevTools/dualmode/run_phase1.sh` and `run_phase4.sh`;
-`run_phase4.sh` superseded `run_phase2.sh` and `run_phase3.sh`, which now only say so, and runs their checks);
-phases 5 to 7 are to do.
+Status: in progress. Phase 1 (restructure, loader), phase 2 (Standalone foundation), phase 3 (ammo loop), phase 4
+(shared features on the kernel) and phase 5 (the combat model without CE, on a faster test base) are built and pass
+their gates (`DevTools/dualmode/run_phase1.sh` and `run_phase5.sh`; `run_phase5.sh` superseded `run_phase4.sh`, which
+had superseded `run_phase2.sh` and `run_phase3.sh`; each now only says so, and the newest runs their checks); phases 6
+(cross-map shelling) and 7 (remainder and release) are to do. Phase 5's differences from CE and its questions for the
+owner are in its plan's "Outcome" (`docs/superpowers/plans/2026-12-06-dual-mode-phase5-combat-model.md`).
 
 ## Intent
 
@@ -288,16 +290,17 @@ now; the load tests will show it if it happens with a tested mod.
 | Cross-map shelling, incl. nuclear shell, settlement damage and retaliation | Kernel implementation that plays like CE's (below) | Same |
 | Barrel recoil/spin, muzzle smoke, enclosed turret, view transfer, FCS requirement, prioritize closest, preserve ammo, spray discipline, cook-off, impact decals, tracers, scattered sparks, nuclear effects, status overlay, fabricator personality, settings, Muzzle Flash and SOS2 compat | Shared code on the kernel's hook points (phase 4). Built with these changes: the FCS's range bonus is gone in both modes and replaced by a shorter pause between bursts (owner, 2026-12-05; its 10% and 25% kept, owner, 2026-12-06); scattered sparks, dead in both modes, now appear (owner, 2026-12-05); a forced target wins over spray discipline in both modes (owner, 2026-12-06); prioritize closest, preserve ammo and spray discipline needed the kernel's own target choice and before/after-shot steps; preserve ammo's reach without CE stays 3 cells beside the firing line (owner, 2026-12-06; CE's own arithmetic gives about 1 + 3/L, TODO 57); tracers and sparks on real airburst fragments without CE wait for phase 5's airburst (TODO 68); the open-top gunner's shield protection without CE came with phase 5's gun shield (TODO 69, Task 17); settings that act only with CE are hidden without CE (until phase 5 gives them an effect, owner, 2026-12-06) | Same |
 | Targeting HUD, CE's "Targeted area" (body-part) command | Not part of the no-CE mode (owner, 2026-12-05); the HUD's settings are hidden there | Off |
-| Projectile flight | Flat 2D flight at the XML speed, hits what it crosses; indirect shells fly overhead | Analogue |
-| Accuracy: sway, spread, sights, recoil, aim modes, FCS bonus, accuracy override, light penalty | Same numbers feed an AMC angular-spread model | Analogue |
-| Armour penetration, damage | Converted by global constants | Analogue |
-| Explosions, fragments, secondary damage, airburst | Vanilla explosion with XML radius/damage; AMC fragment projectiles; airburst detonates over the target cell | Analogue |
-| Guided and VLS missiles | Kernel homing projectile | Analogue |
-| Inertial traverse, rotation arc limit | Kernel turret rotation speed and arc | Analogue |
+| Projectile flight | Built (phase 5 Task 9): the kernel flies its own projectiles, flat, at the XML speed in CE's unit (cells per second), judging the line of fire from the muzzle and hitting what it crosses by vanilla's chances, with a height test at the intended target only; indirect shells fly overhead (Task 15) | Analogue |
+| Accuracy: sway, spread, sights, recoil, aim modes, FCS bonus, accuracy override, light penalty | Built (phase 5 Task 10): the same numbers feed AMC's model of sway, mounted recoil and spread; the shot leaves along the barrel, so light, weather and lead move no shot sideways, as with CE (question 1); the spread reduction acts in both modes (question 2, a change to the CE build) | Analogue |
+| Armour penetration, damage | Built (phase 5 Task 12): converted by the global constants (below), with secondary damage after each hit and CE's building factor for AMC's bullets; vanilla's injury rules remain (a hit cannot deal more than the body part's health: TODO 115) | Analogue |
+| Explosions, fragments, secondary damage, airburst | Built (phase 5 Tasks 12-14): vanilla's explosion with every XML parameter and vanilla's falloff (question 6), the explosive filler after the hit, a shell that strikes a wall bursts in its cell; fragments are kernel projectiles thrown in one tick; airburst by proximity fuse (direct) or altitude fuse (indirect), a proximity shell that meets no hostile is a dud as with CE (question 8) | Analogue |
+| Guided and VLS missiles | Built (phase 5 Task 16): the kernel's guided round steers from its first tick as with CE (question 8), retargets around where a lost target last stood, steers at a ground cell | Analogue |
+| Inertial traverse, rotation arc limit | Built (phase 5 Task 11): the shared inertial traverse on the kernel turret, mid-burst tracking, the heading saved; the firing arc acts as it does with CE at CE's default settings (not at all: question 7) | Analogue |
 | Open-top gun shield | Block chance by front arc (phase 5 Task 17): a shot at a seated gunner from inside the shield's arc is stopped with the share of his box at or below the shield (a shot is as likely at any height of him) and strikes the turret instead; a Sharp round whose mm exceed the plate's goes through with the rest, a Blunt-only or explosive one never does; explosions are judged from the seat cell with `explosiveProtection` as with CE. Vanilla bullets and the kernel's projectiles alike | Analogue |
-| Indirect-fire charges | Charge selects shell speed and min/max range | Analogue |
+| Indirect-fire charges | Built (phase 5 Task 15): the smallest charge that reaches sets the shell's speed and flight time; CE's range error moves the landing point; same map only (cross-map: phase 6) | Analogue |
 | Trader stock and bench enabling (`CE_AutoEnable*` tags) | Small AMC injector reading the same tags | Analogue |
-| Casings | Fleck and filth on firing | Analogue |
+| Casings | Built (phase 5 Task 18): one fleck per shot from the gun's casing offset, a heap of casings beside the turret one shot in ten; placeholder textures (question 10) | Analogue |
+| Ammo stacks that cook off or detonate | Built (phase 5 Task 19): CE's default rule, a hit queues rounds that go off one at a time as flashes (no round flies) or small blasts, a destroyed stack goes up whole | Same |
 | CIWS interception (two rotary cannons) | Simplified: targets incoming shells and drop pods. Until built, they act as ordinary guns | Analogue, last phase |
 | Suppression immunity, tactical-manager fix | — | Off |
 | Shot height, barrel height, elevation clamp | Minimum range only | Off |
@@ -418,6 +421,11 @@ stats never fork between modes.
 Same numbers will not give the same outcomes as in CE: vanilla armour and health are on a
 different scale. That is accepted.
 
+As built (phase 5): the def is `AMC_CombatTuning` (`Standalone/Defs/AMC_CombatTuning.xml`, without CE only), with the
+three constants above and four more: blunt penetration scale 0.01 per MPa (vanilla power armour's blunt 0.45 is CE's
+45 MPa), the speed unit (cells per second, CE's), AMC bullets on buildings × 0.25 (CE's factor for the Bullet damage
+type) and AMC explosions on walls × 1 (CE removes vanilla's Bomb × 2 on walls).
+
 ## RimTestHarness upgrades
 
 1. **Early log capture.** Backfill lines logged before the harness's own constructor, so
@@ -459,6 +467,11 @@ different scale. That is accepted.
   research and AMC comps.
 - **Windowed spot checks** for things headless cannot show (barrel animation, enclosed
   pawn drawing).
+- **Combat scenarios and the parity report (phase 5):** `DevTools/dualmode/combat_scenario.mjs` runs each combat
+  mechanic in both modes at a small size in the gate and fails only for an error or a mechanic that does not work as
+  described; numbers that do not depend on chance are compared with CE's recorded reference; the statistics are compared
+  with CE's at full size by `DevTools/dualmode/parity_report.mjs` into `docs/parity/phase5-combat.md`, a report for the
+  owner, not a pass or fail.
 
 ## Phases
 
@@ -652,6 +665,12 @@ above).
      vanilla's `CoverUtility.TryFindAdjustedCoverInCell` drops the seated gunner's own turret from the shot report's
      cover inside the shield's arc (the same condition as the kernel's flight, `GunShieldGlue.OwnTurretToSkip`). The
      hover tooltip shows the same. Outside the arc vanilla's cover applies as for anyone.
+- 2026-12-07 (phase 5, the owner's direction on testing): "'Fail' is an error or non functioning function." An
+  automated test fails only for an error or a mechanic that does not work as described; tests are small and quick
+  (about 10 to 30 shots, shells or trials); a statistic of a random sample is not pass or fail but a parity number,
+  compared with CE's once per mechanic at full size in `docs/parity/phase5-combat.md`; differences are reported in plain
+  words and not tuned toward CE's number. Numbers that do not depend on chance stay compared with CE's in the gate. The
+  phase 5 plan's decision 6 ("bands, not equality, against CE") is superseded by it.
 - 2026-12-08 (phase 5 Task 19, ammo stacks that burn; a correction of the plan, the controller's ruling):
   1. The plan's Task 19 asked that without CE a stack with a `cookOffProjectile` fire its rounds off at a rate of
      `cookOffSpeed`, each as a kernel shot in a random heading with a short travel. That is not what a CE player sees:
