@@ -321,12 +321,19 @@
 //                        him only by steering from the first tick (the 1-second delay is 168 cells of flight):
 //                        steersFromFirstTick.
 //   guided-retarget      (plain, both modes) the OTO 76 mm's guided round at a held hostile 40 north, destroyed 5 ticks
-//                        into the flight: with a second hostile 10 east of him the round ends within 2 cells of the
+//                        into the flight: with a second hostile 15 east of him the round ends within 2 cells of the
 //                        second (retargetsSecond), with none within 3 cells of the first's cell (landsNearLast); 3
 //                        trials each, the round harmless.
 //   guided-indirect      (plain, both modes) Turret_76mmOtomelaraC_indirect_Base with the guided round at a hostile walking
 //                        across the line 150 cells north, 20 shells: at least 14 end within 2 cells of his cell at
 //                        that tick (landsOnWalker).
+//   guided-ground-cell   (plain, both modes) the guided round ordered onto a ground cell steers at it: the overhead one
+//                        at 150 cells and the direct one at 60 end within 1.5 cells of it (overheadOnCell,
+//                        directOnCell); without CE the overhead one on the cell's centre (overheadOnCentre) and its
+//                        unguided twin off it (overheadTwinOffCentre).
+//   guided-overhead-retarget (plain, without CE) an overhead guided round whose target is destroyed before its guidance
+//                        comes on lands on a second hostile 12 cells from him (landsOnSecond); it is moved every tick
+//                        from launch (everyTick), so where it searches does not depend on the camera.
 //   guided-save-load     (plain, without CE: docs/TODO.md 110) two guided rounds saved while steering (one whose target is
 //                        destroyed right after the save, a second hostile 10 cells from him): each loaded one ends within
 //                        1 cell and 2 ticks of its twin, on the same thing.
@@ -2916,11 +2923,16 @@ async function guidedFirstTick(h, { mode, name, need }) {
 // guided-retarget (plain, both modes): the manned OTO 76 mm fires one guided round at a held hostile 40 cells north (the
 // turret removed on that launch, so it fires no other); 5 ticks into the round's flight the hostile is destroyed. With a
 // second held hostile 10 cells east of him: the round ends within 2 cells of the second (checks retargetsSecond, every
-// trial); with none: it ends within RETARGET_NEAR cells of the first's cell (checks landsNearLast). RETARGET_TRIALS
+// trial; RETARGET_SECOND cells, which tells a search around the first's last place from one around the round); with none: it ends within RETARGET_NEAR cells of the first's cell (checks landsNearLast). RETARGET_TRIALS
 // trials of each, each from its own turret on its own column; the round deals no damage (harmless: damage 0, so a hit on
 // the second does not decide anything by a wound).
 const RETARGET_TRIALS = scaled(3);
 const RETARGET_NEAR = 3;
+// 15 cells, not 10 (fix round 1): with the second 10 cells from the first a round searching around its own position (the
+// brief's wording) would find him too, a few ticks later, and still end within 2 cells; at 15 only a search around the
+// first's last place (Combat Extended's) turns onto him in time (a throwaway build searching around the round ended 33
+// cells off him in 3 of 3, fix round 1).
+const RETARGET_SECOND = 15;
 async function guidedRetarget(h, { mode, name, need }) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, [s.gunner]);
@@ -2934,7 +2946,7 @@ async function guidedRetarget(h, { mode, name, need }) {
     for (let i = 0; i < RETARGET_TRIALS; i++) {
       const at = add(c, (second ? 0 : 3) * 24 + i * 24, 0);
       const firstCell = add(at, 0, 40);
-      const secondCell = add(firstCell, 10, 0);
+      const secondCell = add(firstCell, RETARGET_SECOND, 0);
       const turret = await placeTurret(h, s, OTO, { at, lines: [firstCell, ...(second ? [secondCell] : [])], ammo: GUIDED_AMMO });
       const first = await spawnHeld(h, firstCell);
       const other = second ? await spawnHeld(h, secondCell) : null;
@@ -3027,6 +3039,116 @@ async function guidedIndirect(h, { mode, name, need }) {
   need('guided shells ended', INDIRECT_GUIDED_SHELLS, shells.filter((x) => x.end).length);
   const within = shells.filter((x) => x.off !== null && x.off <= 2).length;
   return { checks: { landsOnWalker: within >= INDIRECT_GUIDED_MIN }, facts: { within, of: shells.length, need: INDIRECT_GUIDED_MIN, shells, targets: w.pawns.length, ticks: ticked } };
+}
+
+// guided-ground-cell (plain, both modes; fix round 1): the guided round ordered onto a ground cell steers at the cell
+// (as Combat Extended's does: a fixed point; steering takes out the shot's error). Overhead: the manned
+// Turret_76mmOtomelaraC_indirect_Base with the guided round ordered onto a ground cell 150 cells north,
+// GROUND_OVERHEAD_SHELLS shells: overheadOnCell, every shell ends within GROUND_OVERHEAD_NEAR cells of the cell's centre.
+// Direct: the manned OTO 76 mm ordered onto a ground cell 60 cells north, GROUND_DIRECT_SHOTS shots: directOnCell, every
+// shot ends within GROUND_DIRECT_NEAR of it. Each is fired again as its unguided twin (the def's homingAcceleration 0 for
+// the run, withDefFields): facts. Without CE the overhead guided shell lands on the cell's centre (overheadOnCentre, within
+// GROUND_CENTRE) and its twin with its own error (overheadTwinOffCentre: beyond GROUND_CENTRE). The reviewer expected
+// the twin several cells off; with this gun and gunner its range error at 150 cells is under a cell (the OTO's verb range
+// 14000 makes CE's distance shift tiny), so the direct half is the one where the twin is far off: without CE an unguided
+// round at a ground cell that passes a little high flies on (the 2.5D rule), 37.5 cells beyond the cell in 6 of 10. The bounds are CE's measured ends with a margin
+// (2026-12-07, recorded before the kernel steered at a cell): the overhead shells 0.08-0.51 cells from the cell's centre,
+// the direct rounds 1.02 beyond it (CE's flat solution meets the ground there), so 1.5 for both. CE's twins are facts
+// only: with its homing at 0 CE's guided worker still leaves the lerped arc for a ballistic one once its guidance would
+// come on, and its overhead twin lands about 30 cells short, its direct twin about 13 (not the range error).
+const GROUND_OVERHEAD_SHELLS = scaled(6);
+const GROUND_DIRECT_SHOTS = scaled(10);
+const GROUND_OVERHEAD_NEAR = 1.5;
+const GROUND_DIRECT_NEAR = 1.5;
+const GROUND_CENTRE = 0.1;
+async function guidedGroundRun(h, mode, name, def, turretDef, distance, shots, twin) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, [s.gunner]);
+  await h.call('destroy_thing', { id: s.pirate });
+  const at = rangeCell(s.m, SPOT);
+  const cell = add(at, 0, distance);
+  await openArea(h, cell, 1);
+  const indirect = /indirect/.test(turretDef);
+  const turret = await placeTurret(h, s, turretDef, { at, ammo: GUIDED_AMMO, lines: indirect ? [] : [cell] });
+  const fire = () => fireAndCollect(h, { turret, target: { cell }, shots, shotGap: 300, name: `${name}-${twin ? 'twin' : 'guided'}`, flightLimit: 1500, limit: 60000 });
+  const r = twin ? await withDefFields(h, [{ def, path: 'def.projectile.homingAcceleration', value: 0 }], rangeCell(s.m, { x: 90, z: -90 }), fire) : await fire();
+  const offs = r.shots.map((x) => (x.end ? round(Math.hypot(x.end.x - (cell.x + 0.5), x.end.z - (cell.z + 0.5)), 3) : null));
+  return { r, offs, max: offs.every(Number.isFinite) ? Math.max(...offs) : null, mean: mean(offs) };
+}
+async function guidedGroundCell(h, { mode, name, need }) {
+  const runs = {};
+  for (const [k, def, turretDef, distance, shots] of [['overhead', GUIDED_INDIRECT, OTO_INDIRECT, 150, GROUND_OVERHEAD_SHELLS], ['direct', GUIDED, OTO, 60, GROUND_DIRECT_SHOTS]]) {
+    for (const twin of [false, true]) {
+      const x = await guidedGroundRun(h, mode, name, def, turretDef, distance, shots, twin);
+      needShots(need, `${k}${twin ? ' twin' : ''}`, x.r);
+      runs[`${k}${twin ? 'Twin' : ''}`] = { offs: x.offs, max: x.max, mean: x.mean, alongs: x.r.shots.map((q) => q.along) };
+    }
+  }
+  const ok = (v, b) => Number.isFinite(v) && v <= b;
+  return {
+    checks: {
+      overheadOnCell: ok(runs.overhead.max, GROUND_OVERHEAD_NEAR),
+      directOnCell: ok(runs.direct.max, GROUND_DIRECT_NEAR),
+      // Without CE the guided shell's landing point is the cell's centre once its guidance is on; its unguided twin keeps
+      // its error (with the case's Shooting-10 gunner the OTO's range error at 150 cells is under a cell: 0.23-0.84
+      // measured before the kernel steered at a cell, when the guided shell landed as far out: 0.10-0.70).
+      ...(mode !== 'ce' ? {
+        overheadOnCentre: ok(runs.overhead.max, GROUND_CENTRE),
+        overheadTwinOffCentre: Number.isFinite(runs.overheadTwin.max) && runs.overheadTwin.max > GROUND_CENTRE,
+      } : {}),
+    },
+    facts: { ...runs, bounds: { overhead: GROUND_OVERHEAD_NEAR, direct: GROUND_DIRECT_NEAR } },
+  };
+}
+
+// guided-overhead-retarget (plain, without CE: the step is the kernel's; fix round 1): an overhead guided round
+// (launch_projectile, no launcher: the player's side; at the speed that reaches, the def's speed being 0) at a held
+// hostile 100 cells north, a second held hostile OVERHEAD_SECOND cells east of him; the first is destroyed 60 ticks into
+// the flight, before the round's guidance comes on (its 4-second delay and half of its flight). Read every tick
+// (tick_sample): the round's UpdateRateTicks. Checks: everyTick (it is moved every tick from launch: 1 at every read; a
+// headless game moves every other projectile in steps of 15, as the Bullet_76mmOtomelaraC_indirect_HE twin launched the
+// same way shows: facts.twinRates), so the place its lost target is searched around is the last tick's whatever the
+// camera; landsOnSecond (it ends within 2 cells of the second, on him).
+const OVERHEAD_SECOND = 12;
+async function guidedOverheadRetarget(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  await h.call('destroy_thing', { id: s.pirate });
+  const c = rangeCell(s.m, SPOT);
+  const firstCell = add(c, 0, 100);
+  const secondCell = add(firstCell, OVERHEAD_SECOND, 0);
+  for (const q of [firstCell, secondCell]) await openArea(h, q, 1);
+  const first = await spawnHeld(h, firstCell);
+  const second = await spawnHeld(h, secondCell);
+  await startTelemetry(h, name);
+  const twin = await h.call('launch_projectile', { def: 'Bullet_76mmOtomelaraC_indirect_HE', x: c.x + 3, z: c.z, tx: c.x + 3, tz: c.z + 100 });
+  const l = await h.call('launch_projectile', { def: GUIDED_INDIRECT, x: c.x, z: c.z, targetId: first });
+  const rates = [];
+  const twinRates = [];
+  let ticked = 0;
+  let end = null;
+  while (ticked < 1500 && !end) {
+    // The twin is read in the first call only (it lands within it or soon after: a read of a thing gone refuses a call).
+    const read_ = [{ as: 'g', root: `thing:${l.id}`, path: 'UpdateRateTicks' }, ...(ticked === 0 ? [{ as: 't', root: `thing:${twin.id}`, path: 'UpdateRateTicks' }] : [])];
+    const r = await h.call('tick_sample', { maxTicks: 60, read: read_ });
+    for (const row of r.rows) {
+      if (row.g !== null && row.g !== undefined) rates.push(Number(row.g));
+      if (row.t !== null && row.t !== undefined) twinRates.push(Number(row.t));
+    }
+    if (ticked === 0) await h.call('destroy_thing', { id: first });
+    ticked += r.ticked;
+    const e = await endsOf(h, l.id);
+    end = e.impact ?? e.destroy ?? null;
+  }
+  need('the round ended', 1, end ? 1 : 0);
+  const fromSecond = end ? round(Math.hypot(end.x - (secondCell.x + 0.5), end.z - (secondCell.z + 0.5)), 2) : null;
+  return {
+    checks: {
+      everyTick: rates.length > 0 && rates.every((v) => v === 1),
+      landsOnSecond: fromSecond !== null && fromSecond <= 2,
+    },
+    facts: { rates: [...new Set(rates)], twinRates: [...new Set(twinRates)], end: end ? { x: round(end.x, 2), z: round(end.z, 2), type: end.type, hit: end.other_id, tick: end.tick } : null, fromSecond, second, first },
+  };
 }
 
 // guided-save-load (plain, without CE: with CE a loaded shell is destroyed on its first tick, docs/TODO.md 110): two
@@ -4889,6 +5011,8 @@ const TABLE = {
   'guided-retarget': { ...P('guided-retarget', guidedRetarget), area: 'guided' },
   'guided-indirect': { ...P('guided-indirect', guidedIndirect), area: 'guided' },
   'guided-save-load': { ...P('guided-save-load', guidedSaveLoad, ['standalone']), area: 'guided' },
+  'guided-ground-cell': { ...P('guided-ground-cell', guidedGroundCell), area: 'guided' },
+  'guided-overhead-retarget': { ...P('guided-overhead-retarget', guidedOverheadRetarget, ['standalone']), area: 'guided' },
   'ref-traverse': C('ref-traverse', 'traverse', refTraverse, bands(() => ({ rel: 0.1, abs: 2 }))),
   'ref-shield': C('ref-shield', 'shield', refShield, bands(() => SHARE)),
   'ref-indirect': C('ref-indirect', 'indirect', refIndirect, bands((k) => spreadOr(k, TIME))),

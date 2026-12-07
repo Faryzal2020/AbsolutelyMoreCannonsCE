@@ -119,6 +119,7 @@ fragments   combat_scenario.mjs        fragments-kill-target,airburst-altitude,a
 indirect    combat_scenario.mjs        ref-indirect,indirect-night,indirect-over-walls,indirect-roofs,indirect-min-range
 indirect    combat_scenario.mjs        indirect-save-load,indirect-all-fifteen,indirect-range-estimate,indirect-range-error
 guided      combat_scenario.mjs        ref-guided,guided-first-tick,guided-retarget,guided-indirect,guided-save-load
+guided      combat_scenario.mjs        guided-ground-cell,guided-overhead-retarget
 "
 
 # ------------------------------------------------------------------ what the full mode runs
