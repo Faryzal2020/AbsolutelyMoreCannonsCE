@@ -23,6 +23,10 @@
 // pass band the number had before the gate restructure of 2026-12-07) and whether the number is inside it. Under a table
 // whose number is outside its old band, one plain line says what a player would see (PLAYER_NOTES below: written by
 // hand when a mechanic's parity is reviewed; a number outside with no note says so).
+// The last section (Task 20) shows the numbers the gate compares exactly with CE's reference (det() bands: tick counts,
+// a blast at a fixed distance, damage per hit on a wall, ...), measured without CE in the same run, so that every
+// mechanic has a table: the Standalone run also takes every case with such a number (EXACT_CASES order) that carries no
+// parity number.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -41,7 +45,7 @@ const TOGGLE_REFERENCE = path.join(HERE, 'baseline', 'targeting_toggle_off.ce.js
 const PLAYER_NOTES = {
   'ref-armour': [
     [/unarmoured\.damage$|Unarmoured20/, 'An unarmoured raider hit by an AP round or a large fragment takes less damage per hit without CE (the ratios above), and fewer die from one hit: a fight against unarmoured men lasts a shot or two longer (vanilla\'s injury model caps a hit at the body part\'s health; docs/TODO.md 115).'],
-    [/(APDS|_AP)\.marine\.damage$/, 'An AP round through power armour deals less without CE (the same cap as on an unarmoured man; the armour itself does not stop these rounds in either mode).'],
+    [/(APDS|APFSDS|_AP)\.marine\.damage$/, 'An AP round through power armour deals less without CE (the same cap as on an unarmoured man; the armour itself does not stop these rounds in either mode).'],
     [/Fragment.*marine\.(damage|deflected)$/, 'Against power armour, shell fragments that CE stops or nearly stops wound without CE (the marine rows above): armoured raiders under shellfire take noticeably more splinter wounds without CE (vanilla\'s three armour outcomes; docs/TODO.md 115).'],
   ],
   'ref-explosion': [
@@ -53,7 +57,8 @@ const PLAYER_NOTES = {
     [/^(side|rear)\./, 'From the side and the rear every round aimed at a seated gunner reaches him without CE; with CE about a third strike the turret\'s hull first (CE\'s boxes: his lower body is behind the hull from any side). A flanked gunner is hit noticeably more often without CE (docs/TODO.md 132).'],
   ],
   'shield-pawn-fire': [
-    [/^north\./, 'From the front (inside the shield\'s arc) a pawn\'s aimed shot reaches a seated gunner about 1 time in 4 without CE (the shield stops three in four over his height) and every time with CE (Combat Extended aims just above the Flak 38\'s shield: docs/TODO.md 133): behind his shield he is far safer without CE.'],
+    [/^north\./, 'From the front (inside the shield\'s arc) a sniper\'s aimed shot at 12 cells reaches a seated gunner only now and then without CE (the share above: the shield stops about three in four of the shots that reach his height, the rest of the turret hits are misses that strike it) and every time with CE (Combat Extended aims at the part of him that shows above his turret and shield, just above the Flak 38\'s shield: docs/TODO.md 133): behind his shield he is far safer without CE.'],
+    [/^rifleNorth28\./, 'An ordinary assault rifle from 28 cells in front: without CE the shield still stops most rounds that reach the gunner\'s height; with CE most rounds miss altogether, and of those that strike, about half reach him (aimed above the shield, but a rifle at that range spreads; a few are stopped). From the front the gunner is still safer without CE, by less than against a sniper (docs/TODO.md 133).'],
     [/^west\./, 'From the side where the turret\'s cells lie beside him (outside the arc), without CE the turret is vanilla cover and most shots strike it; with CE every aimed shot passes over the turret and the shield to him: a flanked gunner is safer without CE from this side, and fully exposed from the other two (docs/TODO.md 132).'],
   ],
   'shield-kernel-projectile': [
@@ -67,7 +72,7 @@ const PLAYER_NOTES = {
     [/./, 'A fire under a stack of shells sets off a single shell now and then; a stack already damaged and then destroyed goes up whole, with a blast several cells wide that wrecks walls nearby. Next to other stacks this can spread through a packed stockpile. The same in both modes.'],
   ],
   'ammo-cookoff': [
-    [/^fire\./, 'A burning stack of autocannon ammo pops about a third as often without CE (about 18 rounds in 25 seconds against CE\'s 49, 12 stacks each): it cooks off more slowly and lasts longer in a fire. Blasted stacks pop about as often in both modes; no rounds fly in either (docs/TODO.md 136).'],
+    [/^fire\./, 'A burning stack of autocannon ammo pops well under half as often without CE (the flashes per stack above, over 1500 ticks = 25 seconds, 12 stacks each): it cooks off more slowly and lasts longer in a fire. Blasted stacks pop about as often in both modes; no rounds fly in either (docs/TODO.md 136).'],
     [/./, 'Burning or blasted autocannon ammo pops: flashes and bangs, a round at a time, and the stack shrinks; no rounds fly in either mode.'],
   ],
   'toggle-off': [
@@ -79,8 +84,21 @@ const PLAYER_NOTES = {
 const MEASURED = {
   'ref-shield': 'rifle rounds launched by the harness at the Flak 38\'s seated gunner from 12 cells (front, side, rear), each aimed at a height drawn in his 45-85 % band; without CE with the hit flags of a pawn\'s aimed on-target shot (it meets no world thing in flight). It measures the shield\'s roll on a round that arrives, not a pawn\'s shot: the verb\'s cover roll and wild misses are shield-pawn-fire\'s.',
   'shield-kernel-projectile': 'the Flak 38\'s own 20 mm AP round launched by the harness from 12 cells in front of the seated gunner (a kernel projectile without CE, its own flight and cover rolls).',
-  'shield-pawn-fire': 'a drafted pawn\'s own sniper rifle (a seeded Mercenary_Sniper, ordered to attack) at the Flak 38\'s seated gunner from 12 cells north (inside the shield\'s arc) and 12 cells west (outside it; the turret\'s cells beside him are vanilla cover there), as in play: the game\'s shot report, its cover roll, its misses. With CE his magazine is refilled as he fires.',
+  'shield-pawn-fire': 'a drafted pawn\'s own sniper rifle (a seeded Mercenary_Sniper, ordered to attack) at the Flak 38\'s seated gunner from 12 cells north (north: inside the shield\'s arc) and 12 cells west (west: outside it; the turret\'s cells beside him are vanilla cover there), and the same pawn with the vanilla assault rifle from 28 cells north (rifleNorth28), as in play: the game\'s shot report, its cover roll, its misses. A share counts the shots that struck the gunner or his turret (a shot that struck neither is a miss and is not counted). With CE his magazine is refilled as he fires.',
 };
+
+// The cases whose numbers the gate compares exactly with CE's reference, in the order of the last section, with the
+// mechanic each belongs to (Task 20). A case listed here and also carrying parity numbers is run once.
+const EXACT_CASES = [
+  ['Flight (Task 9)', ['ref-speed', 'flight-speed']],
+  ['Traverse (Task 11)', ['ref-traverse', 'aim-after-snapshot']],
+  ['Penetration and damage (Task 12)', ['damage-secondary', 'damage-buildings']],
+  ['Explosions (Task 13)', ['ref-no-damage-rounds', 'ref-explosion', 'explosion-overhead-ap', 'explosion-bullet-blast']],
+  ['Fragments and airburst (Task 14)', ['ref-fragments', 'ref-airburst']],
+  ['Indirect fire (Task 15)', ['ref-indirect']],
+  ['Casings (Task 18)', ['ref-casings']],
+  ['Ammo stacks that burn (Task 19)', ['ammo-detonate']],
+];
 
 // The mechanic each case measures, in the report's order.
 const MECHANICS = [
@@ -198,6 +216,24 @@ function caseTable(name, reference, dir, ceRun) {
   return lines;
 }
 
+// The gate's exact comparison of one case without CE: its deterministic rows (facts.compare of the Standalone run).
+function exactTable(name, reference, dir) {
+  const sa = readCase(dir, 'standalone', name);
+  const ref = reference.cases?.[CASES[name]?.refFrom ?? name] ?? null;
+  const lines = [`### ${name}`, ''];
+  if (!sa) { lines.push('Not run (no Standalone output).', ''); return lines; }
+  const rows = sa.facts?.compare ?? [];
+  lines.push(`without CE: ${sa.pass ? 'every check passes' : 'A CHECK FAILED'}${ref ? `; CE reference recorded ${ref.recorded} on ${ref.amcCommit}` : ''}.`, '');
+  if (!rows.length) { lines.push('No exact number in this run.', ''); return lines; }
+  lines.push('| number | CE (reference) | without CE | ratio | difference | gate band | inside |');
+  lines.push('|---|---|---|---|---|---|---|');
+  for (const r of [...rows].sort((a, b) => a.key.localeCompare(b.key, 'en', { numeric: true }))) {
+    lines.push(`| ${r.key} | ${fmt(r.reference)} | ${fmt(r.measured)} | ${fmt(r.ratio)} | ${fmt(r.diff)} | ${bandText(r.band)} | ${r.ok ? 'yes' : '**no**'} |`);
+  }
+  lines.push('');
+  return lines;
+}
+
 function toggleTable(dir, ceRun) {
   const name = 'toggle-off';
   const sa = readCase(dir, 'standalone', name);
@@ -217,7 +253,7 @@ function toggleTable(dir, ceRun) {
   return lines;
 }
 
-function writeReport(file, { reference, dir, ceRun, seconds, cases }) {
+function writeReport(file, { reference, dir, ceRun, seconds, cases, exactNames }) {
   const ceVersion = (() => { try { return /<modVersion>([^<]+)</.exec(fs.readFileSync(path.resolve(HERE, '../../../../../../workshop/content/294100/2890901044/About/About.xml'), 'utf8'))?.[1] ?? null; } catch { return null; } })();
   const lines = [];
   lines.push('# Phase 5 combat model: parity with Combat Extended');
@@ -230,8 +266,8 @@ function writeReport(file, { reference, dir, ceRun, seconds, cases }) {
     'This report sets the statistics of each mechanic without CE beside CE\'s, at full sample sizes. A difference is not a failure: ' +
     'the owner judges it. "Old band" is the pass band the number had before 2026-12-07; where a number is outside it, a line under the ' +
     'table says what a player would see. Deterministic numbers (tick counts, exact counts, a blast at a fixed distance: e.g. ref-speed, ' +
-    'ref-traverse, damage-buildings, the Bomb numbers of ref-explosion) are not here: the gate compares them with CE\'s and fails outside ' +
-    'their band. "CE (this run)" shows CE measured again beside its recorded reference, so CE\'s own run-to-run spread can be seen.');
+    'ref-traverse, damage-buildings, the Bomb numbers of ref-explosion) are not in these tables: the gate compares them with CE\'s and fails outside ' +
+    'their band; the last section shows them, measured without CE in this run. "CE (this run)" shows CE measured again beside its recorded reference, so CE\'s own run-to-run spread can be seen.');
   lines.push('');
   const done = new Set();
   for (const [title, names] of MECHANICS) {
@@ -243,6 +279,16 @@ function writeReport(file, { reference, dir, ceRun, seconds, cases }) {
   }
   const rest = cases.filter((n) => !done.has(n));
   if (rest.length) { lines.push('## Other cases', ''); for (const n of rest) lines.push(...caseTable(n, reference, dir, ceRun)); }
+  const exact = EXACT_CASES.map(([title, names]) => [title, names.filter((n) => exactNames.includes(n))]).filter(([, names]) => names.length);
+  if (exact.length) {
+    lines.push('## Numbers compared exactly in the gate', '');
+    lines.push('These numbers do not depend on chance (tick counts, a blast at a fixed distance, damage per hit, exact counts): the gate (`run_phase5.sh`) ' +
+      'compares each with CE\'s recorded reference in every run and fails outside the band shown. Here they are measured without CE in the same run as the tables above.', '');
+    for (const [title, names] of exact) {
+      lines.push(`### ${title}`, '');
+      for (const n of names) lines.push(...exactTable(n, reference, dir).map((l) => (l.startsWith('### ') ? `#${l}` : l)));
+    }
+  }
   const pending = Object.entries(CASES).filter(([, c]) => c.pendingUntil).map(([n, c]) => `${n} (until ${c.pendingUntil})`);
   if (pending.length) { lines.push('## Not compared yet', '', `Pending without CE (their mechanic is not built yet): ${pending.join(', ')}.`, ''); }
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -257,8 +303,10 @@ const ceRun = ceMode === 'run';
 const all = parityCases(reference);
 if (args.list) { console.log(all.join('\n')); process.exit(0); }
 const cases = args.case ? String(args.case).split(',').filter((n) => n !== 'toggle-off') : all;
+// The exact-comparison cases (EXACT_CASES) of this run: all of them, or those named with --case.
+const exactNames = EXACT_CASES.flatMap(([, names]) => names).filter((n) => CASES[n]?.modes.includes('standalone') && (!args.case || cases.includes(n)));
 const withToggle = !args.case || String(args.case).split(',').includes('toggle-off');
-const bad = cases.filter((n) => !CASES[n] || !CASES[n].modes.includes('standalone'));
+const bad = [...cases, ...EXACT_CASES.flatMap(([, names]) => names)].filter((n) => !CASES[n] || !CASES[n].modes.includes('standalone'));
 if (bad.length) { console.error(`not a Standalone case of combat_scenario.mjs: ${bad.join(', ')}`); process.exit(2); }
 const report = path.resolve(args.report ? String(args.report) : path.join(AMC, 'docs', 'parity', 'phase5-combat.md'));
 const seconds = {};
@@ -271,7 +319,8 @@ if (args.from) {
   let setup = false;
   for (const mode of ceRun ? ['standalone', 'ce'] : ['standalone']) {
     let s = 0;
-    const mine = cases.filter((n) => CASES[n].modes.includes(mode));
+    // Without CE the exact-comparison cases run too (their CE side is the reference itself).
+    const mine = [...new Set([...cases, ...(mode === 'standalone' ? exactNames : [])])].filter((n) => CASES[n].modes.includes(mode));
     if (mine.length) { const r = run('combat_scenario.mjs', mode, mine.join(','), path.join(dir, mode)); s += r.seconds; setup ||= r.status === 2; }
     if (withToggle) { const r = run('targeting_scenario.mjs', mode, 'toggle-off', path.join(dir, mode)); s += r.seconds; setup ||= r.status === 2; }
     seconds[mode === 'ce' ? 'CE' : 'without CE'] = s;
@@ -280,5 +329,5 @@ if (args.from) {
   if (setup) { console.error('parity: a script ended on a setup error; the report is written from what ran'); process.exitCode = 2; }
 }
 if (args.from && fs.existsSync(path.join(dir, 'seconds.json'))) Object.assign(seconds, JSON.parse(fs.readFileSync(path.join(dir, 'seconds.json'), 'utf8')));
-writeReport(report, { reference, dir, ceRun: ceRun && fs.existsSync(path.join(dir, 'ce')), seconds, cases });
+writeReport(report, { reference, dir, ceRun: ceRun && fs.existsSync(path.join(dir, 'ce')), seconds, cases: cases.filter((n) => all.includes(n)), exactNames });
 console.error(`parity: report written to ${path.relative(process.cwd(), report)}`);
