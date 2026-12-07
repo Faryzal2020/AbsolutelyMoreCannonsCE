@@ -52,6 +52,10 @@ const PLAYER_NOTES = {
     [/^front\./, 'From the front, without CE the shield alone decides a round aimed at a seated gunner (it stops the share of his height below its top); with CE a low round may meet the turret\'s hull first. A player sees about the same protection behind the shield.'],
     [/^(side|rear)\./, 'From the side and the rear every round aimed at a seated gunner reaches him without CE; with CE about a third strike the turret\'s hull first (CE\'s boxes: his lower body is behind the hull from any side). A flanked gunner is hit noticeably more often without CE (docs/TODO.md 132).'],
   ],
+  'shield-pawn-fire': [
+    [/^north\./, 'From the front (inside the shield\'s arc) a pawn\'s aimed shot reaches a seated gunner about 1 time in 4 without CE (the shield stops three in four over his height) and every time with CE (Combat Extended aims just above the Flak 38\'s shield: docs/TODO.md 133): behind his shield he is far safer without CE.'],
+    [/^west\./, 'From the side where the turret\'s cells lie beside him (outside the arc), without CE the turret is vanilla cover and most shots strike it; with CE every aimed shot passes over the turret and the shield to him: a flanked gunner is safer without CE from this side, and fully exposed from the other two (docs/TODO.md 132).'],
+  ],
   'shield-kernel-projectile': [
     [/./, 'An AMC round fired at a seated gunner from the front: without CE only the shield decides, with CE the hull may take a low round first; the plate is pierced by this round in both modes, so a stopped round still wounds him.'],
   ],
@@ -63,6 +67,13 @@ const PLAYER_NOTES = {
   ],
 };
 
+// How a case's numbers were measured, where the case's name does not say it (printed under its heading).
+const MEASURED = {
+  'ref-shield': 'rifle rounds launched by the harness at the Flak 38\'s seated gunner from 12 cells (front, side, rear), each aimed at a height drawn in his 45-85 % band; without CE with the hit flags of a pawn\'s aimed on-target shot (it meets no world thing in flight). It measures the shield\'s roll on a round that arrives, not a pawn\'s shot: the verb\'s cover roll and wild misses are shield-pawn-fire\'s.',
+  'shield-kernel-projectile': 'the Flak 38\'s own 20 mm AP round launched by the harness from 12 cells in front of the seated gunner (a kernel projectile without CE, its own flight and cover rolls).',
+  'shield-pawn-fire': 'a drafted pawn\'s own sniper rifle (a seeded Mercenary_Sniper, ordered to attack) at the Flak 38\'s seated gunner from 12 cells north (inside the shield\'s arc) and 12 cells west (outside it; the turret\'s cells beside him are vanilla cover there), as in play: the game\'s shot report, its cover roll, its misses. With CE his magazine is refilled as he fires.',
+};
+
 // The mechanic each case measures, in the report's order.
 const MECHANICS = [
   ['Accuracy (Task 10)', ['ref-dispersion', 'ref-burst-pattern', 'ref-dark-rain', 'ref-spread-reduction']],
@@ -72,7 +83,7 @@ const MECHANICS = [
   ['Fragments and airburst (Task 14)', ['ref-fragments', 'ref-airburst', 'fragments-hurt']],
   ['Indirect fire (Task 15)', ['ref-indirect', 'indirect-night', 'indirect-range-error']],
   ['The guided round (Task 16)', ['ref-guided']],
-  ['The open-top gun shield (Task 17)', ['ref-shield', 'shield-kernel-projectile']],
+  ['The open-top gun shield (Task 17)', ['shield-pawn-fire', 'ref-shield', 'shield-kernel-projectile']],
   ['Casings (Task 18)', ['ref-casings']],
   ['Target choice (phase 4 Task 9)', ['toggle-off']],
 ];
@@ -140,6 +151,7 @@ function caseTable(name, reference, dir, ceRun) {
   const lines = [];
   lines.push(`### ${name}`);
   lines.push('');
+  if (MEASURED[name]) lines.push(`How it was measured: ${MEASURED[name]}`, '');
   if (!sa) { lines.push('Not run (no Standalone output).'); lines.push(''); return lines; }
   const rows = sa.facts?.parity?.rows ?? [];
   // CE's own number for each row: its parity row, or (a number deterministic with CE, parity without it: ref-explosion's

@@ -240,6 +240,11 @@
 //                        it stopped struck and damaged the turret), rifleNeverPierces.
 //                        Without CE also frontOnlyShieldDecides (fix round 1: from the front every turret hit is a
 //                        shield stop; exact).
+//                        Without CE the rifle round flies with a pawn's aimed on-target shot's hit flags (fix round
+//                        2: AIMED_FLAGS): the case measures the shield's roll on a round that arrives, not a pawn's
+//                        shot (the verb's cover roll and wild misses: shield-pawn-fire).
+//   shield-pawn-fire     (area shield, fix round 2) a drafted pawn's own vanilla weapon at the seated gunner from the
+//                        north (inside the arc) and the west (outside), and a forced attack on the turret: see the case.
 //   shield-penetration   (area shield, Task 17) ref-shield's set-up, from the front, until the shield has met SHIELD_MET
 //                        rounds of each of Bullet_30x184mm_AP (95 mm), Bullet_30x184mm_HE (explosive) and the vanilla
 //                        autopistol's round (CE Bullet_45ACP_FMJ, without CE Bullet_Autopistol). Checks, both modes,
@@ -3960,7 +3965,7 @@ async function shieldSeries(h, sh, { round_, n, rand, label, need, minStops = 0,
     // The gunner's box runs from barrelHeight - 1 to barrelHeight (Flak 38: 0.1-1.1); aim in its 45-85% band.
     const th = 0.1 + 0.45 + 0.4 * rand();
     const cur = await logCursor(h);
-    const one = await launchOne(h, { def: round_, x: from.x, z: from.z, launcherId: s.pirate, targetId: gunner, height: 1.0, targetHeight: th }, 120);
+    const one = await launchOne(h, { def: round_, x: from.x, z: from.z, launcherId: s.pirate, targetId: gunner, height: 1.0, targetHeight: th, ...(AIMED_VANILLA_ROUNDS.has(round_) ? { hitFlags: AIMED_FLAGS } : {}) }, 120);
     const hit = one.impact?.other_id;
     if (gunners.includes(hit)) r.toGunner++;
     else if (hit === turret.id) r.toTurret++;
@@ -3998,6 +4003,14 @@ async function shieldSeries(h, sh, { round_, n, rand, label, need, minStops = 0,
   if (minStops) need(`${label}: rounds the shield met`, minStops, r.stops);
   return { ...r, gunners: gunners.length, gunnerShare: round(r.toGunner / Math.max(1, r.toGunner + r.toTurret), 3), round: round_, topRotationAfter: round(Number(await read(h, `thing:${turret.id}`, 'top.CurRotation').catch(() => NaN)), 2) };
 }
+
+// A vanilla bullet launched by the harness flies with the hit flags of a pawn's aimed on-target shot (vanilla's
+// Verb_LaunchProjectile.TryCastShot "ToHit": the intended target and pawns on the way, not the world), so like a real
+// on-target shot it does not meet the gunner's own turret in flight; the harness's default (All) would roll that turret as
+// cover on the way, which no pawn's shot does (fix round 2). What a pawn's shot meets before that (the verb's own cover
+// roll, its wild misses) is shield-pawn-fire's. These cases measure the shield's roll on a round that arrives.
+const AIMED_VANILLA_ROUNDS = new Set(['Bullet_AssaultRifle', 'Bullet_Autopistol', 'Bullet_ChargeLance']);
+const AIMED_FLAGS = ['IntendedTarget', 'NonTargetPawns'];
 
 // Every round the shield met struck the turret (its impact) and damaged it (a damage event in its tick).
 const stoppedOnTurret = (rs) => rs.every((r) => r && r.stopNotOnTurret === 0 && r.stopTurretUndamaged === 0);
@@ -4128,6 +4141,139 @@ async function shieldKernelProjectile(h, { mode, name, need }) {
 // at the closed turret's gunner end. Checks, both modes, exact: bystanderUntouched and closedGunnerUntouched (no shield
 // line names either pawn), bystanderHit (the colonist was hit: the rounds reached him). The brief's comparison with a
 // run where the Flak 38's arc is 0 is not made: what the glue does is what it logs, and it logs nothing for them.
+// shield-pawn-fire (Task 17 fix round 2): a pawn's own vanilla weapon at the seated Flak 38 gunner, as in play. The
+// gunner's cell is a corner of the turret's own footprint (the Flak 38's interaction cell, south-east of its centre), so
+// the turret's cells lie north and west of him and vanilla's shot report gives them as cover from those sides. A seeded
+// Mercenary_Sniper of the player's faction (drafted: a hostile would draw the Flak 38's own fire), ordered to attack (AttackStatic) from 12 cells north of the gunner's
+// cell (inside the Flak 38's 100 degree arc; the line crosses the turret) and from 12 cells west (outside it; the turret
+// is the cover beside him), fires PAWN_FIRE_SHOTS shots each; then, from the north, a forced attack on the turret itself
+// (PAWN_FIRE_TURRET_SHOTS). Per shot: the launch event's used target (|used=, the cover a missed shot is sent into),
+// its impact, the shield's lines naming the gunner; the game's shot report (shot_report) before each series. Checks,
+// without CE (exact unless said): shotReportNoOwnTurretInArc (from the north his own turret is not among the shot
+// report's covers: the tooltip shows no cover from it), noShotSentAtOwnTurretInArc (no shot from the north has his own
+// turret as its used target), shotReportOwnTurretOutsideArc (from the west it is: vanilla's cover acts there),
+// coverShotsStrikeTurret (every west shot sent at the turret as cover struck the turret or the gunner, none the ground:
+// rounds the game sends at the turret hit it), frontShieldStops (the shield stopped a north shot: about 1 in 2 of 30 shots
+// are stopped by a working build, none only with all of them wide or over the shield, under 1e-6), turretDamagedByStops
+// (the turret took a damage event for at least every stop), noStopOutsideArc (no shield line from the west), forced
+// attack: forcedAttackHitsTurret (a shot aimed at the turret hit it; at 12 cells a rifle misses a 3x3 building rarely:
+// none of PAWN_FIRE_TURRET_SHOTS under 1e-6). With CE (the Mercenary_Sniper's magazine refilled each chunk): only
+// noStopOutsideArc; frontShieldStops is not one there (Combat Extended's aimed pawn shot passed over the shield in 30 of
+// 30, docs/TODO.md 133); its shares are parity. Shares that hit the gunner from the north and
+// from the west are parity.
+const PAWN_FIRE_SHOTS = sized(60, 30);
+const PAWN_FIRE_TURRET_SHOTS = sized(10);
+const PAWN_FIRE_SEED = 7300;
+async function pawnFireSeries(h, s, { mode, turret, at, seat, from, shots, targetId, label, need }) {
+  // The shooter is the player's (a drafted Mercenary_Sniper under an ordered attack: a sniper rifle, accurate at 12 cells (a seeded Mercenary_Gunner carried a pump shotgun)): a hostile one would draw the Flak
+  // 38's own fire. A forced attack shoots a friendly pawn as any other: the shot report and the verb's shot are the same.
+  const shooter = await h.call('spawn_pawn', { kindDef: 'Mercenary_Sniper', faction: 'player', x: from.x, z: from.z, nearest: false, seed: PAWN_FIRE_SEED });
+  await h.call('draft', { pawnId: shooter.id, on: true }).catch(() => {});
+  const weapon = await read(h, `thing:${shooter.id}`, 'equipment.Primary.def.defName').catch(() => null);
+  const report = await h.call('shot_report', { casterId: shooter.id, targetId }).catch((e) => ({ error: String(e.message ?? e) }));
+  // With CE the weapon's magazine (CompAmmoUser) is refilled every chunk (his kind carries a few rounds): his shots are
+  // not the case's to run out of.
+  let magRoot = null;
+  let magSize = null;
+  if (mode === 'ce') {
+    const comps = listOf(await read(h, `thing:${shooter.id}`, 'equipment.Primary.comps', 2).catch(() => []));
+    const k = comps.findIndex((x) => /CompAmmoUser$/.test(String(x?.$class ?? '')));
+    if (k >= 0) {
+      magRoot = `equipment.Primary.comps[${k}]`;
+      magSize = Number(await read(h, `thing:${shooter.id}`, `${magRoot}.MagSize`).catch(() => NaN));
+    }
+  }
+  const refill = async () => { if (magRoot && Number.isFinite(magSize)) await h.call('set_member', { root: `thing:${shooter.id}`, path: `${magRoot}.curMagCountInt`, value: magSize }).catch(() => {}); };
+  const cursor = await logCursor(h);
+  await startTelemetry(h, `${label}`);
+  let gunner = turret.gunner;
+  const gunners = [gunner];
+  const order = async () => h.call('order_job', { pawnId: shooter.id, jobDef: 'AttackStatic', targetId: targetId === turret.gunner ? gunner : targetId });
+  await order();
+  let launches = [];
+  let ticked = 0;
+  while (launches.length < shots && ticked < shots * 400) {
+    await refill();
+    const r = await h.call('tick_sample', { maxTicks: 60 });
+    ticked += r.ticked;
+    launches = (await allEvents(h, 'launch')).filter((e) => e.other_id === shooter.id && !isFragmentLaunch(e));
+    if (targetId === turret.gunner) {
+      await read(h, `thing:${gunner}`, 'health.hediffSet.Clear()').catch(() => {});
+      if ((await pawnState(h, gunner)) !== 'up') {
+        await h.call('destroy_thing', { id: gunner }).catch(() => {});
+        const p = await h.call('spawn_pawn', { kindDef: 'Colonist', faction: 'player', x: at.x - 4, z: at.z - 3, seed: seat.seed });
+        await h.call('pawn_apparel', { id: p.id, strip: true, wear: MARINE });
+        const m = await h.call('man_turret', { id: turret.id, pawnId: p.id, timeoutTicks: 1500 });
+        if (!m.manned) throw new SetupError(`${label}: the replacement gunner did not man the turret`);
+        gunner = p.id;
+        gunners.push(gunner);
+        await h.call('set_member', { root: `thing:${turret.id}`, path: 'NonSnapTurretRot', value: 0 }).catch(() => {});
+        await h.call('set_member', { root: `thing:${turret.id}`, path: 'top.CurRotation', value: 0 }).catch(() => {});
+      }
+      if ((await read(h, `thing:${shooter.id}`, 'CurJobDef.defName').catch(() => null)) !== 'AttackStatic') await order();
+    }
+  }
+  launches = launches.slice(0, shots);
+  await h.tick(60);
+  await h.call('destroy_thing', { id: shooter.id }).catch(() => {});
+  need(`${label}: shots the pawn fired`, shots, launches.length);
+  const impacts = await allEvents(h, 'impact');
+  const byId = new Map(impacts.map((e) => [e.id, e]));
+  const turretUsed = new RegExp(`\\|used=[^|#]+#${turret.id}(\\||$)`);
+  const out = { shooter: shooter.id, weapon, report, shots: launches.length, ticked, toGunner: 0, toTurret: 0, other: 0, none: 0, sentAtTurret: 0, sentAtTurretGround: 0, gunners: gunners.length, gunnerHitHeights: [] };
+  for (const l of launches) {
+    const imp = byId.get(l.id);
+    const hit = imp?.other_id;
+    if (gunners.includes(hit)) { out.toGunner++; if (mode === 'ce') out.gunnerHitHeights.push(round(imp.y, 2)); }
+    else if (hit === turret.id) out.toTurret++;
+    else if (imp) out.other++;
+    else out.none++;
+    if (turretUsed.test(String(l.detail ?? ''))) {
+      out.sentAtTurret++;
+      if (!(hit === turret.id || gunners.includes(hit))) out.sentAtTurretGround++;
+    }
+  }
+  const lines = await shieldLines(h, cursor, gunners);
+  out.stops = lines.length;
+  out.turretDamageEvents = (await allEvents(h, 'damage')).filter((e) => e.id === turret.id).length;
+  out.gunnerShare = round(out.toGunner / Math.max(1, out.toGunner + out.toTurret), 3);
+  out.reportCoversTurret = Array.isArray(report?.covers) ? report.covers.some((c) => c.id === turret.id) : null;
+  return out;
+}
+async function shieldPawnFire(h, { mode, name, need }) {
+  const facts = {};
+  // The Flak 38 faces north; its gunner's cell is (1, -1) from its centre. North: 12 cells north of his cell. West: 12
+  // cells west of it.
+  for (const [dir, o] of Object.entries({ north: { x: 1, z: 11 }, west: { x: -11, z: -1 } })) {
+    const sh = await shieldTurret(h, mode, `${name}-${dir}`, o, need, dir);
+    if (!sh) continue;
+    const g = await h.thing(sh.turret.gunner);
+    facts[dir] = { gunnerCell: g ? { x: g.x - sh.at.x, z: g.z - sh.at.z } : null, ...(await pawnFireSeries(h, sh.s, { ...sh, mode, shots: PAWN_FIRE_SHOTS, targetId: sh.turret.gunner, label: `${name}-${dir}`, need })) };
+    if (dir === 'north') {
+      const f = await pawnFireSeries(h, sh.s, { ...sh, mode, shots: PAWN_FIRE_TURRET_SHOTS, targetId: sh.turret.id, label: `${name}-turret`, need });
+      facts.turret = f;
+    }
+  }
+  const n = facts.north;
+  const w = facts.west;
+  const t = facts.turret;
+  // With CE a pawn's aimed shot from the north was never stopped (30 of 30 struck the gunner, at heights recorded in
+  // gunnerHitHeights; docs/TODO.md 133): the shield's stops from pawn fire are not a CE check, its shares are parity.
+  const checks = { noStopOutsideArc: !!w && w.stops === 0 };
+  if (mode !== 'ce') {
+    Object.assign(checks, {
+      frontShieldStops: !!n && n.stops >= 1,
+      shotReportNoOwnTurretInArc: !!n && n.reportCoversTurret === false,
+      noShotSentAtOwnTurretInArc: !!n && n.sentAtTurret === 0,
+      shotReportOwnTurretOutsideArc: !!w && w.reportCoversTurret === true,
+      coverShotsStrikeTurret: !!w && w.sentAtTurret >= 1 && w.sentAtTurretGround === 0,
+      turretDamagedByStops: !!n && n.turretDamageEvents >= n.stops,
+      forcedAttackHitsTurret: !!t && t.toTurret >= 1,
+    });
+  }
+  return { values: { north: { gunnerShare: n?.gunnerShare ?? null }, west: { gunnerShare: w?.gunnerShare ?? null } }, facts, checks };
+}
+
 const UNTOUCHED_HITS = sized(10);
 async function shieldOtherPawnUntouched(h, { mode, name, need }) {
   const round_ = mode === 'ce' ? 'Bullet_556x45mmNATO_FMJ' : 'Bullet_AssaultRifle';
@@ -5663,6 +5809,7 @@ const TABLE = {
   'shield-penetration': { ...P('shield-penetration', shieldPenetration), area: 'shield' },
   'shield-kernel-projectile': C('shield-kernel-projectile', 'shield', shieldKernelProjectile, bands(() => SHARE)),
   'shield-other-pawn-untouched': { ...P('shield-other-pawn-untouched', shieldOtherPawnUntouched), area: 'shield' },
+  'shield-pawn-fire': C('shield-pawn-fire', 'shield', shieldPawnFire, bands(() => SHARE)),
   'ref-indirect': C('ref-indirect', 'indirect', refIndirect, bands((k) => spreadOr(k, TIME))),
   'indirect-night': C('indirect-night', 'indirect', indirectNight, bands(() => par({ rel: 0.5 }))),
   'indirect-over-walls': { ...P('indirect-over-walls', indirectOverWalls), area: 'indirect' },

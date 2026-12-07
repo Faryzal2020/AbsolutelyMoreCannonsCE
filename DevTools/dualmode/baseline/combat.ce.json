@@ -650,6 +650,19 @@
           "gunnerShare": 0.15
         }
       }
+    },
+    "shield-pawn-fire": {
+      "recorded": "2026-12-07",
+      "amcCommit": "bf6cf7a",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "north": {
+          "gunnerShare": 1
+        },
+        "west": {
+          "gunnerShare": 1
+        }
+      }
     }
   }
 }
