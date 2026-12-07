@@ -322,6 +322,12 @@ namespace AbsolutelyMoreCannons.Standalone
             }
 
             float next = maxTravel;
+            if (groundTarget && !fragment && intendedDistance > travelled && intendedDistance < next)
+            {
+                // A shot at a ground cell reaches the cell's distance on a step's end, where what stands there is met.
+                next = intendedDistance;
+            }
+
             Thing t = intendedTarget.Thing;
             if (t is Pawn && t.Spawned && t.Map == Map)
             {
@@ -609,7 +615,10 @@ namespace AbsolutelyMoreCannons.Standalone
         private void FlatStep(int delta)
         {
             KernelFlightWorld world = KernelFlightWorld.Shared;
-            world.Begin(this, intendedTarget.Thing, fragment && canTargetSelf ? null : base.launcher, ownTurret, ownGunner, preventFriendlyFire, fragment);
+            // A shot at a ground cell (not a fragment: it has no aimed cell) meets what stands on that cell by the arrival
+            // rule (KernelFlightWorld.Begin).
+            IntVec3 ground = groundTarget && !fragment ? aimCell : IntVec3.Invalid;
+            world.Begin(this, intendedTarget.Thing, ground, fragment && canTargetSelf ? null : base.launcher, ownTurret, ownGunner, preventFriendlyFire, fragment);
             Flight f = CurrentFlight();
             // An armed proximity fuse ends this step's flight where it bursts (anything hit before that point is hit first).
             float fuse = ProximityFuseActive ? ProximityFuseDistance(travelled, Mathf.Min(travelled + speedCellsPerTick * delta, maxTravel)) : -1f;
@@ -718,7 +727,7 @@ namespace AbsolutelyMoreCannons.Standalone
             }
 
             KernelFlightWorld world = KernelFlightWorld.Shared;
-            world.Begin(this, intendedTarget.Thing, base.launcher, null, null, preventFriendlyFire);
+            world.Begin(this, intendedTarget.Thing, IntVec3.Invalid, base.launcher, null, null, preventFriendlyFire);
             float perTick = (destination - origin).Yto0().magnitude / Mathf.Max(1, overheadTicks);
             if (world.Intercepted(before.x, before.z, after.x, after.z, perTick))
             {

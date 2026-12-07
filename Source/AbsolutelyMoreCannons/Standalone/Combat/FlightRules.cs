@@ -42,6 +42,13 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         public float halfWidth;
         /// <summary>Half the target's height: the shot meets it only within this much above or below its centre.</summary>
         public float halfHeight;
+        /// <summary>
+        /// How far the shot's aim point lies above the target's centre (<see cref="Flight.vertical"/> is measured from the
+        /// aim point): 0 for an aimed thing, whose centre is the aim point; minus half its height for a thing standing on
+        /// an aimed ground cell (the aim point is the ground under it), so the shot meets it where its line passes through
+        /// it, from the ground to its top.
+        /// </summary>
+        public float aimAbove;
         /// <summary>A target that is not a pawn: its occupied cells (inclusive).</summary>
         public int minX, minZ, maxX, maxZ;
     }
@@ -304,7 +311,7 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         private static bool MeetsTarget(ref Flight f, FlightTarget target, float along, out FlightResult r)
         {
             float cross = (target.x - f.originX) * f.dirZ - (target.z - f.originZ) * f.dirX;
-            if (Math.Abs(cross) <= target.halfWidth && Math.Abs(f.vertical) <= target.halfHeight)
+            if (Math.Abs(cross) <= target.halfWidth && Math.Abs(f.vertical + target.aimAbove) <= target.halfHeight)
             {
                 f.travelled = along;
                 r = End(FlightEnd.Target, target.handle);
@@ -329,7 +336,7 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             // one of its cells unless it passes over its top (more than half its height above its centre). A low shot
             // cannot pass under it: it meets it, or came down before it (FlightRules.MaxTravel).
             if (target.present && !target.isPawn && x >= target.minX && x <= target.maxX && z >= target.minZ && z <= target.maxZ
-                && f.vertical <= target.halfHeight)
+                && f.vertical + target.aimAbove <= target.halfHeight)
             {
                 f.travelled = t;
                 r = End(FlightEnd.Target, target.handle);
@@ -390,17 +397,19 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
 
         /// <summary>
         /// Where the flight ends: a shot that reaches the target's distance more than half its height below the aim
-        /// point (a ground target: at or below the ground) comes down where its line from the muzzle (at
-        /// <paramref name="muzzleHeight"/>) meets the ground, at least 1 cell out; every other shot flies on to
-        /// 1.5 × the distance + 10 cells. Heights are in cells; the aim point is the target's centre (half its height
-        /// up), or the ground for a ground target.
+        /// point comes down where its line from the muzzle (at <paramref name="muzzleHeight"/>) meets the ground, at least
+        /// 1 cell out; every other shot flies on to 1.5 × the distance + 10 cells. A shot at a ground cell comes down where
+        /// its line meets the ground whenever that line falls (it reaches the cell's distance below the muzzle's height):
+        /// short of the cell when it is low there, beyond it when it is a little high (the fix wave's I2: every shot has an
+        /// up/down deviation of either sign), never past the fly-on distance. Heights are in cells; the aim point is the
+        /// target's centre (half its height up), or the ground for a ground target.
         /// </summary>
         public static float MaxTravel(float intendedDistance, float vertical, bool groundTarget, float targetHalfHeight, float muzzleHeight)
         {
             float d = Math.Max(0f, intendedDistance);
             float flyOn = d * 1.5f + 10f;
             float aim = groundTarget ? 0f : Math.Max(0f, targetHalfHeight);
-            bool comesDown = groundTarget ? vertical <= 0f : vertical < -aim;
+            bool comesDown = groundTarget ? (muzzleHeight > 0f ? vertical < muzzleHeight : vertical <= 0f) : vertical < -aim;
             if (!comesDown)
             {
                 return flyOn;

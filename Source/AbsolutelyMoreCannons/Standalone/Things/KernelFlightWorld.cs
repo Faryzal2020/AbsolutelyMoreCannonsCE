@@ -11,6 +11,9 @@ namespace AbsolutelyMoreCannons.Standalone
     /// the things of a cell (vanilla's <c>CanHit</c> rules: spawned, not under a full-fill thing), the projectile
     /// interceptors (vanilla's own <see cref="CompProjectileInterceptor.CheckIntercept"/>), and the intended target as it
     /// stands. One instance is reused (the game's ticks run on one thread); <see cref="Begin"/> sets it up for a step.
+    /// For a shot at a ground cell the "intended target" is what stands on that cell when the step begins (a pawn, else
+    /// a building of some height): the arrival rule an aimed thing gets meets it where the shot's line passes through it,
+    /// from the ground to its top (<see cref="FlightTarget.aimAbove"/>; the fix wave's I2).
     /// </summary>
     internal sealed class KernelFlightWorld : IFlightWorld
     {
@@ -29,27 +32,74 @@ namespace AbsolutelyMoreCannons.Standalone
         private bool preventFriendlyFire;
         private bool fragment;
         private Thing shieldTurret;
+        private bool standingOnCell;
 
         /// <summary>
         /// Sets the world up for a step of <paramref name="p"/>'s flight. <paramref name="launcher"/>,
         /// <paramref name="turret"/> and <paramref name="gunner"/> are never hit (null: none); a <paramref name="fragment"/>
-        /// hits a pawn friendly to its launcher as any other (no friendly-fire factor: fragments are not aimed).
+        /// hits a pawn friendly to its launcher as any other (no friendly-fire factor: fragments are not aimed). A shot
+        /// aimed at a ground cell (<paramref name="intended"/> null, <paramref name="groundCell"/> valid) takes what stands
+        /// on that cell now as its target (<see cref="StandingOn"/>).
         /// </summary>
-        public void Begin(ProjectileCE p, Thing intended, Thing launcher, Thing turret, Thing gunner, bool preventFriendly, bool fragment = false)
+        public void Begin(ProjectileCE p, Thing intended, IntVec3 groundCell, Thing launcher, Thing turret, Thing gunner, bool preventFriendly, bool fragment = false)
         {
             this.fragment = fragment;
             projectile = p;
             map = p.Map;
-            target = intended;
             ownLauncher = launcher;
             ownTurret = turret;
             ownGunner = gunner;
             preventFriendlyFire = preventFriendly;
             seen.Clear();
+            target = intended;
+            standingOnCell = false;
+            if (intended == null && groundCell.IsValid && map != null && groundCell.InBounds(map))
+            {
+                target = StandingOn(groundCell);
+                standingOnCell = target != null;
+            }
+
             // Inside a gun shield's arc only the shield decides a shot at the seated gunner: his own turret is no cover on
             // the way (Task 17 fix round 1; GunShieldGlue.OwnTurretToSkip). The arc is judged at each step's start.
             float rad = p.HeadingDeg * Mathf.Deg2Rad;
             shieldTurret = fragment ? null : GunShieldGlue.OwnTurretToSkip(intended, p.launcher, Mathf.Sin(rad), Mathf.Cos(rad));
+        }
+
+        /// <summary>
+        /// What stands on an aimed ground cell for the arrival rule: a living pawn there (the first), else the tallest
+        /// thing there that is cover (fill above 0.2, not full: a full one stops the shot as a wall does), neither one of
+        /// the shooter's own things nor under a full-fill thing; null when nothing does.
+        /// </summary>
+        private Thing StandingOn(IntVec3 cell)
+        {
+            List<Thing> things = cell.GetThingList(map);
+            Thing cover = null;
+            for (int i = 0; i < things.Count; i++)
+            {
+                Thing thing = things[i];
+                if (thing == projectile || thing is Projectile || !thing.Spawned || thing == ownLauncher || thing == ownTurret || thing == ownGunner
+                    || CoverUtility.ThingCovered(thing, map))
+                {
+                    continue;
+                }
+
+                if (thing is Pawn pawn)
+                {
+                    if (!pawn.Dead)
+                    {
+                        return pawn;
+                    }
+
+                    continue;
+                }
+
+                if (thing.def.Fillage == FillCategory.Partial && thing.def.fillPercent > 0.2f && (cover == null || thing.def.fillPercent > cover.def.fillPercent))
+                {
+                    cover = thing;
+                }
+            }
+
+            return cover;
         }
 
         /// <summary>The thing behind a handle of the last step's result, or null.</summary>
@@ -173,6 +223,8 @@ namespace AbsolutelyMoreCannons.Standalone
 
             var vertical = new CollisionVertical(t);
             float halfHeight = Mathf.Max(0f, vertical.Max - vertical.Min) / 2f;
+            // A thing standing on an aimed ground cell: the aim point is the ground under it, half its height below its centre.
+            float aimAbove = standingOnCell ? -halfHeight : 0f;
             if (t is Pawn pawn)
             {
                 Vector3 centre = pawn.DrawPos;
@@ -185,6 +237,7 @@ namespace AbsolutelyMoreCannons.Standalone
                     z = centre.z,
                     halfWidth = FlightRules.TargetHalfWidth(pawn.BodySize),
                     halfHeight = halfHeight,
+                    aimAbove = aimAbove,
                 };
             }
 
@@ -195,6 +248,7 @@ namespace AbsolutelyMoreCannons.Standalone
                 isPawn = false,
                 handle = TargetHandle,
                 halfHeight = halfHeight,
+                aimAbove = aimAbove,
                 minX = rect.minX,
                 minZ = rect.minZ,
                 maxX = rect.maxX,

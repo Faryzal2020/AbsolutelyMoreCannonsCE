@@ -246,7 +246,13 @@ internal static partial class Program
             // A ground cell 40 cells north: the aim point is on the ground, so the line meets it there.
             Near(FlightRules.MaxTravel(40f, 0f, true, 0f, 1.1f), 40f, 1e-4f, "ground target");
             Near(FlightRules.MaxTravel(40f, -0.5f, true, 0f, 1.1f), 40f * 1.1f / 1.6f, 1e-3f, "below a ground target: short");
-            Near(FlightRules.MaxTravel(40f, 0.5f, true, 0f, 1.1f), 70f, 1e-4f, "above a ground target: flies on");
+            // A shot a little above a ground cell comes down beyond it, where its line from the muzzle meets the ground
+            // (the fix wave's I2: it used to fly on to 1.5 x the distance + 10); short of it when a little below.
+            Near(FlightRules.MaxTravel(40f, 0.14f, true, 0f, 1.19f), 40f * 1.19f / 1.05f, 1e-3f, "a little above a ground target: where its line meets the ground");
+            Near(FlightRules.MaxTravel(40f, -0.14f, true, 0f, 1.19f), 40f * 1.19f / 1.33f, 1e-3f, "a little below a ground target: short");
+            Near(FlightRules.MaxTravel(40f, 0.5f, true, 0f, 1.1f), 70f, 1e-4f, "above a ground target, meeting the ground beyond the fly-on distance: flies on");
+            Near(FlightRules.MaxTravel(40f, 1.1f, true, 0f, 1.1f), 70f, 1e-4f, "level with the muzzle at a ground target: flies on");
+            Near(FlightRules.MaxTravel(40f, 2f, true, 0f, 1.1f), 70f, 1e-4f, "rising at a ground target: flies on");
             Near(FlightRules.MaxTravel(0.3f, 0f, true, 0f, 1.1f), 1f, 1e-6f, "a ground target at the muzzle: 1 cell");
             var w = new FakeFlightWorld();
             Flight f = NorthFlight(50.5f, 50.5f, 40f, groundTarget: true);
@@ -260,6 +266,46 @@ internal static partial class Program
             Eq(FlightRules.TicksToReach(38.5f, 40f, 2.75f), 1, "TicksToReach(38.5, 40, 2.75)");
             Eq(FlightRules.TicksToReach(40f, 40f, 2.75f), 1, "TicksToReach at the distance");
             Eq(FlightRules.TicksToReach(0f, 40f, 0f), 1, "TicksToReach at speed 0");
+        });
+
+        Test("ground_cell_arrival_meets_what_stands_there", () =>
+        {
+            // A pawn 1.5 cells tall standing on the aimed ground cell 40 cells north (the fix wave's I2): the aim point is
+            // the ground under him, 0.75 below his centre (aimAbove -0.75), and the arrival rule an aimed pawn gets meets
+            // him where the shot's line passes through his body (0 to 1.5 above the ground at his distance).
+            var w = new FakeFlightWorld();
+            FlightTarget standing = PawnTarget(5, 50.5f, 90.5f);
+            standing.aimAbove = -0.75f;
+            w.target = standing;
+            Flight f = NorthFlight(50.5f, 50.5f, 40f, vertical: 0.1f, groundTarget: true);
+            FlightResult r = Fly(ref f, w, 1);
+            Eq(r.end.ToString(), "Target", "0.1 above the ground at his cell: meets him");
+            Eq(r.handle, 5, "the pawn standing there");
+            Near(f.travelled, 40f, 1e-3f, "at his distance");
+            f = NorthFlight(50.5f, 50.5f, 40f, vertical: 1.4f, groundTarget: true);
+            Eq(Fly(ref f, w, 1).end.ToString(), "Target", "1.4 above the ground (his head): meets him");
+            f = NorthFlight(50.5f, 50.5f, 40f, vertical: 1.6f, groundTarget: true);
+            Eq(Fly(ref f, w, 1).end.ToString(), "Ground", "1.6 above the ground: over his head");
+            Near(f.travelled, 70f, 1e-3f, "and flies on (level with the muzzle or above)");
+            f = NorthFlight(50.5f, 50.5f, 40f, vertical: -0.1f, groundTarget: true);
+            Eq(Fly(ref f, w, 1).end.ToString(), "Ground", "0.1 below the ground at his cell: comes down short");
+            Near(f.travelled, 40f * 1.2f / 1.3f, 1e-3f, "where its line meets the ground");
+            // In 15-tick steps the same (nothing depends on the camera).
+            f = NorthFlight(50.5f, 50.5f, 40f, vertical: 0.1f, groundTarget: true);
+            Eq(Fly(ref f, w, 15).end.ToString(), "Target", "in 15-tick steps: meets him");
+            // A sandbag (0.5 tall: half height 0.25, aimAbove -0.25) on the aimed cell: met when the shot enters its cell
+            // no higher than its top.
+            w.target = new FlightTarget { present = true, isPawn = false, handle = 6, halfHeight = 0.25f, aimAbove = -0.25f, minX = 50, minZ = 90, maxX = 50, maxZ = 90 };
+            f = NorthFlight(50.5f, 50.5f, 40f, vertical: 0.3f, groundTarget: true);
+            r = Fly(ref f, w, 1);
+            Eq(r.end.ToString(), "Target", "0.3 above the ground: meets the sandbag");
+            Near(f.travelled, 39.5f, 1e-3f, "where the line enters its cell");
+            f = NorthFlight(50.5f, 50.5f, 40f, vertical: 0.6f, groundTarget: true);
+            Eq(Fly(ref f, w, 1).end.ToString(), "Ground", "0.6 above the ground: over the sandbag");
+            // An aimed target (aimAbove 0) is judged as before.
+            w.target = PawnTarget(7, 50.5f, 90.5f);
+            f = NorthFlight(50.5f, 50.5f, 40f, vertical: 0.7f);
+            Eq(Fly(ref f, w, 1).end.ToString(), "Target", "an aimed pawn, 0.7 above his centre: met");
         });
 
         Test("zero_speed_and_zero_distance_end_at_once", () =>
