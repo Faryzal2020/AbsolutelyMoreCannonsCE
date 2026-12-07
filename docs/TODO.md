@@ -230,6 +230,32 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Effect:** a regression that only repeats an error some earlier case of the same game already produced goes unseen in the gate; a case run alone (or in another order) would catch it.
 - **Idea:** clear the game's once-only keys at the start of each case (a harness command calling `Log.ResetMessageCount` and clearing the `Log` once-keys set, or reading them before and after each case and failing on a key that was already set when the case's own code path reaches it); or have the harness count `ErrorOnce` calls that were swallowed since a cursor, so a case's no-errors check can see them.
 
+### 135. With CE `flight-map-edge` can see a Flak shot land on the ground beyond its target (`nothingLandsBeyondTarget`) (closed)
+
+- **Closed:** 2026-12-08 by `913b2cc` (Task 19 concerns round, `test: flight-map-edge checks the map's edge, not where CE's shots land`). Cause: with CE a Flak shot that passes the hostile follows CE's own arc and spread and can come down in the 2 cells between him and the map's edge (2 of 20 once; 0 of 200 in the 10 CE runs after it, one game, after other cases, with 39 misses among them); nothing of Tasks 18-19 runs there. Change: the case checks the edge itself in both modes (every shot ends, none is left alive, every end point is on the map, no error) and keeps `nothingLandsBeyondTarget` as a check without CE only, where it is exact (`FlightRules.MaxTravel` brings a shot down short of the target's distance or flies it on 1.5 x the distance + 10 cells, past the edge here); with CE the count is a fact (`landedBeyond`, with each such shot's end point). 3 runs without CE pass.
+
+- **Seen:** 2026-12-08, phase 5 Task 19's CE run of every CE case of `combat_scenario.mjs` in one game (55 cases, 54
+  pass, no retries): `flight-map-edge` failed `nothingLandsBeyondTarget` with CE: 2 of the U-Flak 38's 20 shots at a held
+  hostile 3 cells from the map's east edge ended with an impact on the ground beyond him (17 hits). Every other check
+  held, no error.
+- **Evidence:** the case's turret part runs only Combat Extended's code with CE (the CE payload is byte-identical,
+  `ce_payload.sha256` OK; Task 18 and 19 changed nothing that runs with CE). A CE shot that passes over or beside the
+  hostile drops along its arc and may meet the ground in the 2-3 cells before the edge; the check asks for none, which
+  CE does not promise. Earlier CE runs of the case (Task 17's: all 48 CE cases passed) saw none: a chance outcome.
+- **Idea:** for CE mode make the statement what CE guarantees (every shot ends; none lands beyond the map) or move the
+  target so that a passing shot reaches the edge before it can come down; not retried, not changed in Task 19.
+
+### 142. Test tooling left from phase 5
+
+- **Seen:** 2026-12-08, the phase 5 whole-branch review's triage of the deferred minors (Tasks 3, 6, 7, 10, 11, 18 and the gate restructure).
+- **Evidence:**
+  - the range cache key (`ranges_cache.mjs`) leaves out the mode's mod list and two helper files it depends on, and a range is built in the system's temporary folder and moved into the cache with a rename, which fails when the two lie on different volumes;
+  - the runner's matrix (`matrix-lib.js`) runs two cases that share a name in the first one's game, silently, and no longer writes its report after each case, so an interrupted matrix run leaves no partial report;
+  - the commit stamped on a recorded CE reference (`baseline/combat.ce.json`) and on the parity report is the commit the run started on, which is one behind when the run's own change is committed afterwards (no dirty flag);
+  - each run of a save-and-load case (`flight-save-load`, `traverse-save-load`, `airburst-save-load`, ...) leaves its save file in the game's save folder;
+  - the casing cases need the turret in the camera's view (the game throws flecks only where it would draw them); nothing in the cases says so, so a later harness change to the camera could make them fail for no fault of AMC's.
+- **Idea:** one tidy-up pass over the tooling: the key's missing inputs, a copy-then-delete fallback for the rename, refuse duplicate case names, write the matrix report per case, a dirty flag on stamps, delete the save files after each case, a note (or a camera command) in the casing cases.
+
 ## Possible mod bugs
 
 ### 8. One hit reached the gunner from the front below the shield
@@ -840,8 +866,6 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **An ordinary rifle at a longer range (2026-12-08, phase 5 Task 20):** `shield-pawn-fire` now also fires the same seeded pawn with the vanilla assault rifle (`Gun_AssaultRifle`, taken up by the game's Equip job) from 28 cells north (inside the arc), 60 shots, parity only (`rifleNorth28.gunnerShare`, the share of the shots striking the gunner or his turret that struck him). With CE (recording run): 7 on the gunner, 14 on the turret, 39 missed both, 4 stopped by the shield: 0.333; CE again in the parity run: 8, 8, 44 missed, 2 stopped: 0.5; the gunner's hits at heights 0.86-1.05 (none below the shield's 0.85). Without CE (parity run): 6 on the gunner, 37 on the turret (19 of them shield stops), 17 elsewhere: 0.14. In the same parity run the sniper at 12 cells: with CE 60 of 60 on the gunner (heights 0.87-0.90), without CE 0.152 (18 shield stops). So against a rifle at that range CE's shield does stop a few rounds and most miss altogether; the gunner is still better protected from the front without CE, by less than against a sniper. Numbers in `docs/parity/phase5-combat.md`.
 - **Owner:** question 8 of the phase 5 plan's "Outcome".
 
-## Loader and build
-
 ### 134. Without CE a colonist may haul away an ammo stack that is cooking off
 
 - **Seen:** 2026-12-08, phase 5 Task 19 (by reading; not run).
@@ -851,21 +875,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
   cooking off (an item in a pawn's hands does not tick) and goes on where it is dropped (its queue is kept). Not in
   Task 19's brief.
 - **Idea:** a kernel check in the haul path (a forbidden-for-hauling rule while `IsCookingOff`), with a case.
-
-### 135. With CE `flight-map-edge` can see a Flak shot land on the ground beyond its target (`nothingLandsBeyondTarget`) (closed)
-
-- **Closed:** 2026-12-08 by `913b2cc` (Task 19 concerns round, `test: flight-map-edge checks the map's edge, not where CE's shots land`). Cause: with CE a Flak shot that passes the hostile follows CE's own arc and spread and can come down in the 2 cells between him and the map's edge (2 of 20 once; 0 of 200 in the 10 CE runs after it, one game, after other cases, with 39 misses among them); nothing of Tasks 18-19 runs there. Change: the case checks the edge itself in both modes (every shot ends, none is left alive, every end point is on the map, no error) and keeps `nothingLandsBeyondTarget` as a check without CE only, where it is exact (`FlightRules.MaxTravel` brings a shot down short of the target's distance or flies it on 1.5 x the distance + 10 cells, past the edge here); with CE the count is a fact (`landedBeyond`, with each such shot's end point). 3 runs without CE pass.
-
-- **Seen:** 2026-12-08, phase 5 Task 19's CE run of every CE case of `combat_scenario.mjs` in one game (55 cases, 54
-  pass, no retries): `flight-map-edge` failed `nothingLandsBeyondTarget` with CE: 2 of the U-Flak 38's 20 shots at a held
-  hostile 3 cells from the map's east edge ended with an impact on the ground beyond him (17 hits). Every other check
-  held, no error.
-- **Evidence:** the case's turret part runs only Combat Extended's code with CE (the CE payload is byte-identical,
-  `ce_payload.sha256` OK; Task 18 and 19 changed nothing that runs with CE). A CE shot that passes over or beside the
-  hostile drops along its arc and may meet the ground in the 2-3 cells before the edge; the check asks for none, which
-  CE does not promise. Earlier CE runs of the case (Task 17's: all 48 CE cases passed) saw none: a chance outcome.
-- **Idea:** for CE mode make the statement what CE guarantees (every shot ends; none lands beyond the map) or move the
-  target so that a passing shot reaches the edge before it can come down; not retried, not changed in Task 19.
+- **Two more corners of the same stack rules (2026-12-08, the phase 5 whole-branch review; not run):** a hit of 99.6 on a stack with 100 hit points takes the "left standing" branch (rounds queued) and the game's rounding of the hit can still destroy the stack, so it goes without its whole-stack detonation (very rare; probably the same with CE); and two stacks merged while the giving one has rounds queued keep the receiving stack's queue only (the giver's rounds are forgotten). Neither is covered by a case.
 
 ### 136. Without CE a burning ammo stack cooks off about a third as fast as with CE
 
@@ -879,6 +889,42 @@ Items that must be settled before a public release, whatever else is parked. "Be
   whether to match them.
 - **Final parity run (2026-12-08, phase 5 Task 20):** on fire CE 48.25 (reference) and 47.92 (this run), without CE
   19.92; after the blast CE 68.67 / 62.33, without CE 84.17. Question 10 of the phase 5 plan's "Outcome".
+
+### 137. Without CE, shared code builds a reflection delegate for every fragment and every hit, and the kernel looks its tuning def up on every read
+
+- **Seen:** 2026-12-08, the phase 5 whole-branch review (M4; Task 8 and Task 12 reviews before it). Not measured.
+- **Evidence:** the Standalone branches inside shared methods call the kernel's penetration conversions by reflection, a `GetMethod(...).CreateDelegate(...)` each time: `Shared/CompAirburstFragments.cs:594-595` (once or twice per fragment of a burst), `Shared/CompProperties_TurretAmmoCookOff.cs:219` and `Shared/CompTurretAmmoCookOff.cs:198` (per hit on a turret that can cook off). They are written so because no new member may be added in `Shared/` (the CE build must stay byte-identical), so the delegate cannot be cached in a field there. `CombatTuning.Current` (`Standalone/Combat/CombatTuning.cs`) reads the `AMC_CombatTuning` def through its source on every read, several times per hit and once per fragment.
+- **Idea:** when `Shared/` may change (a CE build change approved for another reason), cache the three delegates in static fields; cache the tuning once per play-data load (and again after a reload, the reload rule).
+
+### 138. Without CE, the kernel's flight ignores a launch's hit flags
+
+- **Seen:** 2026-12-08, the phase 5 whole-branch review (a deferred minor of Task 9).
+- **Evidence:** `ProjectileCE.LaunchKernel` takes vanilla's `ProjectileHitFlags` and passes them to vanilla's launch, but `FlightRules` judges every thing on the way whatever they say (no "intended target only", no "non-target pawns" switch). Every kernel caller passes `All` today, so nothing differs in play; another mod launching an AMC projectile with narrower flags, or the harness's `hitFlags`, gets `All`.
+- **Idea:** carry the flags into the flight (`Flight`) and skip what they leave out, with a unit test per flag.
+
+### 139. Without CE, an explosion saved in the middle of its spread loses AMC's mark: after the load a Wall takes vanilla's doubled blast
+
+- **Seen:** 2026-12-08, the phase 5 whole-branch review (a deferred minor of Task 13).
+- **Evidence:** `KernelExplosions` marks AMC's explosions in a `ConditionalWeakTable` in memory (not saved). An explosion lasts a few ticks while it spreads over its cells; one saved then and loaded is vanilla's for its remaining cells, so a Wall among them takes vanilla's Bomb × 2 instead of the tuning's `explosionWallMultiplier` (1), and a building hit by an AMC Bullet-type blast misses the 0.25 building factor.
+- **Idea:** keep the mark on the explosion itself through a saved map component keyed by the explosion's id, or accept it (a save in the few ticks of a blast).
+
+### 140. Rules and situations no case tests (phase 5)
+
+- **Seen:** 2026-12-08, the phase 5 whole-branch review's triage of the deferred minors.
+- **Evidence:** each works by reading, and none is covered by a unit test or a case:
+  - a `damageScale` other than 1 (`Penetration.ScaleDamage`; the unit test covers the default only);
+  - the secondary damage's chance-stop (the entries stop at the first one that fails its chance; every AMC entry has chance 1). Settled 2026-12-08 by decompiling: a pawn hit fully deflected by armour does name the pawn in its damage result, so its secondary damage follows (as with CE);
+  - the FCS branch of mid-burst tracking (`CanTrackMidBurst`) for indirect fire: the indirect turrets that take an FCS fire bursts of 1;
+  - a downed gunner lying on an open-top turret's seat cell, a pawn walking through that cell (the gun shield's code leaves both out), and another mod's `Bullet` subclass that acts on the hit thing before `base.Impact` (it sees the gunner, not the turret the shield sends the shot to).
+- **Idea:** a unit test each for the first two; a case for the third and fourth if they ever matter in play.
+
+### 141. `explosionRadius` in an airburst's fragment specs does nothing in either mode
+
+- **Seen:** 2026-12-08, the phase 5 whole-branch review. Predates phase 5.
+- **Evidence:** `CompProperties_AirburstFragments`' fragment entries take an `explosionRadius` (`Shared/CompAirburstFragments.cs`: "> 0 = explode on impact"), which only the fragment class `ProjectileCE_AMCFragment` reads; no AMC def uses that class, so a radius set there has no effect with CE or without it.
+- **Idea:** the owner may want to know: either give the fragments that class where a radius is wanted, or remove the field from the specs that set it.
+
+## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds
 
@@ -930,6 +976,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 
 - **Seen:** 2026-12-05, the reviews of phase 4 Tasks 1, 2 and 11; listed again by the phase 4 final review (2026-12-06).
 - **Evidence:** `read_object` given both a root and a call ignores the root without saying so; `things_near` accepts a negative radius; `set_member`'s conversions are tested for a few kinds only (bool, target, list), and nothing tests the fleck cap or a setter that throws; `damage_thing`'s `absorbed` flag can be reset by nested damage; a damage-worker patch that failed is remembered as done (not retried); `ignite_thing`'s `attached` path is unverified; a `launch_projectile` that fails leaves its projectile spawned; in `ActionCommands.cs` the doc comment of `PawnHold` sits above `PawnKeptDown`.
+- **More (2026-12-08, the phase 5 whole-branch review):** destroying a wall with `clear_area` can leave a minified attachment in or beside the cleared rectangle; `launch_projectile` spawns its projectile before Combat Extended's reflection lookups, so a failed lookup leaves the projectile on the map; the `hitFlags` parser accepts a number when it is a defined value.
 - **Idea:** one small harness tidy-up pass with a test per item.
 
 ### 103. The harness's `action_commands.mjs` test once found no cell with a clear line on its random map (CE mode)
