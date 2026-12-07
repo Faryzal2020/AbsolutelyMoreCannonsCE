@@ -653,8 +653,14 @@ namespace AbsolutelyMoreCannons.Standalone
                     ImpactThroughVanilla(null, false);
                     break;
                 default:
-                    MoveTo(hit, hit != null && hit.def.Fillage == FillCategory.Full);
-                    ImpactThroughVanilla(hit, false);
+                    // A gunner seated in an open-top AMC turret: his gun shield first (Task 17), with a roll fixed by the
+                    // flight's seed and cell, so the camera cannot change it. A stopped shot strikes the turret; a pierced
+                    // one strikes the turret, then the gunner takes the rest.
+                    Thing struck = GunShieldGlue.ResolveKernel(this, hit, Direction(headingDeg),
+                        FlightRules.Hash01(unchecked((uint)flightSeed), walkCellX, walkCellZ, GunShieldGlue.KernelRollIndex), out Pawn throughGunner, out DamageInfo through);
+                    MoveTo(struck, struck != null && struck.def.Fillage == FillCategory.Full);
+                    ImpactThroughVanilla(struck, false);
+                    GunShieldGlue.ApplyThrough(throughGunner, through);
                     break;
             }
         }

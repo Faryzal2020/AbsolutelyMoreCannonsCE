@@ -286,7 +286,7 @@ now; the load tests will show it if it happens with a tested mod.
 | Fire modes (auto/burst/single) | Kernel implementation (phase 4). The barrel's "Burst: n" count overrides the fire mode's burst size in both modes on 15 of the 16 guns with a fire-mode command (TODO 64; kept as it is, owner, 2026-12-06) | Same |
 | Direct/indirect mode swap | Unchanged | Same |
 | Cross-map shelling, incl. nuclear shell, settlement damage and retaliation | Kernel implementation that plays like CE's (below) | Same |
-| Barrel recoil/spin, muzzle smoke, enclosed turret, view transfer, FCS requirement, prioritize closest, preserve ammo, spray discipline, cook-off, impact decals, tracers, scattered sparks, nuclear effects, status overlay, fabricator personality, settings, Muzzle Flash and SOS2 compat | Shared code on the kernel's hook points (phase 4). Built with these changes: the FCS's range bonus is gone in both modes and replaced by a shorter pause between bursts (owner, 2026-12-05; its 10% and 25% kept, owner, 2026-12-06); scattered sparks, dead in both modes, now appear (owner, 2026-12-05); a forced target wins over spray discipline in both modes (owner, 2026-12-06); prioritize closest, preserve ammo and spray discipline needed the kernel's own target choice and before/after-shot steps; preserve ammo's reach without CE stays 3 cells beside the firing line (owner, 2026-12-06; CE's own arithmetic gives about 1 + 3/L, TODO 57); tracers and sparks on real airburst fragments without CE wait for phase 5's airburst (TODO 68); the open-top gunner's shield protection without CE waits for phase 5's gun shield (TODO 69); settings that act only with CE are hidden without CE (until phase 5 gives them an effect, owner, 2026-12-06) | Same |
+| Barrel recoil/spin, muzzle smoke, enclosed turret, view transfer, FCS requirement, prioritize closest, preserve ammo, spray discipline, cook-off, impact decals, tracers, scattered sparks, nuclear effects, status overlay, fabricator personality, settings, Muzzle Flash and SOS2 compat | Shared code on the kernel's hook points (phase 4). Built with these changes: the FCS's range bonus is gone in both modes and replaced by a shorter pause between bursts (owner, 2026-12-05; its 10% and 25% kept, owner, 2026-12-06); scattered sparks, dead in both modes, now appear (owner, 2026-12-05); a forced target wins over spray discipline in both modes (owner, 2026-12-06); prioritize closest, preserve ammo and spray discipline needed the kernel's own target choice and before/after-shot steps; preserve ammo's reach without CE stays 3 cells beside the firing line (owner, 2026-12-06; CE's own arithmetic gives about 1 + 3/L, TODO 57); tracers and sparks on real airburst fragments without CE wait for phase 5's airburst (TODO 68); the open-top gunner's shield protection without CE came with phase 5's gun shield (TODO 69, Task 17); settings that act only with CE are hidden without CE (until phase 5 gives them an effect, owner, 2026-12-06) | Same |
 | Targeting HUD, CE's "Targeted area" (body-part) command | Not part of the no-CE mode (owner, 2026-12-05); the HUD's settings are hidden there | Off |
 | Projectile flight | Flat 2D flight at the XML speed, hits what it crosses; indirect shells fly overhead | Analogue |
 | Accuracy: sway, spread, sights, recoil, aim modes, FCS bonus, accuracy override, light penalty | Same numbers feed an AMC angular-spread model | Analogue |
@@ -294,7 +294,7 @@ now; the load tests will show it if it happens with a tested mod.
 | Explosions, fragments, secondary damage, airburst | Vanilla explosion with XML radius/damage; AMC fragment projectiles; airburst detonates over the target cell | Analogue |
 | Guided and VLS missiles | Kernel homing projectile | Analogue |
 | Inertial traverse, rotation arc limit | Kernel turret rotation speed and arc | Analogue |
-| Open-top gun shield | Block chance by front arc | Analogue |
+| Open-top gun shield | Block chance by front arc (phase 5 Task 17): a shot at a seated gunner from inside the shield's arc is stopped with the share of his box at or below the shield (a shot is as likely at any height of him) and strikes the turret instead; a Sharp round whose mm exceed the plate's goes through with the rest, a Blunt-only or explosive one never does; explosions are judged from the seat cell with `explosiveProtection` as with CE. Vanilla bullets and the kernel's projectiles alike | Analogue |
 | Indirect-fire charges | Charge selects shell speed and min/max range | Analogue |
 | Trader stock and bench enabling (`CE_AutoEnable*` tags) | Small AMC injector reading the same tags | Analogue |
 | Casings | Fleck and filth on firing | Analogue |
@@ -624,3 +624,18 @@ above).
      nothing to switch off, the kernel has no such rule.)
   3. A turret under a roof does not fire overhead shells and its inspect line says so (vanilla's rule, kept). The range
      rings are vanilla's (drawn below 90 cells, from `EffectiveRange` and `minRange`).
+
+- 2026-12-07 (phase 5 Task 17, the open-top gun shield; decisions as built):
+  1. Without CE the shield acts where a shot strikes a gunner seated in an open-top AMC turret with a shield: a vanilla
+     bullet in a prefix on vanilla's `Bullet.Impact` (before the hit is reported, logged or dealt, so a stopped bullet is
+     in every way a hit on the turret), a kernel projectile (flat shot or fragment) where its flight ends on a thing. The
+     prefix on the pawn's damage (`Prefix_Pawn_PreApplyDamage`) is unchanged: with a shield it lets bullet damage through
+     unreduced in both modes, because the shield has already decided.
+  2. The chance a shot from inside the arc is stopped is the share of the gunner's box at or below the shield's height
+     (Flak 38: (0.85 - 0.1) / 1.0 = 0.75; a closed top: all of it), not the shield's height over his height (0.85):
+     his box starts at `barrelHeight` - his height, and with CE a shot is stopped where it meets him below the shield.
+  3. The round's penetration is read in mm through the tuning (`Penetration.VanillaToSharpMm`) and set against the
+     plate's `shieldArmor` (CE mm); what goes through is the same hit with the plate's mm taken off
+     (`Penetration.SharpToVanilla`), on the body band of the height the roll picked.
+  4. `OpenTopShield.IsExplosive` without CE counts an explosion radius on any projectile properties (TODO 20); the CE
+     build is unchanged (pinned), so with CE it still tests AMC's own subclass and falls back to the explosive comp.

@@ -292,6 +292,7 @@ internal static partial class Program
         AirburstRulesTests();
         IndirectRulesTests();
         SteeringTests();
+        GunShieldTests();
 
         if (failures > 0)
         {

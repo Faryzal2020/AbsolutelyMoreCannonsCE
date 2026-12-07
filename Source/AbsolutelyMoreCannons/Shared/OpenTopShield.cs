@@ -149,6 +149,16 @@ namespace AbsolutelyMoreCannons
         public static bool IsExplosive(ProjectileCE p)
         {
             if (p?.def?.projectile is ProjectilePropertiesCE props && props.explosionRadius > 0f) return true;
+#pragma warning disable CS0162 // unreachable code in one of the two payloads
+            // Without CE the kernel's gun shield (GunShieldGlue) asks this of every kernel projectile: an explosion radius on
+            // any projectile properties counts, not only on AMC's own subclass (docs/TODO.md 20). Backend.IsCE is a
+            // constant; the branch declares no local and needs no deeper evaluation stack than the method has (the
+            // compiler counts dead code in .maxstack): the CE build is byte-identical.
+            if (!Backend.IsCE)
+            {
+                if (p != null && p.def.projectile != null && p.def.projectile.explosionRadius > 0f) return true;
+            }
+#pragma warning restore CS0162
             return p?.TryGetComp<CompExplosiveCE>() != null;
         }
 

@@ -17,6 +17,8 @@
     <Compile Include="../AbsolutelyMoreCannons/Standalone/Modes/AimDelay.cs" Link="AimDelay.cs" />
     <!-- Phase 5: the pure combat rules (no game types) and their tests. -->
     <Compile Include="../AbsolutelyMoreCannons/Standalone/Combat/*.cs" LinkBase="Combat" />
+    <!-- The open-top geometry (pure, shared by both payloads) that the gun shield's rules build on (Task 17). -->
+    <Compile Include="../AbsolutelyMoreCannons/Shared/OpenTopGeometry.cs" Link="OpenTopGeometry.cs" />
     <Compile Include="AccuracyModelTests.cs" />
     <Compile Include="MountedRecoilTests.cs" />
     <Compile Include="GunnerSkillTests.cs" />
@@ -27,5 +29,6 @@
     <Compile Include="AirburstRulesTests.cs" />
     <Compile Include="IndirectRulesTests.cs" />
     <Compile Include="SteeringTests.cs" />
+    <Compile Include="GunShieldTests.cs" />
   </ItemGroup>
 </Project>
