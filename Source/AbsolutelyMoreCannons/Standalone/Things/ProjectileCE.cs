@@ -1096,14 +1096,29 @@ namespace AbsolutelyMoreCannons.Standalone
 
         /// <summary>
         /// The projectile's own explosion (R-CE 4; vanilla's <c>Projectile_Explosive.Explode</c> with every parameter):
-        /// the def's <c>explosionEffect</c>, then an explosion of <c>explosionRadius</c> with its damage def and
-        /// <see cref="DamageAmount"/>, penetration <see cref="Penetration.ExplosionToVanilla"/> of the def's damage, its
-        /// sound, spawns, gas, fire chance, falloff (vanilla's), the damage def's propagation speed,
-        /// <c>screenShakeFactor</c> and <c>doExplosionVFX</c>, then the single filth vanilla's shell leaves.
+        /// <see cref="ExplodeDef"/> at scale 1, with <see cref="DamageAmount"/>, penetration
+        /// <see cref="Penetration.ExplosionToVanilla"/> of the def's damage and the flight's direction.
         /// </summary>
         protected void ExplodeOwn(IntVec3 cell, Map map, float direction)
         {
-            ProjectileProperties props = def.projectile;
+            ExplodeDef(def, cell, map, launcher, Mathf.RoundToInt(DamageAmount), Penetration.ExplosionToVanilla(VanillaDamageAmount),
+                equipmentDef, def, intendedTargetThing, direction, null, 1f);
+        }
+
+        /// <summary>
+        /// The explosion of projectile def <paramref name="projectileDef"/> (the one rule a shell's own impact and a
+        /// detonating ammo stack, <see cref="AmmoBurning"/>, share): the def's <c>explosionEffect</c>, then an explosion of
+        /// <c>explosionRadius</c> x <paramref name="scale"/> with its damage def, <paramref name="damage"/> and
+        /// <paramref name="penetration"/> each x <paramref name="scale"/>, its sound, spawns, gas, fire chance, falloff
+        /// (vanilla's), the damage def's propagation speed, <c>screenShakeFactor</c> and <c>doExplosionVFX</c>, then the
+        /// single filth vanilla's shell leaves. At scale 1 every value is the def's own, unchanged; another scale keeps the
+        /// radius under the game's largest radial pattern. <paramref name="projectileField"/> is what the explosion names
+        /// as its projectile (the shell's def, or the ammo's).
+        /// </summary>
+        public static void ExplodeDef(ThingDef projectileDef, IntVec3 cell, Map map, Thing instigator, int damage, float penetration,
+            ThingDef weapon, ThingDef projectileField, Thing intendedTarget, float? direction, System.Collections.Generic.List<Thing> ignoredThings, float scale)
+        {
+            ProjectileProperties props = projectileDef.projectile;
             if (props.explosionEffect != null)
             {
                 Effecter effecter = props.explosionEffect.Spawn();
@@ -1118,14 +1133,22 @@ namespace AbsolutelyMoreCannons.Standalone
                 }
             }
 
-            DamageDef damageDef = DamageDef;
-            GenExplosionCE.DoExplosion(cell, map, props.explosionRadius, damageDef, launcher,
-                damAmount: Mathf.RoundToInt(DamageAmount),
-                armorPenetration: Penetration.ExplosionToVanilla(VanillaDamageAmount),
+            DamageDef damageDef = props.damageDef;
+            float radius = props.explosionRadius;
+            if (scale != 1f)
+            {
+                radius = Mathf.Min(radius * scale, GenRadial.MaxRadialPatternRadius - 1f);
+                damage = Mathf.RoundToInt(damage * scale);
+                penetration *= scale;
+            }
+
+            GenExplosionCE.DoExplosion(cell, map, radius, damageDef, instigator,
+                damAmount: damage,
+                armorPenetration: penetration,
                 explosionSound: props.soundExplode,
-                weapon: equipmentDef,
-                projectile: def,
-                intendedTarget: intendedTargetThing,
+                weapon: weapon,
+                projectile: projectileField,
+                intendedTarget: intendedTarget,
                 postExplosionSpawnThingDef: props.postExplosionSpawnThingDef ?? (props.explosionSpawnsSingleFilth ? null : props.filth),
                 postExplosionSpawnChance: props.postExplosionSpawnChance,
                 postExplosionSpawnThingCount: props.postExplosionSpawnThingCount,
@@ -1138,6 +1161,7 @@ namespace AbsolutelyMoreCannons.Standalone
                 damageFalloff: props.explosionDamageFalloff,
                 doVisualEffects: props.doExplosionVFX,
                 direction: direction,
+                ignoredThings: ignoredThings,
                 propagationSpeed: damageDef.expolosionPropagationSpeed,
                 postExplosionSpawnThingDefWater: props.postExplosionSpawnThingDefWater,
                 screenShakeFactor: props.screenShakeFactor,

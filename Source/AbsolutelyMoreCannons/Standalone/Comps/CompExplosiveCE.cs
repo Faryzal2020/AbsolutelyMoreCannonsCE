@@ -22,10 +22,12 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <paramref name="direction"/> as vanilla's (the side a shell came from when it bursts in a wall's cell). A
         /// <c>damageAmountBase</c> below 0 takes the damage def's default damage and penetration, as vanilla does.
         /// Nothing when the comp's radius is 0 or less, or there is no map. <paramref name="ignoredThings"/> take no damage (the
-        /// corpse of a pawn the shell's hit killed, as with Combat Extended).
+        /// corpse of a pawn the shell's hit killed, as with Combat Extended). <paramref name="scale"/> multiplies the radius
+        /// (kept under the game's largest radial pattern), the damage and the penetration (a detonating ammo stack,
+        /// <see cref="AmmoBurning"/>); at 1 every value is the comp's own.
         /// </summary>
         public void Explode(Thing instigator, IntVec3 cell, Map map, float? direction = null, ThingDef weapon = null,
-            ThingDef projectile = null, Thing intendedTarget = null, System.Collections.Generic.List<Thing> ignoredThings = null)
+            ThingDef projectile = null, Thing intendedTarget = null, System.Collections.Generic.List<Thing> ignoredThings = null, float scale = 1f)
         {
             CompProperties_ExplosiveCE p = Props;
             if (map == null || p.explosiveRadius <= 0f)
@@ -36,7 +38,18 @@ namespace AbsolutelyMoreCannons.Standalone
             DamageDef damageDef = p.explosiveDamageType ?? DamageDefOf.Bomb;
             int damage = p.damageAmountBase < 0f ? -1 : Mathf.RoundToInt(Penetration.ScaleDamage(p.damageAmountBase));
             float penetration = p.damageAmountBase < 0f ? -1f : Penetration.ExplosionToVanilla(p.damageAmountBase);
-            GenExplosionCE.DoExplosion(cell, map, p.explosiveRadius, damageDef, instigator,
+            float radius = p.explosiveRadius;
+            if (scale != 1f)
+            {
+                radius = Mathf.Min(radius * scale, GenRadial.MaxRadialPatternRadius - 1f);
+                if (damage >= 0)
+                {
+                    damage = Mathf.RoundToInt(Penetration.ScaleDamage(p.damageAmountBase) * scale);
+                    penetration *= scale;
+                }
+            }
+
+            GenExplosionCE.DoExplosion(cell, map, radius, damageDef, instigator,
                 damAmount: damage,
                 armorPenetration: penetration,
                 weapon: weapon,

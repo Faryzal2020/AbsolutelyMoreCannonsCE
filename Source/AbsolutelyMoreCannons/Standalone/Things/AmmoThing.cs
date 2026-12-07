@@ -89,7 +89,9 @@ namespace AbsolutelyMoreCannons.Standalone
                     return;
                 }
 
-                stackCount = stack;
+                // The round leaves the stack the way the game takes items off one (SplitOff: the map mesh and the
+                // mergeables list are told), and is gone.
+                SplitOff(stackCount - stack).Destroy();
             }
         }
 
