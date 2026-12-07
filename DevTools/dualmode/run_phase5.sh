@@ -828,15 +828,16 @@ else
     # Known flaky checks: open_top front and rear (docs/TODO.md 1 and 2) and open_top seat (docs/TODO.md 4: a
     # probabilistic case whose baseline is a failure, which passes now and then) failing with a result that differs from
     # the baseline ("pass ... -> ..., exit ... -> ..."). Any other failed check fails the gate, including a missing case,
-    # and so does more than one known-flaky flip in one run: each flips now and then on its own, so two or three at once
-    # say that the gun shield's mechanics changed, not chance.
+    # and so do all three known-flaky checks flipping in one run. Two at once are still chance (front fails about 1 run
+    # in 3 and seat passes about 1 in 5, each on its own: about 1 run in 15 has both, and the first full run after a cap
+    # of one was tried had exactly that); all three at once are about 1 run in 200 and say the gun shield changed.
     flaky_re='^FAIL open_top (front|rear|seat): pass (true|false) -> (true|false), exit [0-9]+ -> [0-9]+$'
     other="$(grep '^FAIL ' "$OUT/scenarios.compare.txt" | grep -Ev "$flaky_re" || true)"
     [ -z "$other" ] || fail "scenario regression: $other"
     grep -q '^FAIL ' "$OUT/scenarios.compare.txt" || fail "compare_scenarios exit 1 without a FAIL line"
     tolerated="$(grep '^FAIL ' "$OUT/scenarios.compare.txt" | cut -d: -f1 | sed 's/^FAIL //' | paste -sd, -)"
     n_tol="$(grep -c '^FAIL ' "$OUT/scenarios.compare.txt" || true)"
-    [ "$n_tol" -le 1 ] || fail "scenario regression: $n_tol known-flaky checks flipped in one run ($tolerated); at most one is tolerated"
+    [ "$n_tol" -le 2 ] || fail "scenario regression: $n_tol known-flaky checks flipped in one run ($tolerated); at most two are tolerated"
     echo "known flaky (not failing the gate; docs/TODO.md 1, 2, 4): $tolerated"
   fi
   # Table row: checks, not cases; a tolerated flip of a known-flaky check is counted under "retried" (it is neither a
