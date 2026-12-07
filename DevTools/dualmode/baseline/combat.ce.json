@@ -640,6 +640,16 @@
           }
         }
       }
+    },
+    "shield-kernel-projectile": {
+      "recorded": "2026-12-07",
+      "amcCommit": "f940484",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "front": {
+          "gunnerShare": 0.15
+        }
+      }
     }
   }
 }

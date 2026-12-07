@@ -223,15 +223,32 @@
 //                        CE's GCT turns once and fires as the kernel does, and the reference was recorded again
 //                        (2026-12-07, the owner's word; docs/TODO.md 122).
 //   ref-shield           Turret_20mmFlak38_Base, its gunner seated, the top facing north after one burst at a cell 30
-//                        north (its own traverse state: docs/TODO.md 99), then no target; a rifle round
+//                        north (its own traverse state: docs/TODO.md 99), then no target, its hit points set to 1000000;
+//                        a rifle round
 //                        (CE: Bullet_556x45mmNATO_FMJ, Combat Extended's round of the vanilla assault rifle; without CE
 //                        Bullet_AssaultRifle) launched at the gunner from 12 cells north (front), east (side) and south
 //                        (rear) (launch_projectile, the range's Pirate launcher), from height 1.0 at a height drawn in his box's 45-85% band (seeded),
 //                        until SHIELD_HITS rounds have hit him or the turret: share that hit the gunner. His wounds are
 //                        cleared after each hit, he wears marine armour (rounds do not kill him), and he and any
-//                        replacement for a dead one are the same seeded colonist (one body in the seat). Band +-0.15.
-//                        Checks: shieldFront (at most 0.5 of the front rounds reach the gunner; CE 0.27) and
-//                        rearLessProtected (the rear share above the front's; CE 0.63). Pending without CE until Task 17.
+//                        replacement for a dead one are the same seeded colonist (one body in the seat). Band +-0.15
+//                        (parity). Per round also whether the shield met it (its dev-mode "[AMC OpenTop] shield stop" /
+//                        "shield pen" line naming the gunner, both modes) and what that round struck and damaged.
+//                        Checks, both modes: shieldFront (at most 0.5 of the front rounds reach the gunner; CE 0.27),
+//                        rearLessProtected (the rear share above the front's; CE 0.63), and (Task 17, the brief's
+//                        shield-vanilla-bullet and shield-turret-takes-it) shieldStopsFront (the shield stopped a front
+//                        round), noStopOutsideArc (none from the side or the rear), stoppedRoundsHitTurret (every round
+//                        it stopped struck and damaged the turret), rifleNeverPierces.
+//   shield-penetration   (area shield, Task 17) ref-shield's set-up, from the front, until the shield has met SHIELD_MET
+//                        rounds of each of Bullet_30x184mm_AP (95 mm), Bullet_30x184mm_HE (explosive) and the vanilla
+//                        autopistol's round (CE Bullet_45ACP_FMJ, without CE Bullet_Autopistol). Checks, both modes,
+//                        exact: apPierces, apHurtsGunner, pistolNeverPierces, heNeverPierces, stoppedRoundsHitTurret.
+//   shield-kernel-projectile (area shield, Task 17) ref-shield's set-up, the Flak 38's own Bullet_20x138mm_AP (36 mm; a
+//                        kernel projectile without CE) from the front, KERNEL_SHIELD_HITS rounds that hit the gunner or the
+//                        turret (and at least 3 the shield met): share that hit the gunner. Band +-0.15 (parity). Checks,
+//                        both modes: kernelShieldStops, kernelPierces (exact), stoppedRoundsHitTurret.
+//   shield-other-pawn-untouched (area shield, Task 17) a colonist held beside the seated Flak 38 and the gunner of a closed
+//                        turret (Turret_30mmBMP2_Base), each shot at from 12 cells north: no shield line names either
+//                        (bystanderUntouched, closedGunnerUntouched; exact), bystanderHit.
 //   ref-indirect         Turret_155mmGCT_indirect_Base, manned, at ground cells 60, 150 and 220 cells away along the
 //                        range's diagonal (north-east; a 220-cell line does not fit straight north), INDIRECT_SHOTS
 //                        shells each: the launch speed (ShotSpeed: each shell's own shotSpeed, read in flight), ticks of
@@ -3843,103 +3860,289 @@ function stateEntry(dump, id) {
 
 // ref-shield
 const SHIELD_SEED = 7000;
-async function seededGunner(h, at) {
+async function seededGunner(h, at, base = SHIELD_SEED) {
   for (let i = 0; i < 12; i++) {
-    const p = await h.call('spawn_pawn', { kindDef: 'Colonist', faction: 'player', x: at.x, z: at.z, seed: SHIELD_SEED + i });
+    const p = await h.call('spawn_pawn', { kindDef: 'Colonist', faction: 'player', x: at.x, z: at.z, seed: base + i });
     if (!(await h.thing(p.id))?.pawn?.incapableOfViolence) {
       // Marine armour and helmet, so that a rifle round does not kill him (a replacement mans the turret anew); which
       // body or turret a round meets does not depend on what he wears.
       await h.call('pawn_apparel', { id: p.id, strip: true, wear: MARINE });
-      return { id: p.id, seed: SHIELD_SEED + i };
+      return { id: p.id, seed: base + i };
     }
     await h.call('destroy_thing', { id: p.id });
   }
   throw new SetupError('ref-shield: no seeded colonist capable of violence');
 }
+
+// The gun shield's dev-mode log lines since `since` (logCursor) that name one of `ids` as the gunner, in both modes
+// (OpenTopShield with CE, GunShieldGlue without): "[AMC OpenTop] shield stop <round> gunner=<id> ..." for a shot the
+// shield stopped, "[AMC OpenTop] shield pen <round> gunner=<id> ..." for one that struck it and went through. With
+// `def`, only the lines of that projectile def (a shell's own fragments, which the shield meets too, name theirs).
+async function shieldLines(h, since, ids, def = null) {
+  const r = await h.call('log', { since, contains: '[AMC OpenTop] shield ', limit: 5000 });
+  const texts = (r.entries ?? []).map((e) => String(e.text ?? ''));
+  return texts.filter((t) => ids.some((id) => new RegExp(`gunner=${id}(\\s|$)`).test(t)) && (def === null || t.includes(` ${def} gunner=`)));
+}
+
+// ref-shield's set-up, shared by the shield cases: the range, every colonist dropped, a seeded gunner (the first of seeds
+// SHIELD_SEED.. capable of violence, which the burst north needs) seated in the Flak 38 at SPOT, its top facing north
+// after one burst at a cell 30 north (its own traverse state: docs/TODO.md 99: with CE a turret of an earlier case with
+// the same thing id left its traverse state, and a top set to 0 turned to 270 by itself; seen 2026-12-06), the order
+// cleared, the turret idle; the line from `offset` (relative to the turret) to the turret open. The turret's hit points
+// are set to 1000000 (read back): it takes every round the shield stops or its hull meets, and a turret destroyed
+// part-way would end the series. Returns {s, at, seat, turret, from}, or null when the top does not face north (a
+// shortfall through need).
+async function shieldTurret(h, mode, name, offset, need, label) {
+  const s = await range(h, mode);
+  // The gunner is a seeded colonist, and every replacement is the same seed's pawn: one body in the seat for the whole
+  // series. With the range's gunner and replacements of other seeds the side and rear shares moved from 0.65 to 0.83
+  // between CE runs.
+  await dropColonists(h, s.m, []);
+  const at = rangeCell(s.m, SPOT);
+  const seat = await seededGunner(h, add(at, -4, -3)); // off every line of the case
+  s.gunner = seat.id;
+  const from = add(at, offset.x, offset.z);
+  await openLine(h, at, from, 1);
+  const north = add(at, 0, 30);
+  const turret = await placeTurret(h, s, FLAK, { at, heading: 0, lines: [north] });
+  await startTelemetry(h, `${name}-settle`);
+  await h.call('turret_order_attack', { id: turret.id, x: north.x, z: north.z });
+  await h.call('tick_sample', { maxTicks: 3000, until: { event: 'burst_complete' } });
+  await h.call('turret_order_attack', { id: turret.id, clear: true }).catch(() => {});
+  await h.tick(300);
+  const rot = Number(await read(h, `thing:${turret.id}`, 'top.CurRotation'));
+  need(`${label}: the top faces north after its burst north (it faced ${round(rot, 1)})`, 1, angleDiff(rot, 0) <= 1 ? 1 : 0);
+  if (angleDiff(rot, 0) > 1) return null;
+  await h.call('set_member', { root: `thing:${turret.id}`, path: 'HitPoints', value: 1000000 });
+  const hp = Number(await read(h, `thing:${turret.id}`, 'hitPointsInt'));
+  if (hp !== 1000000) throw new SetupError(`${label}: the turret's hit points did not take 1000000 (read ${hp})`);
+  return { s, at, seat, turret, from };
+}
+
+// Fires `round_` (launch_projectile, the range's Pirate launcher) from sh.from at the seated gunner, from height 1.0 at
+// a height drawn in his box's 45-85% band (`rand`), until `n` rounds have hit him or the turret and the shield has met at
+// least `minStops` of them (at most `cap` rounds). Per round: what it hit (its impact), and whether the shield met it
+// (shieldLines: stopped, or pierced), and for such a round whether its impact was on the turret, whether the turret
+// took damage in its tick, and (pierced) whether the gunner did. His wounds are cleared after every round that hit him
+// or pierced the shield (HediffSet.Clear), so the same body sits in the seat (the first CE runs of ref-shield, which
+// replaced him with other colonists whenever he went down, 15-19 times per direction, gave front shares of 0.65 and
+// 0.27); a gunner who is down or dead anyway is replaced by the same seed's pawn, seated with the top set north.
+async function shieldSeries(h, sh, { round_, n, rand, label, need, minStops = 0, cap = n * 4 }) {
+  const { s, at, seat, turret, from } = sh;
+  let gunner = turret.gunner;
+  const gunners = [gunner];
+  const r = { toGunner: 0, toTurret: 0, other: 0, tries: 0, stops: 0, pens: 0, stopNotOnTurret: 0, stopTurretUndamaged: 0, penGunnerUndamaged: 0, fragmentLines: 0 };
+  const d0 = await allEvents(h, 'damage');
+  let dseq = d0.length ? d0[d0.length - 1].seq : 0;
+  while ((r.toGunner + r.toTurret < n || r.stops < minStops) && r.tries < cap) {
+    r.tries++;
+    // The gunner's box runs from barrelHeight - 1 to barrelHeight (Flak 38: 0.1-1.1); aim in its 45-85% band.
+    const th = 0.1 + 0.45 + 0.4 * rand();
+    const cur = await logCursor(h);
+    const one = await launchOne(h, { def: round_, x: from.x, z: from.z, launcherId: s.pirate, targetId: gunner, height: 1.0, targetHeight: th }, 120);
+    const hit = one.impact?.other_id;
+    if (gunners.includes(hit)) r.toGunner++;
+    else if (hit === turret.id) r.toTurret++;
+    else r.other++;
+    await settle(h, 3);
+    // The lines of this round's own def: a shell's fragments meet the shield too (with CE an HE shell that struck the
+    // gunner over the shield threw a fragment the shield stopped, 2026-12-07), and are not the round.
+    const lines = await shieldLines(h, cur, [gunner], round_);
+    r.fragmentLines += (await shieldLines(h, cur, [gunner])).length - lines.length;
+    const pen = lines.some((t) => t.includes('shield pen'));
+    const stop = pen || lines.some((t) => t.includes('shield stop'));
+    const dmg = await allEvents(h, 'damage', dseq);
+    if (dmg.length) dseq = dmg[dmg.length - 1].seq;
+    if (stop) {
+      r.stops++;
+      if (pen) r.pens++;
+      if (hit !== turret.id) r.stopNotOnTurret++;
+      if (!dmg.some((e) => e.id === turret.id)) r.stopTurretUndamaged++;
+      if (pen && !dmg.some((e) => e.id === gunner)) r.penGunnerUndamaged++;
+    }
+    if (gunners.includes(hit) || pen) await read(h, `thing:${gunner}`, 'health.hediffSet.Clear()').catch(() => {});
+    if ((await pawnState(h, gunner)) !== 'up') {
+      await h.call('destroy_thing', { id: gunner }).catch(() => {});
+      const p = await h.call('spawn_pawn', { kindDef: 'Colonist', faction: 'player', x: at.x - 4, z: at.z - 3, seed: seat.seed });
+      await h.call('pawn_apparel', { id: p.id, strip: true, wear: MARINE });
+      const m = await h.call('man_turret', { id: turret.id, pawnId: p.id, timeoutTicks: 1500 });
+      if (!m.manned) throw new SetupError(`${label}: the replacement gunner did not man the turret`);
+      gunner = p.id;
+      gunners.push(gunner);
+      await h.call('set_member', { root: `thing:${turret.id}`, path: 'NonSnapTurretRot', value: 0 }).catch(() => {});
+      await h.call('set_member', { root: `thing:${turret.id}`, path: 'top.CurRotation', value: 0 }).catch(() => {});
+    }
+  }
+  need(`${label}: rounds that hit the gunner or the turret`, n, r.toGunner + r.toTurret);
+  if (minStops) need(`${label}: rounds the shield met`, minStops, r.stops);
+  return { ...r, gunners: gunners.length, gunnerShare: round(r.toGunner / Math.max(1, r.toGunner + r.toTurret), 3), round: round_, topRotationAfter: round(Number(await read(h, `thing:${turret.id}`, 'top.CurRotation').catch(() => NaN)), 2) };
+}
+
+// Every round the shield met struck the turret (its impact) and damaged it (a damage event in its tick).
+const stoppedOnTurret = (rs) => rs.every((r) => r && r.stopNotOnTurret === 0 && r.stopTurretUndamaged === 0);
+
 async function refShield(h, { mode, name, need }) {
   const values = {};
   const facts = {};
   const round_ = mode === 'ce' ? 'Bullet_556x45mmNATO_FMJ' : 'Bullet_AssaultRifle';
   const rand = seeded(7);
   for (const [dir, o] of Object.entries({ front: { x: 0, z: 12 }, side: { x: 12, z: 0 }, rear: { x: 0, z: -12 } })) {
-    const s = await range(h, mode);
-    // The gunner is a seeded colonist (the first of seeds SHIELD_SEED.. capable of violence, which the burst north needs),
-    // and every replacement is the same seed's pawn: one body in the seat for the whole case. With the range's gunner
-    // and replacements of other seeds the side and rear shares moved from 0.65 to 0.83 between CE runs.
-    await dropColonists(h, s.m, []);
-    const at = rangeCell(s.m, SPOT);
-    const seat = await seededGunner(h, add(at, -4, -3)); // off every line of the case
-    s.gunner = seat.id;
-    const from = add(at, o.x, o.z);
-    await openLine(h, at, from, 1);
-    const north = add(at, 0, 30);
-    const turret = await placeTurret(h, s, FLAK, { at, heading: 0, lines: [north] });
-    // The top's state is the case's own (docs/TODO.md 99: with CE a turret of an earlier case with the same thing id
-    // left its traverse state, and a top set to 0 turned to 270 by itself; seen 2026-12-06): one burst at a ground cell
-    // north, the order cleared, the turret idle, the top then checked to face north.
-    await startTelemetry(h, `${name}-${dir}-settle`);
-    await h.call('turret_order_attack', { id: turret.id, x: north.x, z: north.z });
-    await h.call('tick_sample', { maxTicks: 3000, until: { event: 'burst_complete' } });
-    await h.call('turret_order_attack', { id: turret.id, clear: true }).catch(() => {});
-    await h.tick(300);
-    const rot = Number(await read(h, `thing:${turret.id}`, 'top.CurRotation'));
-    need(`${dir}: the top faces north after its burst north (it faced ${round(rot, 1)})`, 1, angleDiff(rot, 0) <= 1 ? 1 : 0);
-    if (angleDiff(rot, 0) > 1) { values[dir] = { gunnerShare: null }; continue; }
+    const sh = await shieldTurret(h, mode, `${name}-${dir}`, o, need, dir);
+    if (!sh) { values[dir] = { gunnerShare: null }; continue; }
     await startTelemetry(h, `${name}-${dir}`);
-    let gunner = turret.gunner;
-    const gunners = [gunner];
-    let toGunner = 0;
-    let toTurret = 0;
-    let other = 0;
-    let tries = 0;
-    while (toGunner + toTurret < SHIELD_HITS && tries < SHIELD_HITS * 4) {
-      tries++;
-      // The gunner's box runs from barrelHeight - 1 to barrelHeight (Flak 38: 0.1-1.1); aim in its 45-85% band.
-      const th = 0.1 + 0.45 + 0.4 * rand();
-      const r = await launchOne(h, { def: round_, x: from.x, z: from.z, launcherId: s.pirate, targetId: gunner, height: 1.0, targetHeight: th }, 120);
-      const hit = r.impact?.other_id;
-      if (gunners.includes(hit)) toGunner++;
-      else if (hit === turret.id) toTurret++;
-      else other++;
-      await settle(h, 3);
-      // One gunner for the whole series where he survives: his wounds are cleared after every hit (HediffSet.Clear),
-      // so the same body sits in the seat (the first CE runs, which replaced him with other colonists whenever he went
-      // down, 15-19 times per direction, gave front shares of 0.65 and 0.27).
-      if (gunners.includes(hit)) await read(h, `thing:${gunner}`, 'health.hediffSet.Clear()').catch(() => {});
-      if ((await pawnState(h, gunner)) !== 'up') {
-        await h.call('destroy_thing', { id: gunner }).catch(() => {});
-        const p = await h.call('spawn_pawn', { kindDef: 'Colonist', faction: 'player', x: at.x - 4, z: at.z - 3, seed: seat.seed });
-        await h.call('pawn_apparel', { id: p.id, strip: true, wear: MARINE });
-        const m = await h.call('man_turret', { id: turret.id, pawnId: p.id, timeoutTicks: 1500 });
-        if (!m.manned) throw new SetupError('ref-shield: the replacement gunner did not man the turret');
-        gunner = p.id;
-        gunners.push(gunner);
-        await h.call('set_member', { root: `thing:${turret.id}`, path: 'NonSnapTurretRot', value: 0 }).catch(() => {});
-        await h.call('set_member', { root: `thing:${turret.id}`, path: 'top.CurRotation', value: 0 }).catch(() => {});
-      }
-    }
-    need(`${dir}: rounds that hit the gunner or the turret`, SHIELD_HITS, toGunner + toTurret);
-    values[dir] = { gunnerShare: round(toGunner / Math.max(1, toGunner + toTurret), 3) };
-    facts[dir] = { toGunner, toTurret, other, tries, gunners: gunners.length, round: round_, topRotationAfter: round(Number(await read(h, `thing:${turret.id}`, 'top.CurRotation').catch(() => NaN)), 2) };
+    const r = await shieldSeries(h, sh, { round_, n: SHIELD_HITS, rand, label: dir, need });
+    values[dir] = { gunnerShare: r.gunnerShare };
+    const { gunnerShare, ...rest } = r;
+    facts[dir] = rest;
   }
-  // Functional (fix round 1 of the gate restructure; with CE now, without CE once Task 17 builds the shield): the shield
-  // protects from the front (shieldFront: at most SHIELD_FRONT_MAX of the front rounds reach the gunner; CE 0.267) and
-  // the rear is less protected than the front (rearLessProtected: the rear share above the front's; CE 0.633). With CE
-  // the case's seeded heights give the same shares every run (0.267 / 0.683 / 0.633 in every CE run so far); were they
-  // binomial at those rates, a working build would fail shieldFront at 60 rounds about 3e-5 of the time and
-  // rearLessProtected about 2e-5. With the shield taken away (its arc 0) the front share is 0.65 and both fail. The
-  // shares against CE's are parity.
+  // Functional (fix round 1 of the gate restructure; both modes since Task 17): the shield protects from the front
+  // (shieldFront: at most SHIELD_FRONT_MAX of the front rounds reach the gunner; CE 0.267) and the rear is less
+  // protected than the front (rearLessProtected: the rear share above the front's; CE 0.633). With CE the case's seeded
+  // heights give the same shares every run (0.267 / 0.683 / 0.633 in every CE run so far); were they binomial at those
+  // rates, a working build would fail shieldFront at 60 rounds about 3e-5 of the time and rearLessProtected about 2e-5.
+  // Without CE the shares vary between runs (the shield's roll is the game's); vanilla's flight sends most front rounds
+  // into the turret's hull before they reach the seat, so a share near 0.1 from the front is far below 0.5. Vanilla's
+  // hull also keeps the front share under 0.5 with no shield at all, so the shield's own work is checked by what it logs
+  // (Task 17, the brief's shield-vanilla-bullet and shield-turret-takes-it): it stopped front rounds (shieldStopsFront:
+  // at least 1 of the about 10 a working build stops; a run with none would need all of them over the shield or in
+  // the hull, under 1e-6), never a round from the side or the rear (noStopOutsideArc: 90 and 180 degrees are outside the
+  // Flak 38's 100 degree arc; exact), every round it stopped struck and damaged the turret (stoppedRoundsHitTurret;
+  // exact), and no rifle round went through its 10 mm (rifleNeverPierces: 3.3 mm without CE, about 6 with; exact). With
+  // the shield taken away (its arc 0) the CE front share is 0.65 and both share checks fail. The shares against CE's
+  // are parity.
   const share = (k) => values[k]?.gunnerShare;
+  const rs = ['front', 'side', 'rear'].map((k) => facts[k]);
   return {
     values,
     facts,
     checks: {
       shieldFront: Number.isFinite(share('front')) && share('front') <= SHIELD_FRONT_MAX,
       rearLessProtected: Number.isFinite(share('front')) && Number.isFinite(share('rear')) && share('rear') > share('front'),
+      shieldStopsFront: (facts.front?.stops ?? 0) >= 1,
+      noStopOutsideArc: !!facts.side && !!facts.rear && facts.side.stops === 0 && facts.rear.stops === 0,
+      stoppedRoundsHitTurret: stoppedOnTurret(rs),
+      rifleNeverPierces: rs.every((r) => r && r.pens === 0),
     },
   };
 }
 const SHIELD_FRONT_MAX = 0.5;
+
+// shield-penetration (Task 17): from the front at the seated Flak 38 gunner (10 mm of plate), until the shield has met
+// SHIELD_MET rounds of each: an AMC 30 mm AP round (Bullet_30x184mm_AP, 95 mm), an AMC 30 mm HE round
+// (Bullet_30x184mm_HE, explosive) and the vanilla autopistol's round (CE: Bullet_45ACP_FMJ, Combat Extended's round of
+// that pistol, 3.5 mm; without CE Bullet_Autopistol). Checks, both modes, each exact (the mm against the plate decides,
+// not chance): apPierces (every AP round the shield met went through it, and at least one), apHurtsGunner (a pierced
+// round dealt the gunner a hit), pistolNeverPierces and heNeverPierces (the shield met at least one and none went
+// through; an explosive round's blast is judged from the seat cell instead), stoppedRoundsHitTurret.
+const SHIELD_MET = sized(5);
+async function shieldPenetration(h, { mode, name, need }) {
+  const facts = {};
+  const rounds = { ap: 'Bullet_30x184mm_AP', he: 'Bullet_30x184mm_HE', pistol: mode === 'ce' ? 'Bullet_45ACP_FMJ' : 'Bullet_Autopistol' };
+  const rand = seeded(17);
+  for (const [kind, round_] of Object.entries(rounds)) {
+    const sh = await shieldTurret(h, mode, `${name}-${kind}`, { x: 0, z: 12 }, need, kind);
+    if (!sh) continue;
+    await startTelemetry(h, `${name}-${kind}`);
+    facts[kind] = await shieldSeries(h, sh, { round_, n: 1, rand, label: kind, need, minStops: SHIELD_MET, cap: 150 });
+  }
+  const { ap, he, pistol } = facts;
+  return {
+    facts,
+    checks: {
+      apPierces: !!ap && ap.pens >= 1 && ap.pens === ap.stops,
+      apHurtsGunner: !!ap && ap.pens > ap.penGunnerUndamaged,
+      pistolNeverPierces: !!pistol && pistol.stops >= 1 && pistol.pens === 0,
+      heNeverPierces: !!he && he.stops >= 1 && he.pens === 0,
+      stoppedRoundsHitTurret: stoppedOnTurret([ap, he, pistol]),
+    },
+  };
+}
+
+// shield-kernel-projectile (Task 17): the Flak 38's own round (Bullet_20x138mm_AP, 36 mm; a kernel projectile without
+// CE) from the front at the seated Flak 38 gunner, launch_projectile as ref-shield, KERNEL_SHIELD_HITS rounds that hit
+// him or the turret and at least 3 the shield met: share that hit the gunner (parity against CE's). The brief's hostile
+// Flak 38 firing at him is this round from this direction; launch_projectile fixes the direction and the height band,
+// which a turret's own aim and recoil would not. Checks, both modes: kernelShieldStops (the shield met at least 3: at
+// most a round in 5 meets it, and a run without needs over 150 rounds none of which it meets), kernelPierces (every round
+// it met went through: 36 mm against 10; exact), stoppedRoundsHitTurret (exact).
+const KERNEL_SHIELD_HITS = sized(60, 30);
+async function shieldKernelProjectile(h, { mode, name, need }) {
+  const sh = await shieldTurret(h, mode, name, { x: 0, z: 12 }, need, 'front');
+  if (!sh) return { values: { front: { gunnerShare: null } }, facts: {}, checks: {} };
+  await startTelemetry(h, name);
+  const r = await shieldSeries(h, sh, { round_: 'Bullet_20x138mm_AP', n: KERNEL_SHIELD_HITS, rand: seeded(27), label: 'front', need, minStops: 3, cap: 150 });
+  const { gunnerShare, ...rest } = r;
+  return {
+    values: { front: { gunnerShare } },
+    facts: { front: rest },
+    checks: { kernelShieldStops: r.stops >= 3, kernelPierces: r.pens === r.stops, stoppedRoundsHitTurret: stoppedOnTurret([r]) },
+  };
+}
+
+// shield-other-pawn-untouched (Task 17): the shield's glue acts for a seated open-top gunner and for nobody else. A
+// seeded colonist in marine armour held standing 3 cells east of the seated Flak 38's centre (beside the turret), and
+// the gunner of a closed turret (Turret_30mmBMP2_Base, 12 cells east), each shot at from 12 cells north
+// (launch_projectile, the range's Pirate launcher) until UNTOUCHED_HITS rounds hit the colonist, and UNTOUCHED_HITS rounds
+// at the closed turret's gunner end. Checks, both modes, exact: bystanderUntouched and closedGunnerUntouched (no shield
+// line names either pawn), bystanderHit (the colonist was hit: the rounds reached him). The brief's comparison with a
+// run where the Flak 38's arc is 0 is not made: what the glue does is what it logs, and it logs nothing for them.
+const UNTOUCHED_HITS = sized(10);
+async function shieldOtherPawnUntouched(h, { mode, name, need }) {
+  const round_ = mode === 'ce' ? 'Bullet_556x45mmNATO_FMJ' : 'Bullet_AssaultRifle';
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const at = rangeCell(s.m, SPOT);
+  const seat = await seededGunner(h, add(at, -4, -3));
+  s.gunner = seat.id;
+  const flak = await placeTurret(h, s, FLAK, { at, heading: 0 });
+  const bmpAt = add(at, 12, 0);
+  const closer = await seededGunner(h, add(bmpAt, -4, -3), SHIELD_SEED + 100);
+  const bmp = await placeTurret(h, { ...s, gunner: closer.id }, 'Turret_30mmBMP2_Base', { at: bmpAt, heading: 0 });
+  const by = add(at, 3, 0);
+  const bystander = (await seededGunner(h, by, SHIELD_SEED + 200)).id;
+  const held = await h.call('pawn_hold', { id: bystander, ticks: HOLD });
+  if (!held.held) throw new SetupError(`pawn_hold did not hold ${bystander}`);
+  const fromBy = add(by, 0, 12);
+  await openLine(h, by, fromBy, 0);
+  const bmpGunner = bmp.gunner;
+  const bmpGunnerCell = (await h.thing(bmpGunner)) ?? null;
+  const fromBmp = add(bmpAt, 0, 12);
+  await startTelemetry(h, name);
+  const cursor = await logCursor(h);
+  const rand = seeded(37);
+  const by_ = { hits: 0, tries: 0, onFlakGunner: 0, onFlak: 0, other: 0 };
+  while (by_.hits < UNTOUCHED_HITS && by_.tries < UNTOUCHED_HITS * 6) {
+    by_.tries++;
+    const one = await launchOne(h, { def: round_, x: fromBy.x, z: fromBy.z, launcherId: s.pirate, targetId: bystander, height: 1.0, targetHeight: 0.45 + 0.4 * rand() }, 120);
+    const hit = one.impact?.other_id;
+    if (hit === bystander) by_.hits++;
+    else if (hit === flak.gunner) by_.onFlakGunner++;
+    else if (hit === flak.id) by_.onFlak++;
+    else by_.other++;
+    await settle(h, 3);
+    await read(h, `thing:${bystander}`, 'health.hediffSet.Clear()').catch(() => {});
+    if ((await pawnState(h, bystander)) !== 'up') throw new SetupError('shield-other-pawn-untouched: the bystander went down in marine armour');
+  }
+  need('rounds that hit the bystander', UNTOUCHED_HITS, by_.hits);
+  const bm = { ended: 0, onGunner: 0, onTurret: 0, other: 0 };
+  for (let i = 0; i < UNTOUCHED_HITS; i++) {
+    const one = await launchOne(h, { def: round_, x: fromBmp.x, z: fromBmp.z, launcherId: s.pirate, targetId: bmpGunner, height: 1.0, targetHeight: 0.45 + 0.4 * rand() }, 120);
+    if (one.end) bm.ended++;
+    const hit = one.impact?.other_id;
+    if (hit === bmpGunner) bm.onGunner++;
+    else if (hit === bmp.id) bm.onTurret++;
+    else bm.other++;
+    await settle(h, 3);
+  }
+  need('rounds at the closed turret\'s gunner that ended', UNTOUCHED_HITS, bm.ended);
+  const byLines = await shieldLines(h, cursor, [bystander]);
+  const bmLines = await shieldLines(h, cursor, [bmpGunner]);
+  const flakLines = await shieldLines(h, cursor, [flak.gunner]);
+  return {
+    facts: { bystander: by_, closedTurret: { ...bm, gunnerCell: bmpGunnerCell ? { x: bmpGunnerCell.x, z: bmpGunnerCell.z } : null }, linesNamingBystander: byLines.length, linesNamingClosedGunner: bmLines.length, linesNamingSeatedGunner: flakLines.length, round: round_ },
+    checks: { bystanderHit: by_.hits >= 1, bystanderUntouched: byLines.length === 0, closedGunnerUntouched: bmLines.length === 0 },
+  };
+}
 
 // ref-indirect: along the range's diagonal, from its south-west part. The launch speed is the shell's own (its
 // `shotSpeed`, CE's projectile's and the kernel's, read while it flies: the telemetry's launch speed without CE is the
@@ -5278,6 +5481,9 @@ const TABLE = {
   'guided-overhead-retarget': { ...P('guided-overhead-retarget', guidedOverheadRetarget, ['standalone']), area: 'guided' },
   'ref-traverse': C('ref-traverse', 'traverse', refTraverse, bands(() => det({ rel: 0.1, abs: 2 }))),
   'ref-shield': C('ref-shield', 'shield', refShield, bands(() => SHARE)),
+  'shield-penetration': { ...P('shield-penetration', shieldPenetration), area: 'shield' },
+  'shield-kernel-projectile': C('shield-kernel-projectile', 'shield', shieldKernelProjectile, bands(() => SHARE)),
+  'shield-other-pawn-untouched': { ...P('shield-other-pawn-untouched', shieldOtherPawnUntouched), area: 'shield' },
   'ref-indirect': C('ref-indirect', 'indirect', refIndirect, bands((k) => spreadOr(k, TIME))),
   'indirect-night': C('indirect-night', 'indirect', indirectNight, bands(() => par({ rel: 0.5 }))),
   'indirect-over-walls': { ...P('indirect-over-walls', indirectOverWalls), area: 'indirect' },
@@ -5311,7 +5517,6 @@ const TABLE = {
 // the case runs its functional checks in both modes (ref-armour, docs/TODO.md 115; ref-explosion's three 76 mm numbers,
 // docs/TODO.md 120, were never pending as a case).
 const PENDING = {
-  'ref-shield': 'Task 17',
   'ref-casings': 'Task 18',
 };
 

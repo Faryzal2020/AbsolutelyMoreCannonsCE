@@ -48,6 +48,13 @@ const PLAYER_NOTES = {
     [/76mmOtomelaraC_HE\.d[123]\./, 'A small shell\'s blast hurts walls one to three cells from its burst less without CE (vanilla\'s straight-line falloff, the owner\'s choice: docs/TODO.md 120): a 76 mm HE needs a few more hits to bring down a wall it lands next to.'],
     [/\.all$/, 'Stray fragment damage on walls beyond the blast differs by a few points per shell: not visible in play.'],
   ],
+  'ref-shield': [
+    [/^front\./, 'From the front a seated gunner is reached by fewer rounds without CE than with it (the share above): vanilla\'s flight sends most front rounds into the turret\'s hull before they reach the seat, and the shield stops three in four of the rest; with CE more rounds pass over the hull to him. Behind his shield he is somewhat safer without CE.'],
+    [/^(side|rear)\./, 'From the side and the rear every round aimed at a seated gunner reaches him without CE; with CE about a third strike the turret\'s hull first (CE\'s boxes: his lower body is behind the hull from any side). A flanked gunner is hit noticeably more often without CE (docs/TODO.md 132).'],
+  ],
+  'shield-kernel-projectile': [
+    [/./, 'An AMC round fired at a seated gunner from the front reaches him a little less often without CE (the hull, as for rifle rounds above); the plate is pierced by this round in both modes, so a stopped round still wounds him.'],
+  ],
   'toggle-off': [
     [/./, 'With prioritize closest off, a turret facing two raiders picks the farther, better-scored one somewhat less often without CE than with it (the shares above; the game\'s own target finder against CE\'s; docs/TODO.md 96): a player sees no difference in a fight.'],
   ],
@@ -62,6 +69,7 @@ const MECHANICS = [
   ['Fragments and airburst (Task 14)', ['ref-fragments', 'ref-airburst', 'fragments-hurt']],
   ['Indirect fire (Task 15)', ['ref-indirect', 'indirect-night', 'indirect-range-error']],
   ['The guided round (Task 16)', ['ref-guided']],
+  ['The open-top gun shield (Task 17)', ['ref-shield', 'shield-kernel-projectile']],
   ['Target choice (phase 4 Task 9)', ['toggle-off']],
 ];
 

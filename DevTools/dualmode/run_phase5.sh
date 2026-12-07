@@ -127,6 +127,7 @@ indirect    combat_scenario.mjs        ref-indirect,indirect-night,indirect-over
 indirect    combat_scenario.mjs        indirect-save-load,indirect-all-fifteen,indirect-range-estimate,indirect-range-error
 guided      combat_scenario.mjs        ref-guided,guided-first-tick,guided-retarget,guided-indirect,guided-save-load
 guided      combat_scenario.mjs        guided-ground-cell,guided-overhead-retarget
+shield      combat_scenario.mjs        ref-shield,shield-penetration,shield-kernel-projectile,shield-other-pawn-untouched
 "
 
 # ------------------------------------------------------------------ what the full mode runs
