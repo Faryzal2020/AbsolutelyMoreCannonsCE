@@ -757,6 +757,12 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Evidence:** with CE the GCT indirect took the order and launched nothing in 6000 ticks (`thick: shots launched: 0 of 3`); without CE it fired its burst and every shell was destroyed on the roof by vanilla's rule (no explosion, no damage). Both modes keep thick-roofed pawns out of their own target search (vanilla's `NeedNotUnderThickRoof` for mortars); the difference is only for a forced target. Not read further (CE's verb presumably refuses the cell in its `CanHitTarget` for an overhead projectile).
 - **Now:** the case takes the room's roof off for the order and puts it back while the shell flies, so it tests the landing rule in both modes. Whether the kernel should refuse such an order (and say so) is open.
 
+### 125. `flight-save-load` without CE: the loaded 155 mm shell sometimes ends on the held hostile its unsaved twin flew over
+
+- **Seen:** 2026-12-07, phase 5 Task 15, `run_phase5.sh --quick=indirect,fragments,explosions,flight,phase4` (the Standalone shared game): `flight-save-load` failed `sameTick`, `samePlace`, `sameThing`. The 20x138 mm round hit the held hostile 60 cells north on tick 922 in both runs; the 155 mm HE (aimed at a ground cell 100 north, flying over him) then flew on to the ground in the unsaved run (tick 944) but ended on the hostile in the loaded one (tick 938). Run alone afterwards: 3 of 3 passed.
+- **Likely cause (not confirmed):** the game's random state is not saved, so the round's hit rolls a different wound after the load; whether the hostile is still standing (or down, or dead) when the shell passes decides whether the flight's chance to meet a pawn on its line applies. The case's flat shells are untouched by Task 15 (it changed overhead shells only).
+- **Idea:** make the hostile survive the round (a harmless round, as other cases do) so both runs meet the same standing pawn.
+
 ## Loader and build
 
 ### 9. A refused mod still reads its textures and sounds

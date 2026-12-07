@@ -307,6 +307,8 @@
 //                        game's message; a hostile beyond it is engaged.
 //   indirect-save-load   (plain, without CE: docs/TODO.md 110) a shell saved in flight lands within 1 cell and 2 ticks
 //                        of its twin.
+//   indirect-range-estimate (plain, without CE) the range error is drawn at a burst's first shell and kept for the rest
+//                        of it (as CE's estimatedTargDist), within the gun's distShift.
 //   indirect-all-fifteen (plain) each of the 15 indirect turrets lands one shell at a target 200 cells north (min(0.7 x
 //                        its largest charge's range, 200)), within 6 cells beyond the gun's own range error and sway
 //                        (the brief's "within 6 cells" is a fact: four guns' own errors exceed it at 200 cells).
@@ -3801,6 +3803,51 @@ async function indirectSaveLoad(h, { mode, name, need }) {
   };
 }
 
+// indirect-range-estimate (plain, without CE: CE's estimate, estimatedTargDist, is the same rule but the case reads the
+// kernel verb's field): flat range, Turret_155mmGCT_indirect_Base (bursts of 3), manned, ordered onto the ground cell
+// 150 north, ESTIMATE_BURSTS bursts; the verb's range error (burstRangeError) read every tick with the launches
+// (tick_sample): sameInBurst (every shell of a burst launched with its burst's first shell's error), newPerBurst (each
+// burst's error differs from the burst before: drawn again at its first shot), errorWithinShift (every error within the
+// gun's distShift, 0.17 cells here: CE's rule with the verb's range 23500, sights 2 and a Shooting-10 gunner's 0.8).
+const ESTIMATE_BURSTS = 3;
+async function indirectRangeEstimate(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, [s.gunner]);
+  const at = rangeCell(s.m, SPOT);
+  const cell = add(at, 0, 150);
+  await openArea(h, cell, 1);
+  const turret = await placeTurret(h, s, GCT_INDIRECT, { at, heading: 0, lines: [] });
+  await startTelemetry(h, name);
+  await h.call('turret_order_attack', { id: turret.id, x: cell.x, z: cell.z });
+  const read_ = [{ as: 'err', root: `thing:${turret.id}`, path: 'AttackVerb.burstRangeError' }];
+  const rows = [];
+  const launches = [];
+  for (let k = 0; k < 12 && launches.length < ESTIMATE_BURSTS * 3; k++) {
+    const r = await h.call('tick_sample', { maxTicks: 1000, read: read_, events: ['launch'] });
+    rows.push(...(r.rows ?? []));
+    launches.push(...(r.events ?? []).filter((e) => e.type === 'launch' && !isFragmentLaunch(e) && e.target_id === 0 && e.tx === cell.x && e.tz === cell.z));
+  }
+  await h.call('destroy_thing', { id: turret.id }).catch(() => {});
+  need('shells launched', ESTIMATE_BURSTS * 3, launches.length);
+  // The error a shell was launched with: the last row at or before its tick (rows are kept on change).
+  const errAt = (tick) => { let v = null; for (const r of rows) if (r.tick <= tick) v = r.err; return v; };
+  const shells = launches.slice(0, ESTIMATE_BURSTS * 3).map((l) => ({ tick: l.tick, err: errAt(l.tick) }));
+  const bursts = [];
+  for (const x of shells) {
+    const last = bursts[bursts.length - 1];
+    if (last && x.tick - last[last.length - 1].tick <= 310) last.push(x); else bursts.push([x]);
+  }
+  const shift = 150 * (150 / 23500) * Math.min((0.5 * (1.5 - 0.8)) / 2, 0.8);
+  return {
+    checks: {
+      sameInBurst: bursts.length >= ESTIMATE_BURSTS && bursts.every((b) => b.every((x) => x.err === b[0].err)),
+      newPerBurst: bursts.length >= ESTIMATE_BURSTS && bursts.every((b, i) => i === 0 || b[0].err !== bursts[i - 1][0].err),
+      errorWithinShift: shells.length > 0 && shells.every((x) => Number.isFinite(x.err) && Math.abs(x.err) <= shift + 1e-4),
+    },
+    facts: { shift: round(shift, 4), bursts: bursts.map((b) => b.map((x) => `${x.tick}:${round(x.err, 4)}`)) },
+  };
+}
+
 // indirect-all-fifteen (plain, both modes): flat range, the 15 indirect turrets in a row along the range's south edge,
 // each at a target min(0.7 x its largest charge's range, 200) cells north (the range v^2/g at 45 degrees, v the largest
 // of its chargeSpeeds in cells per second, g = 9.8 x its shell's gravityFactor / 5; 200 for all fifteen), one shell each
@@ -4468,6 +4515,7 @@ const TABLE = {
   'indirect-min-range': { ...P('indirect-min-range', indirectMinRange), area: 'indirect' },
   'indirect-save-load': { ...P('indirect-save-load', indirectSaveLoad, ['standalone']), area: 'indirect' },
   'indirect-all-fifteen': { ...P('indirect-all-fifteen', indirectAllFifteen), area: 'indirect' },
+  'indirect-range-estimate': { ...P('indirect-range-estimate', indirectRangeEstimate, ['standalone']), area: 'indirect' },
   'ref-casings': C('ref-casings', 'casings', refCasings, bands((k) => (/filth/.test(k) ? SHARE : COUNT))),
   'flight-speed': { run: combatCase('flight-speed', flightSpeed, bands(() => TIME), { refFrom: 'ref-speed' }), modes: ['ce', 'standalone'], area: 'flight' },
   'flight-wall-at-tip': P('flight-wall-at-tip', flightWallAtTip),
