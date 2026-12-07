@@ -9,6 +9,20 @@
         "aimAfterSnapshotBursts": 46
       }
     },
+    "ammo-detonate": {
+      "recorded": "2026-12-07",
+      "amcCommit": "db96565",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "wholeStack": {
+          "radius": 6.779
+        },
+        "wallDamagePerBlast": 1073.6,
+        "fire": {
+          "explosions": 1
+        }
+      }
+    },
     "damage-buildings": {
       "recorded": "2026-12-06",
       "amcCommit": "d3f2a09",

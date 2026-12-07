@@ -129,6 +129,7 @@ guided      combat_scenario.mjs        ref-guided,guided-first-tick,guided-retar
 guided      combat_scenario.mjs        guided-ground-cell,guided-overhead-retarget
 shield      combat_scenario.mjs        ref-shield,shield-penetration,shield-kernel-projectile,shield-other-pawn-untouched,shield-pawn-fire
 casings     combat_scenario.mjs        ref-casings,casings-flecks,casings-filth,casings-none
+ammo        combat_scenario.mjs        ammo-detonate,ammo-cookoff,ammo-autoloader-drop,ammo-safe,ammo-save-load
 "
 
 # ------------------------------------------------------------------ what the full mode runs

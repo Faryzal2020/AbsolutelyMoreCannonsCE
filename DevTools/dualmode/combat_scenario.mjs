@@ -290,6 +290,25 @@
 //                        back and read back), without CE the filth chance at 1: no casing fleck (noFlecks), no casing
 //                        filth (noFilth) in 10 shots.
 //
+// Ammo stacks that burn (Task 19; area ammo; R-CE 12 as CE plays it by default, the controller's ruling of 2026-12-08:
+// a cook-off round is a flash and a sound, no projectile):
+//   ammo-detonate        (both modes) 8 stacks of 20 Ammo_76mmOtomelaraC_HE, one after another, hit by a blast and then
+//                        destroyed by one (a granite wall 2 cells east): every stack gone (stackGone, exact), the whole
+//                        stack goes up in one trial at least (exploded; CE's chance 0.75 a trial), with the round's
+//                        damage def (explosionsOfItsRound) and a radius above twice the round's (scaledRadius; the
+//                        radius itself det +-2% of CE's: 2.5 x 20^(1/3)); then a stack set on fire for 2000 ticks. Parity:
+//                        the wall's damage a whole-stack blast, the burning stack's explosions (x0.5-x2 or +-5).
+//   ammo-cookoff         (plain, both modes) 150 Ammo_30x173mmNATO_HE set on fire and 150 hit by a 30-point Bomb blast:
+//                        ShotFlash flecks at each on two ticks or more (flashesOverTime), each shrinks (shrinks), no
+//                        launch at all (noProjectile).
+//   ammo-autoloader-drop (plain, both modes) AMC_Autoloader_Small with 100 Ammo_20x138mm_AP destroyed, 3 trials: it drops them
+//                        (dropsStack), and the stack is hit as it falls out (dropHit, in one trial at least: CE's 0-100
+//                        Bullet damage).
+//   ammo-safe            (plain, both modes) an undamaged stack for 5000 ticks: unchanged, nothing near it; without CE
+//                        nothing queued.
+//   ammo-save-load       (plain, without CE) a stack cooking off, saved and loaded: its queue and count as saved, it goes
+//                        on, no more rounds lost than were queued.
+//
 // Penetration and damage (Task 12; area damage):
 //   damage-secondary     (both modes; compared with CE) Bullet_20x102mmVulcan_Incendiary and _HE (the Vulcan's),
 //                        Bullet_30x173mmNATO_Incendiary and _HE (the GAU-8's) launched 6 cells at a granite wall and at a
@@ -5227,6 +5246,222 @@ async function casingsNone(h, { mode, name, need }) {
   return withDefFields(h, [{ def: proj, path: 'def.projectile.dropsCasings', value: false }], at, () => (mode === 'ce' ? body() : withFilthChance(h, 1, body)));
 }
 
+// ------------------------------------------------------------------ ammo stacks that burn (phase 5 Task 19; area ammo)
+
+// R-CE 12 as a Combat Extended player sees it with CE's default settings (the controller's ruling of 2026-12-08): a hit
+// of fire or a blast that leaves a stack standing queues rounds; each tick one queued round goes off with chance queued /
+// stack limit: a cook-off round is a flash (ShotFlash) and a sound, no projectile; a detonating round is its
+// detonateProjectile's explosion; each costs the stack one item. A hit that destroys the stack detonates all of it.
+const AMMO_HE76 = 'Ammo_76mmOtomelaraC_HE';
+const AMMO_HE30 = 'Ammo_30x173mmNATO_HE';
+const AMMO_SPOT = { x: 20, z: -60 };
+// The small autoloader's own ammo set (AmmoSet_20x138mm_Shells): a cook-off round (cookOffProjectile Bullet_20x138mm_AP).
+const AMMO_AP20 = 'Ammo_20x138mm_AP';
+
+/** A stack of `def` (`count` items) on `cell`, with the area around it clear; its id. */
+async function spawnStack(h, def, cell, count) {
+  await openArea(h, cell, 3);
+  const t = await h.call('spawn_thing', { defName: def, x: cell.x, z: cell.z, count });
+  return t.id;
+}
+/** A stack's state: {gone, count, hp, maxHp}. */
+async function stackState(h, id) {
+  const t = await h.thing(id).catch(() => null);
+  if (!t || t.destroyed || t.spawned === false) return { gone: true, count: 0, hp: null, maxHp: null };
+  return { gone: false, count: t.stackCount, hp: t.hp ?? null, maxHp: t.maxHp ?? null };
+}
+const nearCell = (c, r) => (e) => Math.abs(e.x - (c.x + 0.5)) <= r && Math.abs(e.z - (c.z + 0.5)) <= r;
+/** Ticks `total` in chunks, recording the stack's count after each; stops early once it is gone. */
+async function watchStack(h, id, total, chunk = 60) {
+  const trace = [];
+  for (let t = 0; t < total; t += chunk) {
+    await h.tick(chunk);
+    const st = await stackState(h, id);
+    trace.push([t + chunk, st.gone ? 0 : st.count]);
+    if (st.gone) break;
+  }
+  return trace;
+}
+
+// ammo-detonate (both modes). Blown apart: DETONATE_TRIALS times a stack of 20 Ammo_76mmOtomelaraC_HE (detonateProjectile
+// Bullet_76mmOtomelaraC_HE, radius 2.5) on the same cell, a granite wall (hit points raised) 2 cells east, is hit by a
+// 20-point Bomb blast and then by a 200-point one that destroys it (damage_thing): the stack is gone every time
+// (stackGone, exact); it goes up whole with CE's chance 0.75 a trial (exploded: in one trial at least, none in 8 is
+// 1.5e-5), with the round's damage def (explosionsOfItsRound) and its radius scaled by 20^(1/3) (radius, det against
+// CE's; scaledRadius: above the round's own). Then on fire: a fresh stack set on fire for AMMO_FIRE_TICKS (its rounds
+// go off one at a time, each with chance 0.75). Parity: the wall's damage a whole-stack blast, the explosions of the
+// burning stack.
+const DETONATE_TRIALS = 8;
+const AMMO_FIRE_TICKS = 2000;
+async function ammoDetonate(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const c = rangeCell(s.m, AMMO_SPOT);
+  await openArea(h, c, 3);
+  const [wall] = await wallsAt(h, [add(c, 2, 0)]);
+  const tree = (await h.call('def_dump', { defName: 'Bullet_76mmOtomelaraC_HE', type: 'ThingDef', depth: 3 })).tree?.projectile ?? {};
+  const dd = String(tree.damageDef ?? '').replace(/^[A-Za-z]*Def:/, '');
+  const own = Number(tree.explosionRadius);
+  const trials = [];
+  for (let i = 0; i < DETONATE_TRIALS; i++) {
+    await startTelemetry(h, `${name}-${i}`);
+    const t = await h.call('spawn_thing', { defName: AMMO_HE76, x: c.x, z: c.z, count: 20 });
+    await h.call('damage_thing', { id: t.id, def: 'Bomb', amount: 20 });
+    const kill = await h.call('damage_thing', { id: t.id, def: 'Bomb', amount: 200 });
+    await h.tick(60);
+    const ex = (await explosionLog(h)).filter(nearCell(c, 1.5));
+    const whole = ex.filter((e) => e.radius > own * 1.5);
+    const wallDamage = (await damageLog(h)).filter((d) => d.victim === wall && d.def === dd).reduce((a, d) => a + (d.amount ?? 0), 0);
+    trials.push({ gone: (await stackState(h, t.id)).gone || kill.destroyed === true, explosions: ex.length, whole: whole.length, radius: whole[0]?.radius ?? null, def: whole[0]?.def ?? null, wallDamage });
+  }
+  const up = trials.filter((t) => t.whole > 0);
+  // On fire.
+  await startTelemetry(h, `${name}-fire`);
+  const fc = add(c, 0, 15);
+  const id = await spawnStack(h, AMMO_HE76, fc, 20);
+  const lit = await h.call('ignite_thing', { id, size: 1 });
+  need('stack set on fire', 1, lit.burning ? 1 : 0);
+  const trace = await watchStack(h, id, AMMO_FIRE_TICKS);
+  const fireEx = (await explosionLog(h)).filter(nearCell(fc, 1.5));
+  need('trials', DETONATE_TRIALS, trials.length);
+  return {
+    values: { wholeStack: { radius: up.length ? up[0].radius : null }, wallDamagePerBlast: up.length ? round(up.reduce((a, t) => a + t.wallDamage, 0) / up.length, 1) : null, fire: { explosions: fireEx.length } },
+    checks: {
+      stackGone: trials.every((t) => t.gone),
+      exploded: up.length > 0,
+      explosionsOfItsRound: up.length > 0 && up.every((t) => !dd || t.def === dd),
+      scaledRadius: up.length > 0 && up.every((t) => t.radius > own * 2),
+    },
+    facts: { ownRadius: own, damageDef: dd, trials, upShare: round(up.length / trials.length, 3), fire: { lit, trace: trace.filter((_, i) => i % 5 === 4), explosions: fireEx.slice(0, 10).map((e) => ({ tick: e.tick, radius: e.radius, damage: e.damage })), end: await stackState(h, id) } },
+  };
+}
+
+// ammo-cookoff (both modes): two stacks of 150 Ammo_30x173mmNATO_HE (cookOffProjectile, no detonateProjectile): one set
+// on fire, one hit by a 30-point Bomb blast (damage_thing). Each gives ShotFlash flecks at its cell on at least two
+// different ticks (flashesOverTime), shrinks or is gone (shrinks), and nothing is launched (noProjectile: CE's default
+// realistic cook-off fires none, and neither does the kernel).
+async function ammoCookoff(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const fireCell = rangeCell(s.m, AMMO_SPOT);
+  const blastCell = add(fireCell, 10, 0);
+  const fire = await spawnStack(h, AMMO_HE30, fireCell, 150);
+  const blast = await spawnStack(h, AMMO_HE30, blastCell, 150);
+  await startTelemetry(h, name);
+  const lit = await h.call('ignite_thing', { id: fire, size: 1 });
+  const hit = await h.call('damage_thing', { id: blast, def: 'Bomb', amount: 30 });
+  need('stack set on fire', 1, lit.burning ? 1 : 0);
+  const trace = [];
+  for (let t = 0; t < 1500; t += 60) {
+    await h.tick(60);
+    trace.push([t + 60, (await stackState(h, fire)).count, (await stackState(h, blast)).count]);
+  }
+  const flecks = (await allEvents(h, 'fleck')).filter((e) => defOf(e) === 'ShotFlash');
+  const launches = await allEvents(h, 'launch');
+  const per = {};
+  for (const [k, id, c] of [['fire', fire, fireCell], ['blast', blast, blastCell]]) {
+    const mine = flecks.filter(nearCell(c, 1));
+    const end = await stackState(h, id);
+    per[k] = { flashes: mine.length, flashTicks: new Set(mine.map((e) => e.tick)).size, end, shrank: end.gone || end.count < 150 };
+  }
+  return {
+    checks: {
+      flashesOverTime: Object.values(per).every((p) => p.flashTicks >= 2),
+      shrinks: Object.values(per).every((p) => p.shrank),
+      noProjectile: launches.length === 0,
+    },
+    facts: { per, hit, launches: launches.length, launchDefs: [...new Set(launches.map(defOf))].slice(0, 5), trace: trace.filter((_, i) => i % 5 === 4) },
+  };
+}
+
+// ammo-autoloader-drop (both modes): AMC_Autoloader_Small stocked with 100 Ammo_20x138mm_AP (its default set's) and destroyed (a Bomb
+// hit far above its hit points, damage_thing): it drops its rounds as a stack (dropsStack, every trial), and that stack
+// is hit as it falls out (CE's rule: 0-100 Bullet damage; dropHit: below full hit points, cooking off or gone, in at
+// least one of AUTOLOADER_TRIALS trials). What the hit did (hit points, flashes) is recorded.
+const AUTOLOADER_TRIALS = 3;
+async function ammoAutoloaderDrop(h, { mode, name, need }) {
+  const trials = [];
+  for (let i = 0; i < AUTOLOADER_TRIALS; i++) {
+    const s = await range(h, mode);
+    await dropColonists(h, s.m, []);
+    const c = rangeCell(s.m, AMMO_SPOT);
+    await openArea(h, c, 4);
+    const l = await h.call('spawn_thing', { defName: 'AMC_Autoloader_Small', x: c.x, z: c.z, faction: 'player', power: true });
+    await h.call('turret_ammo', { id: l.id, ammoDef: AMMO_AP20, count: 100 });
+    const lq = await h.thing(l.id);
+    if (lq?.ammo?.magCount !== 100) throw new SetupError(`could not stock AMC_Autoloader_Small: ${JSON.stringify(lq?.ammo)}`);
+    await startTelemetry(h, `${name}-${i}`);
+    const kill = await h.call('damage_thing', { id: l.id, def: 'Bomb', amount: 100000 });
+    const stacks = (await h.call('things_near', { x: c.x, z: c.z, radius: 4, def: AMMO_AP20 })).things ?? [];
+    const st = [];
+    for (const t of stacks) st.push({ id: t.id, ...(await stackState(h, t.id)), queued: mode === 'ce' ? null : Number(await read(h, `thing:${t.id}`, 'CookOffQueued').catch(() => NaN)) });
+    await h.tick(300);
+    const flashes = (await allEvents(h, 'fleck')).filter((e) => defOf(e) === 'ShotFlash' && nearCell(c, 4)(e)).length;
+    const after = [];
+    for (const t of st) after.push(await stackState(h, t.id));
+    trials.push({ destroyed: kill.destroyed, dropped: st.reduce((a, x) => a + x.count, 0), stacks: st, after, flashes, hit: st.some((x) => x.hp !== null && x.hp < x.maxHp) || after.some((a) => a.gone) || flashes > 0 });
+  }
+  need('autoloaders destroyed', AUTOLOADER_TRIALS, trials.filter((t) => t.destroyed).length);
+  return { checks: { dropsStack: trials.every((t) => t.dropped > 0), dropHit: trials.some((t) => t.hit) }, facts: { trials } };
+}
+
+// ammo-safe (both modes): an undamaged stack of 20 Ammo_76mmOtomelaraC_HE for 5000 ticks: unchanged (stackUnchanged:
+// count and hit points), no explosion, flash or launch near it (nothing); without CE nothing queued (nothingQueued).
+async function ammoSafe(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const c = rangeCell(s.m, AMMO_SPOT);
+  const id = await spawnStack(h, AMMO_HE76, c, 20);
+  const before = await stackState(h, id);
+  await startTelemetry(h, name);
+  await h.tick(5000);
+  const after = await stackState(h, id);
+  need('stack still there', 1, after.gone ? 0 : 1);
+  const ex = (await explosionLog(h)).filter(nearCell(c, 3));
+  const fl = (await allEvents(h, 'fleck')).filter((e) => defOf(e) === 'ShotFlash' && nearCell(c, 3)(e));
+  const la = (await allEvents(h, 'launch')).filter(nearCell(c, 3));
+  const queued = mode === 'ce' ? null : Number(await read(h, `thing:${id}`, 'CookOffQueued'));
+  return {
+    checks: { stackUnchanged: !after.gone && after.count === before.count && after.hp === before.hp, nothing: ex.length + fl.length + la.length === 0, ...(mode === 'ce' ? {} : { nothingQueued: queued === 0 }) },
+    facts: { before, after, explosions: ex.length, flashes: fl.length, launches: la.length, queued },
+  };
+}
+
+// ammo-save-load (without CE: the queue is the kernel's field) a stack of 150 Ammo_30x173mmNATO_HE hit by a 30-point Bomb
+// blast and saved 5 ticks later, cooking off. The unsaved game runs on 300 ticks; then the save is loaded: the queue and
+// the count read as saved (queueSaved, exact), the stack goes on cooking off (goesOnAfterLoad), and it loses no more
+// rounds after the load than were queued at the save (noRoundTwice).
+async function ammoSaveLoad(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const c = rangeCell(s.m, AMMO_SPOT);
+  const id = await spawnStack(h, AMMO_HE30, c, 150);
+  await h.call('damage_thing', { id, def: 'Bomb', amount: 30 });
+  await h.tick(5);
+  const queued = async () => Number(await read(h, `thing:${id}`, 'CookOffQueued'));
+  const saved = { queued: await queued(), ...(await stackState(h, id)) };
+  if (!(saved.queued > 0) || saved.gone) throw new SetupError(`ammo-save-load: the blast queued no rounds or the stack is gone: ${JSON.stringify(saved)}`);
+  const save = `amc_ammo_save_${Date.now()}`;
+  await h.call('save_game', { name: save });
+  await h.tick(300);
+  const unsaved = await stackState(h, id);
+  await h.call('load_save', { name: save });
+  await waitPlaying(h, { intervalMs: 25 });
+  const loaded = { queued: await queued(), ...(await stackState(h, id)) };
+  await h.tick(300);
+  const later = await stackState(h, id);
+  const lost = saved.count - (later.gone ? 0 : later.count);
+  need('stack after the load', 1, loaded.gone ? 0 : 1);
+  return {
+    checks: {
+      queueSaved: loaded.queued === saved.queued && loaded.count === saved.count,
+      goesOnAfterLoad: later.gone || later.count < loaded.count,
+      noRoundTwice: lost <= saved.queued,
+    },
+    facts: { saved, unsaved, loaded, later, lost },
+  };
+}
+
 // ------------------------------------------------------------------ the kernel's flight (phase 5 Task 9)
 
 const WALL = 'Wall';
@@ -5823,6 +6058,11 @@ const TABLE = {
   'casings-flecks': { ...P('casings-flecks', casingsFlecks), area: 'casings' },
   'casings-filth': { ...P('casings-filth', casingsFilth, ['standalone']), area: 'casings' },
   'casings-none': { ...P('casings-none', casingsNone), area: 'casings' },
+  'ammo-detonate': C('ammo-detonate', 'ammo', ammoDetonate, bands((k) => (k === 'wholeStack.radius' ? det({ rel: 0.02 }) : par({ ratio: [0.5, 2], abs: 5 })))),
+  'ammo-cookoff': { ...P('ammo-cookoff', ammoCookoff), area: 'ammo' },
+  'ammo-autoloader-drop': { ...P('ammo-autoloader-drop', ammoAutoloaderDrop), area: 'ammo' },
+  'ammo-safe': { ...P('ammo-safe', ammoSafe), area: 'ammo' },
+  'ammo-save-load': { ...P('ammo-save-load', ammoSaveLoad, ['standalone']), area: 'ammo' },
   'flight-speed': { run: combatCase('flight-speed', flightSpeed, bands(() => TIME), { refFrom: 'ref-speed' }), bandOf: bands(() => TIME), refFrom: 'ref-speed', modes: ['ce', 'standalone'], area: 'flight' },
   'flight-wall-at-tip': P('flight-wall-at-tip', flightWallAtTip),
   'flight-cover-near-muzzle': C('flight-cover-near-muzzle', 'flight', flightCoverNearMuzzle, bands(() => SHARE)),

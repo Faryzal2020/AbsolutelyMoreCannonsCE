@@ -85,6 +85,7 @@ const MECHANICS = [
   ['The guided round (Task 16)', ['ref-guided']],
   ['The open-top gun shield (Task 17)', ['shield-pawn-fire', 'ref-shield', 'shield-kernel-projectile']],
   ['Casings (Task 18)', ['ref-casings']],
+  ['Ammo stacks that burn (Task 19)', ['ammo-detonate']],
   ['Target choice (phase 4 Task 9)', ['toggle-off']],
 ];
 
