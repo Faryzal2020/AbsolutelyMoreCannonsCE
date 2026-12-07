@@ -62,6 +62,9 @@ const PLAYER_NOTES = {
   'ref-casings': [
     [/filth/, 'Casing filth: about one shot in ten leaves a heap in both modes (CE on the turret\'s own cell, without CE on a cell beside it): a player sees the same litter around a busy gun.'],
   ],
+  'ammo-detonate': [
+    [/./, 'A stack of shells blown apart or set burning goes up about the same in both modes (the same blast at a wall 2 cells away, the same few single-round explosions from a fire): a player sees no difference.'],
+  ],
   'toggle-off': [
     [/./, 'With prioritize closest off, a turret facing two raiders picks the farther, better-scored one somewhat less often without CE than with it (the shares above; the game\'s own target finder against CE\'s; docs/TODO.md 96): a player sees no difference in a fight.'],
   ],
