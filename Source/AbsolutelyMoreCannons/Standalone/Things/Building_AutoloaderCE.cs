@@ -389,7 +389,15 @@ namespace AbsolutelyMoreCannons.Standalone
             // Still spawned here, so the rounds drop next to the autoloader.
             if (mode != DestroyMode.WillReplace)
             {
-                CompAmmoUser?.TryUnload(out _, forbid: Faction != Faction.OfPlayer);
+                Thing dropped = null;
+                CompAmmoUser?.TryUnload(out dropped, forbid: Faction != Faction.OfPlayer);
+                if (mode == DestroyMode.KillFinalize && dropped != null && !dropped.Destroyed)
+                {
+                    // Destroyed (not deconstructed): the stack it drops is hit as it falls out, 0-100 Bullet damage, as
+                    // with Combat Extended (phase 3 research, autoloader 12); it may start cooking off or go up
+                    // (AmmoThing; phase 5 Task 19, docs/TODO.md 29).
+                    dropped.TakeDamage(new DamageInfo(DamageDefOf.Bullet, Rand.Range(0f, 100f)));
+                }
             }
 
             base.DeSpawn(mode);

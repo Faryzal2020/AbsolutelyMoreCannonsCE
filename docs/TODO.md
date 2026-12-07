@@ -105,7 +105,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
   - Choosing another ammo set through the menu drops the contents and picks the same category in the new set (`CompAmmoListUser.TrySelectAmmoSet`); the `gizmos` case only counts the menu's entries.
   - The "feed turrets" button's reject messages, the inspect lines, the stocking job's fail reasons (`AMC_Standalone_AutoloaderBusyReason`, `_AutoloaderForbidden`, `_AutoloaderReserved`), and the repair of a stocking flag no colonist is behind.
   - A manned turret asking its autoloader before its gunner (`TryOrderReload`), and the autoloader moving on to the next empty turret after a feed.
-- **Not done (Combat Extended has them, the brief left them out):** a non-player autoloader starting filled on its first spawn (R-CE 3.13); the god-mode "+1" command; the extension's `allowedTurrets`/`allowedTurretTags` filter (no AMC def sets it); damage to the dropped stack when an autoloader is destroyed (ammo cook-off, phase 5).
+- **Not done (Combat Extended has them, the brief left them out):** a non-player autoloader starting filled on its first spawn (R-CE 3.13); the god-mode "+1" command; the extension's `allowedTurrets`/`allowedTurretTags` filter (no AMC def sets it); damage to the dropped stack when an autoloader is destroyed (done 2026-12-08, phase 5 Task 19: the stack takes CE's 0-100 Bullet hit as it falls out and may cook off or go up; `combat_scenario.mjs ammo-autoloader-drop`).
   - The god-mode empty and fill commands of the autoloader.
 - **Known gaps (Task 6 review, 2026-12-05):**
   - A turret whose old rounds cannot all be dropped at a type swap (no room around it) gets feeding cycles that load nothing: every 300 ticks while idle it is flagged as reloading for one cycle, then released with its magazine as it was.
@@ -484,7 +484,15 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Owner:** phase 5 ("Open-top gun shield: block chance by front arc" in the spec's mechanic table). Until then the open-top cases of the CE scenario regression run with CE only.
 - **Closed:** 2026-12-07 by `42367fa` (phase 5 Task 17): without CE a vanilla bullet (a prefix on `Bullet.Impact`) or a kernel projectile (its flight's end) that strikes a seated open-top gunner meets his shield first (`Standalone/Features/GunShieldGlue.cs`, `Standalone/Combat/GunShield.cs`): from inside the arc, below the shield, it strikes the turret; a Sharp round above the plate's mm goes through with the rest. `combat_scenario.mjs ref-shield` (no longer pending), `shield-penetration`, `shield-kernel-projectile` and `shield-other-pawn-untouched` pass in both modes. The prefix on the pawn's damage is unchanged. Where the gunner is hit from the side and the rear still differs from CE: docs/TODO.md 132.
 
-### 70. Without CE, ammo items never detonate or cook off when burned or destroyed (no owner yet; proposed for phase 5)
+### 70. Without CE, ammo items never detonate or cook off when burned or destroyed (closed)
+
+- **Closed:** 2026-12-08 by phase 5 Task 19 (`feat: ammo stacks detonate and cook off without CE`): without CE
+  `AmmoThing` queues rounds from fire, blasts and bullets and lets them go off as CE does by default (a flash and the
+  cook-off sound, or a one-round detonation), and a stack destroyed by such a hit detonates whole
+  (`Standalone/Things/AmmoThing.cs`, `Standalone/Ammo/AmmoBurning.cs`, `Standalone/Combat/AmmoBurnRules.cs`;
+  `combat_scenario.mjs` area ammo). The cook-off rounds fly no projectile (CE's default "realistic cook-off"; the
+  spec's decisions log, 2026-12-08).
+
 
 - **Seen:** 2026-12-05, phase 4 research (R-FEAT section 9, "Adjacent, not this comp").
 - **Evidence:** with CE, ammo items explode or cook off when burned or destroyed (`AmmoDef.detonateProjectile`, `cookOffProjectile`; AMC's defs set them, for example `Common/Defs/Ammo/406mm2A3.xml`). The kernel parses those fields but nothing acts on them (`Standalone/Things/AmmoThing.cs`, `Standalone/Comps/CompExplosiveCE.cs`). AMC's own turret cook-off (`CompTurretAmmoCookOff`, on the turret's magazine) works in both modes (`feature_scenario.mjs cook-off`); this item is about ammo lying on the map, in stockpiles and in autoloaders. No phase of the spec lists it; phase 3's Outcome named it among the things for phase 5 (explosions), with the stack an autoloader drops when destroyed.
@@ -829,6 +837,16 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Idea:** the owner decides which is right: the shield's height on the Flak 38 (and similar) raised in the defs (both modes), or the no-CE roll aimed like CE's.
 
 ## Loader and build
+
+### 134. Without CE a colonist may haul away an ammo stack that is cooking off
+
+- **Seen:** 2026-12-08, phase 5 Task 19 (by reading; not run).
+- **Evidence:** with CE a hauler never takes a stack that is burning or cooking off (R-CE 12, "Haulers never take a stack
+  that is burning or cooking off"). Without CE vanilla's haul rules skip a burning thing, but a stack whose rounds were
+  queued by a blast or a bullet and is not on fire (`AmmoThing.IsCookingOff`) can be picked up; carried, it stops
+  cooking off (an item in a pawn's hands does not tick) and goes on where it is dropped (its queue is kept). Not in
+  Task 19's brief.
+- **Idea:** a kernel check in the haul path (a forbidden-for-hauling rule while `IsCookingOff`), with a case.
 
 ### 9. A refused mod still reads its textures and sounds
 

@@ -652,3 +652,20 @@ above).
      vanilla's `CoverUtility.TryFindAdjustedCoverInCell` drops the seated gunner's own turret from the shot report's
      cover inside the shield's arc (the same condition as the kernel's flight, `GunShieldGlue.OwnTurretToSkip`). The
      hover tooltip shows the same. Outside the arc vanilla's cover applies as for anyone.
+- 2026-12-08 (phase 5 Task 19, ammo stacks that burn; a correction of the plan, the controller's ruling):
+  1. The plan's Task 19 asked that without CE a stack with a `cookOffProjectile` fire its rounds off at a rate of
+     `cookOffSpeed`, each as a kernel shot in a random heading with a short travel. That is not what a CE player sees:
+     with CE's default settings ("realistic cook-off" on) a cook-off round is a flash (`cookOffFlashScale`) and the
+     `cookOffSound`, and no projectile is launched; `cookOffSpeed` is only the speed CE gives such a projectile when that
+     setting is off, and then the autocannon rounds come down hundreds of cells away (the 30x173 mm at 245 x 0.2 up to
+     about 1200 cells by the kernel's ballistic rule), which nobody asked for without CE. So the kernel follows CE's
+     default: a hit of external violence (fire, a blast, a bullet) that leaves the stack standing queues stackLimit x
+     damage / hit points x r rounds (r 0-1, 1-2 for small-volume ammo); each tick one queued round goes off with chance
+     queued / stack limit, as a flash and the sound (cook-off ammo) or a one-round detonation (detonate ammo), and costs
+     the stack one item; a stack need not cook off whole. `cookOffSpeed` is not read. If the owner later wants rounds to
+     fly, it becomes a switch then.
+  2. As the plan says: a hit that destroys the stack detonates all of it (its `detonateProjectile`'s explosion and
+     explosive filler scaled by count^(1/3), clamped 0.1-10, in radius, damage and penetration; its fragments unscaled),
+     each detonation with CE's chance (0.75 below full health, 0 at full health); the ammo with a vanilla `CompExplosive`
+     (the 406 mm nuclear item) keeps it. A destroyed autoloader's dropped stack takes 0-100 Bullet damage as it falls
+     out, as with CE (phase 3 research). The queue is saved.

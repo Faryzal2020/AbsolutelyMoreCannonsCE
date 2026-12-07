@@ -293,6 +293,7 @@ internal static partial class Program
         IndirectRulesTests();
         SteeringTests();
         GunShieldTests();
+        AmmoBurnRulesTests();
 
         if (failures > 0)
         {
