@@ -222,7 +222,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Changed (2026-12-07):** the case records, per trial, the turret's own search asked 10 times right after its first target (`finder`: A, B, none) and over the run the share of A in those picks (`finderAShare`), in both modes, as facts (no new check, the pass rule and the tolerance unchanged): a low count with a normal share is chance; a share near 0 would name a target taken out of the search. With CE the picks change nothing on the turret either (CE's search with prioritize closest off; AMC's prefix on CE's turret is on `TryStartShootSomething`).
 - **Gate-order runs (2026-12-07, after the facts were added):** 7 fresh Standalone games, each `modes_scenario.mjs --case=all` then `targeting_scenario.mjs closest-first,commitment,toggle-off` (the gate's order; stopped at 7 of a planned 20 by the owner's decision): every case passed; A first 5, 5, 7, 6, 8, 5, 7 of 20, `finderAShare` 0.370, 0.390, 0.315, 0.345, 0.380, 0.320, 0.335. The extreme split was not reproduced in order, and was seen at its chance rate (2 of 300 runs at most once) when the case was repeated.
 - **Gate restructure (2026-12-07): `toggle-off`'s comparison with CE moved to the parity report, no longer a gate matter.** `withinCeReference` is gone from the case's checks: the share of trials with A first against CE's reference share (the old band, 6 of 20) is written to `facts.parity` and compared at 100 trials by `parity_report.mjs` (`docs/parity/phase5-combat.md`). The case's functional check of the same mechanic is `searchTakesBoth`: over the case's finder picks (200 in a gate run) both A and B are picked at least once. The `closest-first` part above (the layout check) is unchanged.
-- **Status (2026-12-08, phase 5 Task 20):** the test side is closed (`b0c58f6`, `5d9319c`); the design difference (the game's target finder without CE, CE's own with CE) is question 11 of the phase 5 plan's "Outcome".
+- **Status (2026-12-08, phase 5 Task 20):** the test side is closed (`b0c58f6`, `5d9319c`); the design difference (the game's target finder without CE, CE's own with CE) is question O11 of the phase 5 plan's "Outcome".
 
 ### 104. In the gate's shared games an error logged once can hide its repeat in a later script
 
@@ -255,6 +255,12 @@ Items that must be settled before a public release, whatever else is parked. "Be
   - each run of a save-and-load case (`flight-save-load`, `traverse-save-load`, `airburst-save-load`, ...) leaves its save file in the game's save folder;
   - the casing cases need the turret in the camera's view (the game throws flecks only where it would draw them); nothing in the cases says so, so a later harness change to the camera could make them fail for no fault of AMC's.
 - **Idea:** one tidy-up pass over the tooling: the key's missing inputs, a copy-then-delete fallback for the rename, refuse duplicate case names, write the matrix report per case, a dirty flag on stamps, delete the save files after each case, a note (or a camera command) in the casing cases.
+
+### 143. With CE, `flight-own-turret`'s full-size run logged Combat Extended's "hunkering without suppression" error
+
+- **Seen:** 2026-12-08, the phase 5 fix wave's parity run (`parity_report.mjs`, CE mode, `flight-own-turret --parity`): its functional checks held but `noErrors` failed on two lines of CE's own, "CE: <pawn> is hunkering without suppression, this should never happen. Attempting to fix", naming two range colonists. The CE build is byte-identical to the gate's (`ce_payload.sha256` OK) and the gate-sized CE run of the same case passed the same day.
+- **Evidence:** the message is Combat Extended's own self-repair notice from its suppression code; the case's 100 shots of the 127 mm Type C throw fragments near the range's colonists. Not investigated.
+- **Idea:** if it is seen in a gate run, treat it as a CE known error (as TODO 35's), or keep the case's colonists out of the fragments' reach.
 
 ## Possible mod bugs
 
@@ -695,7 +701,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **What the kernel does (Task 11):** in the same procedure the kernel GCT is idle at the order (it does not keep the cleared cell), turns once (turn90 226 / 225 ticks, as CE) and fires after 322 ticks; turn180 451 / 450, fire 547. The kernel does not copy the turn-back: its top follows the burst's own target during a burst (entry 73), and it has no step that writes a burst's target into the turret's. Ruling (controller, Task 11): the kernel matches the turning rate; `ref-traverse` compares the GCT's turn90 `ticksToHeading` and `ticksTurning` without CE, and its `ticksToFire`, turn180 numbers and the no-shot-off-target check with CE only, the reason beside the band. The shared code would not make the kernel do it: the kernel has no sync of the turret's target to the verb's.
 - **Left for the owner (CE mode, not changed):** whether `SyncTurretTargetWithVerb` should run when continuous firing is off, and whether a force-attack order given during a burst should end the burst or wait for it; and the case's idle check (the verb's state is not read), which the ruling keeps so that CE's reference stays reproducible.
 - **Superseded (2026-12-07, phase 5 Task 16):** entry 122 supersedes steps 1 to 3 above: the turn-back came from an order the case's old settle gave during a burst at the cleared cell. With the idle settle CE's GCT turns once and fires like the kernel; the CE reference of `ref-traverse` was recorded again (the owner's word) and the ruling's CE-only split of the GCT's numbers was lifted. What is left for the owner above (the sync after every shot, an order given during a burst) still stands; no case now gives an order during a burst in CE mode (`traverse-mid-burst` moves the burst's target by hand, not by an order).
-- **Status (2026-12-08, phase 5 Task 20):** the test side is closed (`2e0ca8d`, `720cd2c`); what is left is the owner's question (the write-back after every shot, an order given during a burst), question 2 of the phase 5 plan's "Outcome".
+- **Status (2026-12-08, phase 5 Task 20):** the test side is closed (`2e0ca8d`, `720cd2c`); what is left is the owner's question (the write-back after every shot, an order given during a burst), question O2 of the phase 5 plan's "Outcome".
 
 ### 107. With CE, the 155 mm GCT once fired at about half its rate over a long run
 
@@ -864,7 +870,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Not known:** how CE picks the aim height for this target (not investigated: CE's code is not ours to copy), whether a less accurate weapon spreads below the shield, and whether AMC meant the Flak 38's shield to be this low. (2026-12-08: the first two are answered by the corrected evidence above and the rifle measurement below; the third is the owner's.)
 - **Idea:** the owner decides which is right: the shield's height on the Flak 38 (and similar) raised in the defs (both modes), or the no-CE roll aimed like CE's.
 - **An ordinary rifle at a longer range (2026-12-08, phase 5 Task 20):** `shield-pawn-fire` now also fires the same seeded pawn with the vanilla assault rifle (`Gun_AssaultRifle`, taken up by the game's Equip job) from 28 cells north (inside the arc), 60 shots, parity only (`rifleNorth28.gunnerShare`, the share of the shots striking the gunner or his turret that struck him). With CE (recording run): 7 on the gunner, 14 on the turret, 39 missed both, 4 stopped by the shield: 0.333; CE again in the parity run: 8, 8, 44 missed, 2 stopped: 0.5; the gunner's hits at heights 0.86-1.05 (none below the shield's 0.85). Without CE (parity run): 6 on the gunner, 37 on the turret (19 of them shield stops), 17 elsewhere: 0.14. In the same parity run the sniper at 12 cells: with CE 60 of 60 on the gunner (heights 0.87-0.90), without CE 0.152 (18 shield stops). So against a rifle at that range CE's shield does stop a few rounds and most miss altogether; the gunner is still better protected from the front without CE, by less than against a sniper. Numbers in `docs/parity/phase5-combat.md`.
-- **Owner:** question 8 of the phase 5 plan's "Outcome".
+- **Owner:** question O8 of the phase 5 plan's "Outcome".
 
 ### 134. Without CE a colonist may haul away an ammo stack that is cooking off
 
@@ -888,7 +894,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Idea:** compare the Flame hits on a burning item in both modes (`damage` events on the stack) before deciding
   whether to match them.
 - **Final parity run (2026-12-08, phase 5 Task 20):** on fire CE 48.25 (reference) and 47.92 (this run), without CE
-  19.92; after the blast CE 68.67 / 62.33, without CE 84.17. Question 10 of the phase 5 plan's "Outcome".
+  19.92; after the blast CE 68.67 / 62.33, without CE 84.17. Question O10 of the phase 5 plan's "Outcome".
 
 ### 137. Without CE, shared code builds a reflection delegate for every fragment and every hit, and the kernel looks its tuning def up on every read
 
@@ -1001,7 +1007,7 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **With CE:** the same settle makes CE's GCT turn once and fire like the kernel (turn90 226 / 322 / 225, turn180 451 / 547 / 450; Flak 38 and Karl-Gerät unchanged), so entry 106's whole sequence came from the case's old settle. The reference in `baseline/combat.ce.json` (recorded 2026-12-06 under the old settle: GCT ticksToFire 2151, turn180 2280 / 2376 / 2279) no longer reproduces and is to be recorded again (`combat_scenario.mjs --mode=ce --case=ref-traverse --record-reference`); until then the CE side of `ref-traverse` fails on those four GCT numbers. With the new reference the GCT_CE_ONLY split (the ruling on 106) can be lifted: the controller's decision.
 - **Open (shared code, both modes):** a player who clears a force-attack on a ground cell expects the turret to stop; with prioritize closest on it shells the cell again after every cooldown. Whether `TryEvaluateSmartTarget` should drop a ground-cell current target that is no longer forced is the owner's question.
 - **Re-recorded (2026-12-07, phase 5 Task 16, the owner's word):** `combat_scenario.mjs --mode=ce --case=ref-traverse --record-reference`: the four GCT numbers are now 322 (turn90 ticksToFire) and 451 / 547 / 450 (turn180); a fifth number moved by one tick, `karl600.turn90.ticksToFire` 1138 to 1139, and was kept as recorded: it is run-to-run noise in CE (three compare runs after the record: 1138, 1139, 1139; every other number the same in all four runs), far inside its band. The GCT_CE_ONLY split and the GCT's CE exemption from `noShotOffTarget` are lifted: every number is compared in both modes, and `noShotOffTarget` holds for CE's GCT.
-- **Status (2026-12-08, phase 5 Task 20):** the test side is closed (`2e0ca8d`, `720cd2c`); the open bullet above (a cleared ground-cell order keeps being shelled with prioritize closest on, both modes) is question 2 of the phase 5 plan's "Outcome".
+- **Status (2026-12-08, phase 5 Task 20):** the test side is closed (`2e0ca8d`, `720cd2c`); the open bullet above (a cleared ground-cell order keeps being shelled with prioritize closest on, both modes) is question O2 of the phase 5 plan's "Outcome".
 
 ## Other
 
