@@ -135,13 +135,15 @@
 //   ref-guided           Turret_76mmOtomelaraC_Base, manned, Ammo_76mmOtomelaraC_Guided, at a hostile walking to and
 //                        fro across the line 60 cells north (ordered between cells 5 east and 5 west), GUIDED_SHOTS
 //                        (100) shots: share that hit it (impact on it, or damage to it within a tick of the shell's
-//                        end). Band +-0.15. Pending without CE until Task 16 (the guided round's steering). In Task 9
-//                        the kernel's flight replaced vanilla's: the earlier 0.95-0.99 without CE came from vanilla's
-//                        flight always hitting its target on arrival. A round that does not steer leaves along the top's
-//                        rotation (frozen in a burst; with CE too, no AMC shot leads a moving target) and misses the
-//                        walker, who moves about 0.08 cells a tick over the round's ~21 ticks: 0.04 without CE, with the
-//                        walker 1.8-3.3 cells off the line at each miss, while the same round hit a held hostile at
-//                        60 cells 30 of 30. Only steering hits the walker (CE: 0.92).
+//                        end). Band +-0.15. Area guided. A round that does not steer leaves along the top's rotation
+//                        (frozen in a burst; no AMC shot leads a moving target, in either mode) and misses the walker,
+//                        who moves about 0.08 cells a tick over the round's ~21 ticks: 0.04 without CE before Task 16
+//                        (the walker 1.8-3.3 cells off the line at each miss), while the same round hit a held hostile
+//                        at 60 cells 30 of 30. Only steering hits the walker (CE: 0.92). Without CE it also carries
+//                        the plan's Task 16 case guided-walking-target's twin as a check: the same round with its
+//                        homingAcceleration set to 0 for the run, fired the same way: unguidedTwinLower (the guided
+//                        share at least 0.25 above the twin's: the brief's "at least 5 fewer of 20" at 100 rounds). Its
+//                        own firing loop removes wild animals every WILDLIFE_EVERY ticks, as the shared one.
 //   ref-traverse         Turret_20mmFlak38_Base, Turret_155mmGCT_Base, Turret_600mmKarlGerat_indirect_Base, manned: the
 //                        turret is first ordered onto a ground cell north and left to fire there and settle (so its
 //                        state is the case's own, whatever an earlier turret of the same thing id left: docs/TODO.md
@@ -311,6 +313,22 @@
 //                        (the brief's "within 6 cells" is a fact: four guns' own errors exceed it at 200 cells);
 //                        without CE also effectiveRangeIsChargeReach (the verb's EffectiveRange = min(range, the largest
 //                        charge's 45-degree range): what vanilla's range ring and order check read).
+//
+// The guided round (Task 16; area guided; ref-guided above carries guided-walking-target):
+//   guided-first-tick    (plain, both modes; the plan's question 8) 5 guided rounds launched at a ground cell 20 cells
+//                        north and 5 east of a held hostile, then made to aim at him before their first tick: they hit
+//                        him only by steering from the first tick (the 1-second delay is 168 cells of flight):
+//                        steersFromFirstTick.
+//   guided-retarget      (plain, both modes) the OTO 76 mm's guided round at a held hostile 40 north, destroyed 5 ticks
+//                        into the flight: with a second hostile 10 east of him the round ends within 2 cells of the
+//                        second (retargetsSecond), with none within 3 cells of the first's cell (landsNearLast); 3
+//                        trials each, the round harmless.
+//   guided-indirect      (plain, both modes) Turret_76mmOtomelaraC_indirect_Base with the guided round at a hostile walking
+//                        across the line 150 cells north, 20 shells: at least 14 end within 2 cells of his cell at
+//                        that tick (landsOnWalker).
+//   guided-save-load     (plain, without CE: docs/TODO.md 110) two guided rounds saved while steering (one whose target is
+//                        destroyed right after the save, a second hostile 10 cells from him): each loaded one ends within
+//                        1 cell and 2 ticks of its twin, on the same thing.
 //
 // The kernel's own flight (Task 9; area flight; both modes unless said; the plain ones assert their own checks, with no
 // reference, and record nothing):
@@ -2762,64 +2780,335 @@ async function fragmentsKillTarget(h, { mode, name, need }) {
 const WEAK_WALL_HP = 20;
 const WEAK_WALL_TRIALS = scaled(3);
 
-// ref-guided
-async function refGuided(h, { mode, name, need }) {
+// ------------------------------------------------------------------ the guided round (Task 16; area guided)
+const GUIDED = 'Bullet_76mmOtomelaraC_Guided';
+const GUIDED_INDIRECT = 'Bullet_76mmOtomelaraC_indirect_Guided';
+const GUIDED_AMMO = 'Ammo_76mmOtomelaraC_Guided';
+
+// A hostile walking to and fro between `ends` (ordered Goto, turned at each end), replaced on ends[0] when it is downed,
+// dead or gone (engage: a new one, the turret ordered onto it when `turret` is manned). Returns the walker's controls.
+function walker(h, ends, turret) {
+  // w.turret: the turret ordered onto each new walker (null once it is removed).
+  const w = { pawn: null, pawns: [], leg: 0, moving: 0, samples: 0, turret };
+  w.walk = async () => {
+    w.leg = 1 - w.leg;
+    await h.call('order_job', { pawnId: w.pawn, jobDef: 'Goto', targetX: ends[w.leg].x, targetZ: ends[w.leg].z }).catch(() => {});
+  };
+  w.engage = async () => {
+    const p = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction: 'Pirate', x: ends[0].x, z: ends[0].z, nearest: false });
+    w.pawn = p.id;
+    w.pawns.push(w.pawn);
+    w.leg = 0;
+    await w.walk();
+    if (w.turret) await h.call('turret_order_attack', { id: w.turret.id, targetId: w.pawn });
+  };
+  // After a chunk of ticks: replaced when not up; turned at an end or when it stopped walking.
+  w.check = async () => {
+    const st = await pawnState(h, w.pawn);
+    if (st !== 'up') { await h.call('destroy_thing', { id: w.pawn }).catch(() => {}); await w.engage(); return; }
+    const t = await h.thing(w.pawn);
+    w.samples++;
+    if (t?.pawn?.curJob && /Goto/.test(String(t.pawn.curJob))) w.moving++;
+    if (t && dist(t, ends[w.leg]) < 1.5) await w.walk();
+    else if (!/Goto/.test(String(t?.pawn?.curJob ?? ''))) await w.walk();
+  };
+  return w;
+}
+
+// ref-guided: GUIDED_SHOTS guided rounds from the manned OTO 76 mm at a hostile walking to and fro across the line 60
+// cells north: the share that hit it. Its own loop keeps the field as the shared one does (wild animals removed every
+// WILDLIFE_EVERY ticks: one once attacked a gunner in a long case, docs/TODO.md 114). Without CE it also fires the round's
+// unguided twin the same way (the same def with its homingAcceleration set to 0 for the run, put back and read back:
+// withDefFields): check unguidedTwinLower, the guided share at least 0.25 above the twin's (the brief's "at least 5 fewer
+// of 20" at 100 rounds).
+async function guidedWalkerRun(h, mode, name, need, label) {
   const s = await range(h, mode);
   await dropColonists(h, s.m, [s.gunner]);
   const at = rangeCell(s.m, SPOT);
   const cell = add(at, 0, 60);
   const ends = [add(cell, 5, 0), add(cell, -5, 0)];
   for (const e of ends) await openLine(h, at, e, 2);
-  const turret = await placeTurret(h, s, OTO, { at, lines: [cell], ammo: 'Ammo_76mmOtomelaraC_Guided' });
-  await startTelemetry(h, name);
-  const pawns = [];
-  let pawn = null;
-  let leg = 0;
-  const walk = async () => {
-    leg = 1 - leg;
-    await h.call('order_job', { pawnId: pawn, jobDef: 'Goto', targetX: ends[leg].x, targetZ: ends[leg].z }).catch(() => {});
-  };
-  const engage = async () => {
-    const p = await h.call('spawn_pawn', { kindDef: TARGET_KIND, faction: 'Pirate', x: ends[0].x, z: ends[0].z, nearest: false });
-    pawn = p.id;
-    pawns.push(pawn);
-    await walk();
-    await h.call('turret_order_attack', { id: turret.id, targetId: pawn });
-  };
-  await engage();
+  const turret = await placeTurret(h, s, OTO, { at, lines: [cell], ammo: GUIDED_AMMO });
+  await startTelemetry(h, `${name}-${label}`);
+  const w = walker(h, ends, turret);
+  await w.engage();
   let ticked = 0;
-  let moving = 0;
-  let samples = 0;
+  const wildlifeRemoved = [];
+  const mine = (e) => (e.other_id === turret.id || e.other_id === turret.gunner) && w.pawns.includes(e.target_id) && !isFragmentLaunch(e);
   for (;;) {
     await h.tick(CHUNK);
     ticked += CHUNK;
-    const shots = (await allEvents(h, 'launch')).filter((e) => (e.other_id === turret.id || e.other_id === turret.gunner) && pawns.includes(e.target_id));
+    const shots = (await allEvents(h, 'launch')).filter(mine);
     if (shots.length >= GUIDED_SHOTS) break;
     if (ticked > 200000) break; // short of shots: counted below (a failure, not a setup error)
     await refill(h, turret, 3);
-    const st = await pawnState(h, pawn);
-    if (st !== 'up') { await h.call('destroy_thing', { id: pawn }).catch(() => {}); await engage(); continue; }
-    const t = await h.thing(pawn);
-    samples++;
-    if (t?.pawn?.curJob && /Goto/.test(String(t.pawn.curJob))) moving++;
-    if (t && dist(t, ends[leg]) < 1.5) await walk();
-    else if (!/Goto/.test(String(t?.pawn?.curJob ?? ''))) await walk();
+    if (ticked % WILDLIFE_EVERY === 0) wildlifeRemoved.push(...await removeWildlife(h));
+    await w.check();
   }
   await h.call('turret_order_attack', { id: turret.id, clear: true }).catch(() => {});
-  if (pawn !== null) await h.call('destroy_thing', { id: pawn }).catch(() => {});
+  if (w.pawn !== null) await h.call('destroy_thing', { id: w.pawn }).catch(() => {});
   await h.tick(300);
-  const launches = (await allEvents(h, 'launch')).filter((e) => (e.other_id === turret.id || e.other_id === turret.gunner) && pawns.includes(e.target_id)).slice(0, GUIDED_SHOTS);
+  const launches = (await allEvents(h, 'launch')).filter(mine).slice(0, GUIDED_SHOTS);
   const impacts = new Map([...(await allEvents(h, 'destroy')), ...(await allEvents(h, 'impact'))].map((e) => [e.id, e]));
   const dmg = await damageLog(h);
-  need('guided shots launched', GUIDED_SHOTS, launches.length);
-  need('guided shots ended', GUIDED_SHOTS, launches.filter((l) => impacts.has(l.id)).length);
+  need(`${label}: guided shots launched`, GUIDED_SHOTS, launches.length);
+  need(`${label}: guided shots ended`, GUIDED_SHOTS, launches.filter((l) => impacts.has(l.id)).length);
   const hits = launches.map((l) => {
     const end = impacts.get(l.id);
     if (!end) return false;
-    if (end.type === 'impact' && pawns.includes(end.other_id)) return true;
-    return dmg.some((d) => pawns.includes(d.victim) && Math.abs(d.tick - end.tick) <= 1);
+    if (end.type === 'impact' && w.pawns.includes(end.other_id)) return true;
+    return dmg.some((d) => w.pawns.includes(d.victim) && Math.abs(d.tick - end.tick) <= 1);
   });
-  return { values: { hitShare: round(hits.filter(Boolean).length / Math.max(1, launches.length), 3) }, facts: { shots: launches.length, direct: launches.filter((l) => impacts.get(l.id)?.type === 'impact' && pawns.includes(impacts.get(l.id)?.other_id)).length, targets: pawns.length, movingShare: round(moving / Math.max(1, samples), 2), ticks: ticked } };
+  const share = round(hits.filter(Boolean).length / Math.max(1, launches.length), 3);
+  return { share, m: s.m, facts: { shots: launches.length, direct: launches.filter((l) => impacts.get(l.id)?.type === 'impact' && w.pawns.includes(impacts.get(l.id)?.other_id)).length, targets: w.pawns.length, movingShare: round(w.moving / Math.max(1, w.samples), 2), ticks: ticked, wildlifeRemoved } };
+}
+const TWIN_GAP = 0.25;
+async function refGuided(h, { mode, name, need }) {
+  const guided = await guidedWalkerRun(h, mode, name, need, 'guided');
+  const values = { hitShare: guided.share };
+  const facts = { ...guided.facts };
+  const checks = {};
+  if (mode !== 'ce') {
+    const at = rangeCell(guided.m, { x: 90, z: -90 });
+    const twin = await withDefFields(h, [{ def: GUIDED, path: 'def.projectile.homingAcceleration', value: 0 }], at, () => guidedWalkerRun(h, mode, name, need, 'unguided'));
+    facts.unguidedTwin = { hitShare: twin.share, ...twin.facts };
+    checks.unguidedTwinLower = Number.isFinite(guided.share) && Number.isFinite(twin.share) && guided.share - twin.share >= TWIN_GAP - 1e-9;
+  }
+  return { values, facts, checks };
+}
+
+// guided-first-tick (plain, both modes; the plan's question 8): FIRST_TICK_ROUNDS guided rounds (launch_projectile, the
+// range's Pirate launcher, so no round suppresses its target with CE) each from its own column at a ground cell 20 cells
+// north and 5 east of the column's held hostile, whose launch is then made the round's intended target (set_member
+// intendedTarget, before any tick): its 1-second guidance delay would let it fly 168 cells before steering, so it can
+// meet the hostile 20 cells away only if it steers from its first tick. Check steersFromFirstTick: every round hits the
+// hostile (an impact on him, or damage to him within a tick of the round's end). With CE the round is launched at the
+// hostile's centre height (0.9), toward which it steers.
+const FIRST_TICK_ROUNDS = scaled(5);
+async function guidedFirstTick(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  const c = rangeCell(s.m, SPOT);
+  await startTelemetry(h, name);
+  const rounds = [];
+  for (let i = 0; i < FIRST_TICK_ROUNDS; i++) {
+    const from = add(c, i * 12, 0);
+    const pawnCell = add(from, 0, 20);
+    const aim = add(from, 5, 20);
+    await openLine(h, from, aim, 0);
+    await openLine(h, from, pawnCell, 0);
+    const pawn = await spawnHeld(h, pawnCell);
+    const l = await h.call('launch_projectile', { def: GUIDED, x: from.x, z: from.z, launcherId: s.pirate, tx: aim.x, tz: aim.z, height: 1.1, targetHeight: 0.9 });
+    await h.call('set_member', { root: `thing:${l.id}`, path: 'intendedTarget', value: `thing:${pawn}` });
+    const r = await flyOne(h, l, 300);
+    await ceFrames(h, mode);
+    const dmg = (await damageLog(h)).filter((d) => d.victim === pawn);
+    const end = r.end;
+    const hit = !!end && ((r.impact && r.impact.other_id === pawn) || dmg.some((d) => Math.abs(d.tick - end.tick) <= 1));
+    rounds.push({ id: l.id, end: end ? { x: round(end.x, 2), z: round(end.z, 2), type: end.type, hit: end.other_id, tick: end.tick - (await h.call('events', { type: 'launch', id: l.id })).events[0]?.tick } : null, fromPawn: end ? round(dist(end, { x: pawnCell.x + 0.5, z: pawnCell.z + 0.5 }), 2) : null, fromAim: end ? round(dist(end, { x: aim.x + 0.5, z: aim.z + 0.5 }), 2) : null, hit });
+    await h.call('destroy_thing', { id: pawn }).catch(() => {});
+  }
+  need('rounds that ended', FIRST_TICK_ROUNDS, rounds.filter((r) => r.end).length);
+  return { checks: { steersFromFirstTick: rounds.length === FIRST_TICK_ROUNDS && rounds.every((r) => r.hit) }, facts: { rounds, hits: rounds.filter((r) => r.hit).length } };
+}
+
+// guided-retarget (plain, both modes): the manned OTO 76 mm fires one guided round at a held hostile 40 cells north (the
+// turret removed on that launch, so it fires no other); 5 ticks into the round's flight the hostile is destroyed. With a
+// second held hostile 10 cells east of him: the round ends within 2 cells of the second (checks retargetsSecond, every
+// trial); with none: it ends within RETARGET_NEAR cells of the first's cell (checks landsNearLast). RETARGET_TRIALS
+// trials of each, each from its own turret on its own column; the round deals no damage (harmless: damage 0, so a hit on
+// the second does not decide anything by a wound).
+const RETARGET_TRIALS = scaled(3);
+const RETARGET_NEAR = 3;
+async function guidedRetarget(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, [s.gunner]);
+  // An idle turret would take the range's held Pirate.
+  await h.call('destroy_thing', { id: s.pirate });
+  const c = rangeCell(s.m, SPOT);
+  return withDefFields(h, [{ def: GUIDED, path: 'def.projectile.damageAmountBase', value: 0 }], rangeCell(s.m, { x: 90, z: -90 }), async () => {
+  const trials = [];
+  await startTelemetry(h, name);
+  for (const second of [true, false]) {
+    for (let i = 0; i < RETARGET_TRIALS; i++) {
+      const at = add(c, (second ? 0 : 3) * 24 + i * 24, 0);
+      const firstCell = add(at, 0, 40);
+      const secondCell = add(firstCell, 10, 0);
+      const turret = await placeTurret(h, s, OTO, { at, lines: [firstCell, ...(second ? [secondCell] : [])], ammo: GUIDED_AMMO });
+      const first = await spawnHeld(h, firstCell);
+      const other = second ? await spawnHeld(h, secondCell) : null;
+      await h.call('turret_order_attack', { id: turret.id, targetId: first });
+      const r = await h.call('tick_sample', { maxTicks: 3000, until: { event: 'launch' } });
+      const l = (await allEvents(h, 'launch')).find((e) => (e.other_id === turret.id || e.other_id === turret.gunner) && e.target_id === first && !isFragmentLaunch(e));
+      await h.call('destroy_thing', { id: turret.id }).catch(() => {});
+      if (!l) { trials.push({ second, launched: false, ticked: r.ticked }); continue; }
+      await h.tick(5);
+      const firstPos = await h.thing(first);
+      await h.call('destroy_thing', { id: first });
+      const f = await flyOne(h, { id: l.id }, 300);
+      await ceFrames(h, mode);
+      const end = f.end;
+      const fromSecond = end && second ? round(dist(end, { x: secondCell.x + 0.5, z: secondCell.z + 0.5 }), 2) : null;
+      const fromFirst = end ? round(dist(end, { x: firstPos.x + 0.5, z: firstPos.z + 0.5 }), 2) : null;
+      trials.push({ second, launched: true, end: end ? { x: round(end.x, 2), z: round(end.z, 2), type: end.type, hit: end.other_id } : null, onSecond: !!end && end.other_id === other, fromSecond, fromFirst });
+      if (other !== null) await h.call('destroy_thing', { id: other }).catch(() => {});
+    }
+  }
+  need('rounds launched', 2 * RETARGET_TRIALS, trials.filter((t) => t.launched).length);
+  need('rounds ended', 2 * RETARGET_TRIALS, trials.filter((t) => t.end).length);
+  const withSecond = trials.filter((t) => t.second);
+  const without = trials.filter((t) => !t.second);
+  return {
+    checks: {
+      retargetsSecond: withSecond.length === RETARGET_TRIALS && withSecond.every((t) => t.fromSecond !== null && t.fromSecond <= 2),
+      landsNearLast: without.length === RETARGET_TRIALS && without.every((t) => t.fromFirst !== null && t.fromFirst <= RETARGET_NEAR),
+    },
+    facts: { trials },
+  };
+  });
+}
+
+// guided-indirect (plain, both modes): Turret_76mmOtomelaraC_indirect_Base, manned, with the guided round, at a hostile
+// walking to and fro across the line 150 cells north (between cells 5 east and 5 west), INDIRECT_GUIDED_SHELLS shells:
+// each shell's end against the walker's cell at that tick (read every tick: tick_sample); check landsOnWalker: at least
+// INDIRECT_GUIDED_MIN of them within 2 cells of it (the brief's 14 of 20). The walker, killed or downed, is replaced (the
+// shells in flight at him then take the new one, within the round's retarget radius).
+const INDIRECT_GUIDED_SHELLS = scaled(20);
+const INDIRECT_GUIDED_MIN = Math.ceil(INDIRECT_GUIDED_SHELLS * 0.7);
+async function guidedIndirect(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, [s.gunner]);
+  await h.call('destroy_thing', { id: s.pirate });
+  const at = rangeCell(s.m, SPOT);
+  const cell = add(at, 0, 150);
+  const ends = [add(cell, 5, 0), add(cell, -5, 0)];
+  for (const e of ends) await openArea(h, e, 1);
+  const turret = await placeTurret(h, s, OTO_INDIRECT, { at, ammo: GUIDED_AMMO });
+  await startTelemetry(h, name);
+  const w = walker(h, ends, turret);
+  await w.engage();
+  const track = []; // {tick, pawn, x, z}
+  const mine = (e) => (e.other_id === turret.id || e.other_id === turret.gunner) && w.pawns.includes(e.target_id) && !isFragmentLaunch(e);
+  let ticked = 0;
+  let launches = [];
+  let stopped = null;
+  for (;;) {
+    const r = await h.call('tick_sample', { maxTicks: CHUNK, read: [{ as: 'p', root: `thing:${w.pawn}`, path: 'Position' }] });
+    ticked += r.ticked;
+    for (const row of r.rows) if (row.p) track.push({ tick: row.tick, pawn: w.pawn, x: Number(row.p.x), z: Number(row.p.z) });
+    launches = (await allEvents(h, 'launch')).filter(mine);
+    if (stopped === null && launches.length >= INDIRECT_GUIDED_SHELLS) {
+      stopped = ticked;
+      await h.call('destroy_thing', { id: turret.id }).catch(() => {});
+      w.turret = null;
+    }
+    if (stopped !== null) {
+      const ends = new Set([...(await allEvents(h, 'impact')), ...(await allEvents(h, 'destroy'))].map((e) => e.id));
+      if (launches.slice(0, INDIRECT_GUIDED_SHELLS).every((l) => ends.has(l.id)) || ticked - stopped > 3000) break;
+    } else {
+      if (ticked > 60000) break;
+      await refill(h, turret, 3);
+      if (ticked % WILDLIFE_EVERY === 0) await removeWildlife(h);
+    }
+    await w.check();
+  }
+  if (w.pawn !== null) await h.call('destroy_thing', { id: w.pawn }).catch(() => {});
+  launches = launches.slice(0, INDIRECT_GUIDED_SHELLS);
+  const endsBy = new Map([...(await allEvents(h, 'destroy')), ...(await allEvents(h, 'impact'))].map((e) => [e.id, e]));
+  // The walker's cell at a tick: the last sample at or before it.
+  const cellAt = (tick) => { let v = null; for (const p of track) { if (p.tick > tick) break; v = p; } return v; };
+  const shells = launches.map((l) => {
+    const e = endsBy.get(l.id);
+    const p = e ? cellAt(e.tick) : null;
+    return { id: l.id, flight: e ? e.tick - l.tick : null, end: e ? { x: round(e.x, 2), z: round(e.z, 2), type: e.type } : null, walker: p, off: e && p ? round(Math.hypot(e.x - (p.x + 0.5), e.z - (p.z + 0.5)), 2) : null };
+  });
+  need('guided shells launched', INDIRECT_GUIDED_SHELLS, launches.length);
+  need('guided shells ended', INDIRECT_GUIDED_SHELLS, shells.filter((x) => x.end).length);
+  const within = shells.filter((x) => x.off !== null && x.off <= 2).length;
+  return { checks: { landsOnWalker: within >= INDIRECT_GUIDED_MIN }, facts: { within, of: shells.length, need: INDIRECT_GUIDED_MIN, shells, targets: w.pawns.length, ticks: ticked } };
+}
+
+// guided-save-load (plain, without CE: with CE a loaded shell is destroyed on its first tick, docs/TODO.md 110): two
+// guided rounds launched with no launcher (the player's side), each at a ground cell beside a held hostile and then made
+// to aim at him (as guided-first-tick), so each is steering when the game is saved, SAVE_AT ticks into their flight:
+// round A at a hostile 30 cells north and 8 east of its aim; round B at a hostile 40 north and 5 east, with a second
+// hostile 10 cells east of him, B's first destroyed on the first tick after the save (in both runs), so that the loaded
+// B finds the second only from where the first last stood (saved: ProjectileCE.guidedLastTargetPos). Each flies to its
+// end (the unsaved twin), then the save is loaded and each flies again: the loaded one ends within 1 cell and 2 ticks of
+// its twin, on the same thing. The rounds deal no damage (harmless, as flight-save-load's: the game's random state is not
+// saved, docs/TODO.md 125).
+const SAVE_AT = 1;
+async function guidedSaveLoad(h, { mode, name, need }) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, []);
+  await h.call('destroy_thing', { id: s.pirate });
+  const c = rangeCell(s.m, SPOT);
+  return withDefFields(h, [{ def: GUIDED, path: 'def.projectile.damageAmountBase', value: 0 }], rangeCell(s.m, { x: 90, z: -90 }), async () => {
+    const aFrom = c;
+    const aPawnCell = add(aFrom, 0, 30);
+    const aAim = add(aFrom, 8, 30);
+    const bFrom = add(c, 30, 0);
+    const bPawnCell = add(bFrom, 0, 40);
+    const bAim = add(bFrom, 5, 40);
+    const bSecondCell = add(bPawnCell, 10, 0);
+    for (const [f, t] of [[aFrom, aAim], [aFrom, aPawnCell], [bFrom, bAim], [bFrom, bPawnCell], [bFrom, bSecondCell]]) await openLine(h, f, t, 0);
+    const aPawn = await spawnHeld(h, aPawnCell);
+    const bPawn = await spawnHeld(h, bPawnCell);
+    const bSecond = await spawnHeld(h, bSecondCell);
+    await startTelemetry(h, `${name}-unsaved`);
+    const a = await h.call('launch_projectile', { def: GUIDED, x: aFrom.x, z: aFrom.z, tx: aAim.x, tz: aAim.z });
+    const b = await h.call('launch_projectile', { def: GUIDED, x: bFrom.x, z: bFrom.z, tx: bAim.x, tz: bAim.z });
+    await h.call('set_member', { root: `thing:${a.id}`, path: 'intendedTarget', value: `thing:${aPawn}` });
+    await h.call('set_member', { root: `thing:${b.id}`, path: 'intendedTarget', value: `thing:${bPawn}` });
+    await h.tick(SAVE_AT);
+    const ctr = (q) => ({ x: q.x + 0.5, z: q.z + 0.5 });
+    const launchBearing = { a: round(bearingFrom(ctr(aFrom), aAim), 3), b: round(bearingFrom(ctr(bFrom), bAim), 3) };
+    const pawnBearing = { a: round(bearingFrom(ctr(aFrom), aPawnCell), 3), b: round(bearingFrom(ctr(bFrom), bPawnCell), 3) };
+    const headingAtSave = { a: round(Number(await read(h, `thing:${a.id}`, 'headingDeg')), 3), b: round(Number(await read(h, `thing:${b.id}`, 'headingDeg')), 3) };
+    const save = `amc_guided_save_${Date.now()}`;
+    await h.call('save_game', { name: save });
+    const savedAt = (await h.call('status')).ticksGame;
+    const runTo = async () => {
+      await h.call('destroy_thing', { id: bPawn }).catch(() => {});
+      const ends = {};
+      for (let t = 0; t < 200 && Object.keys(ends).length < 2; t++) {
+        await h.tick(1);
+        for (const l of [a, b]) {
+          if (ends[l.id]) continue;
+          const e = await endsOf(h, l.id);
+          const x = e.impact ?? e.destroy;
+          if (x) ends[l.id] = { tick: x.tick, x: round(x.x, 3), z: round(x.z, 3), type: x.type, hit: x.other_id };
+        }
+      }
+      return ends;
+    };
+    const unsaved = await runTo();
+    await h.call('load_save', { name: save });
+    await waitPlaying(h, { intervalMs: 25 });
+    const loadedAt = (await h.call('status')).ticksGame;
+    await startTelemetry(h, `${name}-loaded`);
+    const loaded = await runTo();
+    const pairs = [['A', a], ['B', b]].map(([k, l]) => {
+      const u = unsaved[l.id];
+      const v = loaded[l.id];
+      return { round: k, unsaved: u ?? null, loaded: v ?? null, dTicks: u && v ? Math.abs(u.tick - v.tick) : null, dCells: u && v ? round(Math.hypot(u.x - v.x, u.z - v.z), 3) : null };
+    });
+    need('unsaved rounds that ended', 2, Object.keys(unsaved).length);
+    need('loaded rounds that ended', 2, Object.keys(loaded).length);
+    const bEnd = unsaved[b.id];
+    return {
+      checks: {
+        loadedAtSaveTick: loadedAt === savedAt,
+        // Mid-turn at the save: each round off its launch heading, and A not yet on its hostile's bearing.
+        steeringAtSave: angleDiff(headingAtSave.a, launchBearing.a) > 1 && angleDiff(headingAtSave.b, launchBearing.b) > 1 && angleDiff(headingAtSave.a, pawnBearing.a) > 1,
+        sameTick: pairs.every((p) => p.dTicks !== null && p.dTicks <= 2),
+        samePlace: pairs.every((p) => p.dCells !== null && p.dCells <= 1),
+        sameThing: pairs.every((p) => p.unsaved && p.loaded && p.unsaved.type === p.loaded.type && p.unsaved.hit === p.loaded.hit),
+        twinBOnSecond: !!bEnd && bEnd.type === 'impact' && bEnd.hit === bSecond,
+      },
+      facts: { savedAt, loadedAt, headingAtSave, launchBearing, pawnBearing, pairs, hostiles: { aPawn, bPawn, bSecond } },
+    };
+  });
 }
 
 // ref-traverse: the top's heading (degrees, 0 north, clockwise).
@@ -4587,6 +4876,10 @@ const TABLE = {
   'airburst-altitude': { ...P('airburst-altitude', airburstAltitude), area: 'fragments' },
   'airburst-save-load': { ...P('airburst-save-load', airburstSaveLoad, ['standalone']), area: 'fragments' },
   'ref-guided': C('ref-guided', 'guided', refGuided, bands(() => SHARE)),
+  'guided-first-tick': { ...P('guided-first-tick', guidedFirstTick), area: 'guided' },
+  'guided-retarget': { ...P('guided-retarget', guidedRetarget), area: 'guided' },
+  'guided-indirect': { ...P('guided-indirect', guidedIndirect), area: 'guided' },
+  'guided-save-load': { ...P('guided-save-load', guidedSaveLoad, ['standalone']), area: 'guided' },
   'ref-traverse': C('ref-traverse', 'traverse', refTraverse, bands(() => ({ rel: 0.1, abs: 2 }))),
   'ref-shield': C('ref-shield', 'shield', refShield, bands(() => SHARE)),
   'ref-indirect': C('ref-indirect', 'indirect', refIndirect, bands((k) => spreadOr(k, TIME))),
@@ -4620,8 +4913,8 @@ const TABLE = {
 // explosions and the three rounds' defs 13, fragments and airburst 14, indirect 15, shield 17, casings 18). Each task
 // removes the flag of its cases. ref-speed came into its band with the kernel's own flight (Task 9); the four accuracy
 // cases (ref-dispersion, ref-burst-pattern, ref-dark-rain, ref-spread-reduction) with the kernel's accuracy model
-// (Task 10); ref-traverse with the kernel's inertial traverse (Task 11). ref-guided passed only through vanilla's flight hitting its target on arrival; without steering the round
-// misses the walker (Task 16).
+// (Task 10); ref-traverse with the kernel's inertial traverse (Task 11); ref-guided with the guided round's steering
+// (Task 16: before it the round missed the walker).
 // ref-armour stays outside its band after Task 12 for reasons the tuning constants cannot reach (the owner's question,
 // docs/TODO.md 115): vanilla's injury model deals and kills less per hit than CE's on an unarmoured man, and vanilla's
 // three armour outcomes let fragments through power armour by half where CE stops them. Its Task 12 checks that do hold
@@ -4635,7 +4928,6 @@ const PENDING = {
   'ref-armour': "the owner's answer to docs/TODO.md 115",
   'ref-shield': 'Task 17',
   'ref-casings': 'Task 18',
-  'ref-guided': 'Task 16',
 };
 
 export const CASES = Object.fromEntries(Object.entries(TABLE).map(([n, c]) => [n, PENDING[n] ? { ...c, modes: ['ce'], pendingUntil: PENDING[n] } : c]));

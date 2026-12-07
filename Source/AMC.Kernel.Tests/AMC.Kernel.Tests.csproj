@@ -26,5 +26,6 @@
     <Compile Include="FlightRulesTests.cs" />
     <Compile Include="AirburstRulesTests.cs" />
     <Compile Include="IndirectRulesTests.cs" />
+    <Compile Include="SteeringTests.cs" />
   </ItemGroup>
 </Project>

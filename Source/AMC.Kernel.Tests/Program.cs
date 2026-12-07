@@ -291,6 +291,7 @@ internal static partial class Program
         FlightRulesTests();
         AirburstRulesTests();
         IndirectRulesTests();
+        SteeringTests();
 
         if (failures > 0)
         {

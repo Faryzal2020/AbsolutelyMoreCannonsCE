@@ -18,10 +18,11 @@ namespace AbsolutelyMoreCannons.Standalone
     /// code reads (flight direction, the position before the last flight step, the shot line, damage).
     /// <see cref="Impact(Thing)"/> is the one impact point shared code and its Harmony patches attach to; vanilla's
     /// <c>Impact(Thing, bool)</c> calls it once, and it ends through vanilla's impact (clamour, effecter, destroy).
+    /// A guided round (phase 5 Task 16) steers in either flight: GuidedFlight.cs, the other part of this class.
     /// Subclasses apply their effect (damage, explosion) before calling this base, so it has happened when vanilla's
     /// impact runs.
     /// </summary>
-    public abstract class ProjectileCE : ProjectileKernelBase
+    public abstract partial class ProjectileCE : ProjectileKernelBase
     {
         /// <summary>Flight vector in cells per tick (horizontal; the kernel's flight is flat).</summary>
         public Vector3 velocity;
@@ -296,6 +297,12 @@ namespace AbsolutelyMoreCannons.Standalone
         /// </summary>
         protected override int KernelUpdateRateTicks(int vanillaRate)
         {
+            int guided = GuidedUpdateRate(vanillaRate);
+            if (guided > 0)
+            {
+                return guided;
+            }
+
             if (arriveInPlace || (ProximityFuseActive && kernelFlight && !landed))
             {
                 // A fragment striking its own cell at once; a shell whose proximity fuse is judged every tick, as with
@@ -583,6 +590,24 @@ namespace AbsolutelyMoreCannons.Standalone
             }
 
             lifetime -= delta;
+            if (Guided)
+            {
+                // A guided round steers before each tick of its flight (it is moved every tick: GuidedUpdateRate).
+                for (int i = 0; i < delta && !Destroyed && !landed; i++)
+                {
+                    SteerFlat();
+                    FlatStep(1);
+                }
+
+                return;
+            }
+
+            FlatStep(delta);
+        }
+
+        // `ticks` ticks of the flat flight (FlightRules.Advance), and the flight's end when it comes.
+        private void FlatStep(int delta)
+        {
             KernelFlightWorld world = KernelFlightWorld.Shared;
             world.Begin(this, intendedTarget.Thing, fragment && canTargetSelf ? null : base.launcher, ownTurret, ownGunner, preventFriendlyFire, fragment);
             Flight f = CurrentFlight();
@@ -673,6 +698,11 @@ namespace AbsolutelyMoreCannons.Standalone
             int step = Mathf.Clamp(delta, 0, Mathf.Max(0, overheadTicks - FlightTicks));
             FlightTicks += step;
             ticksToImpact = overheadTicks - FlightTicks;
+            if (Guided)
+            {
+                SteerOverhead();
+            }
+
             Vector3 after = OverheadPoint();
             Map map = Map;
             if (!after.InBounds(map))
@@ -1225,6 +1255,7 @@ namespace AbsolutelyMoreCannons.Standalone
             Scribe_Values.Look(ref hasOwnRect, "hasOwnRect");
             Scribe_Values.Look(ref ownMin, "ownMin");
             Scribe_Values.Look(ref ownMax, "ownMax");
+            Scribe_Values.Look(ref guidedLastTargetPos, "guidedLastTargetPos", NoGuidedTarget);
         }
 
         // The flight's state for the rules, and back.
