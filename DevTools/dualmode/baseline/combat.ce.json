@@ -599,8 +599,8 @@
       }
     },
     "ref-traverse": {
-      "recorded": "2026-12-06",
-      "amcCommit": "5a574b2",
+      "recorded": "2026-12-07",
+      "amcCommit": "7da1888",
       "ceVersion": "16.7.4.0",
       "values": {
         "flak38": {
@@ -618,19 +618,19 @@
         "gct155": {
           "turn90": {
             "ticksToHeading": 226,
-            "ticksToFire": 2151,
+            "ticksToFire": 322,
             "ticksTurning": 225
           },
           "turn180": {
-            "ticksToHeading": 2280,
-            "ticksToFire": 2376,
-            "ticksTurning": 2279
+            "ticksToHeading": 451,
+            "ticksToFire": 547,
+            "ticksTurning": 450
           }
         },
         "karl600": {
           "turn90": {
             "ticksToHeading": 1120,
-            "ticksToFire": 1138,
+            "ticksToFire": 1139,
             "ticksTurning": 1118
           },
           "turn180": {

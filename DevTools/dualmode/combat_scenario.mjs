@@ -160,18 +160,11 @@
 //                        60 ticks later; check turretIdle (facts.idleAtOrder). The turret's prioritize closest is off
 //                        (with it on, a turret keeps a cleared order's ground cell as its target and fires there again
 //                        after every cooldown) and the range's held Pirate is removed (an idle turret takes it).
-//                        The 155 mm GCT (docs/TODO.md 106, the controller's ruling): with CE the order was given while
-//                        the GCT fires a burst at its cleared cell (CE keeps the cell as its target after the order is
-//                        cleared and fires there again when its cooldown ends), AMC's CE-side continuous-firing postfix
-//                        writes that burst's target back into the turret's after each shot, so the top turns to the
-//                        new cell, back to the old one, fires a second burst there and only then turns and fires. The
-//                        kernel matches the turning rate and does not copy that: without CE the GCT is compared on
-//                        turn90's ticksToHeading and ticksTurning only, and its ticksToFire, its turn180 numbers and
-//                        its noShotOffTarget are checked with CE only (each such band carries its reason in
-//                        facts.compare). Since the settle above (entry 122) no order meets a burst, and with CE the GCT
-//                        turns once and fires as the kernel does (turn90 226 / 322, turn180 451 / 547): the reference
-//                        in baseline/combat.ce.json, recorded under the old settle (2151, 2280 / 2376 / 2279), is to be
-//                        recorded again, and the ruling's CE-only split is the controller's to lift (entry 122).
+//                        Every number is compared in both modes and noShotOffTarget is checked for every turret in both:
+//                        under the old settle, an order that met a burst made CE's 155 mm GCT turn back and fire a
+//                        second burst at its cleared cell (docs/TODO.md 106); since the settle no order meets a burst,
+//                        CE's GCT turns once and fires as the kernel does, and the reference was recorded again
+//                        (2026-12-07, the owner's word; docs/TODO.md 122).
 //   ref-shield           Turret_20mmFlak38_Base, its gunner seated, the top facing north after one burst at a cell 30
 //                        north (its own traverse state: docs/TODO.md 99), then no target; a rifle round
 //                        (CE: Bullet_556x45mmNATO_FMJ, Combat Extended's round of the vanilla assault rifle; without CE
@@ -2948,10 +2941,6 @@ async function traverseOne(h, mode, def, distance) {
   }
   return out;
 }
-// The 155 mm GCT's numbers that are checked with CE only (docs/TODO.md 106 and the controller's ruling on it, phase 5
-// Task 11): with CE its order meets a burst at the cleared cell, and the top turns there and back before it fires.
-const GCT_CE_ONLY = /^gct155\.(turn90\.ticksToFire|turn180\.)/;
-const GCT_CE_ONLY_WHY = 'CE mode only: with CE the 155 mm GCT turns to the new cell, back to the burst it is still firing at its cleared cell, fires a second burst there and only then turns and fires (docs/TODO.md 106); the kernel turns once, at the same rate (turn90 ticksToHeading and ticksTurning are compared)';
 // traverse-time (the brief's band): within 10% or 6 ticks of CE's, whichever is larger.
 const TRAVERSE_TIME = { rel: 0.1, abs: 6 };
 async function refTraverse(h, { mode, need }) {
@@ -2967,18 +2956,14 @@ async function refTraverse(h, { mode, need }) {
     for (const turn of ['turn90', 'turn180']) idle.push({ key: `${k}.${turn}`, ...(o.idleAtOrder?.[turn] ?? { idle: false, why: 'not reached' }) });
     values[k] = { turn90: o.turn90 ?? null, turn180: o.turn180 ?? null };
     facts[k] = { idleAtOrder: o.idleAtOrder ?? null, startHeadings: { turn90: o.turn90Start, turn180: o.turn180Start }, headingPath: { turn90: o.turn90Path, turn180: o.turn180Path }, shotsDuringTurn: { turn90: o.turn90Shots, turn180: o.turn180Shots } };
-    const ceOnly = k === 'gct155' && mode !== 'ce';
     for (const turn of ['turn90', 'turn180']) {
       const key = `${k}.${turn}.ticksToFire`;
       const measured = o[turn]?.ticksToFire ?? null;
       const reference = ref?.[k]?.[turn]?.ticksToFire ?? null;
-      time.push({ key, measured, reference, band: TRAVERSE_TIME, ...(ceOnly ? { checked: false, why: GCT_CE_ONLY_WHY } : RECORD ? { checked: false, why: 'recording the reference' } : { checked: true, ok: reference !== null && inBand(measured, reference, TRAVERSE_TIME) }) });
-      // GCT with CE: its turn meets the second burst at the cleared cell (docs/TODO.md 106), whose shots leave while the
-      // top is turned away from that cell; recorded, not checked.
+      time.push({ key, measured, reference, band: TRAVERSE_TIME, ...(RECORD ? { checked: false, why: 'recording the reference' } : { checked: true, ok: reference !== null && inBand(measured, reference, TRAVERSE_TIME) }) });
       const shots = o[`${turn}Shots`] ?? [];
       const first = shots.find((x) => x.cell === (turn === 'turn90' ? 'east' : 'west')) ?? null;
-      const gctCe = k === 'gct155' && mode === 'ce';
-      offTarget.push({ key: `${k}.${turn}`, shots: shots.length, offShots: shots.filter((x) => x.off > 2).length, firstAtNewCell: first, ...(gctCe ? { checked: false, why: 'with CE the GCT fires its second burst at the cleared cell while turned away from it (docs/TODO.md 106)' } : { checked: true, ok: shots.length > 0 && shots.every((x) => x.off <= 2) && first !== null && first.off <= 2 }) });
+      offTarget.push({ key: `${k}.${turn}`, shots: shots.length, offShots: shots.filter((x) => x.off > 2).length, firstAtNewCell: first, checked: true, ok: shots.length > 0 && shots.every((x) => x.off <= 2) && first !== null && first.off <= 2 });
     }
   }
   facts.traverseTime = time;
@@ -4602,7 +4587,7 @@ const TABLE = {
   'airburst-altitude': { ...P('airburst-altitude', airburstAltitude), area: 'fragments' },
   'airburst-save-load': { ...P('airburst-save-load', airburstSaveLoad, ['standalone']), area: 'fragments' },
   'ref-guided': C('ref-guided', 'guided', refGuided, bands(() => SHARE)),
-  'ref-traverse': C('ref-traverse', 'traverse', refTraverse, bands((k, mode) => (mode !== 'ce' && GCT_CE_ONLY.test(k) ? { none: true, why: GCT_CE_ONLY_WHY } : { rel: 0.1, abs: 2 }))),
+  'ref-traverse': C('ref-traverse', 'traverse', refTraverse, bands(() => ({ rel: 0.1, abs: 2 }))),
   'ref-shield': C('ref-shield', 'shield', refShield, bands(() => SHARE)),
   'ref-indirect': C('ref-indirect', 'indirect', refIndirect, bands((k) => spreadOr(k, TIME))),
   'indirect-night': C('indirect-night', 'indirect', indirectNight, bands(() => ({ rel: 0.5 }))),
@@ -4635,8 +4620,7 @@ const TABLE = {
 // explosions and the three rounds' defs 13, fragments and airburst 14, indirect 15, shield 17, casings 18). Each task
 // removes the flag of its cases. ref-speed came into its band with the kernel's own flight (Task 9); the four accuracy
 // cases (ref-dispersion, ref-burst-pattern, ref-dark-rain, ref-spread-reduction) with the kernel's accuracy model
-// (Task 10); ref-traverse with the kernel's inertial traverse (Task 11; the 155 mm GCT under the ruling on
-// docs/TODO.md 106, its header). ref-guided passed only through vanilla's flight hitting its target on arrival; without steering the round
+// (Task 10); ref-traverse with the kernel's inertial traverse (Task 11). ref-guided passed only through vanilla's flight hitting its target on arrival; without steering the round
 // misses the walker (Task 16).
 // ref-armour stays outside its band after Task 12 for reasons the tuning constants cannot reach (the owner's question,
 // docs/TODO.md 115): vanilla's injury model deals and kills less per hit than CE's on an unarmoured man, and vanilla's
