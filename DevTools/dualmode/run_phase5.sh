@@ -827,13 +827,16 @@ else
     [ "$cmp_ec" = 1 ] || fail "compare_scenarios exit $cmp_ec"
     # Known flaky checks: open_top front and rear (docs/TODO.md 1 and 2) and open_top seat (docs/TODO.md 4: a
     # probabilistic case whose baseline is a failure, which passes now and then) failing with a result that differs from
-    # the baseline ("pass ... -> ..., exit ... -> ..."). Any other failed check fails the gate, including a missing case.
+    # the baseline ("pass ... -> ..., exit ... -> ..."). Any other failed check fails the gate, including a missing case,
+    # and so does more than one known-flaky flip in one run: each flips now and then on its own, so two or three at once
+    # say that the gun shield's mechanics changed, not chance.
     flaky_re='^FAIL open_top (front|rear|seat): pass (true|false) -> (true|false), exit [0-9]+ -> [0-9]+$'
     other="$(grep '^FAIL ' "$OUT/scenarios.compare.txt" | grep -Ev "$flaky_re" || true)"
     [ -z "$other" ] || fail "scenario regression: $other"
     grep -q '^FAIL ' "$OUT/scenarios.compare.txt" || fail "compare_scenarios exit 1 without a FAIL line"
     tolerated="$(grep '^FAIL ' "$OUT/scenarios.compare.txt" | cut -d: -f1 | sed 's/^FAIL //' | paste -sd, -)"
     n_tol="$(grep -c '^FAIL ' "$OUT/scenarios.compare.txt" || true)"
+    [ "$n_tol" -le 1 ] || fail "scenario regression: $n_tol known-flaky checks flipped in one run ($tolerated); at most one is tolerated"
     echo "known flaky (not failing the gate; docs/TODO.md 1, 2, 4): $tolerated"
   fi
   # Table row: checks, not cases; a tolerated flip of a known-flaky check is counted under "retried" (it is neither a
