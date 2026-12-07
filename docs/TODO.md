@@ -262,6 +262,12 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Evidence:** the message is Combat Extended's own self-repair notice from its suppression code; the case's 100 shots of the 127 mm Type C throw fragments near the range's colonists. Not investigated.
 - **Idea:** if it is seen in a gate run, treat it as a CE known error (as TODO 35's), or keep the case's colonists out of the fragments' reach.
 
+### 144. The gate's tolerance for the three known-flaky shield checks; a wrong number in a case's comment
+
+- **Seen:** 2026-12-08, the re-review of the phase 5 fix wave and the first final gate run after it.
+- **Evidence:** `run_phase5.sh` step 8 tolerates flips of `open_top front`, `rear` and `seat` (TODO 1, 2 and 4 are the checks). The fix wave capped the tolerance at one flip a run; the first full gate run after it failed on that cap alone, every other step green: `seat` passed (about 1 run in 5) and `front` failed (about 1 run in 3) in the same run, which those rates allow in about 1 run in 15. The CE build had not changed (its hash is pinned), so it was chance, and the cap was set to two the same day: the gate fails only when all three flip (about 1 run in 200). Separately, the comment above `flight-ground-cell`'s `landsNear` check in `combat_scenario.mjs` gives an aimed gunner's up/down deviation at 40 cells as about 0.15 cells; the case's own landings (within 0.4 cells) put it near 0.01. The check's 10-cell bound does not depend on it.
+- **Idea:** make the three checks sound (TODO 1, 2, 4) and remove the tolerance altogether. Correct the comment when the file is next edited.
+
 ## Possible mod bugs
 
 ### 8. One hit reached the gunner from the front below the shield
@@ -929,6 +935,18 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Seen:** 2026-12-08, the phase 5 whole-branch review. Predates phase 5.
 - **Evidence:** `CompProperties_AirburstFragments`' fragment entries take an `explosionRadius` (`Shared/CompAirburstFragments.cs`: "> 0 = explode on impact"), which only the fragment class `ProjectileCE_AMCFragment` reads; no AMC def uses that class, so a radius set there has no effect with CE or without it.
 - **Idea:** the owner may want to know: either give the fragments that class where a radius is wanted, or remove the field from the specs that set it.
+
+### 145. Without CE: a colonist on a cell ordered under direct fire is struck at full chance; a roof collapse sits outside the impact's safety net
+
+- **Seen:** 2026-12-08, the re-review of the phase 5 fix wave.
+- **Evidence:** (a) since the fix wave a direct shot at a ground cell meets what stands on that cell (`Standalone/Things/KernelFlightWorld.cs`, `StandingOn`): any living pawn, the player's own included. The friendly-fire factor and `preventFriendlyFire` act on pawns along the way only, so a colonist standing on the ordered cell is struck by about half the shots. This follows the rule an aimed target gets and is probably what CE does; not measured with CE. (b) In `Standalone/Things/ProjectileCE.cs` (`LandOverhead`) the thin-roof collapse of an indirect shell runs before the impact and outside the try/finally the fix wave added, so an exception there would still leave the shell landing again every tick. The collapse is the game's own code and unlikely to throw; no case.
+- **Idea:** (a) the owner decides whether friendly-fire protection should also cover the pawn on the ordered cell (question O16 of the phase 5 plan's Outcome); measure CE first. (b) move the collapse inside the same try/finally.
+
+### 146. Without CE: a round with no launcher that hits a pawn logs "Grammar unresolvable. Root 'r_logentry'"
+
+- **Seen:** 2026-12-08, the second final gate run of phase 5: `feature_scenario sparks` (without CE) failed `noErrors` on that line once; reproduced on purpose the same day (a live pawn put on the aimed cell: the error every time).
+- **Evidence:** the case's control round is launched by the test harness with no launcher at a ground cell. Since the fix wave a direct round at a ground cell meets what stands on it, so when the last shell's target pawn was still standing there the round struck him, and the kernel wrote a battle-log entry with no initiator (`Standalone/Things/ProjectileCE.cs`, `DamageHitThing`), which the game's grammar cannot resolve. The case now removes that pawn first (its control is a ground impact). In play a round has no launcher only when its turret or gunner was destroyed while it flew and the game was saved and loaded before it landed (a reference to a destroyed thing loads as nothing); the game's own bullets write the same entry the same way. By reading; not seen in play.
+- **Idea:** write no battle-log entry when the launcher is gone (one condition in `DamageHitThing`), with a case that destroys the launcher, saves, loads and lets the round hit a pawn.
 
 ## Loader and build
 

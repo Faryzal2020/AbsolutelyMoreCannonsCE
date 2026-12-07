@@ -4,9 +4,10 @@ Date: 2026-12-04
 Status: in progress. Phase 1 (restructure, loader), phase 2 (Standalone foundation), phase 3 (ammo loop), phase 4
 (shared features on the kernel) and phase 5 (the combat model without CE, on a faster test base) are built; their
 gates (`DevTools/dualmode/run_phase1.sh` and `run_phase5.sh`; `run_phase5.sh` superseded `run_phase4.sh`, which had
-superseded `run_phase2.sh` and `run_phase3.sh`; each now only says so, and the newest runs their checks) passed as of
-the last full run of `run_phase5.sh`, on AMC `afc4dcd` (before phase 5's fix wave; the final runs of the branch are
-recorded in the phase 5 plan's "Outcome", section "Final gate runs"); phases 6
+superseded `run_phase2.sh` and `run_phase3.sh`; each now only says so, and the newest runs their checks) stood as
+follows on 2026-12-08: `run_phase5.sh` passed in full on AMC `73f379e`, after phase 5's fix wave; `run_phase1.sh`
+passed every step but its last, which failed on the known-flaky `open_top` checks it has no tolerance for
+(`docs/TODO.md` 1 and 2; the phase 5 plan's "Outcome", section "Final gate runs", has every run); phases 6
 (cross-map shelling) and 7 (remainder and release) are to do. Phase 5's differences from CE and its questions for the
 owner are in its plan's "Outcome" (`docs/superpowers/plans/2026-12-06-dual-mode-phase5-combat-model.md`).
 
