@@ -70,6 +70,7 @@ const MECHANICS = [
   ['Indirect fire (Task 15)', ['ref-indirect', 'indirect-night', 'indirect-range-error']],
   ['The guided round (Task 16)', ['ref-guided']],
   ['The open-top gun shield (Task 17)', ['ref-shield', 'shield-kernel-projectile']],
+  ['Casings (Task 18)', ['ref-casings']],
   ['Target choice (phase 4 Task 9)', ['toggle-off']],
 ];
 

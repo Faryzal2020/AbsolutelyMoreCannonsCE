@@ -265,9 +265,25 @@
 //                        0.3); and indirectSpreadSane (each distance scatters, no shell 20 cells or more off).
 //   ref-casings          Turret_20mmFlak38_Base and Turret_76mmOtomelaraC_Base, 60 shots each, manned, at a ground
 //                        cell 30 north: casing flecks (the projectile's casingMoteDefname) per shot, and casing filth
-//                        (casingFilthDefname) within 4 cells of the turret per shot. Band: flecks within 10% (the Flak
-//                        38's exact, det; the OTO 76's a rate, parity), filth +-0.15 (parity). Check: casingFlecks (both
-//                        turrets throw flecks). Pending without CE until Task 18.
+//                        (casingFilthDefname) within 4 cells of the turret per shot (every shot its shooters launched).
+//                        Band: flecks within 10% (det: one a shot in both modes), filth +-0.15 (parity). Check:
+//                        casingFlecks (both turrets throw flecks). The harness records at most 5000 fleck events a run
+//                        (FLECK_CAP) and the OTO 76's HE bursts throw about 200 each: when a run reaches the cap only the
+//                        shots before its last recorded fleck are counted (before Task 18 the OTO 76's 0.57 casing flecks
+//                        a shot with CE was that cap). Both modes since Task 18.
+//
+// Casings (Task 18; area casings; ref-casings above carries the brief's ref-casings counts):
+//   casings-flecks       (plain, both modes) the Flak 38 fires 8 shots and the OTO 76 mm 3 at a ground cell 30 north:
+//                        every launch tick has as many casing flecks of the round's casingMoteDefname as shots
+//                        (onePerShot, exact), each within 2 cells of the footprint (nearTurret) and at the gun's
+//                        CasingOffset turned with the top, within 0.25 cells (atCasingOffset).
+//   casings-filth        (plain, without CE: CE's chance is fixed) the Flak 38, 10 shots with the kernel's
+//                        Casings.FilthChance forced to 1 (put back and read back): casing filth appears (filthAppears),
+//                        only on cells beside the footprint (besideTurret), its thickness at least half the shots
+//                        (filthWhenForced). The count at the normal chance (0.1) is ref-casings' filthPerShot (parity).
+//   casings-none         (plain, both modes) the Flak 38's round with its def's dropsCasings set false for the run (put
+//                        back and read back), without CE the filth chance at 1: no casing fleck (noFlecks), no casing
+//                        filth (noFilth) in 10 shots.
 //
 // Penetration and damage (Task 12; area damage):
 //   damage-secondary     (both modes; compared with CE) Bullet_20x102mmVulcan_Incendiary and _HE (the Vulcan's),
@@ -4907,25 +4923,162 @@ async function refCasings(h, { mode, name, need }) {
   const values = {};
   const facts = {};
   for (const [k, def, shots, gap] of [['flak38', FLAK, sized(60, 20), 24], ['oto76', OTO, sized(60, 20), 60]]) {
-    const s = await range(h, mode);
-    await dropColonists(h, s.m, [s.gunner]);
-    const at = rangeCell(s.m, SPOT);
-    const cell = add(at, 0, 30);
-    const turret = await placeTurret(h, s, def, { at, lines: [cell] });
-    const r = await fireAndCollect(h, { turret, target: { cell }, shots, shotGap: gap, name: `${name}-${k}` });
-    needShots(need, k, r);
-    const projectile = r.shots[0]?.def;
-    const cd = projectile ? await casingDefs(h, projectile) : {};
-    const flecks = (await allEvents(h, 'fleck')).filter((e) => cd.mote && defOf(e) === cd.mote);
-    const filth = cd.filth ? (await h.call('things_near', { x: at.x, z: at.z, radius: 4 + turret.half, def: cd.filth })).things ?? [] : [];
-    values[k] = { flecksPerShot: round(flecks.length / Math.max(1, r.shots.length), 3), filthPerShot: round(filth.length / Math.max(1, r.shots.length), 3) };
-    facts[k] = { projectile, casing: cd, shots: r.shots.length, flecks: flecks.length, filthThings: filth.length };
+    const x = await casingsRun(h, mode, def, shots, gap, `${name}-${k}`);
+    needShots(need, k, x.r);
+    // The harness records at most FLECK_CAP fleck events a run, and the OTO 76's HE bursts throw about 200 each: at 60
+    // shots the cap is reached part way (with CE that read as 0.57 casing flecks a shot, Task 18). When it is, only the
+    // shots launched before the last recorded fleck event's tick, and their casings, are counted.
+    const until = x.fleckEvents >= FLECK_CAP ? x.lastFleckTick : Infinity;
+    const counted = x.launches.filter((e) => e.tick < until);
+    const flecks = x.flecks.filter((e) => e.tick < until);
+    values[k] = { flecksPerShot: round(flecks.length / Math.max(1, counted.length), 3), filthPerShot: round(x.filth.length / Math.max(1, x.launches.length), 3) };
+    facts[k] = { projectile: x.projectile, casing: x.cd, shots: x.launches.length, flecks: x.flecks.length, filthThings: x.filth.length, fleckEvents: x.fleckEvents, fleckCapReached: x.fleckEvents >= FLECK_CAP, ...(Number.isFinite(until) ? { countedUntilTick: until, shotsCounted: counted.length, flecksCounted: flecks.length } : {}) };
   }
-  // Functional (fix round 1 of the gate restructure; with CE now, without CE once Task 18 builds casings): both turrets
-  // throw casing flecks (casingFlecks: more than 0; the OTO 76's lowest rate seen is 0.42 a shot, so none in 20 by chance
-  // is about 2e-5); the Flak 38's one fleck a shot is exact (its band det(COUNT) in TABLE). Filth (0.02-0.03 a shot) is parity:
-  // 20 shots cannot require it.
+  // Functional (fix round 1 of the gate restructure; both modes since Task 18): both turrets throw casing flecks
+  // (casingFlecks: more than 0); one fleck a shot is exact for both (their band det(COUNT) in TABLE; casings-flecks checks
+  // it shot by shot). Filth (0.02-0.03 a shot at the chance 0.1) is parity: 20 shots cannot require it (casings-filth
+  // shows the kernel's filth with the chance forced).
   return { values, facts, checks: { casingFlecks: Object.values(values).every((v) => Number.isFinite(v.flecksPerShot) && v.flecksPerShot > 0) } };
+}
+
+// ------------------------------------------------------------------ casings (phase 5 Task 18; area casings)
+
+// The harness's fleck events stop at FleckCap (5000) a telemetry run (ProbeHooks.FleckCap): a count of casing flecks is
+// only whole while the run stays under it.
+const FLECK_CAP = 5000;
+// Without CE the chance of a casing filth a shot is the kernel's Casings.FilthChance (0.1, R-CE 10): a static field a case
+// may set (withFilthChance) and puts back.
+const CASINGS = 'static:AbsolutelyMoreCannons.Standalone.Casings';
+
+// Sets Casings.FilthChance to `chance` for `fn` (without CE only) and puts the old value back, reading it back: the gate
+// runs every case of a mode in one game, so a chance left at 1 would litter every later case (the script stops, loudly,
+// as restoreRound does).
+async function withFilthChance(h, chance, fn) {
+  const old = Number(await read(h, CASINGS, 'FilthChance'));
+  if (!Number.isFinite(old)) throw new SetupError(`withFilthChance: Casings.FilthChance reads ${old}`);
+  try {
+    await h.call('set_member', { root: CASINGS, path: 'FilthChance', value: chance });
+    return await fn(old);
+  } finally {
+    let now = null;
+    try {
+      await h.call('set_member', { root: CASINGS, path: 'FilthChance', value: old });
+      now = Number(await read(h, CASINGS, 'FilthChance'));
+    } catch (e) { now = `error: ${e.message}`; }
+    if (now !== old) throw new Error(`withFilthChance: Casings.FilthChance reads ${now} after the restore, not ${old}. The chance stays changed in this game: every later case is wrong.`);
+  }
+}
+
+// One turret of `def` (manned) fires `shots` shots at a ground cell 30 north. Returns the shots its shooters launched in
+// the run (every one, not only the first `shots`), the casing flecks (the projectile's casingMoteDefname) and the casing
+// filth things (casingFilthDefname) within 4 cells of its footprint, the projectile's casing fields and the turret.
+async function casingsRun(h, mode, def, shots, gap, name) {
+  const s = await range(h, mode);
+  await dropColonists(h, s.m, [s.gunner]);
+  const at = rangeCell(s.m, SPOT);
+  const cell = add(at, 0, 30);
+  const turret = await placeTurret(h, s, def, { at, lines: [cell] });
+  const r = await fireAndCollect(h, { turret, target: { cell }, shots, shotGap: gap, name });
+  const shooters = new Set([turret.id, turret.gunner].filter((x) => x !== null));
+  const launches = (await allEvents(h, 'launch')).filter((e) => shooters.has(e.other_id) && !isFragmentLaunch(e));
+  const projectile = r.shots[0]?.def ?? null;
+  const cd = projectile ? await casingDefs(h, projectile) : {};
+  const all = await allEvents(h, 'fleck');
+  const flecks = all.filter((e) => cd.mote && defOf(e) === cd.mote);
+  const filth = cd.filth ? (await h.call('things_near', { x: at.x, z: at.z, radius: 4 + turret.half, def: cd.filth })).things ?? [] : [];
+  return { s, turret, r, launches, projectile, cd, flecks, filth, fleckEvents: all.length, lastFleckTick: all.length ? all[all.length - 1].tick : null };
+}
+
+// The cell distance (Chebyshev) of a point from a turret's footprint (its centre cell +- half): 0 on it.
+const offFootprint = (turret, x, z) => Math.max(0, Math.abs(x - (turret.cell.x + 0.5)) - (turret.half + 0.5), Math.abs(z - (turret.cell.z + 0.5)) - (turret.half + 0.5));
+
+// casings-flecks (both modes): the Flak 38 fires 8 shots and the OTO 76 mm 3; each launch tick has as many casing flecks
+// of the projectile's casingMoteDefname as the turret launched shots in it (onePerShot, exact), and every one starts within
+// 2 cells of the turret's footprint (nearTurret). A run whose fleck events reached the harness's cap is a setup error (the
+// count would be cut short, not wrong).
+async function casingsFlecks(h, { mode, name, need }) {
+  const facts = {};
+  const per = {};
+  for (const [k, def, shots, gap] of [['flak38', FLAK, 8, 24], ['oto76', OTO, 3, 60]]) {
+    const x = await casingsRun(h, mode, def, shots, gap, `${name}-${k}`);
+    needShots(need, k, x.r);
+    if (x.fleckEvents >= FLECK_CAP) throw new SetupError(`${k}: the run's fleck events reached the harness's cap (${FLECK_CAP}); the casing count would be cut short`);
+    const byTick = (es) => es.reduce((m, e) => m.set(e.tick, (m.get(e.tick) ?? 0) + 1), new Map());
+    const shotsAt = byTick(x.launches);
+    const flecksAt = byTick(x.flecks);
+    const mismatched = [...new Set([...shotsAt.keys(), ...flecksAt.keys()])].filter((t) => (shotsAt.get(t) ?? 0) !== (flecksAt.get(t) ?? 0));
+    const far = x.flecks.map((e) => round(offFootprint(x.turret, e.x, e.z), 2)).filter((d) => d > 2);
+    // The gun's CasingOffset (x right, y along the barrel) turned with the top, which faces north here (the target cell
+    // is due north of the turret's centre): each fleck starts there, within its random jitter (CasingOffsetRandomRange,
+    // 0.1 a side on the OTO 76) and a little aim error.
+    const off = await casingOffsetOf(h, def);
+    const expect = { x: x.turret.cell.x + 0.5 + off.x, z: x.turret.cell.z + 0.5 + off.y };
+    const offsetMiss = x.flecks.map((e) => round(Math.hypot(e.x - expect.x, e.z - expect.z), 3));
+    per[k] = { onePerShot: x.launches.length > 0 && x.cd.drops === true && !!x.cd.mote && mismatched.length === 0, nearTurret: x.flecks.length > 0 && far.length === 0, atCasingOffset: x.flecks.length > 0 && offsetMiss.every((d) => d <= CASING_OFFSET_TOLERANCE) };
+    facts[k] = { projectile: x.projectile, casing: x.cd, launches: x.launches.length, flecks: x.flecks.length, fleckEvents: x.fleckEvents, mismatchedTicks: mismatched.slice(0, 10).map((t) => [t, shotsAt.get(t) ?? 0, flecksAt.get(t) ?? 0]), far: far.slice(0, 10), farthest: round(Math.max(0, ...x.flecks.map((e) => offFootprint(x.turret, e.x, e.z))), 2), casingOffset: off, offsetMissLargest: round(Math.max(0, ...offsetMiss), 3) };
+  }
+  return { checks: { onePerShot: Object.values(per).every((p) => p.onePerShot), nearTurret: Object.values(per).every((p) => p.nearTurret), atCasingOffset: Object.values(per).every((p) => p.atCasingOffset) }, facts: { ...facts, per } };
+}
+
+// How far a casing fleck may start from the gun's CasingOffset turned with the top: the OTO 76's jitter (0.1 a side, 0.14
+// at a corner) and an aim error of a few degrees on its 1.2-cell offset.
+const CASING_OFFSET_TOLERANCE = 0.25;
+
+// The CasingOffset of a turret def's gun (its GunDrawExtension; 0,0 without one), {x, y}.
+async function casingOffsetOf(h, turretDef) {
+  const t = (await h.call('def_dump', { defName: turretDef, type: 'ThingDef', depth: 3 })).tree;
+  const gun = t?.building?.turretGunDef;
+  const gunName = typeof gun === 'string' ? gun.replace(/^[A-Za-z]*Def:/, '') : gun?.defName;
+  if (!gunName) throw new SetupError(`casingOffsetOf: ${turretDef} names no turret gun`);
+  const g = (await h.call('def_dump', { defName: gunName, type: 'ThingDef', depth: 4 })).tree;
+  const ext = listOf(g?.modExtensions).find((e) => /GunDrawExtension$/.test(String(e?.$class ?? '')));
+  const v = ext?.CasingOffset;
+  const m = typeof v === 'string' ? /\(?\s*([-\d.]+)\s*,\s*([-\d.]+)/.exec(v) : null;
+  return m ? { x: Number(m[1]), y: Number(m[2]) } : { x: Number(v?.x ?? 0), y: Number(v?.y ?? 0) };
+}
+
+// casings-filth (without CE: with CE the chance is Combat Extended's fixed 0.1, which no case can set) the Flak 38 fires
+// 10 shots with Casings.FilthChance forced to 1 (put back after and read back): casing filth of the projectile's
+// casingFilthDefname appears (filthAppears), every one on a walkable cell beside the footprint, not on it
+// (besideTurret), and the filth's thickness adds up to at least half the shots (filthWhenForced: at the kernel's 0.1 ten
+// shots leave about 1; a cell takes at most 5, so it is not required to equal them). The number a shot at the normal
+// chance is ref-casings' filthPerShot (parity).
+async function casingsFilth(h, { mode, name, need }) {
+  return withFilthChance(h, 1, async (old) => {
+    const x = await casingsRun(h, mode, FLAK, 10, 24, name);
+    needShots(need, 'flak38', x.r);
+    const things = [];
+    for (const t of x.filth) things.push({ id: t.id, x: t.cell?.x, z: t.cell?.z, off: offFootprint(x.turret, t.cell?.x + 0.5, t.cell?.z + 0.5), thickness: Number(await read(h, `thing:${t.id}`, 'thickness').catch(() => NaN)) });
+    const thickness = things.reduce((a, t) => a + (Number.isFinite(t.thickness) ? t.thickness : 0), 0);
+    return {
+      checks: {
+        filthAppears: things.length > 0,
+        besideTurret: things.length > 0 && things.every((t) => Number.isFinite(t.off) && t.off > 0 && t.off <= 1),
+        filthWhenForced: thickness >= Math.ceil(x.launches.length / 2),
+      },
+      facts: { chanceBefore: old, projectile: x.projectile, casing: x.cd, launches: x.launches.length, filthThings: things.length, thickness, things: things.slice(0, 20) },
+    };
+  });
+}
+
+// casings-none (both modes) the Flak 38's round with its def's dropsCasings set false for the run (put back after and read
+// back, withDefFields), and without CE the filth chance forced to 1: 10 shots throw no casing fleck (noFlecks) and leave no
+// casing filth (noFilth).
+async function casingsNone(h, { mode, name, need }) {
+  const s0 = await range(h, mode);
+  const at = rangeCell(s0.m, SPOT);
+  const proj = 'Bullet_20x138mm_AP';
+  const body = async () => {
+    const x = await casingsRun(h, mode, FLAK, 10, 24, name);
+    needShots(need, 'flak38', x.r);
+    if (x.projectile !== proj) throw new SetupError(`casings-none: the Flak 38 fired ${x.projectile}, not ${proj}`);
+    const named = (await casingDefs(h, proj));
+    const flecks = (await allEvents(h, 'fleck')).filter((e) => [named.mote, 'Fleck_RifleAmmoCasings_HighCal', 'Fleck_BigShell'].includes(defOf(e)));
+    const filth = [];
+    for (const d of new Set([named.filth, 'Filth_RifleAmmoCasings_HighCal', 'Filth_CannonAmmoCasings'].filter(Boolean))) filth.push(...((await h.call('things_near', { x: at.x, z: at.z, radius: 6 + x.turret.half, def: d })).things ?? []));
+    return { checks: { dropsCasingsOff: named.drops === false, noFlecks: flecks.length === 0, noFilth: filth.length === 0 }, facts: { launches: x.launches.length, casing: named, flecks: flecks.length, filth: filth.length } };
+  };
+  return withDefFields(h, [{ def: proj, path: 'def.projectile.dropsCasings', value: false }], at, () => (mode === 'ce' ? body() : withFilthChance(h, 1, body)));
 }
 
 // ------------------------------------------------------------------ the kernel's flight (phase 5 Task 9)
@@ -5519,7 +5672,10 @@ const TABLE = {
   'indirect-all-fifteen': { ...P('indirect-all-fifteen', indirectAllFifteen), area: 'indirect' },
   'indirect-range-estimate': { ...P('indirect-range-estimate', indirectRangeEstimate), area: 'indirect' },
   'indirect-range-error': C('indirect-range-error', 'indirect', indirectRangeError, bands(() => SPREAD)),
-  'ref-casings': C('ref-casings', 'casings', refCasings, bands((k) => (k === 'flak38.flecksPerShot' ? COUNT : /filth/.test(k) ? SHARE : par({ rel: 0.1, abs: 0.5 })))),
+  'ref-casings': C('ref-casings', 'casings', refCasings, bands((k) => (/flecksPerShot$/.test(k) ? COUNT : SHARE))),
+  'casings-flecks': { ...P('casings-flecks', casingsFlecks), area: 'casings' },
+  'casings-filth': { ...P('casings-filth', casingsFilth, ['standalone']), area: 'casings' },
+  'casings-none': { ...P('casings-none', casingsNone), area: 'casings' },
   'flight-speed': { run: combatCase('flight-speed', flightSpeed, bands(() => TIME), { refFrom: 'ref-speed' }), bandOf: bands(() => TIME), refFrom: 'ref-speed', modes: ['ce', 'standalone'], area: 'flight' },
   'flight-wall-at-tip': P('flight-wall-at-tip', flightWallAtTip),
   'flight-cover-near-muzzle': C('flight-cover-near-muzzle', 'flight', flightCoverNearMuzzle, bands(() => SHARE)),
@@ -5542,9 +5698,7 @@ const TABLE = {
 // (2026-12-07) a statistic outside its band is not a reason to be pending: such a number goes to the parity report, and
 // the case runs its functional checks in both modes (ref-armour, docs/TODO.md 115; ref-explosion's three 76 mm numbers,
 // docs/TODO.md 120, were never pending as a case).
-const PENDING = {
-  'ref-casings': 'Task 18',
-};
+const PENDING = {};
 
 export const CASES = Object.fromEntries(Object.entries(TABLE).map(([n, c]) => [n, PENDING[n] ? { ...c, modes: ['ce'], pendingUntil: PENDING[n] } : c]));
 

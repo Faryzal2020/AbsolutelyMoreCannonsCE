@@ -128,6 +128,7 @@ indirect    combat_scenario.mjs        indirect-save-load,indirect-all-fifteen,i
 guided      combat_scenario.mjs        ref-guided,guided-first-tick,guided-retarget,guided-indirect,guided-save-load
 guided      combat_scenario.mjs        guided-ground-cell,guided-overhead-retarget
 shield      combat_scenario.mjs        ref-shield,shield-penetration,shield-kernel-projectile,shield-other-pawn-untouched
+casings     combat_scenario.mjs        ref-casings,casings-flecks,casings-filth,casings-none
 "
 
 # ------------------------------------------------------------------ what the full mode runs
