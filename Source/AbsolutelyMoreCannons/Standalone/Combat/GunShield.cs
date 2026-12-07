@@ -43,6 +43,37 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             return bottom + r * Math.Max(0f, top - bottom);
         }
 
+        /// <summary>Below this share of his height a hit is on the body's bottom band (CE's and the kernel's 0.45).</summary>
+        public const float BottomBandTop = 0.45f;
+
+        /// <summary>Below this share of his height a hit is on the middle band, above it on the top (0.85).</summary>
+        public const float MiddleBandTop = 0.85f;
+
+        /// <summary>
+        /// The body band (0 bottom, 1 middle, 2 top) of a hit at <paramref name="height"/> on a box from
+        /// <paramref name="bottom"/> to <paramref name="top"/>: the share of the box below it against 0.45 and 0.85 (fix
+        /// round 1: on the seated box the height was rolled on, not on a box from the ground).
+        /// </summary>
+        public static int BodyBand(float height, float bottom, float top)
+        {
+            float h = top - bottom;
+            if (!(h > 0f)) return 0;
+            float share = (height - bottom) / h;
+            return share < BottomBandTop ? 0 : share < MiddleBandTop ? 1 : 2;
+        }
+
+        /// <summary>
+        /// True when a shot travelling along (<paramref name="shotDirX"/>, <paramref name="shotDirZ"/>) whose intended
+        /// target is the shielded gunner of a turret whose top faces <paramref name="topAngleDeg"/> must not meet that
+        /// turret on the way as cover (fix round 1): it comes from inside the shield's arc, so the shield's roll on
+        /// arrival is the one decision (the shield, not the hull, is what stands between him and the shot there). A
+        /// full-fill turret still stops a shot as a wall does. Outside the arc the turret is cover as any thing.
+        /// </summary>
+        public static bool OwnTurretSkipped(float shotDirX, float shotDirZ, float topAngleDeg, float shieldArc, bool fullFill)
+        {
+            return !fullFill && OpenTopGeometry.InShieldArc(shotDirX, shotDirZ, topAngleDeg, shieldArc);
+        }
+
         /// <summary>
         /// The share of the gunner's box at or below the shield (a closed top: all of it): the chance that a shot from
         /// inside the arc is stopped.

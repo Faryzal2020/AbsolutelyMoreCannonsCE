@@ -28,6 +28,7 @@ namespace AbsolutelyMoreCannons.Standalone
         private Thing ownGunner;
         private bool preventFriendlyFire;
         private bool fragment;
+        private Thing shieldTurret;
 
         /// <summary>
         /// Sets the world up for a step of <paramref name="p"/>'s flight. <paramref name="launcher"/>,
@@ -45,6 +46,10 @@ namespace AbsolutelyMoreCannons.Standalone
             ownGunner = gunner;
             preventFriendlyFire = preventFriendly;
             seen.Clear();
+            // Inside a gun shield's arc only the shield decides a shot at the seated gunner: his own turret is no cover on
+            // the way (Task 17 fix round 1; GunShieldGlue.OwnTurretToSkip). The arc is judged at each step's start.
+            float rad = p.HeadingDeg * Mathf.Deg2Rad;
+            shieldTurret = fragment ? null : GunShieldGlue.OwnTurretToSkip(intended, p.launcher, Mathf.Sin(rad), Mathf.Cos(rad));
         }
 
         /// <summary>The thing behind a handle of the last step's result, or null.</summary>
@@ -62,7 +67,7 @@ namespace AbsolutelyMoreCannons.Standalone
             for (int i = 0; i < things.Count; i++)
             {
                 Thing thing = things[i];
-                if (thing == projectile || thing is Projectile || !thing.Spawned)
+                if (thing == projectile || thing is Projectile || !thing.Spawned || thing == shieldTurret)
                 {
                     continue;
                 }

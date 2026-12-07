@@ -639,3 +639,9 @@ above).
      (`Penetration.SharpToVanilla`), on the body band of the height the roll picked.
   4. `OpenTopShield.IsExplosive` without CE counts an explosion radius on any projectile properties (TODO 20); the CE
      build is unchanged (pinned), so with CE it still tests AMC's own subclass and falls back to the explosive comp.
+  5. (Fix round 1, the controller's ruling.) Inside the shield's arc only the shield decides a shot whose intended
+     target is the seated gunner: his own turret takes no part in the cover roll on the way (the kernel's flight world
+     skips it; for vanilla bullets a postfix on `Projectile.CanHit` answers false for it), so from the front the
+     shield's roll on arrival is the one decision. Outside the arc nothing changes (TODO 132). A pierced vanilla
+     bullet's hit on the gunner gets its own battle log entry, the bullet's stagger and its extra damages (each less the
+     plate's mm); the body band of a pierced hit is taken on the seated box the height was rolled on.

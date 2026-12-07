@@ -86,6 +86,29 @@ internal static partial class Program
             Near(stopped, 751, 1, "1000 even rolls from the front");
         });
 
+        Test("gun_shield_own_turret_skipped_inside_the_arc", () =>
+        {
+            // Fix round 1: inside the arc only the shield decides, so the gunner's own turret is no cover on the way.
+            True(GunShield.OwnTurretSkipped(0f, -1f, 0f, FlakArc, false), "from the front: skipped");
+            True(!GunShield.OwnTurretSkipped(0f, 1f, 0f, FlakArc, false), "from the rear: the turret is cover as any");
+            True(!GunShield.OwnTurretSkipped(-1f, 0f, 0f, FlakArc, false), "from the side: the turret is cover as any");
+            True(!GunShield.OwnTurretSkipped(0f, -1f, 0f, 0f, false), "no shield (arc 0): never skipped");
+            True(!GunShield.OwnTurretSkipped(0f, -1f, 0f, FlakArc, true), "a full-fill turret still stops a shot");
+            True(GunShield.OwnTurretSkipped(0f, 1f, 0f, 360f, false), "an all-round shield: from the rear too");
+        });
+
+        Test("gun_shield_body_band_on_the_seated_box", () =>
+        {
+            // The band of the height on his seated box (0.1-1.1), not on a box from the ground: below 45 % the bottom,
+            // below 85 % the middle, else the top.
+            Eq(GunShield.BodyBand(0.1f, FlakBottom, FlakTop), 0, "his lowest point: bottom");
+            Eq(GunShield.BodyBand(0.54f, FlakBottom, FlakTop), 0, "0.54 (44 %): bottom");
+            Eq(GunShield.BodyBand(0.56f, FlakBottom, FlakTop), 1, "0.56 (46 %): middle");
+            Eq(GunShield.BodyBand(0.85f, FlakBottom, FlakTop), 1, "0.85, the shield's top (75 %): middle");
+            Eq(GunShield.BodyBand(0.96f, FlakBottom, FlakTop), 2, "0.96 (86 %): top");
+            Eq(GunShield.BodyBand(0.5f, 1f, 1f), 0, "no height: bottom (no NaN)");
+        });
+
         Test("gun_shield_hit_height", () =>
         {
             Near(GunShield.HitHeight(FlakBottom, FlakTop, 0f), 0.1f, 1e-6f, "roll 0: his lowest point");
