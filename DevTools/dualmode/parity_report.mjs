@@ -38,8 +38,9 @@ const TOGGLE_REFERENCE = path.join(HERE, 'baseline', 'targeting_toggle_off.ce.js
 // Written from the parity run's own numbers when the mechanic's parity was reviewed (gate restructure, 2026-12-07).
 const PLAYER_NOTES = {
   'ref-armour': [
-    [/unarmoured\.damage$/, 'An unarmoured raider hit by these rounds takes somewhat less damage per hit without CE than with it, and fewer are killed outright by one hit: a fight against unarmoured men lasts a shot or two longer (vanilla\'s injury model; docs/TODO.md 115).'],
-    [/marine\.(damage|deflected)$/, 'Against power armour, fragments get through by half without CE where CE stops them: shell splinters wound armoured raiders a little without CE, almost never with CE (vanilla\'s three armour outcomes; docs/TODO.md 115).'],
+    [/unarmoured\.damage$|Unarmoured20/, 'An unarmoured raider hit by an AP round or a large fragment takes about a quarter to a third less damage per hit without CE, and fewer die from one hit: a fight against unarmoured men lasts a shot or two longer (vanilla\'s injury model caps a hit at the body part\'s health; docs/TODO.md 115).'],
+    [/(APDS|_AP)\.marine\.damage$/, 'An AP round through power armour deals about a third less without CE (the same cap as on an unarmoured man; the armour itself does not stop these rounds in either mode).'],
+    [/Fragment.*marine\.(damage|deflected)$/, 'Against power armour, shell fragments that CE stops or nearly stops wound without CE (per hit: small fragment 6 against 0, airburst fragment 49 against 4, large fragment 17 against 7): armoured raiders under shellfire take noticeably more splinter wounds without CE (vanilla\'s three armour outcomes; docs/TODO.md 115).'],
   ],
   'ref-explosion': [
     [/76mmOtomelaraC_HE\.d[123]\./, 'A small shell\'s blast hurts walls one to three cells from its burst less without CE (vanilla\'s straight-line falloff, the owner\'s choice: docs/TODO.md 120): a 76 mm HE needs a few more hits to bring down a wall it lands next to.'],
@@ -189,7 +190,9 @@ function writeReport(file, { reference, dir, ceRun, seconds, cases }) {
   lines.push('What this is: the gate (`run_phase5.sh`) fails only for an error or a mechanic that does not work as described. ' +
     'This report sets the statistics of each mechanic without CE beside CE\'s, at full sample sizes. A difference is not a failure: ' +
     'the owner judges it. "Old band" is the pass band the number had before 2026-12-07; where a number is outside it, a line under the ' +
-    'table says what a player would see.');
+    'table says what a player would see. Deterministic numbers (tick counts, exact counts, a blast at a fixed distance: e.g. ref-speed, ' +
+    'ref-traverse, damage-buildings, the Bomb numbers of ref-explosion) are not here: the gate compares them with CE\'s and fails outside ' +
+    'their band. "CE (this run)" shows CE measured again beside its recorded reference, so CE\'s own run-to-run spread can be seen.');
   lines.push('');
   const done = new Set();
   for (const [title, names] of MECHANICS) {
