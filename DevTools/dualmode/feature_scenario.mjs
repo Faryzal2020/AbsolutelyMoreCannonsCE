@@ -2002,6 +2002,12 @@ async function sparks({ port, mode }) {
     return noLaunchResult(h, 'sparks', status.backend, { ...s, target: null, cursor }, on.ticked, { turret: SPARKS_TURRET, targetCell: to, terrain, props, runs });
   }
   if (!ce) {
+    // The plain fragment is the harness's own round, with no launcher, and its control is a ground impact: the last
+    // shell's hostile, if it still stands on the target cell, is removed first. (A direct round at a ground cell meets
+    // what stands on it, and a hit on a pawn by a round with no launcher writes a battle-log entry the game's grammar
+    // cannot resolve: docs/TODO.md 146.)
+    if (s.hostile) await h.call('destroy_thing', { id: s.hostile }).catch(() => {});
+    s.hostile = null;
     const r = await sparksLaunch(h, SPARKS_PLAIN_FRAGMENT, from, to, 'sparks-plain');
     runs.plain = { ...sparksAtImpacts(r.ev, SPARKS_PLAIN_FRAGMENT, props.fleckDef), ticked: r.ticked };
   }
