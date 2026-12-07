@@ -49,11 +49,11 @@ const PLAYER_NOTES = {
     [/\.all$/, 'Stray fragment damage on walls beyond the blast differs by a few points per shell: not visible in play.'],
   ],
   'ref-shield': [
-    [/^front\./, 'From the front a seated gunner is reached by fewer rounds without CE than with it (the share above): vanilla\'s flight sends most front rounds into the turret\'s hull before they reach the seat, and the shield stops three in four of the rest; with CE more rounds pass over the hull to him. Behind his shield he is somewhat safer without CE.'],
+    [/^front\./, 'From the front, without CE the shield alone decides a round aimed at a seated gunner (it stops the share of his height below its top); with CE a low round may meet the turret\'s hull first. A player sees about the same protection behind the shield.'],
     [/^(side|rear)\./, 'From the side and the rear every round aimed at a seated gunner reaches him without CE; with CE about a third strike the turret\'s hull first (CE\'s boxes: his lower body is behind the hull from any side). A flanked gunner is hit noticeably more often without CE (docs/TODO.md 132).'],
   ],
   'shield-kernel-projectile': [
-    [/./, 'An AMC round fired at a seated gunner from the front reaches him a little less often without CE (the hull, as for rifle rounds above); the plate is pierced by this round in both modes, so a stopped round still wounds him.'],
+    [/./, 'An AMC round fired at a seated gunner from the front: without CE only the shield decides, with CE the hull may take a low round first; the plate is pierced by this round in both modes, so a stopped round still wounds him.'],
   ],
   'toggle-off': [
     [/./, 'With prioritize closest off, a turret facing two raiders picks the farther, better-scored one somewhat less often without CE than with it (the shares above; the game\'s own target finder against CE\'s; docs/TODO.md 96): a player sees no difference in a fight.'],

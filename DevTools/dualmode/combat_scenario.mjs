@@ -238,14 +238,19 @@
 //                        shield-vanilla-bullet and shield-turret-takes-it) shieldStopsFront (the shield stopped a front
 //                        round), noStopOutsideArc (none from the side or the rear), stoppedRoundsHitTurret (every round
 //                        it stopped struck and damaged the turret), rifleNeverPierces.
+//                        Without CE also frontOnlyShieldDecides (fix round 1: from the front every turret hit is a
+//                        shield stop; exact).
 //   shield-penetration   (area shield, Task 17) ref-shield's set-up, from the front, until the shield has met SHIELD_MET
 //                        rounds of each of Bullet_30x184mm_AP (95 mm), Bullet_30x184mm_HE (explosive) and the vanilla
 //                        autopistol's round (CE Bullet_45ACP_FMJ, without CE Bullet_Autopistol). Checks, both modes,
 //                        exact: apPierces, apHurtsGunner, pistolNeverPierces, heNeverPierces, stoppedRoundsHitTurret.
+//                        Fix round 1: lancePiercesLeig (the charge lance's round through the leIG 18's 8 mm plate:
+//                        a vanilla bullet that pierces; with CE Bullet_5x35mmCharged).
 //   shield-kernel-projectile (area shield, Task 17) ref-shield's set-up, the Flak 38's own Bullet_20x138mm_AP (36 mm; a
 //                        kernel projectile without CE) from the front, KERNEL_SHIELD_HITS rounds that hit the gunner or the
 //                        turret (and at least 3 the shield met): share that hit the gunner. Band +-0.15 (parity). Checks,
-//                        both modes: kernelShieldStops, kernelPierces (exact), stoppedRoundsHitTurret.
+//                        both modes: kernelShieldStops, kernelPierces (exact), stoppedRoundsHitTurret; without CE
+//                        frontOnlyShieldDecides.
 //   shield-other-pawn-untouched (area shield, Task 17) a colonist held beside the seated Flak 38 and the gunner of a closed
 //                        turret (Turret_30mmBMP2_Base), each shot at from 12 cells north: no shield line names either
 //                        (bystanderUntouched, closedGunnerUntouched; exact), bystanderHit.
@@ -3892,7 +3897,7 @@ async function shieldLines(h, since, ids, def = null) {
 // are set to 1000000 (read back): it takes every round the shield stops or its hull meets, and a turret destroyed
 // part-way would end the series. Returns {s, at, seat, turret, from}, or null when the top does not face north (a
 // shortfall through need).
-async function shieldTurret(h, mode, name, offset, need, label) {
+async function shieldTurret(h, mode, name, offset, need, label, def = FLAK) {
   const s = await range(h, mode);
   // The gunner is a seeded colonist, and every replacement is the same seed's pawn: one body in the seat for the whole
   // series. With the range's gunner and replacements of other seeds the side and rear shares moved from 0.65 to 0.83
@@ -3904,7 +3909,7 @@ async function shieldTurret(h, mode, name, offset, need, label) {
   const from = add(at, offset.x, offset.z);
   await openLine(h, at, from, 1);
   const north = add(at, 0, 30);
-  const turret = await placeTurret(h, s, FLAK, { at, heading: 0, lines: [north] });
+  const turret = await placeTurret(h, s, def, { at, heading: 0, lines: [north] });
   await startTelemetry(h, `${name}-settle`);
   await h.call('turret_order_attack', { id: turret.id, x: north.x, z: north.z });
   await h.call('tick_sample', { maxTicks: 3000, until: { event: 'burst_complete' } });
@@ -4022,9 +4027,17 @@ async function refShield(h, { mode, name, need }) {
       noStopOutsideArc: !!facts.side && !!facts.rear && facts.side.stops === 0 && facts.rear.stops === 0,
       stoppedRoundsHitTurret: stoppedOnTurret(rs),
       rifleNeverPierces: rs.every((r) => r && r.pens === 0),
+      ...onlyShieldDecides(mode, facts.front),
     },
   };
 }
+// Without CE, inside the shield's arc only the shield decides a shot at the seated gunner (Task 17 fix round 1: the
+// gunner's own turret takes no part in the cover roll on the way, in the kernel's flight and for vanilla bullets), so
+// from the front every round that struck the turret is one the shield stopped (frontOnlyShieldDecides: toTurret equals
+// stops; exact, no chance in it). Before the fix the turret's hull roll came first and most front rounds struck the
+// turret without the shield (55 turret hits, 12 shield stops), stacking the two. With CE a low shot meets the turret's
+// box before the gunner's (TryHullFirst), so the statement is CE's own: not checked there (its numbers are facts).
+const onlyShieldDecides = (mode, front) => (mode === 'ce' ? {} : { frontOnlyShieldDecides: !!front && front.toTurret > 0 && front.toTurret === front.stops && front.other === 0 });
 const SHIELD_FRONT_MAX = 0.5;
 
 // shield-penetration (Task 17): from the front at the seated Flak 38 gunner (10 mm of plate), until the shield has met
@@ -4035,6 +4048,7 @@ const SHIELD_FRONT_MAX = 0.5;
 // round dealt the gunner a hit), pistolNeverPierces and heNeverPierces (the shield met at least one and none went
 // through; an explosive round's blast is judged from the seat cell instead), stoppedRoundsHitTurret.
 const SHIELD_MET = sized(5);
+const LEIG = 'Turret_75mmLEIG18_Base';
 async function shieldPenetration(h, { mode, name, need }) {
   const facts = {};
   const rounds = { ap: 'Bullet_30x184mm_AP', he: 'Bullet_30x184mm_HE', pistol: mode === 'ce' ? 'Bullet_45ACP_FMJ' : 'Bullet_Autopistol' };
@@ -4045,15 +4059,27 @@ async function shieldPenetration(h, { mode, name, need }) {
     await startTelemetry(h, `${name}-${kind}`);
     facts[kind] = await shieldSeries(h, sh, { round_, n: 1, rand, label: kind, need, minStops: SHIELD_MET, cap: 150 });
   }
-  const { ap, he, pistol } = facts;
+  // A vanilla-class bullet through the plate (fix round 1, the review's finding B: a pierced vanilla bullet deals the
+  // gunner its hit with a log entry, stagger and extras): the charge lance's round at the leIG 18's gunner (8 mm of
+  // plate; without CE Bullet_ChargeLance, 0.45 = 9 mm; with CE Bullet_5x35mmCharged, 33 mm).
+  {
+    const round_ = mode === 'ce' ? 'Bullet_5x35mmCharged' : 'Bullet_ChargeLance';
+    const sh = await shieldTurret(h, mode, `${name}-lance`, { x: 0, z: 12 }, need, 'lance', LEIG);
+    if (sh) {
+      await startTelemetry(h, `${name}-lance`);
+      facts.lance = await shieldSeries(h, sh, { round_, n: 1, rand, label: 'lance', need, minStops: SHIELD_MET, cap: 150 });
+    }
+  }
+  const { ap, he, pistol, lance } = facts;
   return {
     facts,
     checks: {
+      lancePiercesLeig: !!lance && lance.pens >= 1 && lance.pens === lance.stops && lance.pens > lance.penGunnerUndamaged,
       apPierces: !!ap && ap.pens >= 1 && ap.pens === ap.stops,
       apHurtsGunner: !!ap && ap.pens > ap.penGunnerUndamaged,
       pistolNeverPierces: !!pistol && pistol.stops >= 1 && pistol.pens === 0,
       heNeverPierces: !!he && he.stops >= 1 && he.pens === 0,
-      stoppedRoundsHitTurret: stoppedOnTurret([ap, he, pistol]),
+      stoppedRoundsHitTurret: stoppedOnTurret([ap, he, pistol, lance]),
     },
   };
 }
@@ -4075,7 +4101,7 @@ async function shieldKernelProjectile(h, { mode, name, need }) {
   return {
     values: { front: { gunnerShare } },
     facts: { front: rest },
-    checks: { kernelShieldStops: r.stops >= 3, kernelPierces: r.pens === r.stops, stoppedRoundsHitTurret: stoppedOnTurret([r]) },
+    checks: { kernelShieldStops: r.stops >= 3, kernelPierces: r.pens === r.stops, stoppedRoundsHitTurret: stoppedOnTurret([r]), ...onlyShieldDecides(mode, r) },
   };
 }
 
