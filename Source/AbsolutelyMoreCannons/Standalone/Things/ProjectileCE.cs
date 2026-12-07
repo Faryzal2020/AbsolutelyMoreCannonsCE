@@ -37,8 +37,9 @@ namespace AbsolutelyMoreCannons.Standalone
         public int FlightTicks;
 
         // Flight options shared code sets on fragments. canTargetSelf: false spares the launcher (a fragment's flight acts
-        // on it, LaunchFragment; saved). The others the kernel's flat flight has no use for yet; kept so the values set
-        // survive for the flight model that will.
+        // on it, LaunchFragment; saved). logMisses: false writes no battle log entry for a hit on anything but a pawn or a
+        // turret (DamageHitThing; every fragment, LaunchFragment; saved). The others the kernel's flat flight has no use
+        // for yet; kept so the values set survive for the flight model that will.
         public bool canTargetSelf = true;
         public bool castShadow = true;
         public bool logMisses = true;
@@ -534,6 +535,8 @@ namespace AbsolutelyMoreCannons.Standalone
             }
 
             fragment = true;
+            // A fragment that hits no pawn or turret writes nothing to the battle log (as with Combat Extended).
+            logMisses = false;
             LaunchKernel(launcher, start, heading, CombatMath.CellsPerTick(speedXml), end, length, 0f, Mathf.Max(0.01f, length), equipment);
             ownTurret = null;
             ownGunner = null;
@@ -882,7 +885,7 @@ namespace AbsolutelyMoreCannons.Standalone
 
         /// <summary>
         /// Applies this projectile's damage (<see cref="DamageInfo"/>) to <paramref name="hitThing"/> as vanilla's
-        /// <c>Bullet.Impact</c> does: a combat log entry, the hit pawn's stagger, and for a shot that hit nothing (not
+        /// <c>Bullet.Impact</c> does: a combat log entry (unless <see cref="logMisses"/> is off and it hit no pawn or turret), the hit pawn's stagger, and for a shot that hit nothing (not
         /// stopped by a shield) the miss sound and the dirt or water fleck, and for a miss (shield or not) the damage def's
         /// chance to set the cell alight. (Vanilla's notice to things near the impact, <c>Notify_BulletImpactNearby</c>, takes a vanilla
         /// <c>Bullet</c>, which the kernel's projectile is not: docs/TODO.md 108.)
@@ -898,8 +901,16 @@ namespace AbsolutelyMoreCannons.Standalone
                 hitThing = null;
             }
 
-            var entry = new BattleLogEntry_RangedImpact(launcher, hitThing, intendedTargetThing, equipmentDef, def, targetCoverDef);
-            Find.BattleLog.Add(entry);
+            // A battle log entry for a hit on a pawn or a turret, and for any other hit or a miss only when the projectile
+            // logs misses (a fragment does not: LaunchFragment). Vanilla's BattleLog.Add starts a whole new Battle, kept for
+            // 7 game days, for an entry that concerns no pawn: a shell's 40-odd fragments would each make one.
+            BattleLogEntry_RangedImpact entry = null;
+            if (logMisses || hitThing is Pawn || hitThing is Building_Turret)
+            {
+                entry = new BattleLogEntry_RangedImpact(launcher, hitThing, intendedTargetThing, equipmentDef, def, targetCoverDef);
+                Find.BattleLog.Add(entry);
+            }
+
             if (hitThing != null)
             {
                 DamageInfo dinfo = DamageInfo;
@@ -1281,6 +1292,7 @@ namespace AbsolutelyMoreCannons.Standalone
             Scribe_Values.Look(ref flightSeed, "flightSeed");
             Scribe_Values.Look(ref fragment, "fragment");
             Scribe_Values.Look(ref canTargetSelf, "canTargetSelf", true);
+            Scribe_Values.Look(ref logMisses, "logMisses", true);
             Scribe_Values.Look(ref arriveInPlace, "arriveInPlace");
             Scribe_Values.Look(ref walkCellX, "walkCellX");
             Scribe_Values.Look(ref walkCellZ, "walkCellZ");
