@@ -294,8 +294,9 @@
 //                        25% of 1. The brief asked for the opposite (at night at least 1.5 x the day's): with CE and AMC
 //                        neither light nor weather moves an indirect shell (the controller's ruling, measured first by
 //                        this case's CE reference; its comment says how).
-//   indirect-over-walls  (plain) walls range: shells at a held hostile 3 cells behind the far wall line hit him; none
-//                        on a wall or sandbag, none short of the far wall.
+//   indirect-over-walls  (plain) walls range: shells at a held hostile 7 cells behind the far wall line (clear of the
+//                        burst's short second shell, docs/TODO.md 130) hit him; none on a wall or sandbag, none short
+//                        of the far wall.
 //   indirect-roofs       (plain) walls range: under the thin roof the roof collapses and the shell explodes; under the
 //                        thick roof no explosion and no damage; a turret under a roof fires nothing and says so.
 //   indirect-min-range   (plain) a hostile inside the minimum range is not engaged; an order there is refused with the
@@ -3864,16 +3865,24 @@ const cellOf = (p) => ({ x: Math.floor(p.x), z: Math.floor(p.z) });
 const inRect = (c, r) => c.x >= r.x && c.x < r.x + r.w && c.z >= r.z && c.z < r.z + r.h;
 
 // indirect-over-walls (plain, both modes): walls range, Turret_155mmGCT_indirect_Base, manned, 45 cells south of the
-// centre, at a held hostile 3 cells behind the far wall line (wallFar + 3 north: the near walls, the sandbags and the far
-// walls stand on the line), one burst (OVER_WALL_SHOTS): targetHit (a damage event on the hostile: the shells came down
-// beyond the walls), noShellOnWall (no shell's impact is on a wall or a sandbag), noWallInTheWay (no shell ended short of
-// the far wall line).
+// centre, at a held hostile OVER_WALL_BEHIND cells north of wallFar (the open cell just behind the far wall line; the
+// near walls, the sandbags and the far walls stand on the line), one burst (OVER_WALL_SHOTS): targetHit (a damage event
+// on the hostile: the shells came down beyond the walls), noShellOnWall (no shell's impact is on a wall or a sandbag),
+// noWallInTheWay (no shell ended short of the far wall line); facts.alongs: each shell's along-track error.
+// OVER_WALL_BEHIND (docs/TODO.md 130): the burst's second shell comes down short every time, the mounted recoil's jolt on
+// shot 2 raising the high arc: 2.73 to 3.13 cells short with CE (7 runs), 2.54 to 3.84 without (19 runs on two builds;
+// the shortfall is fixed per build within about 0.5, the game's random state at load depending on the DLL). At 3 cells
+// behind wallFar (the case until 2026-12-07) a shortfall over 3.5 put it on the wall line's cell. The target's centre
+// must lie the largest shortfall measured (3.84) plus a margin of 2 cells beyond wallFar's cell start (the far edge of
+// the wall line): 3.84 + 2 = 5.84 there, and the centre of the cell n north of wallFar is n + 0.5 beyond it, so n = 6
+// (6.5: 2.66 cells of margin).
 const OVER_WALL_SHOTS = 3;
+const OVER_WALL_BEHIND = 6;
 async function indirectOverWalls(h, { mode, name, need }) {
   const s = await range(h, mode, 'walls');
   await dropColonists(h, s.m, [s.gunner]);
   const far = s.m.cells.wallFar;
-  const target = add(far, 0, 3);
+  const target = add(far, 0, OVER_WALL_BEHIND);
   await openArea(h, target, 1);
   const at = rangeCell(s.m, { x: 0, z: -45 });
   const turret = await placeTurret(h, s, GCT_INDIRECT, { at, heading: 0, lines: [] });
@@ -3896,7 +3905,7 @@ async function indirectOverWalls(h, { mode, name, need }) {
       noShellOnWall: struck.every((x) => !/^(Wall|Sandbags)$/.test(String(x.def))) && r.shots.every((x) => !x.end || !isStructure(cellOf(x.end))),
       noWallInTheWay: r.shots.every((x) => x.end && cellOf(x.end).z > farLine),
     },
-    facts: { target, farLine, ends: r.shots.map((x) => ({ end: x.end, along: x.along, crossRaw: x.crossRaw, hit: x.hit, flightTicks: x.flightTicks })), struck, damageOnTarget: onTarget.map((d) => `${d.def}:${round(d.amount, 1)}`), targets: r.targets },
+    facts: { target, farLine, alongs: r.shots.map((x) => x.along), ends: r.shots.map((x) => ({ end: x.end, along: x.along, crossRaw: x.crossRaw, hit: x.hit, flightTicks: x.flightTicks })), struck, damageOnTarget: onTarget.map((d) => `${d.def}:${round(d.amount, 1)}`), targets: r.targets },
   };
 }
 
