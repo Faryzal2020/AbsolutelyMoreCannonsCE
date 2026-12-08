@@ -125,3 +125,22 @@ docs/
     - Run full `node DevTools\dualmode\run_phase7.mjs` -> **`PHASE 7 GREEN`** with 0 errors and 0 lingering RimWorld processes.
     - Update `## Outcome` in this plan, `docs/handover/06-status.md`, and `docs/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`.
     - Verify `git status` shows only clean intended changes and present local merge into `vanilla-wip` (plus remaining owner manual checks: windowed refusal dialog, Options mod settings view, 19 textures before Steam upload).
+
+---
+
+## Outcome (2026-12-08)
+
+Verified on Windows 10 (RimWorld 1.7, `feature/dual-mode-phase7`):
+
+- **Gate result:** `node DevTools\dualmode\run_phase7.mjs` printed **`PHASE 7 GREEN`** (exit 0, 5m28s, 0 failures, 0 unexpected errors, 0 RimWorld processes left running).
+- **Build & static checks (`Build.bat`):** 0 errors across `AMC.Loader`, `Payload/CE`, and `Payload/Standalone`; `check-refs` OK, `check-xml-fields` 0 issues (106 Common + 14 Standalone/Defs), `check-types` 400 types / 0 problems, `check-patches` 14/14 OK, `check-textures` OK.
+- **CE payload SHA-256 (`DevTools/dualmode/baseline/ce_payload.sha256`):** re-pinned to `324946efcbfa19168e34fa91e165d4cefb2b515534c86b8766b48d9f8b83bce4` after gating `Shared/DevAgentBridge.cs` behind `-AmcDevBridge` (TODO 22).
+- **C# unit tests:** `AMC.Kernel.Tests` (including new `CIWSRulesTests`), `AMC.Loader.Tests` (asserting `Decide(2, -1)` => `"Standalone"` without `-AmcStandalone`), `AMC.Translator.Tests`, and `OpenTopGeometry.Tests` all printed `ALL PASS`.
+- **Matrix checks (`DevTools/dualmode/phase7.matrix.json`, launched with no `-AmcStandalone` switch):** `standalone-load` PASS (`harmony.count: 69`, `harmonyBarrel.count: 64`, `harmonyBridge.count: 0`, `mode.value: "Standalone"`), `standalone-reload` PASS, `ce-right-order` PASS (`harmony.count: 119`), `ce-wrong-order` PASS (`Refused:CeLoadedAfter`).
+- **Live gameplay scenarios:**
+  - `ciws_scenario.mjs`: 6/6 PASS (`projectile-intercept`, `friendly-projectile-ignored`, `skyfaller-intercept`, `friendly-skyfaller-ignored`, `toggle-disable-and-save`, `ground-fallback`).
+  - `shelling_scenario.mjs`: 8/8 PASS in Standalone and 8/8 PASS in CE (including map-edge `< minRange` cross-map fix in `Building_TurretGunCE.TryOrderAttackWorldTile` & `Verb_ShootMortarCE.CanHitTarget`).
+  - `fabricator_scenario.mjs`: PASS in both Standalone (4/4) and CE (3/3) when launched with `-AmcDevBridge`.
+  - Phase 4 & 5 regressions: all 15 combat cases (`indirect`, `guided`, `airburst`, `shield`, `ammo`) + all 21 Phase 4 `targeting_scenario.mjs` cases PASS.
+- **Owner overrides respected:** `About/About.xml` was left untouched by Phase 7 commits and no Workshop text was written.
+- **Harness addition (`..\RimTestHarness`):** Added `spawn_drop_pod` in `Source/RimTestHarness/ActionCommands.cs` and rebuilt `Assemblies/RimTestHarness.dll` (`0 Warning(s), 0 Error(s)`).

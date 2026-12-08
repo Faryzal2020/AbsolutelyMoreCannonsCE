@@ -77,7 +77,7 @@ namespace AbsolutelyMoreCannons.Standalone
 
         public override bool CanHitTarget(LocalTargetInfo targ)
         {
-            if (caster is Building_TurretGunCE turret && turret.HasWorldTarget && targ == turret.ForcedTarget)
+            if (caster is Building_TurretGunCE turret && turret.HasWorldTarget)
             {
                 return turret.Spawned && turret.Map != null && !turret.Position.Roofed(turret.Map);
             }

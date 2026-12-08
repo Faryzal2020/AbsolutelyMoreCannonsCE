@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using AbsolutelyMoreCannons.Standalone.Combat;
+using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
 using UnityEngine;
@@ -48,6 +50,7 @@ namespace AbsolutelyMoreCannons.Standalone
         private float savedTopRotation = float.NaN;
 
         // Cross-map shelling target (saved): when valid, the turret fires along the world bearing to map edge.
+        private static readonly FieldInfo BaseForcedTargetField = AccessTools.Field(typeof(Building_Turret), "forcedTarget");
         private GlobalTargetInfo worldTarget = GlobalTargetInfo.Invalid;
         private IntVec3 worldTargetCell = IntVec3.Invalid;
 
@@ -188,8 +191,17 @@ namespace AbsolutelyMoreCannons.Standalone
 
             worldTarget = wo != null ? new GlobalTargetInfo(wo) : target;
             worldTargetCell = localCell ?? IntVec3.Invalid;
-            IntVec3 aimCell = ShellingOrderUtility.ComputeLocalAimCell(this, worldTarget.Tile);
-            base.OrderAttack(new LocalTargetInfo(aimCell));
+            var aimTarget = new LocalTargetInfo(ShellingOrderUtility.ComputeLocalAimCell(this, worldTarget.Tile));
+            float minR = AttackVerb?.verbProps?.minRange ?? 0f;
+            if ((aimTarget.Cell - Position).LengthHorizontal >= minR)
+            {
+                base.OrderAttack(aimTarget);
+            }
+            if (!ForcedTarget.IsValid && BaseForcedTargetField != null)
+            {
+                BaseForcedTargetField.SetValue(this, aimTarget);
+                ResetCurrentTarget();
+            }
             return true;
         }
 

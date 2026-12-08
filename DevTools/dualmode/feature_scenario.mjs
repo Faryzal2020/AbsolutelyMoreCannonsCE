@@ -257,7 +257,7 @@ const DEFAULT_PORT = 18620;
 
 export const MODES = {
   ce: { backend: 'CE', mods: 'ludeon.rimworld,brrainz.harmony,ceteam.combatextended,faryzal2020.amcce_copy,rimtestharness.harness', extra: '' },
-  standalone: { backend: 'Standalone', mods: 'ludeon.rimworld,brrainz.harmony,faryzal2020.amcce_copy,rimtestharness.harness', extra: '-AmcStandalone' },
+  standalone: { backend: 'Standalone', mods: 'ludeon.rimworld,brrainz.harmony,faryzal2020.amcce_copy,rimtestharness.harness', extra: '' },
 };
 
 const UNMANNED_FLAK = 'Turret_U20mmFlak38_Base';

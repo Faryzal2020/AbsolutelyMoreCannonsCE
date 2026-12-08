@@ -24,16 +24,17 @@
 | 3 | The ammo loop without CE: reloading by colonists, ammo switching, autoloaders, recipes, the fabricator | merged 2026-12-05 |
 | 4 | AMC's shared features on the kernel (fire modes, FCS, spray discipline, preserve ammo, cook-off, effects, settings) | merged 2026-12-06 |
 | 5 | A faster test base, then the combat model without CE: flight, accuracy, traverse, damage, explosions, fragments, airburst, indirect fire, guided rounds, gun shield, casings, ammo that burns | merged 2026-12-08 |
-| 6 | Cross-map shelling | built & `PHASE 6 GREEN` on `feature/dual-mode-phase6` (pending merge) |
-| 7 | Remainder and release | next |
+| 6 | Cross-map shelling | merged locally into `vanilla-wip` (`d2b16a1`) |
+| 7 | Remainder & CIWS (skipping `About.xml` / Workshop text per owner) | built & `PHASE 7 GREEN` on `feature/dual-mode-phase7` |
+| 8 | Other-mod compatibility testing | next |
 
 Phase 6's full cross-platform gate (`node DevTools/dualmode/run_phase6.mjs`) printed `PHASE 6 GREEN` on `feature/dual-mode-phase6` (CE payload SHA-256 `73f0b771...` unchanged; 8/8 shelling scenarios passed in both CE and Standalone).
 
 ## What a player has today
 
-- With CE: AMC as before, plus the four approved changes ([01-goal-and-owner-decisions.md](01-goal-and-owner-decisions.md)).
-- Without CE, with the developer switch: all 56 turrets load, reload, fire, deal damage, and conduct cross-map shelling with AMC's own combat model. Still left for phase 7: close-in interception (the two CIWS guns act as ordinary guns; TODO 56), release cleanup (TODO 22 `DevAgentBridge`, TODO 36 debug action, TODO 13), placeholder artwork replacement, `packageId` rename, and `About.xml` flip.
-- Without CE and without the switch: the mod refuses to load. That is on purpose until phase 7.
+- With CE: AMC as before, plus the four approved fixes and gated `-AmcDevBridge` (`DevAgentBridge` no longer runs unless launched with `-AmcDevBridge`; new pinned CE payload SHA-256 `324946ef...`).
+- Without CE (no launch switch needed): all 56 turrets load, reload, fire, deal damage, conduct cross-map shelling, and run simplified CIWS interception (`20mmM61Vulcan`, `30mmMGAU8Avenger`) against hostile overhead shells and hostile drop pods / skyfallers with `CompVerbDisabler` toggle persistence and ground-target fallback.
+- Still left for owner manual work before Workshop release: live gameplay testing & adjustments, drawing the 19 placeholder icons (`DevTools/placeholders/placeholders.txt`), and updating `About/About.xml` / Workshop description when ready for upload.
 
 ## Where the records are
 

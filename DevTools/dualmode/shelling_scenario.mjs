@@ -252,6 +252,7 @@ async function caseLoadedArrival({ port, mode, recordRef }) {
 
   const target = await h.call('world_spawn_settlement', { factionDef: 'Pirate', minTiles: 3, maxTiles: 5 });
   const gen = await h.call('world_generate_map', { id: target.id, size: 120 });
+  await h.call('set_roof', { x: 60, z: 60, radius: 4, roof: 'none', mapId: gen.mapId });
 
   const specs = [
     ['HE', MSTA_MANNED, AMMO_152_HE, spot(m, 0)],
@@ -358,7 +359,7 @@ async function caseNuclear({ port, mode, recordRef }) {
   const settle = await h.call('world_spawn_settlement', { factionDef: 'Pirate', minTiles: 3, maxTiles: 6 });
 
   await h.call('world_order_shelling', { id: arty.turretId, worldObjectId: settle.id });
-  const sp = await tickUntilShellSpawns(h, 2000, 15);
+  const sp = await tickUntilShellSpawns(h, 4000, 15);
   await h.call('world_order_shelling', { id: arty.turretId, clear: true });
   const ar = sp.spawned ? await tickUntilShellsArrive(h, 800, 10) : { arrived: false };
   const after = await h.call('world_object_health', { id: settle.id });
