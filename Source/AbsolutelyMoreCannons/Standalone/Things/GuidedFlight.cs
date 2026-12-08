@@ -61,7 +61,7 @@ namespace AbsolutelyMoreCannons.Standalone
         /// </summary>
         private int GuidedUpdateRate(int vanillaRate)
         {
-            if (landed || !Guided)
+            if (landed || exitingToWorld || !Guided)
             {
                 return -1;
             }

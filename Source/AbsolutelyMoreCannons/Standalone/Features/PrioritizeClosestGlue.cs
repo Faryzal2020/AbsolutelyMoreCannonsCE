@@ -18,7 +18,7 @@ namespace AbsolutelyMoreCannons.Standalone
         {
             comp = null;
             verb = null;
-            if (turret == null || !turret.Spawned || turret.Map == null || turret.HasForcedTarget)
+            if (turret == null || !turret.Spawned || turret.Map == null || turret.HasForcedTarget || turret.HasWorldTarget)
             {
                 return false;
             }

@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using AbsolutelyMoreCannons.Standalone.Combat;
 using RimWorld;
+using RimWorld.Planet;
 using UnityEngine;
 using Verse;
 using Verse.AI;
@@ -44,6 +46,10 @@ namespace AbsolutelyMoreCannons.Standalone
 
         // The top's rotation as saved (NaN: none saved), put back when the turret spawns after a load.
         private float savedTopRotation = float.NaN;
+
+        // Cross-map shelling target (saved): when valid, the turret fires along the world bearing to map edge.
+        private GlobalTargetInfo worldTarget = GlobalTargetInfo.Invalid;
+        private IntVec3 worldTargetCell = IntVec3.Invalid;
 
         /// <summary>The turret's gun (vanilla's <c>gun</c>).</summary>
         public Thing Gun => gun;
@@ -131,6 +137,89 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>True while the player has ordered the turret onto a target (vanilla's forced target).</summary>
         public bool HasForcedTarget => ForcedTarget.IsValid;
 
+        /// <summary>Ordered cross-map world target, or <see cref="GlobalTargetInfo.Invalid"/> when none.</summary>
+        public GlobalTargetInfo WorldTarget => worldTarget;
+
+        /// <summary>Optional specific local cell ordered on a loaded target map, or <see cref="IntVec3.Invalid"/> for tile-level shelling.</summary>
+        public IntVec3 WorldTargetCell => worldTargetCell;
+
+        /// <summary>True while this turret holds a cross-map shelling order.</summary>
+        public bool HasWorldTarget => worldTarget.IsValid;
+
+        /// <summary>Orders this indirect turret to shell a world target (and optional open-sky cell on a loaded target map).</summary>
+        public bool TryOrderAttackWorldTile(GlobalTargetInfo target, IntVec3? localCell = null)
+        {
+            if (!Spawned || Map == null || !(AttackVerb is Verb_ShootMortarCE))
+            {
+                return false;
+            }
+
+            if (Position.Roofed(Map))
+            {
+                Messages.Message("AMC_Standalone_WorldTargetRoofed".Translate(), this, MessageTypeDefOf.RejectInput, historical: false);
+                return false;
+            }
+
+            TravelingShellProperties sp = ShellingOrderUtility.ShellingPropsOf(this);
+            if (sp == null || sp.range <= 0f)
+            {
+                Messages.Message("AMC_Standalone_WorldTargetNoShellingAmmo".Translate(), this, MessageTypeDefOf.RejectInput, historical: false);
+                return false;
+            }
+
+            if (!ShellingOrderUtility.IsValidShellingTarget(Map.Tile, target, sp.range, out string reason))
+            {
+                Messages.Message(reason, this, MessageTypeDefOf.RejectInput, historical: false);
+                return false;
+            }
+
+            WorldObject wo = ShellingOrderUtility.ResolveTargetWorldObject(target);
+            if (wo is MapParent mp && mp.HasMap && mp.Map != null && localCell.HasValue && localCell.Value.IsValid)
+            {
+                if (!localCell.Value.InBounds(mp.Map) || localCell.Value.Roofed(mp.Map))
+                {
+                    Messages.Message("AMC_Standalone_WorldTargetCellRoofed".Translate(), this, MessageTypeDefOf.RejectInput, historical: false);
+                    return false;
+                }
+            }
+
+            worldTarget = wo != null ? new GlobalTargetInfo(wo) : target;
+            worldTargetCell = localCell ?? IntVec3.Invalid;
+            IntVec3 aimCell = ShellingOrderUtility.ComputeLocalAimCell(this, worldTarget.Tile);
+            base.OrderAttack(new LocalTargetInfo(aimCell));
+            return true;
+        }
+
+        /// <summary>Clears any active cross-map shelling order (and vanilla forced target when <paramref name="clearForced"/>).</summary>
+        public void ClearWorldTarget(bool clearForced = false)
+        {
+            worldTarget = GlobalTargetInfo.Invalid;
+            worldTargetCell = IntVec3.Invalid;
+            if (clearForced && ForcedTarget.IsValid)
+            {
+                base.OrderAttack(LocalTargetInfo.Invalid);
+            }
+        }
+
+        /// <summary>Checks whether the current cross-map order is still valid; clears it if roofed, out of range, or target gone.</summary>
+        public bool ValidateWorldTarget()
+        {
+            if (!Spawned || Map == null || !HasWorldTarget || Position.Roofed(Map))
+            {
+                ClearWorldTarget(clearForced: true);
+                return false;
+            }
+
+            TravelingShellProperties sp = ShellingOrderUtility.ShellingPropsOf(this);
+            if (sp == null || sp.range <= 0f || !ShellingOrderUtility.IsValidShellingTarget(Map.Tile, worldTarget, sp.range, out _))
+            {
+                ClearWorldTarget(clearForced: true);
+                return false;
+            }
+
+            return true;
+        }
+
         /// <summary>
         /// Makes <paramref name="target"/> the turret's current target (vanilla's <c>currentTargetInt</c>, which the game
         /// saves) without touching the warm-up or a forced target.
@@ -203,6 +292,8 @@ namespace AbsolutelyMoreCannons.Standalone
                 return;
             }
 
+            worldTarget = GlobalTargetInfo.Invalid;
+            worldTargetCell = IntVec3.Invalid;
             base.OrderAttack(targ);
         }
 
@@ -242,6 +333,8 @@ namespace AbsolutelyMoreCannons.Standalone
                 CompAmmo?.TryUnload(out _);
             }
 
+            worldTarget = GlobalTargetInfo.Invalid;
+            worldTargetCell = IntVec3.Invalid;
             base.DeSpawn(mode);
             ForgetTraverseState();
         }
@@ -262,9 +355,16 @@ namespace AbsolutelyMoreCannons.Standalone
             }
 
             Scribe_Values.Look(ref savedTopRotation, "topRotation", float.NaN);
+            Scribe_TargetInfo.Look(ref worldTarget, "amcWorldTarget");
+            Scribe_Values.Look(ref worldTargetCell, "amcWorldTargetCell", IntVec3.Invalid);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 LinkGun();
+                if (worldTarget.IsValid && worldTarget.HasWorldObject && worldTarget.WorldObject.Destroyed)
+                {
+                    worldTarget = GlobalTargetInfo.Invalid;
+                    worldTargetCell = IntVec3.Invalid;
+                }
             }
         }
 
@@ -285,6 +385,18 @@ namespace AbsolutelyMoreCannons.Standalone
 
         protected override void Tick()
         {
+            if (HasWorldTarget)
+            {
+                if (!ForcedTarget.IsValid)
+                {
+                    ClearWorldTarget(clearForced: false);
+                }
+                else if (Spawned && this.IsHashIntervalTick(30))
+                {
+                    ValidateWorldTarget();
+                }
+            }
+
             KeepAimInStep();
             // The shared inertial traverse (NonSnap turrets only; both calls check): one step before vanilla's tick, so a
             // shot fired in it leaves along this tick's heading, and vanilla's snap of the top (TurretTopTick) undone
@@ -446,6 +558,27 @@ namespace AbsolutelyMoreCannons.Standalone
             {
                 yield return gizmo;
             }
+
+            if (ShellingOrderUtility.CanShowWorldShellingGizmo(this))
+            {
+                var attackWorld = new Command_Action
+                {
+                    defaultLabel = "AMC_Standalone_AttackWorldTile".Translate(),
+                    defaultDesc = "AMC_Standalone_AttackWorldTileDesc".Translate(),
+                    icon = ShellingOrderUtility.AttackWorldTileIcon,
+                    action = () => ShellingOrderUtility.BeginWorldTargeting(this),
+                };
+                if (Position.Roofed(Map))
+                {
+                    attackWorld.Disable("AMC_Standalone_WorldTargetRoofed".Translate());
+                }
+                else if (!Active)
+                {
+                    attackWorld.Disable();
+                }
+
+                yield return attackWorld;
+            }
         }
 
         protected override void DrawAt(Vector3 drawLoc, bool flip = false)
@@ -460,13 +593,23 @@ namespace AbsolutelyMoreCannons.Standalone
         public override string GetInspectString()
         {
             string text = base.GetInspectString();
+            var builder = new StringBuilder(text);
+            if (HasWorldTarget)
+            {
+                if (builder.Length > 0)
+                {
+                    builder.AppendLine();
+                }
+
+                builder.Append("AMC_Standalone_WorldTargetInspect".Translate(worldTarget.Label));
+            }
+
             CompAmmoUser ammo = CompAmmo;
             if (ammo == null || !ammo.UseAmmo)
             {
-                return text;
+                return builder.ToString();
             }
 
-            var builder = new StringBuilder(text);
             if (builder.Length > 0)
             {
                 builder.AppendLine();

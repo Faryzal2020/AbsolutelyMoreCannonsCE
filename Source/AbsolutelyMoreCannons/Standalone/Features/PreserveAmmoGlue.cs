@@ -38,7 +38,7 @@ namespace AbsolutelyMoreCannons.Standalone
         public static bool BeforeShot(Verb_LaunchProjectileCE verb)
         {
             Building_TurretGunCE turret = verb?.Turret;
-            if (turret == null || !turret.Spawned || !Enabled(turret) || FeatureGate.Suppressing(turret))
+            if (turret == null || !turret.Spawned || turret.HasWorldTarget || !Enabled(turret) || FeatureGate.Suppressing(turret))
             {
                 return true;
             }

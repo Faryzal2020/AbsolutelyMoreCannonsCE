@@ -470,6 +470,27 @@ namespace AbsolutelyMoreCannons.Standalone
             return false;
         }
 
+        /// <summary>Updates shot counters, casings, and repeated-aim state after a cross-map world shot.</summary>
+        protected void RecordWorldShot(float bearing, ThingDef projectileDef, Pawn gunner)
+        {
+            try
+            {
+                Casings.Throw(this, projectileDef, bearing);
+            }
+            catch (System.Exception ex)
+            {
+                ShotHooks.StepFailed("casings, after the shot", ex, CasingsStepKey);
+            }
+
+            numShotsFired++;
+            hasFired = true;
+            lastShotBearing = bearing;
+            if (gunner != null && !HasAmmoForShot)
+            {
+                hasFired = false;
+            }
+        }
+
         public override void Reset()
         {
             base.Reset();

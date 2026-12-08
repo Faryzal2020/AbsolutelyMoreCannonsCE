@@ -1,5 +1,6 @@
 using AbsolutelyMoreCannons.Standalone.Combat;
 using RimWorld;
+using RimWorld.Planet;
 using UnityEngine;
 using Verse;
 using Verse.Sound;
@@ -116,6 +117,13 @@ namespace AbsolutelyMoreCannons.Standalone
 
         private Vector3 lastPosition;
         private float? damageAmountSet;
+
+        // Cross-map outgoing flight (Phase 6): flies toward map edge without interception or premature impact, then spawns AMC_TravelingShell.
+        private bool exitingToWorld;
+        private PlanetTile worldOriginTile = PlanetTile.Invalid;
+        private GlobalTargetInfo worldTarget = GlobalTargetInfo.Invalid;
+        private IntVec3 worldTargetCell = IntVec3.Invalid;
+        private float worldCircularError;
 
         /// <summary>The thing that fired this projectile.</summary>
         public new Thing launcher
@@ -473,6 +481,74 @@ namespace AbsolutelyMoreCannons.Standalone
             lastPosition = ExactPosition;
         }
 
+        /// <summary>Launches a cross-map shell locally toward the map edge for handoff to <see cref="TravelingShell"/>.</summary>
+        public void LaunchOutgoingWorldShell(
+            Thing launcher,
+            Vector3 muzzle,
+            Vector3 edgePoint,
+            Thing equipment,
+            PlanetTile originTile,
+            GlobalTargetInfo target,
+            IntVec3 targetCell,
+            float circularError,
+            Faction faction)
+        {
+            exitingToWorld = true;
+            worldOriginTile = originTile;
+            worldTarget = target;
+            worldTargetCell = targetCell;
+            worldCircularError = circularError;
+
+            LaunchOverhead(launcher, muzzle, edgePoint, 0f, new LocalTargetInfo(edgePoint.ToIntVec3()), equipment, preventFriendlyFire: false);
+            launchFaction = faction ?? launcher?.Faction;
+            overheadTicks = Mathf.Clamp(overheadTicks, 5, 45);
+            ticksToImpact = overheadTicks;
+            lifetime = overheadTicks;
+            Vector3 flat = (destination - origin).Yto0();
+            velocity = flat / Mathf.Max(1, overheadTicks);
+            lastPosition = ExactPosition;
+        }
+
+        /// <summary>Enters a loaded target map along the world bearing and descends to the landing cell (with guidance if guided).</summary>
+        public void LaunchIncomingWorldShell(
+            Thing launcher,
+            Faction faction,
+            ThingDef weaponDef,
+            Vector3 entryPos,
+            Vector3 landingPos,
+            LocalTargetInfo intended)
+        {
+            exitingToWorld = false;
+            LaunchOverhead(launcher, entryPos, landingPos, 0f, intended, equipment: null, preventFriendlyFire: false);
+            launchFaction = faction ?? launcher?.Faction;
+            base.equipmentDef = weaponDef;
+
+            if (Guided && Map != null)
+            {
+                if (!intendedTarget.HasThing)
+                {
+                    Thing nearest = GuidedFlight.Nearest(Map, landingPos.Yto0(), GuidedProps?.retargetRadius ?? 0f, launcher, launchFaction);
+                    if (nearest != null)
+                    {
+                        intendedTarget = nearest;
+                        usedTarget = nearest;
+                        guidedLastTargetPos = new Vector3(nearest.DrawPos.x, 0f, nearest.DrawPos.z);
+                        return;
+                    }
+                }
+
+                guidedLastTargetPos = landingPos.Yto0();
+            }
+        }
+
+        private void HandOffToWorldShell()
+        {
+            exitingToWorld = false;
+            landed = true;
+            TravelingShell.Spawn(def, equipmentDef, launcher, launchFaction, worldOriginTile, worldTarget, worldTargetCell, worldCircularError);
+            Destroy(DestroyMode.Vanish);
+        }
+
         /// <summary>
         /// Vanilla's launch, for code that launches through it (the harness, vanilla callers): the kernel's flight from
         /// <paramref name="origin"/> towards <paramref name="usedTarget"/>'s centre at the def's speed, aimed at
@@ -755,6 +831,20 @@ namespace AbsolutelyMoreCannons.Standalone
             int step = Mathf.Clamp(delta, 0, Mathf.Max(0, overheadTicks - FlightTicks));
             FlightTicks += step;
             ticksToImpact = overheadTicks - FlightTicks;
+            if (exitingToWorld)
+            {
+                Vector3 exitAfter = OverheadPoint();
+                Map exitMap = Map;
+                if (exitMap == null || !exitAfter.InBounds(exitMap) || FlightTicks >= overheadTicks)
+                {
+                    HandOffToWorldShell();
+                    return;
+                }
+
+                Position = exitAfter.ToIntVec3();
+                return;
+            }
+
             if (Guided)
             {
                 SteerOverhead();
@@ -805,6 +895,12 @@ namespace AbsolutelyMoreCannons.Standalone
         /// </summary>
         protected void LandOverhead()
         {
+            if (exitingToWorld)
+            {
+                HandOffToWorldShell();
+                return;
+            }
+
             Map map = Map;
             IntVec3 cell = destination.ToIntVec3();
             if (map != null && cell.InBounds(map))
@@ -1357,6 +1453,11 @@ namespace AbsolutelyMoreCannons.Standalone
             Scribe_Values.Look(ref ownMin, "ownMin");
             Scribe_Values.Look(ref ownMax, "ownMax");
             Scribe_Values.Look(ref guidedLastTargetPos, "guidedLastTargetPos", NoGuidedTarget);
+            Scribe_Values.Look(ref exitingToWorld, "exitingToWorld");
+            Scribe_Values.Look(ref worldOriginTile, "worldOriginTile", PlanetTile.Invalid);
+            Scribe_TargetInfo.Look(ref worldTarget, "amcProjWorldTarget");
+            Scribe_Values.Look(ref worldTargetCell, "amcProjWorldTargetCell", IntVec3.Invalid);
+            Scribe_Values.Look(ref worldCircularError, "amcProjWorldCircularError");
         }
 
         // The flight's state for the rules, and back.

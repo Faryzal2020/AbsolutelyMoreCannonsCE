@@ -232,7 +232,7 @@ namespace AbsolutelyMoreCannons.Standalone
         {
             turret = verb?.Turret;
             comp = turret?.TryGetComp<CompTurretSprayDiscipline>();
-            return turret != null && turret.Spawned && comp != null && comp.sprayDisciplineEnabled && !FeatureGate.Suppressing(turret);
+            return turret != null && turret.Spawned && !turret.HasWorldTarget && comp != null && comp.sprayDisciplineEnabled && !FeatureGate.Suppressing(turret);
         }
 
         // The rest of the burst goes to `target`: the verb's target and the turret's.
