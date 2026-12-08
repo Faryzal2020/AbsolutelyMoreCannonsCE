@@ -36,6 +36,11 @@
 6. **Post-release items confirmation:**
    Confirm **RimWorld 1.6 testing** remains post-release (per `07-remaining-work.md`), and the **19 red-X placeholder textures** in `DevTools/placeholders/placeholders.txt` remain for you to draw before Workshop upload (Phase 7 adds 0 new placeholders)?
 
+**The owner's answers (2026-12-08):**
+- Skip `About/About.xml` changes and skip all Workshop text (owner will handle Workshop text/upload manually after live gameplay testing).
+- Focus on making the implementations correct and verified for **RW 1.7 + CE** and **RW 1.7 vanilla (Standalone)**: CIWS interception + ground fallback (TODO 56), `-AmcStandalone` removal in `AMC.Loader`, TODO 13 (`TurretEditor/mcp-config-sample.json`), TODO 22 (`DevAgentBridge` gated behind `-AmcDevBridge` + re-pin `ce_payload.sha256`), and keeping TODO 36 (`AmmoDebugActions.cs` Dev Mode only).
+- Phase 8 will plan compatibility testing with other mods.
+
 ---
 
 ## Global Constraints
