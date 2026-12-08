@@ -148,3 +148,29 @@ $AMC/DevTools/dualmode/
 - [ ] Run whole-branch review, execute at most one fix round + scoped re-review.
 - [ ] Run full `node DevTools/dualmode/run_phase6.mjs` (both modes, all Phases 1–6 green, 0 unexpected errors, `ce_payload.sha256` intact, no RimWorld process left behind).
 - [ ] Write the `## Outcome` section of this plan, update `docs/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md` and `docs/handover/06-status.md`, and present the closing report + merge options (`merge locally`, `push and open PR`, or `keep branch`).
+
+---
+
+## Outcome (2026-12-08)
+
+### Final Gate Run
+- **Command:** `node DevTools/dualmode/run_phase6.mjs` (Windows `1.7.5031 rev1344`, `.NET 10.0.201`, Node `v24.13.0`)
+- **Result:** `PHASE 6 GREEN` (exit `0`, duration `4m3s`, `0` failed checks, `0` retries, `0` unexpected errors, `0` RimWorld processes left running)
+- **Branches:** AMC `feature/dual-mode-phase6` (commits `4ed1bfc`, `d0d94aa`, `217b90e`, `88ce0a4` + this Outcome commit); `RimTestHarness` has `WorldCommands.cs`, `Commands.cs`, and rebuilt `Assemblies/RimTestHarness.dll` ready on disk (git index write to `..\RimTestHarness` blocked by workspace sandbox `.git/index` rule).
+- **CE payload pin:** `Payload/CE/AbsolutelyMoreCannons.dll` SHA-256 unchanged at `73f0b771d233a5406bad6a570115a0b9fd1df045e2c02f24ff908001ca3acfa8`; zero changes under `Shared/`, `BackendCE/`, `Assemblies/`, `Patches/`, or `Common/Defs/`.
+
+### What Was Built
+- **Pure cross-map rules & tests:** `Standalone/Combat/ShellingRules.cs` and `Source/AMC.Kernel.Tests/ShellingRulesTests.cs` (all 4 C# test projects pass: `ALL PASS`).
+- **Stand-in defs, patches & placeholders:** `AMC_TravelingShell`, 9 `AMC_ShellingResponseDef` presets (`Standalone/Defs/StandIns/Shelling.xml`) using vanilla Core mortar shells for counter-battery fire, `Standalone/Patches/WorldObjects.xml` (`Settlement`, `Site`, `PeaceTalks`, `Ancients`, `AncientsHostile`, `Mechanoid`), `Standalone/Data/ShellingDefs.cs`, `AMC_Standalone_*` keyed strings, and two red-X placeholders (`AMC_AttackWorldTile.png`, `AMC_TravelingShell.png`) listed in `DevTools/placeholders/placeholders.txt`.
+- **World ordering, flight, arrival & retaliation:** `Standalone/World/ShellingOrderUtility.cs`, `Building_TurretGunCE` (`CanSetForcedTarget` supporting both manned and unmanned indirect turrets, gizmo, inspect string, save/load, clear rules), `Verb_ShootMortarCE`, `ProjectileCE` (`LaunchOutgoingWorldShell` / `LaunchIncomingWorldShell`), `TravelingShell`, `WorldObjectHealthComp` (+ `WorldObjectHealthBarPatch`, `DestroyedSettlement`, `PostMapGenerate` crater/explosion replay), `WorldObjectHostilityComp` (`-75` goodwill, counter-battery salvoes, delayed raids), `WorldStrengthTracker` (+ `RaidStrengthPatch`), and feature glue world-target guards.
+- **Test tooling & parity:** `DevTools/dualmode/ranges.mjs` same-drive `_tmp-` staging (fixing Windows `EXDEV`), `RimTestHarness` `WorldCommands.cs` (9 commands across both CE and Standalone), `DevTools/dualmode/shelling_scenario.mjs` (8/8 pass in CE and 8/8 in Standalone), `DevTools/dualmode/baseline/shelling.ce.json`, `docs/parity/phase6-shelling.md`, `DevTools/dualmode/phase6.matrix.json` (Harmony pins `69` / `62`), and cross-platform `DevTools/dualmode/run_phase6.mjs` (+ `run_phase6.sh`).
+
+### Known Differences vs CE (`docs/parity/phase6-shelling.md`)
+1. `TryOrderAttackWorldTile` rejects invalid/own-tile/out-of-range/roofed/non-shelling-ammo orders directly in C# as well as UI (CE validates in `WorldTargeter` UI).
+2. Destroying an unloaded `Settlement` spawns vanilla `DestroyedSettlement` on its tile in Standalone (CE removes the settlement without placing `DestroyedSettlement`).
+3. `PostMapGenerate` replays up to 25 `recentShells` on map generation and clears the list so reopening cannot double-apply damage.
+
+### Manual Play-Test Checklist (Visual / Audio Not Tested Headless)
+- Select manned and unmanned indirect turrets with `shellingProps` ammo, click **"Attack world tile"**, verify the world-map range ring (`floor(range)`), hover readouts, non-hostile confirmation dialog, and player-pawn loaded-map open-sky cell picker.
+- Verify the world health bar drawn beneath damaged unloaded `Settlement` / `Site` icons on the world map and `AMC_AttackWorldTile.png` / `AMC_TravelingShell.png` red-X placeholders ready for final artwork.
+- Confirm counter-battery and retaliatory-raid letters appear with expected look-targets and audio cues in live play.
