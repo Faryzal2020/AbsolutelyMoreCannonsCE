@@ -380,7 +380,9 @@ export async function generate(mode, { force = false, port = DEFAULT_PORT } = {}
     console.log(`ranges up to date ${st.key}`);
     return { key: st.key, built: false };
   }
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), `amc-ranges-${mode}-`));
+  const modeDir = path.dirname(st.dir);
+  fs.mkdirSync(modeDir, { recursive: true });
+  const work = fs.mkdtempSync(path.join(modeDir, '_tmp-'));
   const savedata = path.join(work, 'savedata');
   const out = path.join(work, 'out');
   fs.mkdirSync(out);
@@ -396,10 +398,9 @@ export async function generate(mode, { force = false, port = DEFAULT_PORT } = {}
       await quitGame(savedata);
     }
     // Into place only once all three are built, then the mode's older keys go.
-    fs.mkdirSync(path.dirname(st.dir), { recursive: true });
     fs.rmSync(st.dir, { recursive: true, force: true });
     fs.renameSync(out, st.dir);
-    for (const old of fs.readdirSync(path.dirname(st.dir))) if (old !== st.key) fs.rmSync(path.join(path.dirname(st.dir), old), { recursive: true, force: true });
+    for (const old of fs.readdirSync(modeDir)) if (old !== st.key && !old.startsWith('_tmp-')) fs.rmSync(path.join(modeDir, old), { recursive: true, force: true });
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }

@@ -31,5 +31,6 @@
     <Compile Include="SteeringTests.cs" />
     <Compile Include="GunShieldTests.cs" />
     <Compile Include="AmmoBurnRulesTests.cs" />
+    <Compile Include="ShellingRulesTests.cs" />
   </ItemGroup>
 </Project>

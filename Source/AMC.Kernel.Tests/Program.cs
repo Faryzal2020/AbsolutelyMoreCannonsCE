@@ -294,6 +294,7 @@ internal static partial class Program
         SteeringTests();
         GunShieldTests();
         AmmoBurnRulesTests();
+        ShellingRulesTests();
 
         if (failures > 0)
         {

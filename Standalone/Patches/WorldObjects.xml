@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Standalone mode only (loaded when Combat Extended is not active). Attaches world-object health and hostility
+     components to vanilla Settlement, Site, and PeaceTalks defs, and applies CE-equivalent faction overrides. -->
+<Patch>
+
+	<Operation Class="PatchOperationConditional">
+		<xpath>Defs/WorldObjectDef[defName="Settlement"]/comps</xpath>
+		<match Class="PatchOperationAdd">
+			<xpath>Defs/WorldObjectDef[defName="Settlement"]/comps</xpath>
+			<value>
+				<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectCompProperties_Health" />
+				<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectCompProperties_Hostility" />
+			</value>
+		</match>
+		<nomatch Class="PatchOperationAdd">
+			<xpath>Defs/WorldObjectDef[defName="Settlement"]</xpath>
+			<value>
+				<comps>
+					<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectCompProperties_Health" />
+					<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectCompProperties_Hostility" />
+				</comps>
+			</value>
+		</nomatch>
+	</Operation>
+
+	<Operation Class="PatchOperationConditional">
+		<xpath>Defs/WorldObjectDef[defName="Site"]/comps</xpath>
+		<match Class="PatchOperationAdd">
+			<xpath>Defs/WorldObjectDef[defName="Site"]/comps</xpath>
+			<value>
+				<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectCompProperties_Health" />
+				<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectCompProperties_Hostility" />
+			</value>
+		</match>
+		<nomatch Class="PatchOperationAdd">
+			<xpath>Defs/WorldObjectDef[defName="Site"]</xpath>
+			<value>
+				<comps>
+					<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectCompProperties_Health" />
+					<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectCompProperties_Hostility" />
+				</comps>
+			</value>
+		</nomatch>
+	</Operation>
+
+	<Operation Class="PatchOperationConditional">
+		<xpath>Defs/WorldObjectDef[defName="PeaceTalks"]/comps</xpath>
+		<match Class="PatchOperationAdd">
+			<xpath>Defs/WorldObjectDef[defName="PeaceTalks"]/comps</xpath>
+			<value>
+				<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectCompProperties_Health">
+					<destroyedInstantly>true</destroyedInstantly>
+				</li>
+				<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectCompProperties_Hostility" />
+			</value>
+		</match>
+		<nomatch Class="PatchOperationAdd">
+			<xpath>Defs/WorldObjectDef[defName="PeaceTalks"]</xpath>
+			<value>
+				<comps>
+					<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectCompProperties_Health">
+						<destroyedInstantly>true</destroyedInstantly>
+					</li>
+					<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectCompProperties_Hostility" />
+				</comps>
+			</value>
+		</nomatch>
+	</Operation>
+
+	<Operation Class="PatchOperationConditional">
+		<xpath>Defs/FactionDef[defName="Ancients"]/modExtensions</xpath>
+		<match Class="PatchOperationAdd">
+			<xpath>Defs/FactionDef[defName="Ancients"]/modExtensions</xpath>
+			<value>
+				<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectHealthExtension">
+					<healthModifier>0.5</healthModifier>
+					<techLevelNoImpact>true</techLevelNoImpact>
+				</li>
+				<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectHostilityExtension">
+					<ableToRaidResponse>false</ableToRaidResponse>
+					<ableToShellingResponse>false</ableToShellingResponse>
+				</li>
+			</value>
+		</match>
+		<nomatch Class="PatchOperationAdd">
+			<xpath>Defs/FactionDef[defName="Ancients"]</xpath>
+			<value>
+				<modExtensions>
+					<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectHealthExtension">
+						<healthModifier>0.5</healthModifier>
+						<techLevelNoImpact>true</techLevelNoImpact>
+					</li>
+					<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectHostilityExtension">
+						<ableToRaidResponse>false</ableToRaidResponse>
+						<ableToShellingResponse>false</ableToShellingResponse>
+					</li>
+				</modExtensions>
+			</value>
+		</nomatch>
+	</Operation>
+
+	<Operation Class="PatchOperationConditional">
+		<xpath>Defs/FactionDef[defName="AncientsHostile"]/modExtensions</xpath>
+		<match Class="PatchOperationAdd">
+			<xpath>Defs/FactionDef[defName="AncientsHostile"]/modExtensions</xpath>
+			<value>
+				<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectHealthExtension">
+					<healthModifier>0.5</healthModifier>
+					<techLevelNoImpact>true</techLevelNoImpact>
+				</li>
+				<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectHostilityExtension">
+					<ableToRaidResponse>false</ableToRaidResponse>
+					<ableToShellingResponse>false</ableToShellingResponse>
+				</li>
+			</value>
+		</match>
+		<nomatch Class="PatchOperationAdd">
+			<xpath>Defs/FactionDef[defName="AncientsHostile"]</xpath>
+			<value>
+				<modExtensions>
+					<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectHealthExtension">
+						<healthModifier>0.5</healthModifier>
+						<techLevelNoImpact>true</techLevelNoImpact>
+					</li>
+					<li Class="AbsolutelyMoreCannons.Standalone.WorldObjectHostilityExtension">
+						<ableToRaidResponse>false</ableToRaidResponse>
+						<ableToShellingResponse>false</ableToShellingResponse>
+					</li>
+				</modExtensions>
+			</value>
+		</nomatch>
+	</Operation>
+
+	<Operation Class="PatchOperationConditional">
+		<xpath>Defs/FactionDef[defName="Mechanoid"]/modExtensions</xpath>
+		<match Class="PatchOperationAdd">
+			<xpath>Defs/FactionDef[defName="Mechanoid"]/modExtensions</xpath>
+			<value>
+				<li Class="AbsolutelyMoreCannons.Standalone.FactionShellingExtension">
+					<shellingResponse>AMC_ShellingResponse_Mechanoid</shellingResponse>
+				</li>
+			</value>
+		</match>
+		<nomatch Class="PatchOperationAdd">
+			<xpath>Defs/FactionDef[defName="Mechanoid"]</xpath>
+			<value>
+				<modExtensions>
+					<li Class="AbsolutelyMoreCannons.Standalone.FactionShellingExtension">
+						<shellingResponse>AMC_ShellingResponse_Mechanoid</shellingResponse>
+					</li>
+				</modExtensions>
+			</value>
+		</nomatch>
+	</Operation>
+
+</Patch>

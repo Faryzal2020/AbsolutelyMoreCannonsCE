@@ -65,4 +65,27 @@
   <AMC_Standalone_AimMode_Snapshot>Quick aim</AMC_Standalone_AimMode_Snapshot>
   <AMC_Standalone_AimMode_SuppressFire>Suppressing fire</AMC_Standalone_AimMode_SuppressFire>
   <AMC_Standalone_AimMode_Desc>How the crew aims. Careful aim: a moment of aiming before each burst, longer for distant targets. Quick aim: no extra aiming. Suppressing fire: no extra aiming, and the turret's own targeting aids (prioritize closest, preserve ammo, continuous firing) stand aside. Click to switch to the next one this gun allows.</AMC_Standalone_AimMode_Desc>
+
+  <!-- Cross-map shelling, AMC Standalone mode -->
+  <AMC_Standalone_AttackWorldTile>Attack world tile</AMC_Standalone_AttackWorldTile>
+  <AMC_Standalone_AttackWorldTileDesc>Order this artillery piece to shell another tile on the world map within range.</AMC_Standalone_AttackWorldTileDesc>
+  <AMC_Standalone_WorldTargetDistance>Distance: {0} / {1} tiles</AMC_Standalone_WorldTargetDistance>
+  <AMC_Standalone_WorldTargetOutOfRange>Beyond maximum range ({0} / {1} tiles)</AMC_Standalone_WorldTargetOutOfRange>
+  <AMC_Standalone_WorldTargetInvalid>Invalid artillery target</AMC_Standalone_WorldTargetInvalid>
+  <AMC_Standalone_WorldTargetOwnTile>Cannot shell the turret's own tile</AMC_Standalone_WorldTargetOwnTile>
+  <AMC_Standalone_WorldTargetOtherLayer>Target is on another planet layer</AMC_Standalone_WorldTargetOtherLayer>
+  <AMC_Standalone_WorldTargetRoofed>Turret cannot fire cross-map while under a roof</AMC_Standalone_WorldTargetRoofed>
+  <AMC_Standalone_WorldTargetNoShellingAmmo>Loaded shell cannot travel across the world map</AMC_Standalone_WorldTargetNoShellingAmmo>
+  <AMC_Standalone_WorldTargetPickCell>Pick an open-sky cell to shell</AMC_Standalone_WorldTargetPickCell>
+  <AMC_Standalone_WorldTargetCellRoofed>Target cell is roofed</AMC_Standalone_WorldTargetCellRoofed>
+  <AMC_Standalone_WorldTargetConfirmNonHostile>{0} belongs to {1}, who is not currently hostile. Ordering an artillery strike will provoke them. Fire anyway?</AMC_Standalone_WorldTargetConfirmNonHostile>
+  <AMC_Standalone_WorldTargetInspect>Shelling world target: {0}</AMC_Standalone_WorldTargetInspect>
+  <AMC_Standalone_WorldHealthInspect>Condition: {0} / {1} HP</AMC_Standalone_WorldHealthInspect>
+  <AMC_Standalone_WorldDestroyedLetterTitle>Site destroyed: {0}</AMC_Standalone_WorldDestroyedLetterTitle>
+  <AMC_Standalone_WorldDestroyedLetterText>Artillery fire has destroyed {0}.</AMC_Standalone_WorldDestroyedLetterText>
+  <AMC_Standalone_CounterBatteryLetterTitle>Counter-battery fire: {0}</AMC_Standalone_CounterBatteryLetterTitle>
+  <AMC_Standalone_CounterBatteryLetterText>{0} is returning artillery fire against our position in response to our shelling.</AMC_Standalone_CounterBatteryLetterText>
+  <AMC_Standalone_RetaliationRaidLetterTitle>Retaliatory raid: {0}</AMC_Standalone_RetaliationRaidLetterTitle>
+  <AMC_Standalone_RetaliationRaidLetterText>Scouts report that {0} is marshalling a punitive raid in response to our artillery strikes.</AMC_Standalone_RetaliationRaidLetterText>
+  <AMC_Standalone_TravelingShellInspect>Targeting: {0} ({1} tiles away)</AMC_Standalone_TravelingShellInspect>
 </LanguageData>
