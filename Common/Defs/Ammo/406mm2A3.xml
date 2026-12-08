@@ -84,7 +84,6 @@
 			<flyOverhead>true</flyOverhead>
 			<dropsCasings>false</dropsCasings>
 			<casingMoteDefname>Fleck_BigShell</casingMoteDefname>
-			<casingFilthDefname>Filth_CannonAmmoCasings</casingFilthDefname>
 			<soundAmbient>MortarRound_Ambient</soundAmbient>
 			<soundImpactAnticipate>AMC_Directfire_PreImpact</soundImpactAnticipate>
 			<soundHitThickRoof>Artillery_HitThickRoof</soundHitThickRoof>
@@ -108,13 +107,14 @@
 			<damageDef>BombSuper</damageDef>
 			<damageAmountBase>50000</damageAmountBase>
 	        <postExplosionSpawnThingDef>Filth_Ash</postExplosionSpawnThingDef>
-	        <postExplosionSpawnChance>1</postExplosionSpawnChance>
+	        <postExplosionSpawnChance>0.05</postExplosionSpawnChance>
 	        <postExplosionSpawnThingCount>1</postExplosionSpawnThingCount>
 			<explosionRadius>50</explosionRadius>
 			<explosionChanceToStartFire>1</explosionChanceToStartFire>
         	<explosionDamageFalloff>true</explosionDamageFalloff>
 			<applyDamageToExplosionCellsNeighbors>true</applyDamageToExplosionCellsNeighbors>
 			<explosionEffect>AMC_NukeEffect</explosionEffect>
+			<doExplosionVFX>false</doExplosionVFX>
 			<soundExplode>AMC_NukeExplosionSound</soundExplode>
 			<screenShakeFactor>8.0</screenShakeFactor>
 			<soundImpactAnticipate>AMC_Directfire_PreImpact</soundImpactAnticipate>

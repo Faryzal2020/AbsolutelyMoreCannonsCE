@@ -929,6 +929,18 @@ namespace AbsolutelyMoreCannons
                 //Log.Warning("[Barrel Flash Debug] Could not find Verb_LaunchProjectileCE.TryCastShot method");
             }
 
+            // In CE mode, Verb_ShootMortarCE.TryCastShot calls TryCastGlobalShot() directly for world targets without calling base.TryCastShot().
+            // Patch TryCastGlobalShot when present so world-tile artillery shots trigger barrel recoil/flash and smoke in CE too.
+            var shootMortarType = Backend.Type("Verb_ShootMortarCE");
+            var tryCastGlobalShotMethod = shootMortarType != null ? AccessTools.DeclaredMethod(shootMortarType, "TryCastGlobalShot") : null;
+            if (tryCastGlobalShotMethod != null)
+            {
+                harmony.Patch(
+                    original: tryCastGlobalShotMethod,
+                    postfix: new HarmonyMethod(typeof(HarmonyPatches), nameof(Postfix_Verb_LaunchProjectileCE_TryCastShot))
+                );
+            }
+
             // Patch IncrementBarrelCount to add our custom lateral offset
             var incrementBarrelMethod = AccessTools.Method(verbType, "IncrementBarrelCount");
             if (incrementBarrelMethod != null)

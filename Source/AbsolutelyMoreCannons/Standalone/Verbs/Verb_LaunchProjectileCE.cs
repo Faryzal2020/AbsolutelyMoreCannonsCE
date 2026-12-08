@@ -243,6 +243,65 @@ namespace AbsolutelyMoreCannons.Standalone
         }
 
         /// <summary>
+        /// Draws smooth O(1) targeting rings (minimum range, maximum range, and a pure circular explosion outline around
+        /// <paramref name="target"/> without vanilla's per-frame tile raycasting / edge-mesh rebuilds).
+        /// </summary>
+        public override void DrawHighlight(LocalTargetInfo target)
+        {
+            if (caster == null || !caster.Spawned || Find.CurrentMap == null)
+            {
+                return;
+            }
+
+            if (verbProps.minRange > 0f && verbProps.minRange < 1000f)
+            {
+                GenDraw.DrawCircleOutline(caster.DrawPos, verbProps.minRange, SimpleColor.White);
+            }
+
+            float maxRange = EffectiveRange;
+            if (maxRange > 0f && maxRange < Find.CurrentMap.Size.x * 1.5f)
+            {
+                if (maxRange > GenRadial.MaxRadialPatternRadius)
+                {
+                    GenDraw.DrawCircleOutline(caster.DrawPos, maxRange, SimpleColor.White);
+                }
+                else
+                {
+                    GenDraw.DrawRadiusRing(caster.Position, maxRange);
+                }
+            }
+
+            if (target.IsValid)
+            {
+                GenDraw.DrawTargetHighlight(target);
+                ThingDef projDef = Projectile;
+                float explosionRadius = projDef?.projectile?.explosionRadius ?? 0f;
+                CompProperties_ExplosiveCE expProps = projDef?.GetCompProperties<CompProperties_ExplosiveCE>();
+                if (expProps != null && expProps.explosiveRadius > explosionRadius)
+                {
+                    explosionRadius = expProps.explosiveRadius;
+                }
+
+                if (explosionRadius > 0.2f)
+                {
+                    Vector3 targetCenter = target.HasThing ? target.Thing.DrawPos : target.Cell.ToVector3Shifted();
+                    GenDraw.DrawCircleOutline(targetCenter, explosionRadius);
+                }
+            }
+        }
+
+        /// <summary>Pre-ammo validation hook for specialized shots (such as cross-map world shelling).</summary>
+        protected virtual bool TryValidateBeforeShot() => true;
+
+        /// <summary>Specialized launch hook (such as cross-map world shelling) before default kernel/overhead flight.</summary>
+        protected virtual bool TryLaunchSpecialShot(ProjectileCE projectile, Thing spawned, ThingDef projectileDef,
+            Thing launcher, Thing equipment, Vector3 origin, out float launchedSpeed)
+        {
+            launchedSpeed = 0f;
+            return false;
+        }
+
+        /// <summary>
         /// One shot. AMC's feature steps run first (<see cref="ShotHooks.BeforeShot"/>, which may refuse the shot before
         /// any round is taken). Then the barrel tip is found (the caster's draw position moved by
         /// <see cref="IncrementBarrelCount"/>) and, for a shot that does not fly overhead, the line of fire is judged
@@ -270,7 +329,13 @@ namespace AbsolutelyMoreCannons.Standalone
                 return false;
             }
 
-            if (currentTarget.HasThing && currentTarget.Thing.Map != caster.Map)
+            if (!TryValidateBeforeShot())
+            {
+                return false;
+            }
+
+            bool isWorldShot = caster is Building_TurretGunCE wt && wt.HasWorldTarget;
+            if (!isWorldShot && currentTarget.HasThing && currentTarget.Thing.Map != caster.Map)
             {
                 return false;
             }
@@ -291,7 +356,7 @@ namespace AbsolutelyMoreCannons.Standalone
             origin.x += muzzle.x;
             origin.z += muzzle.y;
             bool overhead = projectileDef.projectile.flyOverhead;
-            if (!overhead && verbProps.requireLineOfSight && MuzzleBlocked(origin))
+            if (!isWorldShot && !overhead && verbProps.requireLineOfSight && MuzzleBlocked(origin))
             {
                 // Refused before any round is taken: the barrel count goes back with it.
                 multiBarrelIndex--;
@@ -320,7 +385,11 @@ namespace AbsolutelyMoreCannons.Standalone
             Thing spawned = GenSpawn.Spawn(projectileDef, caster.Position, caster.Map);
             var projectile = spawned as ProjectileCE;
             float speed = projectileDef.projectile.speed;
-            if (projectile != null && overhead)
+            if (TryLaunchSpecialShot(projectile, spawned, projectileDef, launcher, equipment, origin, out float specialSpeed))
+            {
+                speed = specialSpeed;
+            }
+            else if (projectile != null && overhead)
             {
                 speed = LaunchOverheadShot(projectile, projectileDef, launcher, equipment, origin, aim, distance);
             }
@@ -337,7 +406,11 @@ namespace AbsolutelyMoreCannons.Standalone
                 ((Projectile)spawned).Launch(launcher, origin, currentTarget, currentTarget, ProjectileHitFlags.All, preventFriendlyFire, equipment);
             }
 
-            if (!origin.InBounds(caster.Map))
+            if (spawned.Destroyed)
+            {
+                // Fallback non-ProjectileCE world shell was already spawned as TravelingShell and vanished.
+            }
+            else if (!origin.InBounds(caster.Map))
             {
                 // The barrel tip lies beyond the map's edge: the shot is spent and leaves the map at once, as with
                 // Combat Extended, whose shot flies on along the aim from a tip already off the map and is destroyed on
@@ -350,9 +423,12 @@ namespace AbsolutelyMoreCannons.Standalone
                     projectile.shotAngle, projectile.shotRotation, 0f, speed, equipment, distance);
             }
 
+            float casingHeading = isWorldShot && projectile != null
+                ? projectile.HeadingDeg
+                : ShotHeading(origin, aim);
             try
             {
-                Casings.Throw(this, projectileDef, ShotHeading(origin, aim));
+                Casings.Throw(this, projectileDef, casingHeading);
             }
             catch (System.Exception ex)
             {
@@ -361,7 +437,7 @@ namespace AbsolutelyMoreCannons.Standalone
 
             numShotsFired++;
             hasFired = true;
-            lastShotBearing = BearingTo(currentTarget);
+            lastShotBearing = isWorldShot ? casingHeading : BearingTo(currentTarget);
             if (gunner != null && !HasAmmoForShot)
             {
                 // A manned gun whose magazine cannot fire another shot starts afresh, as with Combat Extended: its next
@@ -468,27 +544,6 @@ namespace AbsolutelyMoreCannons.Standalone
             }
 
             return false;
-        }
-
-        /// <summary>Updates shot counters, casings, and repeated-aim state after a cross-map world shot.</summary>
-        protected void RecordWorldShot(float bearing, ThingDef projectileDef, Pawn gunner)
-        {
-            try
-            {
-                Casings.Throw(this, projectileDef, bearing);
-            }
-            catch (System.Exception ex)
-            {
-                ShotHooks.StepFailed("casings, after the shot", ex, CasingsStepKey);
-            }
-
-            numShotsFired++;
-            hasFired = true;
-            lastShotBearing = bearing;
-            if (gunner != null && !HasAmmoForShot)
-            {
-                hasFired = false;
-            }
         }
 
         public override void Reset()

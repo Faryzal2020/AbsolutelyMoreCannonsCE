@@ -85,18 +85,13 @@ namespace AbsolutelyMoreCannons.Standalone
             return base.CanHitTarget(targ);
         }
 
-        protected override bool TryCastShot()
+        protected override bool TryValidateBeforeShot()
         {
-            if (caster is Building_TurretGunCE turret && turret.HasWorldTarget)
+            if (!(caster is Building_TurretGunCE turret) || !turret.HasWorldTarget)
             {
-                return TryCastWorldShot(turret);
+                return true;
             }
 
-            return base.TryCastShot();
-        }
-
-        private bool TryCastWorldShot(Building_TurretGunCE turret)
-        {
             if (!turret.ValidateWorldTarget())
             {
                 return false;
@@ -110,36 +105,25 @@ namespace AbsolutelyMoreCannons.Standalone
                 return false;
             }
 
-            Vector3 origin = caster.DrawPos;
-            Vector2 muzzle = IncrementBarrelCount();
-            origin.x += muzzle.x;
-            origin.z += muzzle.y;
+            return true;
+        }
 
-            CompAmmoUser ammo = CompAmmo;
-            if (ammo != null && !ammo.TryReduceAmmoCount(AmmoPerShot))
+        protected override bool TryLaunchSpecialShot(ProjectileCE projectile, Thing spawned, ThingDef projectileDef,
+            Thing launcher, Thing equipment, Vector3 origin, out float launchedSpeed)
+        {
+            launchedSpeed = 0f;
+            if (!(caster is Building_TurretGunCE turret) || !turret.HasWorldTarget)
             {
-                multiBarrelIndex--;
                 return false;
-            }
-
-            lastShotTick = Find.TickManager.TicksGame;
-            Thing launcher = caster;
-            Thing equipment = EquipmentSource;
-            Pawn gunner = caster.TryGetComp<CompMannable>()?.ManningPawn;
-            if (gunner != null)
-            {
-                launcher = gunner;
-                equipment = caster;
             }
 
             Vector3 dir = ShellingOrderUtility.WorldDirectionToLocal2D(turret.Map.Tile, turret.WorldTarget.Tile);
             IntVec3 edgeCell = ShellingOrderUtility.ComputeMapEdgeCell(turret.Map, origin, dir);
             float circErr = (verbProps as VerbPropertiesCE)?.circularError ?? 0f;
 
-            Thing spawned = GenSpawn.Spawn(projectileDef, turret.Position, turret.Map);
-            if (spawned is ProjectileCE proj)
+            if (projectile != null)
             {
-                proj.LaunchOutgoingWorldShell(
+                projectile.LaunchOutgoingWorldShell(
                     launcher,
                     origin,
                     edgeCell.ToVector3Shifted(),
@@ -149,6 +133,7 @@ namespace AbsolutelyMoreCannons.Standalone
                     turret.WorldTargetCell,
                     circErr,
                     turret.Faction);
+                launchedSpeed = projectile.shotSpeed;
             }
             else
             {
@@ -164,7 +149,6 @@ namespace AbsolutelyMoreCannons.Standalone
                 spawned.Destroy(DestroyMode.Vanish);
             }
 
-            RecordWorldShot(dir.AngleFlat(), projectileDef, gunner);
             return true;
         }
     }

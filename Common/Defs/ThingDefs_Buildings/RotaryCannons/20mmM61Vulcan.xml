@@ -196,6 +196,22 @@
 					</flashIntensityCurve>
 				</firingAnimation>
 			</li>
+			<li Class="AbsolutelyMoreCannons.TurretCIWSExtension">
+				<burstShotsPerTarget>10</burstShotsPerTarget>
+				<ticksBetweenShots>0</ticksBetweenShots>
+				<ticksBetweenBursts>6</ticksBetweenBursts>
+				<ciwsSlewSpeedMultiplier>2.5</ciwsSlewSpeedMultiplier>
+				<minCiwsSlewDegPerTick>4.5</minCiwsSlewDegPerTick>
+				<maxEngageAngleDelta>14</maxEngageAngleDelta>
+				<projectileDestroyChancePerHit>0.26</projectileDestroyChancePerHit>
+				<dropPodDestroyChancePerHit>0.13</dropPodDestroyChancePerHit>
+				<heavySkyfallerDestroyChanceFactor>0.35</heavySkyfallerDestroyChanceFactor>
+				<bulletJitterRadius>0.45</bulletJitterRadius>
+				<crashSteelCount>15~30</crashSteelCount>
+				<crashSlagCount>1~2</crashSlagCount>
+				<cargoLootDropChance>0.18</cargoLootDropChance>
+				<crashScatterRadius>3.2</crashScatterRadius>
+			</li>
 		</modExtensions>
 	</ThingDef>
 	

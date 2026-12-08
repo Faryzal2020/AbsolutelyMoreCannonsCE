@@ -871,7 +871,6 @@ Method: every top-level AMC node with `ParentName`; parent chosen with the game 
 			<speed>182</speed>
 			<dropsCasings>true</dropsCasings>
 			<casingMoteDefname>Fleck_RifleAmmoCasings_HighCal</casingMoteDefname>
-			<casingFilthDefname>Filth_RifleAmmoCasings_HighCal</casingFilthDefname>
 		</projectile>
 	</ThingDef>
 ```

@@ -111,6 +111,16 @@ async function isThingAlive(h, id) {
   }
 }
 
+async function countDefNear(h, defName, cell, maxDist = 5) {
+  const res = await h.call('query_things', { defName, limit: 200 });
+  return (res.things ?? []).filter((t) => t.spawned && Math.hypot(t.x - cell.x, t.z - cell.z) <= maxDist).length;
+}
+
+async function countCorpsesNear(h, cell, maxDist = 6) {
+  const res = await h.call('query_things', { class: 'Corpse', limit: 100 });
+  return (res.things ?? []).filter((t) => t.spawned && Math.hypot(t.x - cell.x, t.z - cell.z) <= maxDist).length;
+}
+
 // ------------------------------------------------------------------ Cases
 
 async function caseProjectileIntercept({ port, mode }) {
@@ -208,6 +218,7 @@ async function caseSkyfallerIntercept({ port, mode }) {
   const at = spot(m, 0);
   const ciws = await spawnCiwsTurret(h, AVENGER, AMMO_30_AP, at);
   const dropCell = { x: at.x, z: at.z + 25 };
+  await h.call('clear_area', { x: dropCell.x - 5, z: dropCell.z - 5, w: 11, h: 11 });
   const pod = await h.call('spawn_drop_pod', {
     x: dropCell.x,
     z: dropCell.z,
@@ -226,16 +237,22 @@ async function caseSkyfallerIntercept({ port, mode }) {
     if (intercepted >= 1 && !podAlive) break;
   }
 
-  // Wait past the original impact window to confirm no raider or pod slag spawned.
+  // Wait past the original impact window to confirm no raider or corpse spawns, while crash steel/slag remains.
   await h.tick(40);
   const raiderSpawned = await isThingAlive(h, pod.pawnId);
+  const corpsesNear = await countCorpsesNear(h, dropCell, 6);
+  const steelNear = await countDefNear(h, 'Steel', dropCell, 5);
+  const slagNear = await countDefNear(h, 'ChunkSlagSteel', dropCell, 5);
+  const smokerHeat = Number((await h.call('read_object', { root: `comp:${ciws.turretId}:CompTurretSmoker`, path: 'currentBurstHeat' }).catch(() => ({ value: 0 }))).value ?? 0);
   const magAfter = await magCountOf(h, ciws.turretId);
   const errs = await newErrors(h, cursor);
 
   const checks = {
     interceptedPod: intercepted >= 1,
     podDestroyed: podAlive === false,
-    cargoDestroyed: raiderSpawned === false,
+    cargoDestroyed: raiderSpawned === false && corpsesNear === 0,
+    crashDebrisDropped: steelNear >= 1 && slagNear >= 1,
+    firingEffectsTriggered: smokerHeat > 0,
     ammoConsumed: magAfter < ciws.magStart,
     noErrors: errs.length === 0,
   };
@@ -243,6 +260,77 @@ async function caseSkyfallerIntercept({ port, mode }) {
     intercepted,
     podAlive,
     raiderSpawned,
+    corpsesNear,
+    steelNear,
+    slagNear,
+    smokerHeat,
+    magStart: ciws.magStart,
+    magAfter,
+    ticked,
+  }, errs);
+}
+
+async function caseMultiPodBurstCycle({ port, mode }) {
+  const h = client(port);
+  const m = await rangeGame(h, mode, 'flat');
+  const cursor = await logCursor(h);
+
+  const at = spot(m, 0);
+  const ciws = await spawnCiwsTurret(h, AVENGER, AMMO_30_AP, at);
+  const drop1 = { x: at.x - 16, z: at.z + 30 };
+  const drop2 = { x: at.x + 16, z: at.z + 30 };
+  await h.call('clear_area', { x: drop1.x - 5, z: drop1.z - 5, w: 11, h: 11 });
+  await h.call('clear_area', { x: drop2.x - 5, z: drop2.z - 5, w: 11, h: 11 });
+
+  const pod1 = await h.call('spawn_drop_pod', { x: drop1.x, z: drop1.z, faction: 'hostile', ticksToImpact: 260 });
+  const pod2 = await h.call('spawn_drop_pod', { x: drop2.x, z: drop2.z, faction: 'hostile', ticksToImpact: 260 });
+
+  let ticked = 0;
+  let intercepted = 0;
+  let pod1Alive = true;
+  let pod2Alive = true;
+  while (ticked < 320) {
+    await h.tick(10);
+    ticked += 10;
+    intercepted = await readIntMember(h, ciws.turretId, 'InterceptedSkyfallersCount');
+    pod1Alive = await isThingAlive(h, pod1.id);
+    pod2Alive = await isThingAlive(h, pod2.id);
+    if (intercepted >= 2 && !pod1Alive && !pod2Alive) break;
+  }
+
+  await h.tick(40);
+  const raider1Alive = await isThingAlive(h, pod1.pawnId);
+  const raider2Alive = await isThingAlive(h, pod2.pawnId);
+  const corpses1 = await countCorpsesNear(h, drop1, 6);
+  const corpses2 = await countCorpsesNear(h, drop2, 6);
+  const steel1 = await countDefNear(h, 'Steel', drop1, 5);
+  const slag1 = await countDefNear(h, 'ChunkSlagSteel', drop1, 5);
+  const steel2 = await countDefNear(h, 'Steel', drop2, 5);
+  const slag2 = await countDefNear(h, 'ChunkSlagSteel', drop2, 5);
+  const smokerHeat = Number((await h.call('read_object', { root: `comp:${ciws.turretId}:CompTurretSmoker`, path: 'currentBurstHeat' }).catch(() => ({ value: 0 }))).value ?? 0);
+  const magAfter = await magCountOf(h, ciws.turretId);
+  const errs = await newErrors(h, cursor);
+
+  const checks = {
+    bothPodsIntercepted: intercepted >= 2 && !pod1Alive && !pod2Alive,
+    allRaidersVaporized: !raider1Alive && !raider2Alive && corpses1 === 0 && corpses2 === 0,
+    debrisAtBothSites: steel1 >= 1 && slag1 >= 1 && steel2 >= 1 && slag2 >= 1,
+    firingEffectsTriggered: smokerHeat > 0 && magAfter < ciws.magStart,
+    noErrors: errs.length === 0,
+  };
+  return caseResult('multi-pod-burst-cycle', (await h.call('status')).backend, checks, {
+    intercepted,
+    pod1Alive,
+    pod2Alive,
+    raider1Alive,
+    raider2Alive,
+    corpses1,
+    corpses2,
+    steel1,
+    slag1,
+    steel2,
+    slag2,
+    smokerHeat,
     magStart: ciws.magStart,
     magAfter,
     ticked,
@@ -400,6 +488,7 @@ export const CASES = {
   'projectile-intercept': { modes: ['standalone'], run: caseProjectileIntercept },
   'friendly-projectile-ignored': { modes: ['standalone'], run: caseFriendlyProjectileIgnored },
   'skyfaller-intercept': { modes: ['standalone'], run: caseSkyfallerIntercept },
+  'multi-pod-burst-cycle': { modes: ['standalone'], run: caseMultiPodBurstCycle },
   'friendly-skyfaller-ignored': { modes: ['standalone'], run: caseFriendlySkyfallerIgnored },
   'toggle-disable-and-save': { modes: ['standalone'], run: caseToggleDisableAndSave },
   'ground-fallback': { modes: ['standalone'], run: caseGroundFallback },

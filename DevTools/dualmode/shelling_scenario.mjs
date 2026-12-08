@@ -317,14 +317,14 @@ async function caseUnloadedHealthDestroy({ port, mode, recordRef }) {
   await h.call('world_order_shelling', { id: arty.turretId, worldObjectId: settle.id });
   const s2Sp = await tickUntilShellSpawns(h, 1500, 15);
   const s2Ar = s2Sp.spawned ? await tickUntilShellsArrive(h, 600, 10) : { arrived: false };
-  await h.call('tick', { n: 40 });
+  await h.call('tick', { n: 300 });
   const s2Health = await h.call('world_object_health', { id: settle.id });
   const destroyedAtTile = (await h.call('world_objects', { defName: 'DestroyedSettlement' })).objects.some((o) => o.tileId === settle.tileId);
   const turretOrderAfterDestroy = await h.call('read_object', {
     root: `thing:${arty.turretId}`,
     path: mode === 'ce' ? 'globalTargetInfo.IsValid' : 'HasWorldTarget',
   }).catch(() => ({ value: null }));
-  const strength = await h.call('world_retaliation_state', { factionDef: 'Pirate' });
+  const strength = await h.call('world_retaliation_state', { faction: settle.faction, factionDef: 'Pirate' });
 
   const errs = await newErrors(h, cursor);
   const facts = {
@@ -359,24 +359,165 @@ async function caseNuclear({ port, mode, recordRef }) {
   const settle = await h.call('world_spawn_settlement', { factionDef: 'Pirate', minTiles: 3, maxTiles: 6 });
 
   await h.call('world_order_shelling', { id: arty.turretId, worldObjectId: settle.id });
-  const sp = await tickUntilShellSpawns(h, 4000, 15);
+  let elapsedToSpawn = 0;
+  let spawnedShells = [];
+  let maxSmokerHeat = 0;
+  let maxBarrelRecoilTicks = 0;
+  while (elapsedToSpawn < 4000) {
+    const sh = await h.call('world_traveling_shells');
+    const smokerRes = await h.call('read_object', { root: `comp:${arty.turretId}:CompTurretSmoker`, path: 'currentBurstHeat' }).catch(() => ({ value: 0 }));
+    const recoilRes = await h.call('read_object', { root: `comp:${arty.turretId}:CompTurretBarrel`, path: 'barrelRecoilTicksRemaining[0]' }).catch(() => ({ value: 0 }));
+    maxSmokerHeat = Math.max(maxSmokerHeat, Number(smokerRes.value ?? 0));
+    maxBarrelRecoilTicks = Math.max(maxBarrelRecoilTicks, Number(recoilRes.value ?? 0));
+    if (sh.count > 0) {
+      spawnedShells = sh.shells ?? [];
+      break;
+    }
+    await h.call('tick', { n: 10 });
+    elapsedToSpawn += 10;
+  }
+  const sp = { spawned: spawnedShells.length > 0, elapsed: elapsedToSpawn, shells: spawnedShells };
   await h.call('world_order_shelling', { id: arty.turretId, clear: true });
   const ar = sp.spawned ? await tickUntilShellsArrive(h, 800, 10) : { arrived: false };
   const after = await h.call('world_object_health', { id: settle.id });
   const destroyedAtTile = (await h.call('world_objects', { defName: 'DestroyedSettlement' })).objects.some((o) => o.tileId === settle.tileId);
 
   const errs = await newErrors(h, cursor);
-  const facts = { initialMaxHp: settle.maxHealth, spawned: sp.spawned, arrived: ar.arrived, destroyed: after.destroyed, destroyedSettlementPlaced: destroyedAtTile };
+  const facts = { initialMaxHp: settle.maxHealth, spawned: sp.spawned, arrived: ar.arrived, destroyed: after.destroyed, destroyedSettlementPlaced: destroyedAtTile, smokerHeat: maxSmokerHeat, barrelRecoilTicks: maxBarrelRecoilTicks };
   if (recordRef && mode === 'ce') writeBaselineEntry('world-nuclear', facts);
 
   const checks = {
     shellSpawned: sp.spawned === true,
     shellArrived: ar.arrived === true,
+    worldShotSmokeTriggered: maxSmokerHeat > 0,
+    worldShotBarrelTriggered: maxBarrelRecoilTicks > 0,
     destroyedInOneNuclearShot: after.destroyed === true,
     destroyedMarkerPlaced: mode === 'ce' ? true : destroyedAtTile === true,
     noErrors: errs.length === 0,
   };
   return caseResult('world-nuclear', (await h.call('status')).backend, checks, facts, errs);
+}
+
+async function caseLocalNuclearVegetation({ port, mode, recordRef }) {
+  const h = client(port);
+  const m = await rangeGame(h, mode, 'flat');
+  const cursor = await logCursor(h);
+
+  const gz = { x: 175, z: 180 };
+  await h.call('clear_area', { x: 112, z: 117, w: 126, h: 126, terrain: 'Soil' });
+
+  // Build 1-layer, 2-layer, and 3-layer steel wall pillars plus grass & oak trees behind them.
+  const wallCells = [
+    // Pillar 1 (1 layer east at dx=14)
+    { x: gz.x + 14, z: gz.z - 1 }, { x: gz.x + 14, z: gz.z }, { x: gz.x + 14, z: gz.z + 1 },
+    // Pillar 2 (2 layers north at dz=26..27)
+    { x: gz.x - 1, z: gz.z + 26 }, { x: gz.x, z: gz.z + 26 }, { x: gz.x + 1, z: gz.z + 26 },
+    { x: gz.x - 1, z: gz.z + 27 }, { x: gz.x, z: gz.z + 27 }, { x: gz.x + 1, z: gz.z + 27 },
+    // Pillar 3 (3 layers west at dx=-36..-38)
+    { x: gz.x - 36, z: gz.z - 1 }, { x: gz.x - 36, z: gz.z }, { x: gz.x - 36, z: gz.z + 1 },
+    { x: gz.x - 37, z: gz.z - 1 }, { x: gz.x - 37, z: gz.z }, { x: gz.x - 37, z: gz.z + 1 },
+    { x: gz.x - 38, z: gz.z - 1 }, { x: gz.x - 38, z: gz.z }, { x: gz.x - 38, z: gz.z + 1 },
+  ];
+  for (const c of wallCells) {
+    await h.call('spawn_thing', { defName: 'Wall', stuff: 'Steel', x: c.x, z: c.z });
+  }
+
+  const grassSpecs = [
+    { x: gz.x + 16, z: gz.z },   // behind 1-layer pillar
+    { x: gz.x, z: gz.z + 29 },   // behind 2-layer pillar
+    { x: gz.x - 40, z: gz.z },   // behind 3-layer pillar
+    { x: gz.x - 52, z: gz.z },   // outer 104%..115% ring (within 120% = 60 tiles)
+  ];
+  const grassIds = [];
+  for (const g of grassSpecs) {
+    const t = await h.call('spawn_thing', { defName: 'Plant_Grass', x: g.x, z: g.z });
+    grassIds.push({ id: t.id, cell: g });
+  }
+
+  const treeSpecs = [
+    { x: gz.x + 18, z: gz.z },   // behind 1-layer pillar (~18 tiles)
+    { x: gz.x, z: gz.z + 38 },   // beyond 2-layer pillar (~38 tiles)
+    { x: gz.x - 53, z: gz.z },   // beyond native r=50 blast (~53 tiles < 60)
+  ];
+  const treeIds = [];
+  for (const tr of treeSpecs) {
+    const t = await h.call('spawn_thing', { defName: 'Plant_TreeOak', x: tr.x, z: tr.z });
+    treeIds.push({ id: t.id, cell: tr });
+  }
+
+  // Spawn 406mm 2A3 at (50, 180) (distance 125 > minRange 100) and fire one live nuclear shell at gz.
+  const arty = await spawnArtillery(h, ATOMIC_406, AMMO_406_NUCLEAR, { x: 50, z: 180 });
+  await h.call('turret_order_attack', { id: arty.turretId, x: gz.x, z: gz.z });
+
+  let elapsed = 0;
+  let activeEventsCount = 0;
+  while (elapsed < 3600) {
+    await h.call('tick', { n: 20 });
+    elapsed += 20;
+    const evRes = await h.call('read_object', { root: 'mapComponent:MapComponent_NuclearDetonationManager', path: 'activeEvents.Count' }).catch(() => ({ value: 0 }));
+    activeEventsCount = Number(evRes.value ?? 0);
+    if (activeEventsCount >= 1) break;
+  }
+
+  const centerRes = activeEventsCount >= 1
+    ? await h.call('read_object', { root: 'mapComponent:MapComponent_NuclearDetonationManager', path: 'activeEvents[0].center' }).catch(() => ({ value: null }))
+    : { value: null };
+  const evCenter = centerRes.value ?? gz;
+
+  // Let full Zone 1, Zone 2 (75 tiles), fragments, and ExecuteFinalPlantAndStumpGuarantee finish.
+  await h.call('tick', { n: 100 });
+
+  const isAlive = async (id) => {
+    try {
+      const info = await h.thing(id);
+      return Boolean(info && info.spawned && !info.destroyed);
+    } catch {
+      return false;
+    }
+  };
+
+  let survivingGrass = 0;
+  let checkedGrass = 0;
+  for (const g of grassIds) {
+    const dist = Math.hypot(g.cell.x - evCenter.x, g.cell.z - evCenter.z);
+    if (dist <= 60) {
+      checkedGrass++;
+      if (await isAlive(g.id)) survivingGrass++;
+    }
+  }
+
+  const stumpsRes = await h.call('query_things', { defName: 'BurnedTree', limit: 200 });
+  const stumpCells = (stumpsRes.things ?? []).filter((t) => t.spawned);
+  let checkedTrees = 0;
+  let missingStumps = 0;
+  for (const tr of treeIds) {
+    const dist = Math.hypot(tr.cell.x - evCenter.x, tr.cell.z - evCenter.z);
+    if (dist <= 60) {
+      checkedTrees++;
+      const hasStump = stumpCells.some((s) => s.x === tr.cell.x && s.z === tr.cell.z);
+      if (!hasStump) missingStumps++;
+    }
+  }
+
+  const errs = await newErrors(h, cursor);
+  const facts = {
+    detonated: activeEventsCount >= 1,
+    elapsedToDetonation: elapsed,
+    evCenter,
+    checkedGrass,
+    survivingGrass,
+    checkedTrees,
+    missingStumps,
+  };
+  if (recordRef && mode === 'ce') writeBaselineEntry('local-nuclear-vegetation', facts);
+
+  const checks = {
+    detonated: activeEventsCount >= 1,
+    allGrassClearedWithin120Pct: checkedGrass >= 3 && survivingGrass === 0,
+    allTreesConvertedToStumpsWithin120Pct: checkedTrees >= 2 && missingStumps === 0,
+    noErrors: errs.length === 0,
+  };
+  return caseResult('local-nuclear-vegetation', (await h.call('status')).backend, checks, facts, errs);
 }
 
 async function caseRememberedDamage({ port, mode, recordRef }) {
@@ -511,6 +652,7 @@ export const CASES = {
   'world-loaded-arrival': { modes: ['ce', 'standalone'], run: caseLoadedArrival },
   'world-unloaded-health-destroy': { modes: ['ce', 'standalone'], run: caseUnloadedHealthDestroy },
   'world-nuclear': { modes: ['ce', 'standalone'], run: caseNuclear },
+  'local-nuclear-vegetation': { modes: ['ce', 'standalone'], run: caseLocalNuclearVegetation },
   'world-remembered-damage': { modes: ['ce', 'standalone'], run: caseRememberedDamage },
   'world-goodwill-retaliation': { modes: ['ce', 'standalone'], run: caseGoodwillRetaliation },
   'world-save-load': { modes: ['ce', 'standalone'], run: caseSaveLoad },

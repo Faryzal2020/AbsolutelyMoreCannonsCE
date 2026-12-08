@@ -125,6 +125,20 @@ namespace AbsolutelyMoreCannons.Standalone
         private IntVec3 worldTargetCell = IntVec3.Invalid;
         private float worldCircularError;
 
+        // Standalone CIWS air-intercept tracer flight (travels visibly in the air toward a live air target, bypassing ground collision).
+        private bool ciwsAirIntercept;
+        private Building_CIWS_CE ciwsOwnerTurret;
+        private Thing ciwsAirTarget;
+        private Vector3 ciwsCurrentPos;
+        private Vector3 ciwsLastAimPos;
+        private Vector3 ciwsJitterOffset;
+        private float ciwsDestroyChance;
+        private float ciwsOvershootLeft;
+        private int ciwsShotSerial;
+
+        /// <summary>True when this projectile is an active CIWS anti-air tracer round.</summary>
+        public bool IsCiwsAirIntercept => ciwsAirIntercept;
+
         /// <summary>The thing that fired this projectile.</summary>
         public new Thing launcher
         {
@@ -173,7 +187,7 @@ namespace AbsolutelyMoreCannons.Standalone
         /// </summary>
         public new virtual Vector3 ExactPosition
         {
-            get => kernelFlight ? FlightPoint(travelled) : OverheadPoint();
+            get => ciwsAirIntercept ? ciwsCurrentPos : (kernelFlight ? FlightPoint(travelled) : OverheadPoint());
             set
             {
                 Vector3 shift = (value - ExactPosition).Yto0();
@@ -276,6 +290,13 @@ namespace AbsolutelyMoreCannons.Standalone
         {
             get
             {
+                if (ciwsAirIntercept)
+                {
+                    Vector3 air = ciwsCurrentPos;
+                    air.y = AltitudeLayer.Skyfaller.AltitudeFor() + 0.05f;
+                    return air;
+                }
+
                 if (!kernelFlight)
                 {
                     Vector3 o = OverheadPoint();
@@ -293,6 +314,12 @@ namespace AbsolutelyMoreCannons.Standalone
         {
             get
             {
+                if (ciwsAirIntercept)
+                {
+                    Vector3 airDir = Direction(headingDeg);
+                    return Quaternion.LookRotation(airDir);
+                }
+
                 if (!kernelFlight)
                 {
                     return VanillaExactRotation;
@@ -314,6 +341,11 @@ namespace AbsolutelyMoreCannons.Standalone
             if (guided > 0)
             {
                 return guided;
+            }
+
+            if (ciwsAirIntercept && !landed)
+            {
+                return 1;
             }
 
             if (arriveInPlace || (ProximityFuseActive && kernelFlight && !landed))
@@ -541,6 +573,55 @@ namespace AbsolutelyMoreCannons.Standalone
             }
         }
 
+        /// <summary>Launches a visual CIWS anti-air tracer projectile toward a live overhead projectile or skyfaller.</summary>
+        public void LaunchCiwsAirIntercept(
+            Building_CIWS_CE ownerTurret,
+            Thing launcher,
+            Thing equipment,
+            Vector3 muzzle,
+            Thing airTarget,
+            Vector3 initialAimPos,
+            float speedXml,
+            float destroyChance,
+            int shotSerial,
+            Vector3 jitterOffset)
+        {
+            ciwsAirIntercept = true;
+            ciwsOwnerTurret = ownerTurret;
+            ciwsAirTarget = airTarget;
+            ciwsCurrentPos = muzzle.Yto0();
+            ciwsJitterOffset = jitterOffset.Yto0();
+            ciwsLastAimPos = initialAimPos.Yto0() + ciwsJitterOffset;
+            ciwsDestroyChance = destroyChance;
+            ciwsShotSerial = shotSerial;
+            ciwsOvershootLeft = 3.5f;
+
+            overhead = false;
+            kernelFlight = false;
+            fragment = false;
+            logMisses = false;
+            launchFaction = ownerTurret?.Faction ?? launcher?.Faction;
+            launchTick = Find.TickManager?.TicksGame ?? 0;
+            FlightTicks = 0;
+
+            float effSpeedXml = speedXml > 0f ? speedXml : 110f;
+            shotSpeed = effSpeedXml;
+            speedCellsPerTick = Mathf.Clamp(CombatMath.CellsPerTick(effSpeedXml), 1.4f, 4.5f);
+
+            Vector3 flat = ciwsLastAimPos - ciwsCurrentPos;
+            headingDeg = flat.sqrMagnitude > 1e-4f ? CombatMath.NormalizeAngle(flat.AngleFlat()) : 0f;
+            shotRotation = CombatMath.NormalizeAngle(-headingDeg);
+            velocity = Direction(headingDeg) * speedCellsPerTick;
+
+            LocalTargetInfo fakeTarget = new LocalTargetInfo(ciwsLastAimPos.ToIntVec3());
+            base.Launch(launcher, ciwsCurrentPos, fakeTarget, fakeTarget, ProjectileHitFlags.None, true, equipment, null);
+            origin = ciwsCurrentPos;
+            destination = ciwsLastAimPos;
+            ticksToImpact = 120;
+            lifetime = 120;
+            lastPosition = ciwsCurrentPos;
+        }
+
         private void HandOffToWorldShell()
         {
             exitingToWorld = false;
@@ -688,6 +769,12 @@ namespace AbsolutelyMoreCannons.Standalone
                 return;
             }
 
+            if (ciwsAirIntercept)
+            {
+                CiwsAirTickInterval(delta);
+                return;
+            }
+
             if (!kernelFlight)
             {
                 OverheadTickInterval(delta);
@@ -714,6 +801,70 @@ namespace AbsolutelyMoreCannons.Standalone
             }
 
             FlatStep(delta);
+        }
+
+        private void CiwsAirTickInterval(int delta)
+        {
+            CompsTickInterval(delta);
+            if (Destroyed || landed)
+            {
+                return;
+            }
+
+            Map map = Map;
+            if (map == null)
+            {
+                Destroy(DestroyMode.Vanish);
+                return;
+            }
+
+            FlightTicks += delta;
+            lifetime -= delta;
+            float step = Mathf.Max(0.1f, speedCellsPerTick * delta);
+
+            if (ciwsAirTarget != null && !ciwsAirTarget.Destroyed && ciwsAirTarget.Spawned && ciwsAirTarget.Map == map)
+            {
+                Vector3 liveCenter = (ciwsAirTarget is Projectile p ? p.ExactPosition : ciwsAirTarget.DrawPos).Yto0();
+                ciwsLastAimPos = liveCenter + ciwsJitterOffset;
+                Vector3 toTarget = ciwsLastAimPos - ciwsCurrentPos;
+                float dist = toTarget.magnitude;
+                if (dist > 1e-4f)
+                {
+                    headingDeg = CombatMath.NormalizeAngle(toTarget.AngleFlat());
+                    shotRotation = CombatMath.NormalizeAngle(-headingDeg);
+                }
+
+                if (dist <= step + 0.35f)
+                {
+                    ciwsCurrentPos = ciwsLastAimPos;
+                    Position = ciwsCurrentPos.ToIntVec3().ClampInsideMap(map);
+                    Building_CIWS_CE.NotifyCiwsBulletArrived(ciwsOwnerTurret, ciwsAirTarget, liveCenter, ciwsDestroyChance, ciwsShotSerial);
+                    Destroy(DestroyMode.Vanish);
+                    return;
+                }
+
+                ciwsCurrentPos += (toTarget / dist) * step;
+                velocity = Direction(headingDeg) * speedCellsPerTick;
+            }
+            else
+            {
+                Vector3 dir = Direction(headingDeg);
+                ciwsCurrentPos += dir * step;
+                ciwsOvershootLeft -= step;
+                if (ciwsOvershootLeft <= 0f)
+                {
+                    Destroy(DestroyMode.Vanish);
+                    return;
+                }
+            }
+
+            if (lifetime <= 0 || ciwsCurrentPos.x < -5f || ciwsCurrentPos.z < -5f || ciwsCurrentPos.x > map.Size.x + 5f || ciwsCurrentPos.z > map.Size.z + 5f)
+            {
+                Destroy(DestroyMode.Vanish);
+                return;
+            }
+
+            Position = ciwsCurrentPos.ToIntVec3().ClampInsideMap(map);
         }
 
         // `ticks` ticks of the flat flight (FlightRules.Advance), and the flight's end when it comes.
@@ -1368,7 +1519,7 @@ namespace AbsolutelyMoreCannons.Standalone
         /// </summary>
         protected override void DrawAt(Vector3 drawLoc, bool flip = false)
         {
-            if (kernelFlight || !overhead)
+            if (ciwsAirIntercept || kernelFlight || !overhead)
             {
                 base.DrawAt(drawLoc, flip);
                 return;
@@ -1458,6 +1609,15 @@ namespace AbsolutelyMoreCannons.Standalone
             Scribe_TargetInfo.Look(ref worldTarget, "amcProjWorldTarget");
             Scribe_Values.Look(ref worldTargetCell, "amcProjWorldTargetCell", IntVec3.Invalid);
             Scribe_Values.Look(ref worldCircularError, "amcProjWorldCircularError");
+            Scribe_Values.Look(ref ciwsAirIntercept, "amcCiwsAirIntercept", false);
+            Scribe_References.Look(ref ciwsOwnerTurret, "amcCiwsOwnerTurret");
+            Scribe_References.Look(ref ciwsAirTarget, "amcCiwsAirTarget");
+            Scribe_Values.Look(ref ciwsCurrentPos, "amcCiwsCurrentPos");
+            Scribe_Values.Look(ref ciwsLastAimPos, "amcCiwsLastAimPos");
+            Scribe_Values.Look(ref ciwsJitterOffset, "amcCiwsJitterOffset");
+            Scribe_Values.Look(ref ciwsDestroyChance, "amcCiwsDestroyChance");
+            Scribe_Values.Look(ref ciwsOvershootLeft, "amcCiwsOvershootLeft");
+            Scribe_Values.Look(ref ciwsShotSerial, "amcCiwsShotSerial");
         }
 
         // The flight's state for the rules, and back.

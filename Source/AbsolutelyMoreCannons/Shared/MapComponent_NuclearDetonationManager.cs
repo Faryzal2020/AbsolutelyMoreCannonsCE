@@ -57,6 +57,18 @@ namespace AbsolutelyMoreCannons
         public float zone4BaseToxicSeverityPerPulse = 0.035f;
         public float zone4InnerRadBurnChance = 0.25f;
 
+        // 120% vegetation clear & tree-stump conversion state
+        public float nativeExplosionRadius = 50f;
+        public float plantScorchProcessedRadius = 0f;
+        public float stumpSpawnProcessedRadius = 0f;
+        public bool plantFinalGuaranteeDone = false;
+        public List<IntVec3> expectedStumpCells = new List<IntVec3>();
+
+        private List<IntVec3>[] ringBuckets;
+        private HashSet<IntVec3> expectedStumpSet;
+
+        public float PlantClearRadius => Mathf.Max(0f, nativeExplosionRadius * 1.2f);
+
         public bool IsFinished
         {
             get
@@ -64,8 +76,69 @@ namespace AbsolutelyMoreCannons
                 bool zone1Done = zone1ProcessedRadius >= zone1CoreRadius;
                 bool zone2Done = zone2ProcessedRadius >= zone2OuterRadius;
                 bool zone3Done = zone3Executed;
+                bool plantsDone = plantScorchProcessedRadius >= PlantClearRadius && plantFinalGuaranteeDone;
                 bool zone4Done = ageTicks >= (zone4StartDelayTicks + zone4DurationTicks);
-                return zone1Done && zone2Done && zone3Done && zone4Done;
+                return zone1Done && zone2Done && zone3Done && plantsDone && zone4Done;
+            }
+        }
+
+        public List<IntVec3>[] EnsureRingBuckets(Map map)
+        {
+            if (ringBuckets != null)
+            {
+                return ringBuckets;
+            }
+
+            int maxR = Mathf.CeilToInt(Mathf.Max(Mathf.Max(zone1CoreRadius, zone2OuterRadius), PlantClearRadius));
+            ringBuckets = new List<IntVec3>[maxR + 1];
+            int minX = Mathf.Max(0, center.x - maxR);
+            int maxX = Mathf.Min(map.Size.x - 1, center.x + maxR);
+            int minZ = Mathf.Max(0, center.z - maxR);
+            int maxZ = Mathf.Min(map.Size.z - 1, center.z + maxR);
+            float maxRSq = maxR * (float)maxR;
+
+            for (int z = minZ; z <= maxZ; z++)
+            {
+                int dz = z - center.z;
+                for (int x = minX; x <= maxX; x++)
+                {
+                    int dx = x - center.x;
+                    int dSq = dx * dx + dz * dz;
+                    if (dSq > maxRSq)
+                    {
+                        continue;
+                    }
+
+                    int bucket = Mathf.Clamp(Mathf.FloorToInt(Mathf.Sqrt(dSq)), 0, maxR);
+                    List<IntVec3> list = ringBuckets[bucket];
+                    if (list == null)
+                    {
+                        list = new List<IntVec3>(Mathf.Max(8, (bucket + 1) * 7));
+                        ringBuckets[bucket] = list;
+                    }
+
+                    list.Add(new IntVec3(x, 0, z));
+                }
+            }
+
+            return ringBuckets;
+        }
+
+        public void RecordExpectedStump(IntVec3 cell)
+        {
+            if (expectedStumpSet == null)
+            {
+                expectedStumpSet = expectedStumpCells != null ? new HashSet<IntVec3>(expectedStumpCells) : new HashSet<IntVec3>();
+            }
+
+            if (expectedStumpCells == null)
+            {
+                expectedStumpCells = new List<IntVec3>();
+            }
+
+            if (expectedStumpSet.Add(cell))
+            {
+                expectedStumpCells.Add(cell);
             }
         }
 
@@ -106,6 +179,16 @@ namespace AbsolutelyMoreCannons
             Scribe_Values.Look(ref zone4FalloutRadius, "zone4FalloutRadius", 60f);
             Scribe_Values.Look(ref zone4BaseToxicSeverityPerPulse, "zone4BaseToxicSeverityPerPulse", 0.035f);
             Scribe_Values.Look(ref zone4InnerRadBurnChance, "zone4InnerRadBurnChance", 0.25f);
+
+            Scribe_Values.Look(ref nativeExplosionRadius, "nativeExplosionRadius", 50f);
+            Scribe_Values.Look(ref plantScorchProcessedRadius, "plantScorchProcessedRadius", 0f);
+            Scribe_Values.Look(ref stumpSpawnProcessedRadius, "stumpSpawnProcessedRadius", 0f);
+            Scribe_Values.Look(ref plantFinalGuaranteeDone, "plantFinalGuaranteeDone", false);
+            Scribe_Collections.Look(ref expectedStumpCells, "expectedStumpCells", LookMode.Value);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit && expectedStumpCells == null)
+            {
+                expectedStumpCells = new List<IntVec3>();
+            }
         }
     }
 
@@ -192,8 +275,17 @@ namespace AbsolutelyMoreCannons
                 zone4TickInterval = Mathf.Max(10, ext.zone4TickInterval),
                 zone4FalloutRadius = ext.zone4FalloutRadius,
                 zone4BaseToxicSeverityPerPulse = ext.zone4BaseToxicSeverityPerPulse,
-                zone4InnerRadBurnChance = ext.zone4InnerRadBurnChance
+                zone4InnerRadBurnChance = ext.zone4InnerRadBurnChance,
+                nativeExplosionRadius = projectileDef?.projectile?.explosionRadius > 0f ? projectileDef.projectile.explosionRadius : 50f,
+                plantScorchProcessedRadius = 0f,
+                stumpSpawnProcessedRadius = 0f,
+                plantFinalGuaranteeDone = false
             };
+
+            ev.EnsureRingBuckets(map);
+            // Clear plants immediately around ground zero ahead of native Explosion starting on this tick.
+            AdvancePlantScorchWave(ev, 0f, Mathf.Min(ev.PlantClearRadius, 4.5f));
+            ev.plantScorchProcessedRadius = Mathf.Min(ev.PlantClearRadius, 4.5f);
 
             activeEvents.Add(ev);
         }
@@ -227,6 +319,20 @@ namespace AbsolutelyMoreCannons
                         ExecuteZone3InstantFlashAndEmp(ev);
                     }
 
+                    // 1.5 Plant Clear Wave (0..120% explosion radius): sweeps ahead of native blast so grass behind walls is vaporized
+                    // and live trees are recorded/converted to stumps without vanilla Explosion spending per-plant TakeDamage work.
+                    float plantClearRadius = ev.PlantClearRadius;
+                    if (ev.plantScorchProcessedRadius < plantClearRadius)
+                    {
+                        float prevPlantR = ev.plantScorchProcessedRadius;
+                        float nextPlantR = Mathf.Min(plantClearRadius, Mathf.Max(4.5f, ev.ageTicks * 1.65f));
+                        if (nextPlantR > prevPlantR)
+                        {
+                            AdvancePlantScorchWave(ev, prevPlantR, nextPlantR);
+                            ev.plantScorchProcessedRadius = nextPlantR;
+                        }
+                    }
+
                     // 2. Zone 1 Core Reinforcement: Propagates alongside the native BombSuper blast wave through the inner fireball core
                     if (ev.zone1ProcessedRadius < ev.zone1CoreRadius)
                     {
@@ -253,6 +359,30 @@ namespace AbsolutelyMoreCannons
                                 ev.zone2ProcessedRadius = nextR;
                             }
                         }
+                    }
+
+                    // 3.5 Trailing Stump Materialization (0..nativeExplosionRadius+1) behind the BombSuper front,
+                    // plus final guarantee once Zone 1, Zone 2, and fragments have finished (~T+75).
+                    float innerStumpCap = Mathf.Min(plantClearRadius, ev.nativeExplosionRadius + 1f);
+                    if (ev.stumpSpawnProcessedRadius < innerStumpCap && ev.ageTicks >= 5)
+                    {
+                        float prevStumpR = ev.stumpSpawnProcessedRadius;
+                        float nextStumpR = Mathf.Min(innerStumpCap, (ev.ageTicks - 4) * 1.25f);
+                        if (nextStumpR > prevStumpR)
+                        {
+                            MaterializeRecordedStumps(ev, prevStumpR, nextStumpR);
+                            ev.stumpSpawnProcessedRadius = nextStumpR;
+                        }
+                    }
+
+                    if (!ev.plantFinalGuaranteeDone
+                        && ev.zone1ProcessedRadius >= ev.zone1CoreRadius
+                        && ev.zone2ProcessedRadius >= ev.zone2OuterRadius
+                        && ev.plantScorchProcessedRadius >= plantClearRadius
+                        && ev.ageTicks >= Mathf.CeilToInt(plantClearRadius / 1.25f) + 12)
+                    {
+                        ExecuteFinalPlantAndStumpGuarantee(ev);
+                        ev.plantFinalGuaranteeDone = true;
                     }
 
                     // 4. Zone 4 Delayed & Gradual Fallout / Residual Radiation
@@ -426,44 +556,41 @@ namespace AbsolutelyMoreCannons
                 tmpThingsBuffer.Clear();
             }
 
-            // C. Instant Thermal Surface Ignition across Zone 3 (ignites trees, grass, and exposed flammables at T+1)
-            if (thermalRad > 0f && ev.zone3MaxFireChance > 0f)
+            // C. Instant Thermal Surface Ignition across Zone 3 (sampled polar rays so T+1 stays hitch-free even at 95-tile radius)
+            if (thermalRad > ev.zone1CoreRadius && ev.zone3MaxFireChance > 0f)
             {
-                int rInt = Mathf.CeilToInt(thermalRad);
-                int minX = Mathf.Max(0, center.x - rInt);
-                int maxX = Mathf.Min(map.Size.x - 1, center.x + rInt);
-                int minZ = Mathf.Max(0, center.z - rInt);
-                int maxZ = Mathf.Min(map.Size.z - 1, center.z + rInt);
+                const int fireSampleCount = 280;
+                const int maxIgnitions = 80;
+                int ignited = 0;
+                float minR = Mathf.Max(2f, ev.zone1CoreRadius);
+                float rangeR = thermalRad - minR;
 
-                for (int z = minZ; z <= maxZ; z++)
+                for (int s = 0; s < fireSampleCount && ignited < maxIgnitions; s++)
                 {
-                    int dz = z - center.z;
-                    for (int x = minX; x <= maxX; x++)
+                    float angle = Rand.Range(0f, Mathf.PI * 2f);
+                    float dist = minR + Mathf.Sqrt(Rand.Value) * rangeR;
+                    int x = center.x + Mathf.RoundToInt(Mathf.Cos(angle) * dist);
+                    int z = center.z + Mathf.RoundToInt(Mathf.Sin(angle) * dist);
+                    IntVec3 cell = new IntVec3(x, 0, z);
+                    if (!cell.InBounds(map)) continue;
+
+                    RoofDef roof = roofGrid?.RoofAt(cell);
+                    if (roof != null && roof.isThickRoof) continue;
+
+                    float t = Mathf.Clamp01(dist / thermalRad);
+                    float fireChance = ev.zone3MaxFireChance * (1f - t) * 0.5f;
+                    if (roof != null)
                     {
-                        int dx = x - center.x;
-                        int dSq = dx * dx + dz * dz;
-                        if (dSq > thermalRadSq) continue;
+                        fireChance *= 0.25f;
+                    }
 
-                        IntVec3 cell = new IntVec3(x, 0, z);
-                        RoofDef roof = roofGrid?.RoofAt(cell);
-                        if (roof != null && roof.isThickRoof) continue;
-
-                        float dist = Mathf.Sqrt(dSq);
-                        float t = Mathf.Clamp01(dist / thermalRad);
-                        // Sample sparser in the far outer ring so T+1 stays hitch-free even at 95-tile radius
-                        float fireChance = ev.zone3MaxFireChance * (1f - t) * (1f - t) * 0.35f;
-                        if (roof != null)
+                    if (fireChance > 0.01f && Rand.Chance(fireChance))
+                    {
+                        if (roof == null || GenSight.LineOfSight(center, cell, map, skipFirstCell: true))
                         {
-                            fireChance *= 0.25f;
-                        }
-
-                        if (fireChance > 0.002f && Rand.Chance(fireChance))
-                        {
-                            if (roof == null || GenSight.LineOfSight(center, cell, map, skipFirstCell: true))
-                            {
-                                float fireSize = Mathf.Lerp(1.2f, 0.25f, t);
-                                FireUtility.TryStartFireIn(cell, map, fireSize, ev.instigator);
-                            }
+                            float fireSize = Mathf.Lerp(1.2f, 0.3f, t);
+                            FireUtility.TryStartFireIn(cell, map, fireSize, ev.instigator);
+                            ignited++;
                         }
                     }
                 }
@@ -525,34 +652,37 @@ namespace AbsolutelyMoreCannons
         /// <summary>
         /// Zone 1 Core Ring (0..zone1CoreRadius):
         /// Synced with the native BombSuper explosion propagation speed. Strips non-mountain roofs and deposits ash in the fireball core.
+        /// Uses pre-bucketed concentric rings for O(ring circumference) cost.
         /// </summary>
         private void ProcessZone1CoreRing(NuclearDetonationEvent ev, float innerR, float outerR)
         {
+            List<IntVec3>[] buckets = ev.EnsureRingBuckets(map);
             IntVec3 center = ev.center;
             float innerRSq = innerR * innerR;
             float outerRSq = outerR * outerR;
-            int rInt = Mathf.CeilToInt(outerR);
-
-            int minX = Mathf.Max(0, center.x - rInt);
-            int maxX = Mathf.Min(map.Size.x - 1, center.x + rInt);
-            int minZ = Mathf.Max(0, center.z - rInt);
-            int maxZ = Mathf.Min(map.Size.z - 1, center.z + rInt);
+            int minBucket = Mathf.Clamp(Mathf.FloorToInt(innerR), 0, buckets.Length - 1);
+            int maxBucket = Mathf.Clamp(Mathf.CeilToInt(outerR), 0, buckets.Length - 1);
 
             RoofGrid roofGrid = map.roofGrid;
             ThingDef ashDef = ThingDefOf.Filth_Ash;
+            bool includeZero = innerR <= 0f;
 
-            for (int z = minZ; z <= maxZ; z++)
+            for (int b = minBucket; b <= maxBucket; b++)
             {
-                int dz = z - center.z;
-                for (int x = minX; x <= maxX; x++)
+                List<IntVec3> cells = buckets[b];
+                if (cells == null) continue;
+
+                for (int cIdx = 0; cIdx < cells.Count; cIdx++)
                 {
-                    int dx = x - center.x;
+                    IntVec3 cell = cells[cIdx];
+                    int dx = cell.x - center.x;
+                    int dz = cell.z - center.z;
                     int dSq = dx * dx + dz * dz;
-                    if (dSq < innerRSq || dSq > outerRSq) continue;
+                    if (dSq > outerRSq || (includeZero ? dSq < 0 : dSq <= innerRSq))
+                    {
+                        continue;
+                    }
 
-                    IntVec3 cell = new IntVec3(x, 0, z);
-
-                    // Strip non-thick roofs in the inner fireball core
                     if (ev.zone1StripRoofs && roofGrid != null)
                     {
                         RoofDef roof = roofGrid.RoofAt(cell);
@@ -562,7 +692,7 @@ namespace AbsolutelyMoreCannons
                         }
                     }
 
-                    if (ashDef != null && Rand.Chance(0.65f))
+                    if (ashDef != null && Rand.Chance(0.18f))
                     {
                         FilthMaker.TryMakeFilth(cell, map, ashDef, 1);
                     }
@@ -574,39 +704,38 @@ namespace AbsolutelyMoreCannons
         /// Zone 2 Mach Stem Overpressure Shockwave Ring (zone2InnerRadius..zone2OuterRadius):
         /// Expands ring-by-ring from the inside out so inner walls are demolished before outer structures are checked,
         /// eliminating wall-shadowing cones and bypassing RimWorld's 56.4-tile GenRadial hard cap.
+        /// Preserves newly spawned burned stumps and skips vegetation already cleared inside 120% explosion radius.
         /// </summary>
         private void ProcessZone2OverpressureRing(NuclearDetonationEvent ev, float innerR, float outerR)
         {
+            List<IntVec3>[] buckets = ev.EnsureRingBuckets(map);
             IntVec3 center = ev.center;
             float innerRSq = innerR * innerR;
             float outerRSq = outerR * outerR;
-            int rInt = Mathf.CeilToInt(outerR);
-
-            int minX = Mathf.Max(0, center.x - rInt);
-            int maxX = Mathf.Min(map.Size.x - 1, center.x + rInt);
-            int minZ = Mathf.Max(0, center.z - rInt);
-            int maxZ = Mathf.Min(map.Size.z - 1, center.z + rInt);
+            int minBucket = Mathf.Clamp(Mathf.FloorToInt(innerR), 0, buckets.Length - 1);
+            int maxBucket = Mathf.Clamp(Mathf.CeilToInt(outerR), 0, buckets.Length - 1);
 
             RoofGrid roofGrid = map.roofGrid;
             float span = Mathf.Max(1f, ev.zone2OuterRadius - ev.zone2InnerRadius);
             float roofCollapseRadSq = ev.zone2RoofCollapseRadius * ev.zone2RoofCollapseRadius;
+            float plantClearRadSq = ev.PlantClearRadius * ev.PlantClearRadius;
 
-            for (int z = minZ; z <= maxZ; z++)
+            for (int b = minBucket; b <= maxBucket; b++)
             {
-                int dz = z - center.z;
-                for (int x = minX; x <= maxX; x++)
+                List<IntVec3> cells = buckets[b];
+                if (cells == null) continue;
+
+                for (int cIdx = 0; cIdx < cells.Count; cIdx++)
                 {
-                    int dx = x - center.x;
+                    IntVec3 cell = cells[cIdx];
+                    int dx = cell.x - center.x;
+                    int dz = cell.z - center.z;
                     int dSq = dx * dx + dz * dz;
                     if (dSq <= innerRSq || dSq > outerRSq) continue;
 
-                    IntVec3 cell = new IntVec3(x, 0, z);
                     RoofDef roof = roofGrid?.RoofAt(cell);
-
-                    // Deep mountain bunker protection: thick roofed cells only take shockwave damage if near the inner blast or unsealed
                     bool isThickMountain = roof != null && roof.isThickRoof;
 
-                    // Strip constructed/thin roofs within the overpressure roof-collapse radius
                     if (roof != null && !isThickMountain && dSq <= roofCollapseRadSq)
                     {
                         float roofDist = Mathf.Sqrt(dSq);
@@ -619,7 +748,6 @@ namespace AbsolutelyMoreCannons
 
                     float dist = Mathf.Sqrt(dSq);
                     float t = Mathf.Clamp01((dist - ev.zone2InnerRadius) / span);
-                    // Inverse-square style overpressure decay curve
                     float curve = (1f - t) * (1f - t);
                     float baseOverpressureDmg = Mathf.Lerp(ev.zone2MinDamage, ev.zone2MaxDamage, curve);
                     if (isThickMountain)
@@ -629,8 +757,7 @@ namespace AbsolutelyMoreCannons
 
                     if (baseOverpressureDmg < 1f) continue;
 
-                    // Spawn occasional shockwave dust puff along the expanding Mach stem front
-                    if (!isThickMountain && Rand.Chance(0.06f))
+                    if (!isThickMountain && Rand.Chance(0.05f))
                     {
                         FleckMaker.ThrowDustPuffThick(cell.ToVector3Shifted(), map, Mathf.Lerp(3.5f, 1.5f, t), new Color(0.55f, 0.52f, 0.48f, 0.75f));
                     }
@@ -656,7 +783,6 @@ namespace AbsolutelyMoreCannons
 
                         if (target is Pawn pawn)
                         {
-                            // Overpressure blunt/blast impact on pawns
                             float pawnDmg = baseOverpressureDmg * 0.22f;
                             if (pawnDmg >= 2f)
                             {
@@ -675,8 +801,30 @@ namespace AbsolutelyMoreCannons
                                 }
                             }
                         }
-                        else if (target.def.category == ThingCategory.Building || target.def.category == ThingCategory.Plant)
+                        else if (target.def.category == ThingCategory.Building)
                         {
+                            float structDmg = baseOverpressureDmg * ev.zone2BuildingDamageMultiplier;
+                            DamageInfo dinfo = CreateDamageInfo(
+                                DamageDefOf.Bomb,
+                                structDmg,
+                                50f,
+                                blastAngle,
+                                ev.instigator,
+                                ev.weaponDef);
+                            target.TakeDamage(dinfo);
+                        }
+                        else if (target.def.category == ThingCategory.Plant)
+                        {
+                            if (target is Plant plant && plant.def?.plant != null && plant.def.plant.isStump)
+                            {
+                                continue;
+                            }
+
+                            if (dSq <= plantClearRadSq)
+                            {
+                                continue;
+                            }
+
                             float structDmg = baseOverpressureDmg * ev.zone2BuildingDamageMultiplier;
                             DamageInfo dinfo = CreateDamageInfo(
                                 DamageDefOf.Bomb,
@@ -703,6 +851,162 @@ namespace AbsolutelyMoreCannons
                     tmpThingsBuffer.Clear();
                 }
             }
+        }
+
+        private void AdvancePlantScorchWave(NuclearDetonationEvent ev, float innerR, float outerR)
+        {
+            List<IntVec3>[] buckets = ev.EnsureRingBuckets(map);
+            IntVec3 center = ev.center;
+            float innerRSq = innerR * innerR;
+            float outerRSq = outerR * outerR;
+            float clearRadSq = ev.PlantClearRadius * ev.PlantClearRadius;
+            float outerTreeSafeRadiusSq = (ev.nativeExplosionRadius + 1f) * (ev.nativeExplosionRadius + 1f);
+            int minBucket = Mathf.Clamp(Mathf.FloorToInt(innerR), 0, buckets.Length - 1);
+            int maxBucket = Mathf.Clamp(Mathf.CeilToInt(outerR), 0, buckets.Length - 1);
+            RoofGrid roofGrid = map.roofGrid;
+            bool includeZero = innerR <= 0f;
+
+            for (int b = minBucket; b <= maxBucket; b++)
+            {
+                List<IntVec3> cells = buckets[b];
+                if (cells == null) continue;
+
+                for (int cIdx = 0; cIdx < cells.Count; cIdx++)
+                {
+                    IntVec3 cell = cells[cIdx];
+                    int dx = cell.x - center.x;
+                    int dz = cell.z - center.z;
+                    int dSq = dx * dx + dz * dz;
+                    if (dSq > outerRSq || dSq > clearRadSq || (includeZero ? dSq < 0 : dSq <= innerRSq))
+                    {
+                        continue;
+                    }
+
+                    RoofDef roof = roofGrid?.RoofAt(cell);
+                    if (roof != null && roof.isThickRoof) continue;
+
+                    ClearOrConvertPlantsInCell(ev, cell, spawnStumpImmediately: dSq > outerTreeSafeRadiusSq);
+                }
+            }
+        }
+
+        private void ClearOrConvertPlantsInCell(NuclearDetonationEvent ev, IntVec3 cell, bool spawnStumpImmediately)
+        {
+            List<Thing> things = cell.GetThingList(map);
+            if (things == null || things.Count == 0) return;
+
+            tmpThingsBuffer.Clear();
+            for (int i = 0; i < things.Count; i++)
+            {
+                if (things[i] is Plant p && p.Spawned && !p.Destroyed)
+                {
+                    tmpThingsBuffer.Add(p);
+                }
+            }
+
+            for (int i = 0; i < tmpThingsBuffer.Count; i++)
+            {
+                Plant plant = tmpThingsBuffer[i] as Plant;
+                if (plant == null || plant.Destroyed || !plant.Spawned) continue;
+
+                PlantProperties props = plant.def?.plant;
+                if (props == null || props.isStump) continue;
+
+                if (props.IsTree)
+                {
+                    ev.RecordExpectedStump(cell);
+                    if (spawnStumpImmediately)
+                    {
+                        plant.TrySpawnStump(PlantDestructionMode.Flame);
+                    }
+                    if (!plant.Destroyed)
+                    {
+                        plant.Destroy(DestroyMode.Vanish);
+                    }
+                }
+                else
+                {
+                    plant.Destroy(DestroyMode.Vanish);
+                }
+            }
+            tmpThingsBuffer.Clear();
+        }
+
+        private void MaterializeRecordedStumps(NuclearDetonationEvent ev, float innerR, float outerR)
+        {
+            if (ev.expectedStumpCells == null || ev.expectedStumpCells.Count == 0) return;
+
+            float innerRSq = innerR * innerR;
+            float outerRSq = outerR * outerR;
+            for (int i = 0; i < ev.expectedStumpCells.Count; i++)
+            {
+                IntVec3 cell = ev.expectedStumpCells[i];
+                int dSq = (cell - ev.center).LengthHorizontalSquared;
+                if (dSq >= innerRSq && dSq <= outerRSq)
+                {
+                    SpawnBurnedStumpAt(cell);
+                }
+            }
+        }
+
+        private void ExecuteFinalPlantAndStumpGuarantee(NuclearDetonationEvent ev)
+        {
+            List<IntVec3>[] buckets = ev.EnsureRingBuckets(map);
+            int maxBucket = Mathf.Clamp(Mathf.CeilToInt(ev.PlantClearRadius), 0, buckets.Length - 1);
+            float clearRadSq = ev.PlantClearRadius * ev.PlantClearRadius;
+            RoofGrid roofGrid = map.roofGrid;
+
+            for (int b = 0; b <= maxBucket; b++)
+            {
+                List<IntVec3> cells = buckets[b];
+                if (cells == null) continue;
+
+                for (int cIdx = 0; cIdx < cells.Count; cIdx++)
+                {
+                    IntVec3 cell = cells[cIdx];
+                    if ((cell - ev.center).LengthHorizontalSquared > clearRadSq) continue;
+
+                    RoofDef roof = roofGrid?.RoofAt(cell);
+                    if (roof != null && roof.isThickRoof) continue;
+
+                    ClearOrConvertPlantsInCell(ev, cell, spawnStumpImmediately: true);
+                }
+            }
+
+            if (ev.expectedStumpCells != null)
+            {
+                for (int i = 0; i < ev.expectedStumpCells.Count; i++)
+                {
+                    SpawnBurnedStumpAt(ev.expectedStumpCells[i]);
+                }
+            }
+        }
+
+        private void SpawnBurnedStumpAt(IntVec3 cell)
+        {
+            if (map == null || !cell.InBounds(map)) return;
+
+            Building edifice = cell.GetEdifice(map);
+            if (edifice != null && edifice.def.passability == Traversability.Impassable) return;
+
+            List<Thing> things = cell.GetThingList(map);
+            for (int i = 0; i < things.Count; i++)
+            {
+                if (things[i] is Plant p && p.def?.plant != null && p.def.plant.isStump && !p.Destroyed)
+                {
+                    return;
+                }
+            }
+
+            ThingDef stumpDef = DefDatabase<ThingDef>.GetNamedSilentFail("BurnedTree");
+            if (stumpDef == null) return;
+
+            Thing stump = ThingMaker.MakeThing(stumpDef);
+            if (stump is Plant stumpPlant)
+            {
+                stumpPlant.Growth = 0.85f;
+            }
+            GenSpawn.Spawn(stump, cell, map);
         }
 
         /// <summary>

@@ -55,5 +55,42 @@ internal static partial class Program
             Near(farDmg, 30f, 1e-4f, "40 * 0.75 = 30 at max range");
             True(CIWSRules.SkyfallerShotDamage(0f, 0f, 75f) >= 1f, "min bullet damage floor");
         });
+
+        Test("ciws_burst_cycling_and_hit_chance", () =>
+        {
+            Near(CIWSRules.EffectiveHitDestroyChance(0f, 10f, 75f, 5f), 0f, 1e-6f, "zero base chance stays zero");
+            float nearPod = CIWSRules.EffectiveHitDestroyChance(0.20f, 5f, 75f, 5f);
+            float farPod = CIWSRules.EffectiveHitDestroyChance(0.20f, 70f, 75f, 5f);
+            True(nearPod > farPod, "closer pod has higher per-hit destroy chance");
+            float heavyShuttle = CIWSRules.EffectiveHitDestroyChance(0.20f, 20f, 75f, 5f, 0.35f);
+            True(heavyShuttle < nearPod, "heavy skyfaller factor lowers destroy chance per hit");
+
+            True(CIWSRules.ShotIntervalTicksFromRpm(3000f, 0) == 1, "3000 RPM -> 1 tick/shot");
+            True(CIWSRules.ShotIntervalTicksFromRpm(1800f, 0) == 2, "1800 RPM -> 2 ticks/shot");
+            True(CIWSRules.ShotIntervalTicksFromRpm(3000f, 4) == 4, "explicit configured tick interval overrides RPM");
+
+            var ids = new[] { 101, 202, 303 };
+            var scores = new[] { 15f, 25f, 35f };
+            var cycle = new System.Collections.Generic.HashSet<int>();
+
+            int first = CIWSRules.PickNextRoundRobinIndex(ids, scores, cycle, -1, out bool reset1);
+            True(first == 0, "first burst picks lowest-score pod 101");
+            True(!reset1, "cycle not reset on first pick");
+            cycle.Add(ids[first]);
+
+            int second = CIWSRules.PickNextRoundRobinIndex(ids, scores, cycle, 101, out bool reset2);
+            True(second == 1, "second burst moves to unengaged pod 202");
+            True(!reset2, "cycle not reset on second pick");
+            cycle.Add(ids[second]);
+
+            int third = CIWSRules.PickNextRoundRobinIndex(ids, scores, cycle, 202, out bool reset3);
+            True(third == 2, "third burst moves to unengaged pod 303");
+            True(!reset3, "cycle not reset on third pick");
+            cycle.Add(ids[third]);
+
+            int fourth = CIWSRules.PickNextRoundRobinIndex(ids, scores, cycle, 303, out bool reset4);
+            True(reset4, "cycle resets once all surviving targets have been engaged");
+            True(fourth == 0, "after cycle reset wraps back to pod 101 (not 303)");
+        });
     }
 }

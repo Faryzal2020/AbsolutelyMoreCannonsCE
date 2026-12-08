@@ -93,6 +93,105 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             return baseDmg * (1.15f - 0.4f * distFrac);
         }
 
+        /// <summary>
+        /// Computes the effective per-arriving-bullet intercept/destroy probability against an air threat from
+        /// <paramref name="baseChance"/> scaled modestly by range, turret <c>SightsEfficiency</c>, and target factor
+        /// (e.g. heavy shuttle multiplier). Clamped to [0.01, 0.95] when <paramref name="baseChance"/> is positive.
+        /// </summary>
+        public static float EffectiveHitDestroyChance(float baseChance, float distance, float maxRange, float sightsEfficiency, float targetFactor = 1f)
+        {
+            if (float.IsNaN(baseChance) || float.IsInfinity(baseChance) || baseChance <= 0f || targetFactor <= 0f)
+            {
+                return 0f;
+            }
+
+            float distFrac = (maxRange > 0f && !float.IsNaN(maxRange) && !float.IsInfinity(maxRange) && IsFiniteNonNegative(distance))
+                ? Clamp01(distance / maxRange)
+                : 1f;
+            float rangeMult = 1.15f - 0.35f * distFrac;
+            float safeSights = IsFiniteNonNegative(sightsEfficiency) ? sightsEfficiency : 1f;
+            float sightsMult = Clamp(safeSights / 4f, 0.75f, 1.35f);
+            float raw = baseChance * targetFactor * rangeMult * sightsMult;
+            return Clamp(raw, 0.01f, 0.95f);
+        }
+
+        /// <summary>
+        /// Resolves CIWS shot interval in ticks: uses explicit <paramref name="configuredTicks"/> when positive,
+        /// otherwise converts <paramref name="rpm"/> (3600 ticks/min) with a 1-tick floor.
+        /// </summary>
+        public static int ShotIntervalTicksFromRpm(float rpm, int configuredTicks)
+        {
+            if (configuredTicks > 0)
+            {
+                return configuredTicks;
+            }
+
+            if (rpm > 0f && !float.IsNaN(rpm) && !float.IsInfinity(rpm))
+            {
+                return Math.Max(1, (int)Math.Round(3600.0 / rpm));
+            }
+
+            return 2;
+        }
+
+        /// <summary>
+        /// Round-robin burst cycling target picker: chooses the lowest-score candidate not yet engaged in this cycle.
+        /// When every active candidate has already received a burst, resets the cycle (<paramref name="cycleReset"/> = true)
+        /// and picks the next candidate (avoiding <paramref name="lastEngagedId"/> while alternatives exist).
+        /// </summary>
+        public static int PickNextRoundRobinIndex(
+            System.Collections.Generic.IReadOnlyList<int> candidateIds,
+            System.Collections.Generic.IReadOnlyList<float> candidateScores,
+            System.Collections.Generic.ICollection<int> engagedInCycleIds,
+            int lastEngagedId,
+            out bool cycleReset)
+        {
+            cycleReset = false;
+            if (candidateIds == null || candidateScores == null || candidateIds.Count == 0 || candidateScores.Count < candidateIds.Count)
+            {
+                return -1;
+            }
+
+            int bestUnengagedIdx = -1;
+            float bestUnengagedScore = float.MaxValue;
+            int bestAnyIdx = -1;
+            float bestAnyScore = float.MaxValue;
+            int bestAlternateIdx = -1;
+            float bestAlternateScore = float.MaxValue;
+
+            for (int i = 0; i < candidateIds.Count; i++)
+            {
+                int id = candidateIds[i];
+                float score = candidateScores[i];
+                if (score < bestAnyScore)
+                {
+                    bestAnyScore = score;
+                    bestAnyIdx = i;
+                }
+
+                if (id != lastEngagedId && score < bestAlternateScore)
+                {
+                    bestAlternateScore = score;
+                    bestAlternateIdx = i;
+                }
+
+                bool alreadyEngaged = engagedInCycleIds != null && engagedInCycleIds.Contains(id);
+                if (!alreadyEngaged && score < bestUnengagedScore)
+                {
+                    bestUnengagedScore = score;
+                    bestUnengagedIdx = i;
+                }
+            }
+
+            if (bestUnengagedIdx >= 0)
+            {
+                return bestUnengagedIdx;
+            }
+
+            cycleReset = true;
+            return bestAlternateIdx >= 0 ? bestAlternateIdx : bestAnyIdx;
+        }
+
         internal static float Hash01(int seed, int index)
         {
             unchecked

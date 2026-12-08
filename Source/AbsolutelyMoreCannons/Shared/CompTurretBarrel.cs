@@ -98,6 +98,7 @@ namespace AbsolutelyMoreCannons
         private Sustainer burstSoundSustainer = null;
         private bool isFiringBurst = false;
         private int burstLoopDelayTicksRemaining = 0;
+        private int externalBurstHoldTicks = 0;
 
         /// <summary>
         /// Gets the turret this component is attached to.
@@ -568,7 +569,30 @@ namespace AbsolutelyMoreCannons
             StopOneShotSound(endBurstSoundDef);
             isFiringBurst = false;
             burstLoopDelayTicksRemaining = 0;
+            externalBurstHoldTicks = 0;
             hasFiredThisSpinCycle = false;
+        }
+
+        /// <summary>
+        /// Drives full rotary spin-up, muzzle flash, and burst audio sustainers when an external controller
+        /// (such as Standalone CIWS interception) fires bursts without <c>AttackVerb.state == VerbState.Bursting</c>.
+        /// </summary>
+        public void NotifyExternalBurstShot(int holdTicks = 4)
+        {
+            externalBurstHoldTicks = Mathf.Max(externalBurstHoldTicks, Mathf.Max(1, holdTicks));
+            TriggerFiring();
+        }
+
+        /// <summary>
+        /// Immediately concludes an external CIWS burst and plays end-of-burst / spin-down audio.
+        /// </summary>
+        public void NotifyExternalBurstEnded()
+        {
+            externalBurstHoldTicks = 0;
+            if (isFiringBurst)
+            {
+                OnBurstComplete();
+            }
         }
 
         /// <summary>
@@ -577,6 +601,11 @@ namespace AbsolutelyMoreCannons
         public override void CompTick()
         {
             base.CompTick();
+
+            if (externalBurstHoldTicks > 0)
+            {
+                externalBurstHoldTicks--;
+            }
 
             if (isFiringBurst)
             {
@@ -1939,6 +1968,11 @@ namespace AbsolutelyMoreCannons
         /// </summary>
         private bool IsTurretVerbBursting()
         {
+            if (externalBurstHoldTicks > 0)
+            {
+                return true;
+            }
+
             if (Turret is Building_Turret bt)
             {
                 var verb = bt.AttackVerb;
@@ -1954,6 +1988,11 @@ namespace AbsolutelyMoreCannons
         {
             try
             {
+                if (externalBurstHoldTicks > 0)
+                {
+                    return true;
+                }
+
                 if (Turret == null)
                     return false;
 

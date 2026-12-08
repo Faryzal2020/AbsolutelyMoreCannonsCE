@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using AbsolutelyMoreCannons.Standalone.Combat;
 using RimWorld;
+using UnityEngine;
 using Verse;
 
 namespace AbsolutelyMoreCannons.Standalone
@@ -42,6 +43,22 @@ namespace AbsolutelyMoreCannons.Standalone
             if (damAmount >= 0 && armorPenetration < 0f)
             {
                 armorPenetration = Penetration.ExplosionToVanilla(damAmount);
+            }
+
+            // Keep large-radius blasts responsive without altering damage radii or effects:
+            // cap per-cell filth/thing spawns at ~350 cells and skip per-cell BlastDry flecks when custom explosionEffect handles visuals.
+            if (radius >= 15f)
+            {
+                if (postExplosionSpawnThingDef != null && postExplosionSpawnChance > 0f)
+                {
+                    float maxChanceForBudget = 350f / Mathf.Max(1f, Mathf.PI * radius * radius);
+                    postExplosionSpawnChance = Mathf.Min(postExplosionSpawnChance, maxChanceForBudget);
+                }
+
+                if (radius >= 22f && projectile?.projectile?.explosionEffect != null)
+                {
+                    doVisualEffects = false;
+                }
             }
 
             GenExplosion.DoExplosion(center, map, radius, damType, instigator,
