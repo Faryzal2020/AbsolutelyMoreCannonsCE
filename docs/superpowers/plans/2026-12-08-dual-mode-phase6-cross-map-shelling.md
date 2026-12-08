@@ -33,6 +33,8 @@
 7. **Windows-compatible gate & `ranges.mjs` fix.** `run_phase5.sh` is macOS-only and `ranges.mjs` hits a cross-drive `EXDEV` error on Windows when `TEMP` is on `C:\`. **Build a cross-platform `DevTools/dualmode/run_phase6.mjs` gate (plus `run_phase6.sh` wrapper) and fix `ranges.mjs` to stage on the same drive**, or keep bash-only?
 8. **Branches.** Per your instruction to use `vanilla-wip` for active work and reserve `testing` for stable builds: **cut `feature/dual-mode-phase6` from `vanilla-wip` (and `feature/dual-mode-phase6-world` from harness `main`), merging back to `vanilla-wip` / `main` locally when Phase 6 is green**, or work directly on `vanilla-wip`?
 
+**The owner's answers (2026-12-08):** approved with the default answer in bold to all 8 questions ("go with the defaults").
+
 ---
 
 ## Global Constraints
