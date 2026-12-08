@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Standalone mode only. Stand-in for Combat Extended's abstract turret gun parent; values are Combat Extended's. -->
+<Defs>
+
+	<ThingDef Name="BaseTurretGun" ParentName="BaseGun" Abstract="True">
+		<statBases>
+			<Mass>1</Mass>
+		</statBases>
+		<relicChance>0</relicChance>
+		<soundInteract>Interact_Rifle</soundInteract>
+		<weaponTags>
+			<li>Gun</li>
+			<li>TurretGun</li>
+		</weaponTags>
+		<tradeability>None</tradeability>
+		<destroyOnDrop>True</destroyOnDrop>
+		<generateAllowChance>0</generateAllowChance>
+		<smeltable>false</smeltable>
+		<modExtensions>
+			<li Class="CombatExtended.ThingDefExtensionCE">
+				<MenuHidden>True</MenuHidden>
+			</li>
+		</modExtensions>
+	</ThingDef>
+
+</Defs>

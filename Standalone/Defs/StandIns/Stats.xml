@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Standalone mode only (loaded when Combat Extended is not active). Stand-ins for the StatDefs that Combat Extended
+  defines and AMC's XML refers to. Numbers, categories and formats are Combat Extended's; label and help text are
+  AMC's own. Stat parts of vanilla classes (quality, health) are kept with Combat Extended's values; Combat Extended's
+  own stat parts and workers are left out (their classes do not exist without it). ReloadSpeed carries Combat
+  Extended's Shooting skill factors, Manipulation weight and post-process curve (the reload job divides its duration
+  by it). AimingAccuracy carries Combat Extended's post-process curve (phase 5 Task 10: the kernel's accuracy model
+  reads an unmanned turret's own value); its skill and capacity factors are left out (a manned turret's gunner's
+  aiming comes from his Shooting level, Standalone/Combat/GunnerSkill.cs).
+-->
+<Defs>
+
+	<StatDef>
+		<defName>Bulk</defName>
+		<label>bulk</label>
+		<description>How much carrying space the item takes up.</description>
+		<category>BasicsNonPawn</category>
+		<defaultBaseValue>1</defaultBaseValue>
+		<minValue>0.001</minValue>
+		<toStringStyle>FloatTwo</toStringStyle>
+		<displayPriorityInCategory>10</displayPriorityInCategory>
+	</StatDef>
+
+	<StatDef>
+		<defName>SightsEfficiency</defName>
+		<label>sight quality</label>
+		<description>How much the weapon's sights help the gunner judge range and lead a moving target.</description>
+		<category>Weapon</category>
+		<defaultBaseValue>1</defaultBaseValue>
+		<minValue>0.01</minValue>
+		<toStringStyle>PercentZero</toStringStyle>
+		<showIfUndefined>false</showIfUndefined>
+		<parts>
+			<li Class="StatPart_Quality">
+				<factorAwful>0.7</factorAwful>
+				<factorPoor>0.9</factorPoor>
+				<factorNormal>1</factorNormal>
+				<factorGood>1.05</factorGood>
+				<factorExcellent>1.15</factorExcellent>
+				<factorMasterwork>1.2</factorMasterwork>
+				<factorLegendary>1.25</factorLegendary>
+			</li>
+			<li Class="StatPart_Health">
+				<curve>
+					<points>
+						<li>(0,0.2)</li>
+						<li>(1,1)</li>
+					</points>
+				</curve>
+			</li>
+		</parts>
+		<displayPriorityInCategory>896</displayPriorityInCategory>
+	</StatDef>
+
+	<StatDef>
+		<defName>ShotSpread</defName>
+		<label>dispersion</label>
+		<description>The weapon's own scatter: a random cone around the aim point that no amount of skill removes.</description>
+		<category>Weapon</category>
+		<defaultBaseValue>0</defaultBaseValue>
+		<minValue>0</minValue>
+		<toStringStyle>FloatTwo</toStringStyle>
+		<formatString>{0}°</formatString>
+		<showIfUndefined>false</showIfUndefined>
+		<parts>
+			<li Class="StatPart_Quality">
+				<factorAwful>1.6</factorAwful>
+				<factorPoor>1.2</factorPoor>
+				<factorNormal>1</factorNormal>
+				<factorGood>0.9</factorGood>
+				<factorExcellent>0.7</factorExcellent>
+				<factorMasterwork>0.6</factorMasterwork>
+				<factorLegendary>0.5</factorLegendary>
+			</li>
+			<li Class="StatPart_Health">
+				<curve>
+					<points>
+						<li>(0,3)</li>
+						<li>(1,1)</li>
+					</points>
+				</curve>
+			</li>
+		</parts>
+		<displayPriorityInCategory>895</displayPriorityInCategory>
+	</StatDef>
+
+	<StatDef>
+		<defName>SwayFactor</defName>
+		<label>barrel sway</label>
+		<description>How hard the weapon is to hold on target while aiming.</description>
+		<category>Weapon</category>
+		<defaultBaseValue>0</defaultBaseValue>
+		<minValue>0</minValue>
+		<toStringStyle>FloatTwo</toStringStyle>
+		<showIfUndefined>false</showIfUndefined>
+		<displayPriorityInCategory>894</displayPriorityInCategory>
+	</StatDef>
+
+	<StatDef>
+		<defName>AimingAccuracy</defName>
+		<label>aiming skill</label>
+		<description>How well this shooter estimates range and leads moving targets.</description>
+		<category>PawnCombat</category>
+		<displayPriorityInCategory>50</displayPriorityInCategory>
+		<defaultBaseValue>1.0</defaultBaseValue>
+		<minValue>0.0</minValue>
+		<maxValue>6.5</maxValue>
+		<toStringStyle>PercentTwo</toStringStyle>
+		<showOnAnimals>false</showOnAnimals>
+		<!-- Combat Extended's curve (phase 5 Task 10: the kernel's accuracy model reads an unmanned turret's own value;
+		     with CE the U-Flak 38's 0.9 reads 0.7, measured). -->
+		<postProcessCurve>
+			<points>
+				<li>(0.0, 0.0)</li>
+				<li>(0.5, 0.5)</li>
+				<li>(1.0, 0.75)</li>
+				<li>(1.5, 0.875)</li>
+				<li>(2.0, 0.9375)</li>
+				<li>(6.5, 1.5)</li>
+			</points>
+		</postProcessCurve>
+	</StatDef>
+
+	<StatDef>
+		<defName>ReloadSpeed</defName>
+		<label>reloading speed</label>
+		<description>How quickly this pawn reloads guns.</description>
+		<category>PawnCombat</category>
+		<displayPriorityInCategory>60</displayPriorityInCategory>
+		<defaultBaseValue>1</defaultBaseValue>
+		<minValue>0.001</minValue>
+		<toStringStyle>PercentZero</toStringStyle>
+		<neverDisabled>true</neverDisabled>
+		<showOnAnimals>false</showOnAnimals>
+		<showOnMechanoids>true</showOnMechanoids>
+		<skillNeedFactors>
+			<li Class="SkillNeed_Direct">
+				<skill>Shooting</skill>
+				<valuesPerLevel>
+					<li>0.75</li>
+					<li>0.8</li>
+					<li>0.85</li>
+					<li>0.9</li>
+					<li>0.95</li>
+					<li>0.975</li>
+					<li>1</li>
+					<li>1.025</li>
+					<li>1.05</li>
+					<li>1.075</li>
+					<li>1.1</li>
+					<li>1.13333</li>
+					<li>1.16667</li>
+					<li>1.2</li>
+					<li>1.23333</li>
+					<li>1.26667</li>
+					<li>1.3</li>
+					<li>1.35</li>
+					<li>1.4</li>
+					<li>1.45</li>
+					<li>1.5</li>
+				</valuesPerLevel>
+			</li>
+		</skillNeedFactors>
+		<capacityFactors>
+			<li>
+				<capacity>Manipulation</capacity>
+				<weight>1</weight>
+			</li>
+		</capacityFactors>
+		<postProcessCurve>
+			<points>
+				<li>(0, 0.25)</li>
+				<li>(0.125, 0.3125)</li>
+				<li>(0.25, 0.375)</li>
+				<li>(0.5, 0.5)</li>
+				<li>(999, 999)</li>
+			</points>
+		</postProcessCurve>
+	</StatDef>
+
+	<StatDef>
+		<defName>NightVisionEfficiency_Weapon</defName>
+		<label>night sight quality</label>
+		<description>How much the weapon's optics offset the accuracy lost when firing in the dark.</description>
+		<category>Weapon</category>
+		<defaultBaseValue>0</defaultBaseValue>
+		<minValue>0</minValue>
+		<maxValue>1.0</maxValue>
+		<hideAtValue>0</hideAtValue>
+		<toStringStyle>PercentZero</toStringStyle>
+		<showIfUndefined>false</showIfUndefined>
+	</StatDef>
+
+</Defs>

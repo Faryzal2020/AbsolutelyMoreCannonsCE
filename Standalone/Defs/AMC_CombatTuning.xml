@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Standalone mode only. The conversion constants of AMC's combat model without Combat Extended: AMC's XML keeps Combat
+     Extended's units (armour penetration in mm RHA and MPa, speed in cells per second), and these turn them into
+     vanilla's. Starting values (phase 5 plan, question 5), to be tuned by playtest:
+       sharpPenetrationScale  vanilla armour penetration per mm RHA (vanilla power armour's 1.06 is about CE's 20 mm)
+       bluntPenetrationScale  vanilla armour penetration per MPa (power armour's blunt 0.45 is CE's 45 MPa)
+       damageScale            multiplier on every damage amount
+       spreadScale            multiplier on every shot's spread disc
+       speedIsCellsPerSecond  true: a projectile's speed is cells per second (CE's unit); false: cells per 100 ticks
+       bulletBuildingDamageFactor  multiplier on an AMC round's Bullet hit on a building: Combat Extended's building
+                              factor for vanilla's Bullet damage type (0.25; vanilla's is 1). Only AMC's own projectiles
+                              use it; vanilla's Bullet def and every other gun are unchanged. Set it to 1 to undo it.
+       explosionWallMultiplier  what vanilla's Wall multiplies an AMC explosion's damage by, in place of its own
+                              damageMultipliers entry for the explosion's damage def (vanilla's Wall: Bomb 2, Thump 2).
+                              Combat Extended removes those entries: 1. Only AMC's explosions use it; vanilla's Wall def
+                              and every other explosion are unchanged. Set it to 2 for vanilla's Bomb factor. -->
+<Defs>
+
+	<AbsolutelyMoreCannons.Standalone.Combat.CombatTuningDef>
+		<defName>AMC_CombatTuning</defName>
+		<label>combat tuning</label>
+		<sharpPenetrationScale>0.05</sharpPenetrationScale>
+		<bluntPenetrationScale>0.01</bluntPenetrationScale>
+		<damageScale>1</damageScale>
+		<spreadScale>1</spreadScale>
+		<speedIsCellsPerSecond>true</speedIsCellsPerSecond>
+		<bulletBuildingDamageFactor>0.25</bulletBuildingDamageFactor>
+		<explosionWallMultiplier>1</explosionWallMultiplier>
+	</AbsolutelyMoreCannons.Standalone.Combat.CombatTuningDef>
+
+</Defs>

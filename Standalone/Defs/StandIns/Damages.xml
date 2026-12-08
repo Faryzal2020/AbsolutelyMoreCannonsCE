@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Standalone mode only. Stand-ins for Combat Extended's damage defs that AMC uses. Values are Combat Extended's,
+     including the ones Combat Extended patches into their vanilla parents (Bomb, Bullet), since those patches do not
+     run without it. Flame_Secondary keeps the vanilla burn injury of its parent and Bomb_Secondary the vanilla
+     Shredded injury, because Combat Extended's own hediffs (Blast) do not exist without it. -->
+<Defs>
+
+	<DamageDef ParentName="Bullet">
+		<defName>Fragment</defName>
+		<label>shrapnel</label>
+		<deathMessage>{0} was torn apart by shrapnel.</deathMessage>
+		<hediff>Shredded</hediff>
+		<hediffSolid>Crack</hediffSolid>
+		<soundExplosion>Explosion_Bomb</soundExplosion>
+		<minDamageToFragment>5</minDamageToFragment>
+		<buildingDamageFactor>0.125</buildingDamageFactor>
+		<plantDamageFactor>0.125</plantDamageFactor>
+	</DamageDef>
+
+	<DamageDef ParentName="Bomb">
+		<defName>Bomb_Secondary</defName>
+		<armorCategory>Blunt</armorCategory>
+		<defaultDamage>156</defaultDamage>
+		<defaultArmorPenetration>62</defaultArmorPenetration>
+		<minDamageToFragment>99999</minDamageToFragment>
+		<harmAllLayersUntilOutside>false</harmAllLayersUntilOutside>
+	</DamageDef>
+
+	<DamageDef ParentName="Flame">
+		<defName>Flame_Secondary</defName>
+		<label>after-burn</label>
+		<workerClass>DamageWorker_AddInjury</workerClass>
+		<harmAllLayersUntilOutside>false</harmAllLayersUntilOutside>
+		<minDamageToFragment>99999</minDamageToFragment>
+	</DamageDef>
+
+</Defs>

@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project InitialTargets="AmcCheckBackend">
+  <!--
+    Target: net10.0 (RimWorld 1.7 CoreCLR / Waylith), matching CombatExtended's build configuration.
+
+    One project, two payloads, chosen with -p:Backend=<CE|Standalone> (default CE):
+      CE          Shared/** + BackendCE/**  -> Payload/CE/AbsolutelyMoreCannons.dll          (references Combat Extended)
+      Standalone  Shared/** + Standalone/** -> Payload/Standalone/AbsolutelyMoreCannons.dll  (no Combat Extended, no shim)
+    Intermediate output is per backend (obj/<Backend>/), so the two builds never share obj.
+  -->
+  <PropertyGroup>
+    <Backend Condition="'$(Backend)' == ''">CE</Backend>
+    <!-- Must be set before the SDK props are imported, hence the explicit Sdk imports below. -->
+    <BaseIntermediateOutputPath>obj/$(Backend)/</BaseIntermediateOutputPath>
+  </PropertyGroup>
+
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>AbsolutelyMoreCannons</AssemblyName>
+    <RootNamespace>AbsolutelyMoreCannons</RootNamespace>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <!-- Sources are chosen per backend below, not by the SDK's **/*.cs glob. -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- obj/ holds one folder per backend; neither build may pick up the other's intermediate files. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
+    <OutputPath>$(AmcModRoot)/Payload/$(Backend)/</OutputPath>
+    <DebugType>embedded</DebugType>
+    <DebugSymbols>true</DebugSymbols>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
+    <OutputPath>$(AmcModRoot)/Payload/$(Backend)/</OutputPath>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- RimWorld 1.7 and Harmony 3.0 references via NuGet (matching CombatExtended 1.7) -->
+    <PackageReference Include="Krafs.Rimworld.Ref" Version="$(KrafsRefVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="Lib.Harmony" Version="$(HarmonyRefVersion)" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <!-- CE backend: today's payload. -->
+  <PropertyGroup Condition="'$(Backend)' == 'CE'">
+    <DefineConstants>$(DefineConstants);AMC_BACKEND_CE</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(Backend)' == 'CE'">
+    <Compile Include="Shared/**/*.cs" />
+    <Compile Include="BackendCE/**/*.cs" />
+    <!-- Compile-time type forwarder bridging Unity's UnityEngine.CoreModule (referenced by the Workshop CombatExtended.dll) to 1.7 UnityStubs -->
+    <ProjectReference Include="..\UnityCoreModuleShim\UnityCoreModuleShim.csproj">
+      <Private>false</Private>
+      <!-- keep the shim in its own bin/ even when the caller passes -o -->
+      <GlobalPropertiesToRemove>OutputPath;OutDir</GlobalPropertiesToRemove>
+    </ProjectReference>
+    <!-- Combat Extended reference; locations are resolved in Source/Directory.Build.props (override with -p:CombatExtendedDll=...) -->
+    <Reference Include="CombatExtended">
+      <HintPath>$(CombatExtendedDll)</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- Standalone backend: no Combat Extended, no shim. -->
+  <PropertyGroup Condition="'$(Backend)' == 'Standalone'">
+    <DefineConstants>$(DefineConstants);AMC_BACKEND_STANDALONE</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(Backend)' == 'Standalone'">
+    <Compile Include="Shared/**/*.cs" />
+    <Compile Include="Standalone/**/*.cs" />
+  </ItemGroup>
+
+  <!--
+    The compiler emits types in source-file order, and Harmony's PatchAll and the game's startup scans walk types in that
+    order. Before the split, the SDK glob fed the files of one folder in file-name order; this keeps that order across
+    the backend's folders (Shared/ and BackendCE/ or Standalone/). Every source item of the build is sorted, so a new file
+    can never fall outside the sort; generated items (under obj/) are added later by the SDK and are left alone.
+  -->
+  <UsingTask TaskName="AmcSortByFileName" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Items ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <Sorted ParameterType="Microsoft.Build.Framework.ITaskItem[]" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        Sorted = Items.OrderBy(i => Path.GetFileName(i.ItemSpec), StringComparer.OrdinalIgnoreCase).ToArray();
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="AmcSortCompileItems" BeforeTargets="PrepareForBuild">
+    <ItemGroup>
+      <_AmcToSort Include="@(Compile)" Condition="!$([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)/', '%(Compile.FullPath)').Replace('\', '/').StartsWith('obj/'))" />
+    </ItemGroup>
+    <AmcSortByFileName Items="@(_AmcToSort)" Condition="'@(_AmcToSort)' != ''">
+      <Output TaskParameter="Sorted" ItemName="_AmcSorted" />
+    </AmcSortByFileName>
+    <ItemGroup>
+      <Compile Remove="@(_AmcToSort)" />
+      <Compile Include="@(_AmcSorted)" />
+      <_AmcToSort Remove="@(_AmcToSort)" />
+      <_AmcSorted Remove="@(_AmcSorted)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="AmcCheckBackend">
+    <!-- Case-sensitive: MSBuild's == is not, so -p:Backend=ce would otherwise slip through. -->
+    <Error Condition="$([System.String]::CompareOrdinal('$(Backend)', 'CE')) != 0 and $([System.String]::CompareOrdinal('$(Backend)', 'Standalone')) != 0" Text="Unknown Backend '$(Backend)'. Use -p:Backend=CE or -p:Backend=Standalone (case-sensitive)." />
+  </Target>
+
+  <Target Name="AmcCheckCombatExtended" Condition="'$(Backend)' == 'CE'" BeforeTargets="ResolveAssemblyReferences;CoreCompile">
+    <Error Condition="!Exists('$(CombatExtendedDll)')" Text="CombatExtended.dll not found. Pass -p:CombatExtendedDll=&lt;path&gt; or -p:RimWorldPath=&lt;RimWorld folder&gt;." />
+  </Target>
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+</Project>

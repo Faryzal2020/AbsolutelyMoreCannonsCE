@@ -1,0 +1,715 @@
+{
+  "note": "CE-mode reference numbers of DevTools/dualmode/combat_scenario.mjs (phase 5); recorded with --mode=ce --record-reference. amcCommit is the HEAD commit a case was recorded on (the script may have been uncommitted then).",
+  "cases": {
+    "aim-after-snapshot": {
+      "recorded": "2026-12-06",
+      "amcCommit": "b87874c",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "aimAfterSnapshotBursts": 46
+      }
+    },
+    "ammo-cookoff": {
+      "recorded": "2026-12-07",
+      "amcCommit": "de9d384",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "fire": {
+          "flashesPerStack": 48.25
+        },
+        "blast": {
+          "flashesPerStack": 68.67
+        }
+      }
+    },
+    "ammo-detonate": {
+      "recorded": "2026-12-07",
+      "amcCommit": "de9d384",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "wholeStack": {
+          "radius": 6.779
+        },
+        "queued": {
+          "endedWhole": 0.25
+        },
+        "wallDamagePerBlast": 1073.6,
+        "fire": {
+          "explosions": 1
+        }
+      }
+    },
+    "damage-buildings": {
+      "recorded": "2026-12-06",
+      "amcCommit": "d3f2a09",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "Fragment_Large": {
+          "perHit": 4.2
+        },
+        "20x102mmVulcan_AP": {
+          "perHit": 11
+        },
+        "20x139mm_APDS": {
+          "perHit": 10.5
+        },
+        "40x365mm_AP": {
+          "perHit": 30.7
+        },
+        "105mmL7A3_APFSDS": {
+          "perHit": 45.7
+        }
+      }
+    },
+    "damage-secondary": {
+      "recorded": "2026-12-06",
+      "amcCommit": "d3f2a09",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "20x102mmVulcan_Incendiary": {
+          "wall": {
+            "perHit": 1,
+            "share": 1
+          },
+          "pawn": {
+            "perLivingHit": 1
+          }
+        },
+        "20x102mmVulcan_HE": {
+          "wall": {
+            "perHit": 1,
+            "share": 1
+          },
+          "pawn": {
+            "perLivingHit": 1
+          }
+        },
+        "30x173mmNATO_Incendiary": {
+          "wall": {
+            "perHit": 1,
+            "share": 1
+          },
+          "pawn": {
+            "perLivingHit": 1
+          }
+        },
+        "30x173mmNATO_HE": {
+          "wall": {
+            "perHit": 1,
+            "share": 1
+          },
+          "pawn": {
+            "perLivingHit": 1
+          }
+        }
+      }
+    },
+    "explosion-bullet-blast": {
+      "recorded": "2026-12-07",
+      "amcCommit": "543bd89",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "wall": {
+          "bullet": 62
+        }
+      }
+    },
+    "explosion-overhead-ap": {
+      "recorded": "2026-12-07",
+      "amcCommit": "c3220e5",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "midWall": {
+          "bullet": 205.7,
+          "bomb": 4328,
+          "all": 4533.7
+        }
+      }
+    },
+    "flight-cover-near-muzzle": {
+      "recorded": "2026-12-06",
+      "amcCommit": "954646e",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "stoppedShare": 0
+      }
+    },
+    "flight-ground-cell": {
+      "recorded": "2026-12-07",
+      "amcCommit": "e024992",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "landing": {
+          "alongMean": 1.3434,
+          "alongSd": 0.0015
+        },
+        "onCell": {
+          "hitShare": 0.567
+        }
+      }
+    },
+    "flight-own-turret": {
+      "recorded": "2026-12-07",
+      "amcCommit": "39d4e1e",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "flak38": {
+          "ownFragmentOnTurretPerShot": 0,
+          "ownFragmentShotShare": 0
+        },
+        "typeC127": {
+          "ownFragmentOnTurretPerShot": 5.45,
+          "ownFragmentShotShare": 1
+        }
+      }
+    },
+    "fragments-hurt": {
+      "recorded": "2026-12-07",
+      "amcCommit": "39d4e1e",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "ringHitPerShell": 5.5
+      }
+    },
+    "indirect-night": {
+      "recorded": "2026-12-07",
+      "amcCommit": "695bca7",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "gct": {
+          "nightOverDay": 0.982,
+          "rainOverDay": 1.01
+        },
+        "gctLightExtension": {
+          "nightOverDay": 0.982
+        }
+      }
+    },
+    "indirect-range-error": {
+      "recorded": "2026-12-07",
+      "amcCommit": "13d8fc3",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "sig33": {
+          "alongSd": 16.5947
+        }
+      }
+    },
+    "ref-airburst": {
+      "recorded": "2026-12-06",
+      "amcCommit": "5a574b2",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "hostile": {
+          "fragmentsPerShell": 40,
+          "burstDistance": 4.202
+        },
+        "ground": {
+          "fragmentsPerShell": 0,
+          "dud": true
+        }
+      }
+    },
+    "ref-armour": {
+      "recorded": "2026-12-06",
+      "amcCommit": "5a574b2",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "Fragment_Small": {
+          "unarmoured": {
+            "deflected": 0,
+            "damage": 22.392
+          },
+          "marine": {
+            "deflected": 1,
+            "damage": 0
+          }
+        },
+        "Fragment_Large": {
+          "unarmoured": {
+            "deflected": 0,
+            "damage": 61.5167
+          },
+          "marine": {
+            "deflected": 1,
+            "damage": 6.8332
+          }
+        },
+        "Airburst_Fragment": {
+          "unarmoured": {
+            "deflected": 0,
+            "damage": 100.1067
+          },
+          "marine": {
+            "deflected": 0.9,
+            "damage": 4.2937
+          }
+        },
+        "Airburst_Fragment_Large": {
+          "unarmoured": {
+            "deflected": 0,
+            "damage": 119.805
+          },
+          "marine": {
+            "deflected": 0,
+            "damage": 51.122
+          }
+        },
+        "20x102mmVulcan_AP": {
+          "unarmoured": {
+            "deflected": 0,
+            "damage": 56.108
+          },
+          "marine": {
+            "deflected": 0,
+            "damage": 43.7019
+          }
+        },
+        "20x139mm_APDS": {
+          "unarmoured": {
+            "deflected": 0,
+            "damage": 52.772
+          },
+          "marine": {
+            "deflected": 0,
+            "damage": 52.8447
+          }
+        },
+        "30x165mm_APDS": {
+          "unarmoured": {
+            "deflected": 0,
+            "damage": 59.9
+          },
+          "marine": {
+            "deflected": 0,
+            "damage": 65.4361
+          }
+        },
+        "40x365mm_AP": {
+          "unarmoured": {
+            "deflected": 0,
+            "damage": 57.35
+          },
+          "marine": {
+            "deflected": 0,
+            "damage": 65.639
+          }
+        },
+        "57mmOQF_APDS": {
+          "unarmoured": {
+            "deflected": 0,
+            "damage": 60.1
+          },
+          "marine": {
+            "deflected": 0,
+            "damage": 56.0466
+          }
+        },
+        "88mmFLAK41_APHE": {
+          "unarmoured": {
+            "deflected": 0,
+            "damage": 91.15
+          },
+          "marine": {
+            "deflected": 0,
+            "damage": 88.8863
+          }
+        },
+        "105mmL7A3_APFSDS": {
+          "unarmoured": {
+            "deflected": 0,
+            "damage": 58.15
+          },
+          "marine": {
+            "deflected": 0,
+            "damage": 59.1999
+          }
+        }
+      }
+    },
+    "ref-burst-pattern": {
+      "recorded": "2026-12-06",
+      "amcCommit": "2e437e0",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "hitShare": {
+          "shot1": 1,
+          "shot2": 0.06,
+          "shot3": 0.97,
+          "shot4": 0.97,
+          "shot5": 0.99,
+          "shot6": 0.96,
+          "shot7": 0.97,
+          "shot8": 0.95,
+          "shot9": 0.96,
+          "shot10": 0.98
+        },
+        "missShare2to4": 0.333,
+        "recoil90": {
+          "missShare2to4": 0
+        }
+      }
+    },
+    "ref-casings": {
+      "recorded": "2026-12-07",
+      "amcCommit": "6283097",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "flak38": {
+          "flecksPerShot": 1,
+          "filthPerShot": 0.05
+        },
+        "oto76": {
+          "flecksPerShot": 1,
+          "filthPerShot": 0.033
+        }
+      }
+    },
+    "ref-dark-rain": {
+      "recorded": "2026-12-06",
+      "amcCommit": "5a574b2",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "clear": {
+          "sd": 0.1732
+        },
+        "night": {
+          "sd": 0.1682
+        },
+        "rain": {
+          "sd": 0.1663
+        }
+      }
+    },
+    "ref-dispersion": {
+      "recorded": "2026-12-06",
+      "amcCommit": "2e437e0",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "flak38Snapshot": {
+          "sd": 0.8202,
+          "max": 1.2187
+        },
+        "flak38Aimed": {
+          "sd": 0.1676,
+          "max": 0.3121
+        },
+        "flak38S5Snapshot": {
+          "sd": 1.0277,
+          "max": 1.4948
+        },
+        "flak38S5Aimed": {
+          "sd": 0.4108,
+          "max": 0.6332
+        },
+        "flak38S0Snapshot": {
+          "sd": 1.4386,
+          "max": 2.0735
+        },
+        "flak38S0Aimed": {
+          "sd": 1.15,
+          "max": 1.6946
+        },
+        "flak38SnapshotSway90": {
+          "sd": 0.0917,
+          "max": 0.1824
+        },
+        "gct155Aimed": {
+          "sd": 0.2034,
+          "max": 0.4261
+        },
+        "uflak38": {
+          "sd": 0.0327,
+          "max": 0.0861
+        },
+        "uflak38Advanced": {
+          "sd": 0.0203,
+          "max": 0.0473
+        },
+        "uflak38Spacer": {
+          "sd": 0.0075,
+          "max": 0.0204
+        }
+      }
+    },
+    "ref-explosion": {
+      "recorded": "2026-12-06",
+      "amcCommit": "d50d17a",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "155mmGCT_HE": {
+          "d1": {
+            "bomb": 2196,
+            "all": 2196
+          },
+          "d2": {
+            "bomb": 1647.2,
+            "all": 1647.2
+          },
+          "d3": {
+            "bomb": 988.4,
+            "all": 988.4
+          },
+          "d5": {
+            "bomb": 549.2,
+            "all": 549.2
+          }
+        },
+        "76mmOtomelaraC_HE": {
+          "d1": {
+            "bomb": 528,
+            "all": 538.3
+          },
+          "d2": {
+            "bomb": 396,
+            "all": 402.9
+          },
+          "d3": {
+            "bomb": 237.6,
+            "all": 239.7
+          },
+          "d5": {
+            "bomb": 0,
+            "all": 1.2
+          }
+        }
+      }
+    },
+    "ref-fragments": {
+      "recorded": "2026-12-07",
+      "amcCommit": "39d4e1e",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "155mmGCT_HE": {
+          "perShell": {
+            "Fragment_Large": 40,
+            "Fragment_Small": 7
+          },
+          "total": 47,
+          "endMedian": 0.73,
+          "endMax": 0.98,
+          "within1_5": 1,
+          "within3": 1
+        },
+        "203mmSKC34_HE": {
+          "perShell": {
+            "Fragment_Large": 40,
+            "Fragment_Small": 6
+          },
+          "total": 46,
+          "endMedian": 56.83,
+          "endMax": 125.12,
+          "within1_5": 0.004,
+          "within3": 0.026
+        },
+        "88mmFLAK41_HE": {
+          "perShell": {
+            "Fragment_Large": 19,
+            "Fragment_Small": 1
+          },
+          "total": 20,
+          "endMedian": 0.74,
+          "endMax": 0.98,
+          "within1_5": 1,
+          "within3": 1
+        },
+        "76mmOtomelaraC_HE": {
+          "perShell": {
+            "Fragment_Large": 12,
+            "Fragment_Small": 1
+          },
+          "total": 13,
+          "endMedian": 49.89,
+          "endMax": 123.21,
+          "within1_5": 0.031,
+          "within3": 0.077
+        },
+        "20x139mm_HE": {
+          "perShell": {
+            "Fragment_Large": 1,
+            "Fragment_Small": 1
+          },
+          "total": 2,
+          "endMedian": 21.29,
+          "endMax": 62.78,
+          "within1_5": 0,
+          "within3": 0
+        }
+      }
+    },
+    "ref-guided": {
+      "recorded": "2026-12-06",
+      "amcCommit": "f478c5a",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "hitShare": 0.92
+      }
+    },
+    "ref-indirect": {
+      "recorded": "2026-12-06",
+      "amcCommit": "5a574b2",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "d60": {
+          "speed": 50,
+          "flightTicks": 612,
+          "alongSd": 1.8883,
+          "crossSd": 0.1434
+        },
+        "d150": {
+          "speed": 50,
+          "flightTicks": 588,
+          "alongSd": 1.578,
+          "crossSd": 0.3677
+        },
+        "d220": {
+          "speed": 50,
+          "flightTicks": 540,
+          "alongSd": 1.079,
+          "crossSd": 0.5559
+        }
+      }
+    },
+    "ref-no-damage-rounds": {
+      "recorded": "2026-12-07",
+      "amcCommit": "c3220e5",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "20x138mm_AP": {
+          "wallDamaged": true,
+          "pawnDamaged": true
+        },
+        "150mmKC36_APHE": {
+          "wallDamaged": true,
+          "pawnDamaged": true
+        },
+        "203mmSKC34_APHE": {
+          "wallDamaged": true,
+          "pawnDamaged": true
+        },
+        "20x139mm_APDS": {
+          "wallDamaged": true,
+          "pawnDamaged": true
+        }
+      }
+    },
+    "ref-shield": {
+      "recorded": "2026-12-06",
+      "amcCommit": "f478c5a",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "front": {
+          "gunnerShare": 0.267
+        },
+        "side": {
+          "gunnerShare": 0.683
+        },
+        "rear": {
+          "gunnerShare": 0.633
+        }
+      }
+    },
+    "ref-speed": {
+      "recorded": "2026-12-06",
+      "amcCommit": "5a574b2",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "20x138mm_AP": {
+          "ticks40": 15,
+          "ticks100": 37
+        },
+        "155mmGCT_HE": {
+          "ticks40": 18,
+          "ticks100": 44
+        },
+        "105mmL7A3_APFSDS": {
+          "ticks40": 11,
+          "ticks100": 26
+        }
+      }
+    },
+    "ref-spread-reduction": {
+      "recorded": "2026-12-06",
+      "amcCommit": "2e437e0",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "spread0": {
+          "sd": 0.2118
+        },
+        "spread90": {
+          "sd": 0.0209
+        },
+        "ratio90over0": 0.099
+      }
+    },
+    "ref-traverse": {
+      "recorded": "2026-12-07",
+      "amcCommit": "7da1888",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "flak38": {
+          "turn90": {
+            "ticksToHeading": 66,
+            "ticksToFire": 161,
+            "ticksTurning": 65
+          },
+          "turn180": {
+            "ticksToHeading": 111,
+            "ticksToFire": 206,
+            "ticksTurning": 110
+          }
+        },
+        "gct155": {
+          "turn90": {
+            "ticksToHeading": 226,
+            "ticksToFire": 322,
+            "ticksTurning": 225
+          },
+          "turn180": {
+            "ticksToHeading": 451,
+            "ticksToFire": 547,
+            "ticksTurning": 450
+          }
+        },
+        "karl600": {
+          "turn90": {
+            "ticksToHeading": 1120,
+            "ticksToFire": 1139,
+            "ticksTurning": 1118
+          },
+          "turn180": {
+            "ticksToHeading": 2233,
+            "ticksToFire": 2240,
+            "ticksTurning": 2231
+          }
+        }
+      }
+    },
+    "shield-kernel-projectile": {
+      "recorded": "2026-12-07",
+      "amcCommit": "f940484",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "front": {
+          "gunnerShare": 0.15
+        }
+      }
+    },
+    "shield-pawn-fire": {
+      "recorded": "2026-12-07",
+      "amcCommit": "afc4dcd",
+      "ceVersion": "16.7.4.0",
+      "values": {
+        "north": {
+          "gunnerShare": 1
+        },
+        "west": {
+          "gunnerShare": 1
+        },
+        "rifleNorth28": {
+          "gunnerShare": 0.333
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Standalone mode only. Stand-ins for the ammunition categories Combat Extended defines and AMC's ammo uses.
+     The "advanced" flags are Combat Extended's; labels and descriptions are AMC's own. -->
+<Defs>
+
+	<CombatExtended.AmmoCategoryDef>
+		<defName>GrenadeHE</defName>
+		<label>high explosive</label>
+		<labelShort>HE</labelShort>
+		<description>Bursts on impact and throws fragments over a wide area.</description>
+	</CombatExtended.AmmoCategoryDef>
+
+	<CombatExtended.AmmoCategoryDef>
+		<defName>ExplosiveAP</defName>
+		<label>armor-piercing explosive</label>
+		<labelShort>AP-HE</labelShort>
+		<description>Penetrates first, then detonates an explosive filler for extra damage.</description>
+		<advanced>true</advanced>
+	</CombatExtended.AmmoCategoryDef>
+
+	<CombatExtended.AmmoCategoryDef>
+		<defName>GrenadeIncendiary</defName>
+		<label>incendiary</label>
+		<description>Spreads a burning agent around the point of impact.</description>
+		<advanced>true</advanced>
+	</CombatExtended.AmmoCategoryDef>
+
+	<CombatExtended.AmmoCategoryDef>
+		<defName>Sabot</defName>
+		<label>discarding sabot</label>
+		<labelShort>Sabot</labelShort>
+		<description>A slim penetrator carried by a sabot that falls away at the muzzle, giving very high velocity and penetration.</description>
+		<advanced>true</advanced>
+	</CombatExtended.AmmoCategoryDef>
+
+	<CombatExtended.AmmoCategoryDef>
+		<defName>ArmorPiercing</defName>
+		<label>armor piercing</label>
+		<labelShort>AP</labelShort>
+		<description>A hard core that holds together against armor.</description>
+	</CombatExtended.AmmoCategoryDef>
+
+	<CombatExtended.AmmoCategoryDef>
+		<defName>GrenadeHETF</defName>
+		<label>timed airburst</label>
+		<labelShort>Airburst</labelShort>
+		<description>A time fuze sets the round off in the air above its target.</description>
+	</CombatExtended.AmmoCategoryDef>
+
+	<CombatExtended.AmmoCategoryDef>
+		<defName>RocketHEAT</defName>
+		<label>shaped charge</label>
+		<labelShort>HEAT</labelShort>
+		<description>A shaped charge that focuses its blast into a jet able to cut through armor.</description>
+	</CombatExtended.AmmoCategoryDef>
+
+	<CombatExtended.AmmoCategoryDef>
+		<defName>Antigrain</defName>
+		<label>antigrain</label>
+		<description>An antimatter warhead: an enormous blast that sets the area alight.</description>
+		<advanced>true</advanced>
+	</CombatExtended.AmmoCategoryDef>
+
+	<CombatExtended.AmmoCategoryDef>
+		<defName>IncendiaryAP</defName>
+		<label>armor-piercing incendiary</label>
+		<labelShort>AP-I</labelShort>
+		<description>Penetrates, then ignites an incendiary filler inside the target.</description>
+		<advanced>true</advanced>
+	</CombatExtended.AmmoCategoryDef>
+
+</Defs>

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Standalone mode only. Stand-ins for Combat Extended's effect defs that AMC's XML or code names. Timings and
+     physics are Combat Extended's; Combat Extended's art is not used. The casing flecks and filth draw AMC's own casing
+     textures (placeholders until drawn: DevTools/placeholders/placeholders.txt); the other stand-ins draw base-game
+     textures. The casing flecks have no landing sound: Combat Extended's casing sounds do not exist without it. -->
+<Defs>
+
+	<FleckDef ParentName="FleckBase_Thrown">
+		<defName>Fleck_SparkThrownFast</defName>
+		<graphicData>
+			<texPath>Things/Mote/SparkThrown</texPath>
+		</graphicData>
+		<altitudeLayer>Projectile</altitudeLayer>
+		<solidTime>0.15</solidTime>
+		<fadeOutTime>0.1</fadeOutTime>
+		<collide>true</collide>
+	</FleckDef>
+
+	<FleckDef ParentName="FleckBase" Name="AMC_StandIn_CasingFleckBase" Abstract="True">
+		<fleckSystemClass>FleckSystemThrown</fleckSystemClass>
+		<acceleration>(0,0,-5)</acceleration>
+	</FleckDef>
+
+	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+		<defName>Fleck_RifleAmmoCasings_HighCal</defName>
+		<graphicData>
+			<texPath>Things/Mote/AMC_Casing_HighCal</texPath>
+			<renderInstanced>true</renderInstanced>
+		</graphicData>
+		<altitudeLayer>MoteOverhead</altitudeLayer>
+		<solidTime>3.0</solidTime>
+		<fadeOutTime>0.2</fadeOutTime>
+		<collide>true</collide>
+	</FleckDef>
+
+	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+		<defName>Fleck_BigShell</defName>
+		<graphicData>
+			<texPath>Things/Mote/AMC_Casing_BigShell</texPath>
+			<renderInstanced>true</renderInstanced>
+		</graphicData>
+		<altitudeLayer>MoteOverhead</altitudeLayer>
+		<solidTime>3.0</solidTime>
+		<fadeOutTime>0.2</fadeOutTime>
+		<collide>true</collide>
+	</FleckDef>
+
+	<ThingDef ParentName="MoteBase">
+		<defName>Mote_BigExplode</defName>
+		<graphicData>
+			<texPath>Things/Mote/ExplosionFlash</texPath>
+		</graphicData>
+		<altitudeLayer>MoteOverhead</altitudeLayer>
+		<mote>
+			<fadeInTime>0</fadeInTime>
+			<solidTime>0.4</solidTime>
+			<fadeOutTime>0.45</fadeOutTime>
+			<growthRate>0</growthRate>
+		</mote>
+	</ThingDef>
+
+	<ThingDef ParentName="BaseFilth" Name="AMC_StandIn_CasingFilthBase" Abstract="true">
+		<statBases>
+			<Beauty>-10</Beauty>
+			<Cleanliness>-5</Cleanliness>
+			<Flammability>0</Flammability>
+		</statBases>
+		<filth>
+			<cleaningWorkToReduceThickness>10</cleaningWorkToReduceThickness>
+			<disappearsInDays>20~30</disappearsInDays>
+			<maxThickness>5</maxThickness>
+		</filth>
+	</ThingDef>
+
+	<ThingDef ParentName="AMC_StandIn_CasingFilthBase">
+		<defName>Filth_RifleAmmoCasings_HighCal</defName>
+		<label>empty cartridge cases</label>
+		<graphicData>
+			<texPath>Things/Filth/AMC_Casings_HighCal</texPath>
+		</graphicData>
+	</ThingDef>
+
+	<ThingDef ParentName="AMC_StandIn_CasingFilthBase">
+		<defName>Filth_CannonAmmoCasings</defName>
+		<label>empty shell cases</label>
+		<graphicData>
+			<texPath>Things/Filth/AMC_Casings_Cannon</texPath>
+		</graphicData>
+	</ThingDef>
+
+</Defs>

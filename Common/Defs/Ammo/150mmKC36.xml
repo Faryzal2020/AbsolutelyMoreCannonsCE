@@ -97,7 +97,6 @@
 			<flyOverhead>false</flyOverhead>
 			<dropsCasings>false</dropsCasings>
 			<casingMoteDefname>Fleck_BigShell</casingMoteDefname>
-			<casingFilthDefname>Filth_CannonAmmoCasings</casingFilthDefname>
 			<soundImpactAnticipate>AMC_Directfire_PreImpact</soundImpactAnticipate>
 		</projectile>
 	</ThingDef>
@@ -141,7 +140,7 @@
 	<ThingDef ParentName="Base150mmKC36Bullet">
 		<defName>Bullet_150mmKC36_APHE</defName>
 		<label>15 cm Pzgr. L/3,7 shell (APHE)</label>
-		<thingClass>CombatExtended.ProjectileCE_Explosive</thingClass>
+		<thingClass>CombatExtended.BulletCE</thingClass>
 		<graphicData>
 			<texPath>Things/Projectile/LargeShell</texPath>
 			<graphicClass>Graphic_Single</graphicClass>
@@ -176,7 +175,6 @@
 			<flyOverhead>true</flyOverhead>
 			<dropsCasings>false</dropsCasings>
 			<casingMoteDefname>Fleck_BigShell</casingMoteDefname>
-			<casingFilthDefname>Filth_CannonAmmoCasings</casingFilthDefname>
 			<soundAmbient>MortarRound_Ambient</soundAmbient>
 			<soundImpactAnticipate>AMC_Directfire_PreImpact</soundImpactAnticipate>
 			<soundHitThickRoof>Artillery_HitThickRoof</soundHitThickRoof>

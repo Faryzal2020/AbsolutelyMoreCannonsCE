@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Console test runner for the pure parts of the Standalone kernel (no game, no Combat Extended needed).
+       Run: dotnet run, project Source/AMC.Kernel.Tests (prints ALL PASS, exit 0) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../AbsolutelyMoreCannons/Standalone/Ammo/Magazine.cs" Link="Magazine.cs" />
+    <Compile Include="../AbsolutelyMoreCannons/Standalone/Setup/AmmoSetupRules.cs" Link="AmmoSetupRules.cs" />
+    <Compile Include="../AbsolutelyMoreCannons/Standalone/Data/Enums.cs" Link="Enums.cs" />
+    <Compile Include="../AbsolutelyMoreCannons/Standalone/Modes/FireModeRules.cs" Link="FireModeRules.cs" />
+    <Compile Include="../AbsolutelyMoreCannons/Standalone/Modes/AimDelay.cs" Link="AimDelay.cs" />
+    <!-- Phase 5: the pure combat rules (no game types) and their tests. -->
+    <Compile Include="../AbsolutelyMoreCannons/Standalone/Combat/*.cs" LinkBase="Combat" />
+    <!-- The open-top geometry (pure, shared by both payloads) that the gun shield's rules build on (Task 17). -->
+    <Compile Include="../AbsolutelyMoreCannons/Shared/OpenTopGeometry.cs" Link="OpenTopGeometry.cs" />
+    <Compile Include="AccuracyModelTests.cs" />
+    <Compile Include="MountedRecoilTests.cs" />
+    <Compile Include="GunnerSkillTests.cs" />
+    <Compile Include="PenetrationTests.cs" />
+    <Compile Include="ChargeTableTests.cs" />
+    <Compile Include="FragmentSprayTests.cs" />
+    <Compile Include="FlightRulesTests.cs" />
+    <Compile Include="AirburstRulesTests.cs" />
+    <Compile Include="IndirectRulesTests.cs" />
+    <Compile Include="SteeringTests.cs" />
+    <Compile Include="GunShieldTests.cs" />
+    <Compile Include="AmmoBurnRulesTests.cs" />
+    <Compile Include="ShellingRulesTests.cs" />
+    <Compile Include="CIWSRulesTests.cs" />
+  </ItemGroup>
+</Project>

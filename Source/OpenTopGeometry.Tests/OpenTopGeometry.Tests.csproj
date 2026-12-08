@@ -10,6 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
-    <Compile Include="../Absolutely More Cannons - CE Version/OpenTopGeometry.cs" Link="OpenTopGeometry.cs" />
+    <Compile Include="../AbsolutelyMoreCannons/Shared/OpenTopGeometry.cs" Link="OpenTopGeometry.cs" />
   </ItemGroup>
 </Project>

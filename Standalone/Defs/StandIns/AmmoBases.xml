@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Standalone mode only. Stand-ins for the abstract ammunition, projectile and ammo-recipe parents that Combat Extended
+  defines and AMC's defs inherit from. Values are Combat Extended's, class names are written in Combat Extended's
+  vocabulary (AMC's XML translator turns them into AMC's own classes), text is AMC's own.
+  AmmoBase leaves menuHidden and destroyOnDrop at the game's defaults: Combat Extended sets them in XML and clears
+  them again in code.
+-->
+<Defs>
+
+	<ThingDef Class="CombatExtended.AmmoDef" Name="AmmoBase" Abstract="True">
+		<thingClass>CombatExtended.AmmoThing</thingClass>
+		<label>ammunition</label>
+		<category>Item</category>
+		<resourceReadoutPriority>Middle</resourceReadoutPriority>
+		<useHitPoints>true</useHitPoints>
+		<statBases>
+			<MaxHitPoints>100</MaxHitPoints>
+			<Beauty>-5</Beauty>
+			<Flammability>1</Flammability>
+			<DeteriorationRate>2</DeteriorationRate>
+		</statBases>
+		<selectable>true</selectable>
+		<altitudeLayer>Item</altitudeLayer>
+		<stackLimit>5000</stackLimit>
+		<soundInteract>Metal_Drop</soundInteract>
+		<soundDrop>Metal_Drop</soundDrop>
+		<comps>
+			<li Class="CompProperties_Forbiddable" />
+		</comps>
+		<alwaysHaulable>true</alwaysHaulable>
+		<drawGUIOverlay>true</drawGUIOverlay>
+		<rotatable>false</rotatable>
+		<pathCost>15</pathCost>
+		<tradeTags>
+			<li>CE_AmmoInjector</li>
+			<li>CE_Ammo</li>
+		</tradeTags>
+		<tradeability>None</tradeability>
+		<tickerType>Normal</tickerType>
+		<cookOffSpeed>0.2</cookOffSpeed>
+		<cookOffFlashScale>10</cookOffFlashScale>
+		<cookOffSound>Shot_AssaultRifle</cookOffSound>
+		<cookOffTailSound>GunTail_Medium</cookOffTailSound>
+		<techLevel>Industrial</techLevel>
+	</ThingDef>
+
+	<ThingDef Class="CombatExtended.AmmoDef" Name="MediumAmmoBase" ParentName="AmmoBase" Abstract="True">
+		<tradeTags Inherit="False">
+			<li>CE_AmmoInjector</li>
+			<li>CE_MediumAmmo</li>
+		</tradeTags>
+	</ThingDef>
+
+	<ThingDef Class="CombatExtended.AmmoDef" Name="HeavyAmmoBase" ParentName="AmmoBase" Abstract="True">
+		<tradeTags Inherit="False">
+			<li>CE_AmmoInjector</li>
+			<li>CE_HeavyAmmo</li>
+		</tradeTags>
+	</ThingDef>
+
+	<ThingDef Class="CombatExtended.AmmoDef" Name="BaseBulletCE" ParentName="BaseBullet" Abstract="True">
+		<thingClass>CombatExtended.BulletCE</thingClass>
+		<projectile Class="CombatExtended.ProjectilePropertiesCE">
+			<explosionDamageFalloff>true</explosionDamageFalloff>
+		</projectile>
+		<comps>
+			<li Class="CombatExtended.CompProperties_CIWSImpactHandler">
+				<compClass>CombatExtended.CompCIWSImpactHandler_Projectile</compClass>
+			</li>
+		</comps>
+	</ThingDef>
+
+	<ThingDef Class="CombatExtended.AmmoDef" Name="BaseFragment" ParentName="BaseBulletCE" Abstract="True">
+		<projectile Class="CombatExtended.ProjectilePropertiesCE">
+			<alwaysFreeIntercept>true</alwaysFreeIntercept>
+		</projectile>
+	</ThingDef>
+
+	<ThingDef Name="BaseExplosiveBullet" ParentName="BaseBulletCE" Abstract="True">
+		<projectile Class="CombatExtended.ProjectilePropertiesCE">
+			<suppressionFactor>3.0</suppressionFactor>
+			<dangerFactor>2.0</dangerFactor>
+		</projectile>
+	</ThingDef>
+
+	<RecipeDef Name="AmmoRecipeBase" Abstract="true">
+		<workSpeedStat>GeneralLaborSpeed</workSpeedStat>
+		<effectWorking>Cook</effectWorking>
+		<soundWorking>Recipe_Machining</soundWorking>
+		<allowMixingIngredients>true</allowMixingIngredients>
+		<workAmount>10000</workAmount>
+		<workSkill>Crafting</workSkill>
+		<workSkillLearnFactor>0.5</workSkillLearnFactor>
+		<targetCountAdjustment>20</targetCountAdjustment>
+		<recipeUsers />
+		<conceptLearned>CE_AmmoCrafting</conceptLearned>
+		<unfinishedThingDef>UnfinishedAmmo</unfinishedThingDef>
+	</RecipeDef>
+
+	<RecipeDef Name="AdvancedAmmoRecipeBase" ParentName="AmmoRecipeBase" Abstract="true">
+		<researchPrerequisite>CE_AdvancedAmmo</researchPrerequisite>
+		<skillRequirements>
+			<Crafting>6</Crafting>
+		</skillRequirements>
+	</RecipeDef>
+
+</Defs>

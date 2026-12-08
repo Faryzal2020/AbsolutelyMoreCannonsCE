@@ -1,0 +1,26 @@
+<Project>
+  <!-- Shared build locations. Every property can be overridden with -p:Name=value. -->
+  <PropertyGroup>
+    <KrafsRefVersion Condition="'$(KrafsRefVersion)' == ''">1.7.4995-unstable</KrafsRefVersion>
+    <HarmonyRefVersion Condition="'$(HarmonyRefVersion)' == ''">3.0.0-rc.4</HarmonyRefVersion>
+    <!-- Keep the DLLs byte-identical across commits: no +<sha> suffix in AssemblyInformationalVersion. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(RimWorldPath)' == ''">
+    <RimWorldPath Condition="Exists('C:\Program Files (x86)\Steam\steamapps\common\RimWorld')">C:\Program Files (x86)\Steam\steamapps\common\RimWorld</RimWorldPath>
+    <RimWorldPath Condition="'$(RimWorldPath)' == '' AND Exists('C:\Steam\steamapps\common\RimWorld')">C:\Steam\steamapps\common\RimWorld</RimWorldPath>
+    <RimWorldPath Condition="'$(RimWorldPath)' == '' AND Exists('D:\Steam\steamapps\common\RimWorld')">D:\Steam\steamapps\common\RimWorld</RimWorldPath>
+    <RimWorldPath Condition="'$(RimWorldPath)' == '' AND Exists('E:\SteamLibrary\steamapps\common\RimWorld')">E:\SteamLibrary\steamapps\common\RimWorld</RimWorldPath>
+    <RimWorldPath Condition="'$(RimWorldPath)' == '' AND Exists('$(HOME)/Library/Application Support/Steam/steamapps/common/RimWorld')">$(HOME)/Library/Application Support/Steam/steamapps/common/RimWorld</RimWorldPath>
+    <RimWorldPath Condition="'$(RimWorldPath)' == '' AND Exists('$(HOME)/.steam/steam/steamapps/common/RimWorld')">$(HOME)/.steam/steam/steamapps/common/RimWorld</RimWorldPath>
+    <RimWorldPath Condition="'$(RimWorldPath)' == '' AND Exists('$(MSBuildThisFileDirectory)../../../Mods')">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../..'))</RimWorldPath>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <WorkshopRoot Condition="'$(WorkshopRoot)' == ''">$(RimWorldPath)/../../workshop/content/294100</WorkshopRoot>
+    <CombatExtendedDll Condition="'$(CombatExtendedDll)' == '' AND Exists('$(WorkshopRoot)/2890901044/Assemblies/CombatExtended.dll')">$(WorkshopRoot)/2890901044/Assemblies/CombatExtended.dll</CombatExtendedDll>
+    <CombatExtendedDll Condition="'$(CombatExtendedDll)' == ''">$(RimWorldPath)/Mods/CombatExtended/Assemblies/CombatExtended.dll</CombatExtendedDll>
+    <AmcModRoot Condition="'$(AmcModRoot)' == ''">$(MSBuildThisFileDirectory)..</AmcModRoot>
+  </PropertyGroup>
+</Project>

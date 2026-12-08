@@ -67,7 +67,6 @@
 			<flyOverhead>false</flyOverhead>
 			<dropsCasings>true</dropsCasings>
 			<casingMoteDefname>Fleck_RifleAmmoCasings_HighCal</casingMoteDefname>
-			<casingFilthDefname>Filth_RifleAmmoCasings_HighCal</casingFilthDefname>
 			<soundImpactAnticipate>AMC_Directfire_PreImpact</soundImpactAnticipate>
 		</projectile>
 	</ThingDef>
@@ -75,7 +74,7 @@
 	<ThingDef ParentName="Base20x138mmBullet">
 		<defName>Bullet_20x138mm_AP</defName>
 		<label>20x138mm Swiss shell (AP)</label>
-		<thingClass>CombatExtended.ProjectileCE_Explosive</thingClass>
+		<thingClass>CombatExtended.BulletCE</thingClass>
 		<graphicData>
 			<texPath>Things/Projectile/Bullet_Big</texPath>
 			<graphicClass>Graphic_Single</graphicClass>

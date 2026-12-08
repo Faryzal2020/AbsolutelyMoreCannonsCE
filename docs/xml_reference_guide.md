@@ -82,7 +82,7 @@ DefModExtensions are custom data structures attached to RimWorld `Def`s inside t
 | `<recoilMultiplier>` | `float` | `1.0` | Recoil kick multiplier (`0.15` = 85% recoil reduction). |
 | `<spreadMultiplier>` | `float` | `1.0` | Mechanical shot dispersion multiplier (`0.15` = 85% tighter shot grouping). |
 | `<aimTimeMultiplier>` | `float` | `1.0` | Target warmup aim time multiplier (`0.15` = 85% faster target acquisition lock-on). |
-| `<rangeMultiplier>` | `float` | `1.0` | Maximum weapon range multiplier (`1.10` = +10% maximum engagement range). |
+| `<cooldownMultiplier>` | `float` | `1.0` | Pause between bursts multiplier (`0.75` = 25% shorter pause). |
 | `<trackingAbility>` | `bool` | `false` | When `true`, enables continuous mid-burst target tracking and re-aiming between burst shots. |
 
 #### XML Example:
@@ -93,7 +93,7 @@ DefModExtensions are custom data structures attached to RimWorld `Def`s inside t
     <recoilMultiplier>0.15</recoilMultiplier>
     <spreadMultiplier>0.15</spreadMultiplier>
     <aimTimeMultiplier>0.15</aimTimeMultiplier>
-    <rangeMultiplier>1.10</rangeMultiplier>
+    <cooldownMultiplier>0.75</cooldownMultiplier>
     <trackingAbility>true</trackingAbility>
   </li>
 </modExtensions>
@@ -647,7 +647,7 @@ Specified using `<trajectoryWorkerClass>` inside projectile properties.
       <recoilMultiplier>0.15</recoilMultiplier>
       <spreadMultiplier>0.15</spreadMultiplier>
       <aimTimeMultiplier>0.15</aimTimeMultiplier>
-      <rangeMultiplier>1.10</rangeMultiplier>
+      <cooldownMultiplier>0.75</cooldownMultiplier>
       <trackingAbility>true</trackingAbility>
     </li>
   </modExtensions>

@@ -1,0 +1,2378 @@
+{
+  "controls": {
+    "ce": {
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "ceteam.combatextended",
+        "rimtestharness.harness"
+      ]
+    },
+    "plain": {
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "rimtestharness.harness"
+      ]
+    },
+    "plain-muzzleflash": {
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "issaczhuang.muzzleflash",
+        "rimtestharness.harness"
+      ],
+      "wait": "playing",
+      "quicktest": true
+    },
+    "ce-muzzleflash": {
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "ceteam.combatextended",
+        "issaczhuang.muzzleflash",
+        "rimtestharness.harness"
+      ],
+      "wait": "playing",
+      "quicktest": true
+    },
+    "plain-sos2": {
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "smashphil.vehicleframework",
+        "kentington.saveourship2",
+        "rimtestharness.harness"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "standalone-load",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "extra": "-AmcStandalone",
+      "baseline": "plain",
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "ceTypes",
+          "cmd": "find_types",
+          "args": {
+            "prefix": "CombatExtended",
+            "limit": 50
+          }
+        },
+        {
+          "as": "info",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        },
+        {
+          "as": "thingDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "ammoSets",
+          "cmd": "defs",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Standalone.AmmoSetDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "combatTuningDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Standalone.Combat.CombatTuningDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 50
+          }
+        },
+        {
+          "as": "dumpCombatTuning",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "AMC_CombatTuning",
+            "type": "AbsolutelyMoreCannons.Standalone.Combat.CombatTuningDef"
+          }
+        },
+        {
+          "as": "travelingShellDef",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "AMC_TravelingShell",
+            "type": "WorldObjectDef"
+          }
+        },
+        {
+          "as": "shellingResponseDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 50
+          }
+        },
+        {
+          "as": "settlementDef",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Settlement",
+            "type": "WorldObjectDef",
+            "depth": 2
+          }
+        },
+        {
+          "as": "translated",
+          "cmd": "log",
+          "args": {
+            "level": "message",
+            "contains": "[AMC] Standalone: translated",
+            "limit": 100
+          }
+        },
+        {
+          "as": "patchAllErrors",
+          "cmd": "log",
+          "args": {
+            "level": "error",
+            "contains": "PatchAll",
+            "limit": 100
+          }
+        },
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "translatorPatch",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.Standalone.XmlTranslator"
+          }
+        },
+        {
+          "as": "harmonyBarrel",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.TurretBarrelAnimation"
+          }
+        },
+        {
+          "as": "harmonyAccuracy",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.AccuracyControl"
+          }
+        },
+        {
+          "as": "harmonyBridge",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.DevAgentBridge"
+          }
+        },
+        {
+          "as": "parThingDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "parRecipeDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "RecipeDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "parResearchDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ResearchProjectDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "parAmmoSets",
+          "cmd": "defs",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Standalone.AmmoSetDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "dumpFlakBase",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_20mmFlak38_Base",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpFlakGun",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_20mmFlak38_Weapon",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpHowitzerBase",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_155mmGCT_Base",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpHowitzerGun",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_155mmGCT_Weapon",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpAmmo",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Ammo_155mmGCT_HE",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpAmmoSet",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "AmmoSet_155mmGCT_Shells",
+            "type": "AmmoSetDef"
+          }
+        },
+        {
+          "as": "dumpShell",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Bullet_155mmGCT_HE",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpBullet",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Bullet_20x139mm_APDS",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpCeBullet30AP",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Bullet_30x173mmNATO_AP",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpCeAmmo20AP",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Ammo_20x102mmNATO_AP",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpFragLarge",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Fragment_Large",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpFragSmall",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Fragment_Small",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpStatShotSpread",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "ShotSpread",
+            "type": "StatDef"
+          }
+        },
+        {
+          "as": "dumpStatReloadSpeed",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "ReloadSpeed",
+            "type": "StatDef"
+          }
+        },
+        {
+          "as": "dumpDamageBombSecondary",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Bomb_Secondary",
+            "type": "DamageDef"
+          }
+        },
+        {
+          "as": "dumpStatSightsEfficiency",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "SightsEfficiency",
+            "type": "StatDef"
+          }
+        },
+        {
+          "as": "dumpDamageFragment",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Fragment",
+            "type": "DamageDef"
+          }
+        },
+        {
+          "as": "dumpAmmoCatGrenadeHE",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "GrenadeHE",
+            "type": "AmmoCategoryDef"
+          }
+        },
+        {
+          "as": "dumpCasingOffset",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_25mmSIDAM_Weapon",
+            "type": "ThingDef",
+            "depth": 6
+          }
+        },
+        {
+          "as": "dumpBarrelOffsets",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_30mmFV510_Weapon",
+            "type": "ThingDef",
+            "depth": 6
+          }
+        },
+        {
+          "as": "ammoSetErrors",
+          "cmd": "log",
+          "args": {
+            "level": "error",
+            "contains": "ammo set entry",
+            "limit": 100
+          }
+        },
+        {
+          "as": "standInMote",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Mote_BigExplode",
+            "type": "ThingDef",
+            "depth": 1
+          }
+        },
+        {
+          "as": "standInFleckBigShell",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Fleck_BigShell",
+            "type": "FleckDef",
+            "depth": 1
+          }
+        },
+        {
+          "as": "standInFleckHighCal",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Fleck_RifleAmmoCasings_HighCal",
+            "type": "FleckDef",
+            "depth": 1
+          }
+        },
+        {
+          "as": "standInFilthHighCal",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Filth_RifleAmmoCasings_HighCal",
+            "type": "ThingDef",
+            "depth": 1
+          }
+        },
+        {
+          "as": "standInFilthCannon",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Filth_CannonAmmoCasings",
+            "type": "ThingDef",
+            "depth": 1
+          }
+        },
+        {
+          "as": "benchCNC",
+          "cmd": "bench_recipes",
+          "args": {
+            "defName": "CNCmachine"
+          }
+        },
+        {
+          "as": "benchTable",
+          "cmd": "bench_recipes",
+          "args": {
+            "defName": "TableMachining"
+          }
+        },
+        {
+          "as": "dumpAmmo20x138AP",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Ammo_20x138mm_AP",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpAmmo152HE",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Ammo_152mm2A65_HE",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpAmmo406Nuclear",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Ammo_406mm2A3_Nuclear",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpRecipe20x138AP",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "MakeAmmo_20x138mm_AP",
+            "type": "RecipeDef"
+          }
+        },
+        {
+          "as": "dumpRecipeStandIn20HE",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "MakeAmmo_20x102mmNATO_HE",
+            "type": "RecipeDef"
+          }
+        },
+        {
+          "as": "dumpRecipeStandIn30Inc",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "MakeAmmo_30x173mmNATO_Incendiary",
+            "type": "RecipeDef"
+          }
+        },
+        {
+          "as": "traderKind",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_CombatSupplier",
+            "type": "TraderKindDef",
+            "depth": 2
+          }
+        },
+        {
+          "as": "traderWillTrade152",
+          "cmd": "trader_will_trade",
+          "args": {
+            "traderKind": "Orbital_CombatSupplier",
+            "defName": "Ammo_152mm2A65_HE"
+          }
+        },
+        {
+          "as": "setupErrors",
+          "cmd": "log",
+          "args": {
+            "level": "error",
+            "contains": "[AMC] Standalone:",
+            "limit": 100
+          }
+        },
+        {
+          "as": "setupPatch",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.Standalone.AmmoSetup"
+          }
+        },
+        {
+          "as": "trader_Base_Outlander_Standard",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Base_Outlander_Standard",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Caravan_Outlander_BulkGoods",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Caravan_Outlander_BulkGoods",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Caravan_Outlander_PirateMerchant",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Caravan_Outlander_PirateMerchant",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Caravan_Outlander_Exotic",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Caravan_Outlander_Exotic",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Caravan_Outlander_CombatSupplier",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Caravan_Outlander_CombatSupplier",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Orbital_BulkGoods",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_BulkGoods",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Orbital_PirateMerchant",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_PirateMerchant",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Orbital_Exotic",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_Exotic",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Orbital_CombatSupplier",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_CombatSupplier",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "mode.value": "Standalone",
+          "ceTypes.count": 0,
+          "info.mods.0.assemblies": {
+            "contains": "Standalone"
+          },
+          "info.mods.0.loadFolders": {
+            "contains": "Standalone\""
+          },
+          "thingDefs.count": {
+            "min": 409
+          },
+          "ammoSets.count": {
+            "min": 47
+          },
+          "combatTuningDefs.count": 1,
+          "combatTuningDefs.defs.0.defName": "AMC_CombatTuning",
+          "dumpCombatTuning.tree.sharpPenetrationScale": {
+            "min": 0.0499,
+            "max": 0.0501
+          },
+          "dumpCombatTuning.tree.bluntPenetrationScale": {
+            "min": 0.00999,
+            "max": 0.01001
+          },
+          "dumpCombatTuning.tree.damageScale": 1,
+          "dumpCombatTuning.tree.spreadScale": 1,
+          "dumpCombatTuning.tree.speedIsCellsPerSecond": true,
+          "dumpCombatTuning.tree.bulletBuildingDamageFactor": 0.25,
+          "dumpCombatTuning.tree.explosionWallMultiplier": 1,
+          "travelingShellDef.defName": "AMC_TravelingShell",
+          "shellingResponseDefs.count": 9,
+          "settlementDef.defName": "Settlement",
+          "dumpFlakBase.tree.thingClass": "CE~.Building_TurretGunCE",
+          "translated.entries.length": 1,
+          "patchAllErrors.entries.length": 0,
+          "harmony.count": 69,
+          "harmonyBarrel.count": 62,
+          "harmonyAccuracy.count": 3,
+          "harmonyBridge.count": 2,
+          "translatorPatch.count": 1,
+          "translatorPatch.patches.0": {
+            "contains": "|prefix|Verse.LoadedModManager::CombineIntoUnifiedXML("
+          },
+          "ammoSetErrors.entries.length": 0,
+          "standInMote.defName": "Mote_BigExplode",
+          "standInFleckBigShell.defName": "Fleck_BigShell",
+          "standInFleckHighCal.defName": "Fleck_RifleAmmoCasings_HighCal",
+          "standInFilthHighCal.defName": "Filth_RifleAmmoCasings_HighCal",
+          "standInFilthCannon.defName": "Filth_CannonAmmoCasings",
+          "parThingDefs.count": 431,
+          "parRecipeDefs.count": 69,
+          "parResearchDefs.count": 59,
+          "parAmmoSets.count": 47,
+          "benchCNC.count": 70,
+          "benchTable.count": 102,
+          "benchCNC.recipes": {
+            "contains": "\"MakeAmmo_30x173mmNATO_Sabot\""
+          },
+          "benchTable.recipes": {
+            "contains": "\"MakeAmmo_20x102mmNATO_AP\""
+          },
+          "dumpAmmo20x138AP.tree.tradeability": "All",
+          "dumpAmmo152HE.tree.tradeability": "All",
+          "dumpAmmo406Nuclear.tree.tradeability": "All",
+          "traderWillTrade152.willTrade": true,
+          "traderKind.tree.stockGenerators.length": 17,
+          "setupErrors.entries.length": 0,
+          "setupPatch.count": 1,
+          "setupPatch.patches.0": {
+            "contains": "|postfix|Verse.StaticConstructorOnStartupUtility::CallAll("
+          },
+          "dumpAmmo152HE.tree.description": "Ammunitions for 152.4mm 2A65 weapon type\n\nHigh explosive: Bursts on impact and throws fragments over a wide area.\n\nFired by: 2S19 Msta Gun, Auto 2S19 Msta Gun"
+        }
+      },
+      "comment": "First clean Standalone load. standIn* probes cover stand-ins found only by name at run time (no load error if missing). harmony* counts are pinned per owner (the owner filter is a substring match, so harmony.count includes the translator's one patch). harmonyBarrel is 52 since phase 2 Task 11: the shared PatchAll also applies the Standalone-only AvoidGridLongRange transpiler (51 + 1). dumpCasingOffset / dumpBarrelOffsets show UnityEngine.Vector2 fields of kernel extensions filled from XML. dumpShell, dumpBullet (Bullet_20x139mm_APDS, a BulletCE projectile on the stand-in BaseBulletCE parent, since phase 3 Task 9; it was the explosive Bullet_20x138mm_AP) and the dumpCe*/dumpFrag*/dumpStat*/dumpDamage*/dumpAmmoCat* probes are the stand-in drift check: the same probes run in ce-right-order, where those names are Combat Extended's own defs, and def_parity.mjs compares the values (intended differences in parity.ignore.json). They add no def, so no pinned count changed. The ammoCategoryWarnings probe (phase 3 Task 5) was removed in the final fix wave: it looked for a warning the code no longer has (the startup check that warned about ammo types sharing a category was removed when the ammo menu began listing such types one by one), so it could not fail. Since phase 4 Task 6 harmony is 59 and harmonyAccuracy 3 (were 60 and 4): the FCS range bonus, AccuracyControl's postfix on Verb.CanHitTargetFrom(IntVec3, LocalTargetInfo), is removed in both modes (the FCS shortens the pause between bursts instead, in the existing BurstComplete postfix: no new patch). Since phase 4 Task 8 harmony is 60 and harmonyBarrel 53: the kernel verb now has IncrementBarrelCount, so the shared postfix Postfix_Verb_LaunchProjectileCE_IncrementBarrelCount (projectiles leave from the barrel tip) lands on it. Since phase 4 Task 9 harmony is 61 and harmonyBarrel 54: the kernel turret now declares its own TryFindNewTarget (its own target choice), so the shared postfix Postfix_TurretGun_TryFindNewTarget, applied to the most-derived TryFindNewTarget of vanilla's turret and of each kernel turret type, lands on the override as well as on vanilla's. Since phase 5 Task 8 the case also lists and dumps the Standalone-only CombatTuningDef AMC_CombatTuning (Standalone/Defs/AMC_CombatTuning.xml, the combat model's conversion constants): exactly one, with its starting values. It is not a ThingDef, so no pinned ThingDef count changed; CE mode has no such def, and def_parity.mjs leaves the two probes out (they ran in one case only). Since phase 5 Task 13 harmony is 62 and harmonyBarrel 55: the shared PatchAll also applies the Standalone-only KernelExplosions postfix on Explosion.GetDamageAmountAt (AMC's explosions meet vanilla's Wall as Combat Extended has it); the tuning def gained explosionWallMultiplier 1. Since Task 13's fix round 1 harmony is 64 and harmonyBarrel 57: KernelExplosions.DamageThingPatch adds a prefix and a finalizer on vanilla's DamageWorker.ExplosionDamageThing (the thing an AMC explosion damages, for CE's Bullet building factor on its Bullet-type blasts). Since phase 5 Task 17 harmony is 65 and harmonyBarrel 58: the shared PatchAll also applies the Standalone-only GunShieldBulletPatch, a prefix on vanilla's Bullet.Impact (a vanilla bullet that strikes a seated open-top gunner meets his gun shield first). Since Task 17's fix round 1 harmony is 66 and harmonyBarrel 59: GunShieldCoverPatch, a postfix on vanilla's Projectile.CanHit (inside a shield's arc the seated gunner's own turret is not cover for a vanilla bullet aimed at him). Since Task 17's fix round 2 the counts stay 66 and 59: the CanHit postfix is gone (-1) and GunShieldCoverPatch is now a postfix on vanilla's private CoverUtility.TryFindAdjustedCoverInCell (+1; the shot report's cover). Since 2026-12-08 (O13 / TODO 134) harmony is 67 and harmonyBarrel 60: AmmoCookingHaulPatch adds a postfix on HaulAIUtility.PawnCanAutomaticallyHaulFast (+1; colonists do not haul ammo stacks that are cooking off)."
+    },
+    {
+      "name": "standalone-reload",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "extra": "-AmcStandalone",
+      "baseline": "plain",
+      "sameGameAs": "standalone-load",
+      "probes": [
+        {
+          "as": "thingDefsBefore",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "ammoSetsBefore",
+          "cmd": "defs",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Standalone.AmmoSetDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "benchCNCBefore",
+          "cmd": "bench_recipes",
+          "args": {
+            "defName": "CNCmachine"
+          }
+        },
+        {
+          "as": "benchTableBefore",
+          "cmd": "bench_recipes",
+          "args": {
+            "defName": "TableMachining"
+          }
+        },
+        {
+          "as": "reload",
+          "cmd": "reload_playdata",
+          "args": {
+            "timeout_s": 300
+          }
+        },
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "ceTypes",
+          "cmd": "find_types",
+          "args": {
+            "prefix": "CombatExtended",
+            "limit": 50
+          }
+        },
+        {
+          "as": "info",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        },
+        {
+          "as": "thingDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "ammoSets",
+          "cmd": "defs",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Standalone.AmmoSetDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "combatTuningDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Standalone.Combat.CombatTuningDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 50
+          }
+        },
+        {
+          "as": "dumpCombatTuning",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "AMC_CombatTuning",
+            "type": "AbsolutelyMoreCannons.Standalone.Combat.CombatTuningDef"
+          }
+        },
+        {
+          "as": "travelingShellDef",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "AMC_TravelingShell",
+            "type": "WorldObjectDef"
+          }
+        },
+        {
+          "as": "shellingResponseDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 50
+          }
+        },
+        {
+          "as": "settlementDef",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Settlement",
+            "type": "WorldObjectDef",
+            "depth": 2
+          }
+        },
+        {
+          "as": "translated",
+          "cmd": "log",
+          "args": {
+            "level": "message",
+            "contains": "[AMC] Standalone: translated",
+            "limit": 100
+          }
+        },
+        {
+          "as": "patchAllErrors",
+          "cmd": "log",
+          "args": {
+            "level": "error",
+            "contains": "PatchAll",
+            "limit": 100
+          }
+        },
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "translatorPatch",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.Standalone.XmlTranslator"
+          }
+        },
+        {
+          "as": "harmonyBarrel",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.TurretBarrelAnimation"
+          }
+        },
+        {
+          "as": "harmonyAccuracy",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.AccuracyControl"
+          }
+        },
+        {
+          "as": "harmonyBridge",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.DevAgentBridge"
+          }
+        },
+        {
+          "as": "benchCNC",
+          "cmd": "bench_recipes",
+          "args": {
+            "defName": "CNCmachine"
+          }
+        },
+        {
+          "as": "benchTable",
+          "cmd": "bench_recipes",
+          "args": {
+            "defName": "TableMachining"
+          }
+        },
+        {
+          "as": "parRecipeDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "RecipeDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "dumpAmmo152HE",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Ammo_152mm2A65_HE",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "traderKind",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_CombatSupplier",
+            "type": "TraderKindDef",
+            "depth": 2
+          }
+        },
+        {
+          "as": "traderWillTrade152",
+          "cmd": "trader_will_trade",
+          "args": {
+            "traderKind": "Orbital_CombatSupplier",
+            "defName": "Ammo_152mm2A65_HE"
+          }
+        },
+        {
+          "as": "reloadUFlakBase",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_U20mmFlak38_Base",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "setupErrors",
+          "cmd": "log",
+          "args": {
+            "level": "error",
+            "contains": "[AMC] Standalone:",
+            "limit": 100
+          }
+        },
+        {
+          "as": "setupPatch",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.Standalone.AmmoSetup"
+          }
+        },
+        {
+          "as": "travelingShellDef",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "AMC_TravelingShell",
+            "type": "WorldObjectDef"
+          }
+        },
+        {
+          "as": "shellingResponseDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 50
+          }
+        },
+        {
+          "as": "settlementDef",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Settlement",
+            "type": "WorldObjectDef",
+            "depth": 2
+          }
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "mode.value": "Standalone",
+          "ceTypes.count": 0,
+          "info.mods.0.assemblies": {
+            "contains": "Standalone"
+          },
+          "info.mods.0.loadFolders": {
+            "contains": "Standalone\""
+          },
+          "thingDefs.count": 431,
+          "ammoSets.count": 47,
+          "combatTuningDefs.count": 1,
+          "combatTuningDefs.defs.0.defName": "AMC_CombatTuning",
+          "dumpCombatTuning.tree.sharpPenetrationScale": {
+            "min": 0.0499,
+            "max": 0.0501
+          },
+          "dumpCombatTuning.tree.bluntPenetrationScale": {
+            "min": 0.00999,
+            "max": 0.01001
+          },
+          "dumpCombatTuning.tree.damageScale": 1,
+          "dumpCombatTuning.tree.spreadScale": 1,
+          "dumpCombatTuning.tree.speedIsCellsPerSecond": true,
+          "dumpCombatTuning.tree.bulletBuildingDamageFactor": 0.25,
+          "dumpCombatTuning.tree.explosionWallMultiplier": 1,
+          "travelingShellDef.defName": "AMC_TravelingShell",
+          "shellingResponseDefs.count": 9,
+          "settlementDef.defName": "Settlement",
+          "patchAllErrors.entries.length": 0,
+          "harmony.count": 69,
+          "harmonyBarrel.count": 62,
+          "harmonyAccuracy.count": 3,
+          "harmonyBridge.count": 2,
+          "translatorPatch.count": 1,
+          "translatorPatch.patches.0": {
+            "contains": "|prefix|Verse.LoadedModManager::CombineIntoUnifiedXML("
+          },
+          "thingDefsBefore.count": 431,
+          "ammoSetsBefore.count": 47,
+          "reload.reloaded": true,
+          "translated.entries.length": 2,
+          "benchCNCBefore.count": 70,
+          "benchTableBefore.count": 102,
+          "parRecipeDefs.count": 69,
+          "benchCNC.count": 70,
+          "benchTable.count": 102,
+          "benchCNC.recipes": {
+            "contains": "\"MakeAmmo_30x173mmNATO_Sabot\""
+          },
+          "benchTable.recipes": {
+            "contains": "\"MakeAmmo_20x102mmNATO_AP\""
+          },
+          "dumpAmmo152HE.tree.tradeability": "All",
+          "traderWillTrade152.willTrade": true,
+          "traderKind.tree.stockGenerators.length": 17,
+          "setupErrors.entries.length": 0,
+          "setupPatch.count": 1,
+          "dumpAmmo152HE.tree.description": "Ammunitions for 152.4mm 2A65 weapon type\n\nHigh explosive: Bursts on impact and throws fragments over a wide area.\n\nFired by: 2S19 Msta Gun, Auto 2S19 Msta Gun",
+          "reloadUFlakBase.tree.building.turretBurstWarmupTime.min": 3,
+          "reloadUFlakBase.tree.building.turretBurstWarmupTime.max": 3
+        }
+      },
+      "comment": "In-process play data reload (what a language change does). The translator runs again on the new pack (a second '[AMC] Standalone: translated' line), its prefix stays applied once. Counts before and after are pinned to the same numbers: 431 ThingDefs = the 409 of CE mode + 22 stand-in ThingDefs; 47 ammo sets = AMC's 46 + the 30x173mm stand-in. Since phase 4 Task 6 harmony is 59 and harmonyAccuracy 3 (were 60 and 4): the FCS range bonus, AccuracyControl's postfix on Verb.CanHitTargetFrom(IntVec3, LocalTargetInfo), is removed in both modes (the FCS shortens the pause between bursts instead, in the existing BurstComplete postfix: no new patch). Since phase 4 Task 8 harmony is 60 and harmonyBarrel 53: the kernel verb now has IncrementBarrelCount, so the shared postfix Postfix_Verb_LaunchProjectileCE_IncrementBarrelCount (projectiles leave from the barrel tip) lands on it. Since phase 4 Task 9 harmony is 61 and harmonyBarrel 54: the kernel turret now declares its own TryFindNewTarget (its own target choice), so the shared postfix Postfix_TurretGun_TryFindNewTarget, applied to the most-derived TryFindNewTarget of vanilla's turret and of each kernel turret type, lands on the override as well as on vanilla's. Since phase 4 Task 13 the case also dumps Turret_U20mmFlak38_Base after the reload: the building's warm-up range (turretBurstWarmupTime, vanilla's default 0.25-0.75 s in the XML) is exactly its gun's warmupTime, 3 s (Unmanned/U20mmFlak38.xml; def_dump does not show a ThingDef's verbs, so the gun's number is pinned from the XML, and modes_scenario.mjs first-shot-timing reads it from the live verb), set by Standalone/Setup/WarmupSetup.cs, which runs again after the reload (no new Harmony patch: it runs in the ammo setup's postfix). Since phase 5 Task 6 it runs in standalone-load's game, after that case (sameGameAs: one configuration, and a play data reload must come last in a shared game); its probes before the reload are reads, and standalone-load's probes neither log nor change play data. Since phase 5 Task 8 the case also lists and dumps the Standalone-only CombatTuningDef AMC_CombatTuning (Standalone/Defs/AMC_CombatTuning.xml, the combat model's conversion constants): exactly one, with its starting values, after the reload as well (a play data reload reads it again). Since 2026-12-08 (O13 / TODO 134) harmony is 67 and harmonyBarrel 60 (AmmoCookingHaulPatch)."
+    },
+    {
+      "name": "standalone-switch-with-ce",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "ceteam.combatextended",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "extra": "-AmcStandalone",
+      "baseline": "ce",
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "info",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        },
+        {
+          "as": "amcDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "translatorPatch",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.Standalone.XmlTranslator"
+          }
+        },
+        {
+          "as": "benchCNC",
+          "cmd": "bench_recipes",
+          "args": {
+            "defName": "CNCmachine"
+          }
+        },
+        {
+          "as": "traderKind",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_CombatSupplier",
+            "type": "TraderKindDef",
+            "depth": 2
+          }
+        },
+        {
+          "as": "setupPatch",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.Standalone.AmmoSetup"
+          }
+        },
+        {
+          "as": "travelingShellDef",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "AMC_TravelingShell",
+            "type": "WorldObjectDef"
+          }
+        },
+        {
+          "as": "shellingResponseDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 50
+          }
+        },
+        {
+          "as": "settlementDef",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Settlement",
+            "type": "WorldObjectDef",
+            "depth": 2
+          }
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "mode.value": "CE",
+          "info.mods.0.loadFolders.length": 2,
+          "amcDefs.count": 409,
+          "translatorPatch.count": 0,
+          "benchCNC.count": 62,
+          "traderKind.tree.stockGenerators.length": 23,
+          "setupPatch.count": 0
+        }
+      },
+      "comment": "With CE the switch is ignored: CE mode, no Standalone load folder, no translator."
+    },
+    {
+      "name": "no-ce-no-switch",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "baseline": "plain",
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "amcDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "info",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        },
+        {
+          "as": "wins",
+          "cmd": "windows",
+          "args": {}
+        },
+        {
+          "as": "traderKind",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_CombatSupplier",
+            "type": "TraderKindDef",
+            "depth": 2
+          }
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "errorsMatching": [
+          {
+            "pattern": "^\\[AMC\\] Absolutely More Cannons was not loaded: this build requires Combat Extended\\.",
+            "count": 1
+          }
+        ],
+        "probes": {
+          "mode.value": "Refused:CeRequiredInThisBuild",
+          "amcDefs.count": 0,
+          "harmony.count": 0,
+          "info.mods.0.loadFolders": [],
+          "info.mods.0.modClasses": [
+            "AbsolutelyMoreCannons.Loader.AmcLoaderMod"
+          ],
+          "traderKind.tree.stockGenerators.length": 15
+        }
+      }
+    },
+    {
+      "name": "ce-right-order",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "ceteam.combatextended",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "baseline": "ce",
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "amcDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "info",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        },
+        {
+          "as": "wins",
+          "cmd": "windows",
+          "args": {}
+        },
+        {
+          "as": "info2",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "faryzal2020.amcce"
+          }
+        },
+        {
+          "as": "parThingDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "parRecipeDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "RecipeDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "parResearchDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ResearchProjectDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "parAmmoSets",
+          "cmd": "defs",
+          "args": {
+            "type": "CombatExtended.AmmoSetDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        },
+        {
+          "as": "dumpFlakBase",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_20mmFlak38_Base",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpFlakGun",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_20mmFlak38_Weapon",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpHowitzerBase",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_155mmGCT_Base",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpHowitzerGun",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_155mmGCT_Weapon",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpAmmo",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Ammo_155mmGCT_HE",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpAmmoSet",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "AmmoSet_155mmGCT_Shells",
+            "type": "AmmoSetDef"
+          }
+        },
+        {
+          "as": "dumpShell",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Bullet_155mmGCT_HE",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpBullet",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Bullet_20x139mm_APDS",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpCeBullet30AP",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Bullet_30x173mmNATO_AP",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpCeAmmo20AP",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Ammo_20x102mmNATO_AP",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpFragLarge",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Fragment_Large",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpFragSmall",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Fragment_Small",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpStatShotSpread",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "ShotSpread",
+            "type": "StatDef"
+          }
+        },
+        {
+          "as": "dumpStatReloadSpeed",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "ReloadSpeed",
+            "type": "StatDef"
+          }
+        },
+        {
+          "as": "dumpDamageBombSecondary",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Bomb_Secondary",
+            "type": "DamageDef"
+          }
+        },
+        {
+          "as": "dumpStatSightsEfficiency",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "SightsEfficiency",
+            "type": "StatDef"
+          }
+        },
+        {
+          "as": "dumpDamageFragment",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Fragment",
+            "type": "DamageDef"
+          }
+        },
+        {
+          "as": "dumpAmmoCatGrenadeHE",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "GrenadeHE",
+            "type": "AmmoCategoryDef"
+          }
+        },
+        {
+          "as": "benchCNC",
+          "cmd": "bench_recipes",
+          "args": {
+            "defName": "CNCmachine"
+          }
+        },
+        {
+          "as": "benchTable",
+          "cmd": "bench_recipes",
+          "args": {
+            "defName": "TableMachining"
+          }
+        },
+        {
+          "as": "dumpAmmo20x138AP",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Ammo_20x138mm_AP",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpAmmo152HE",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Ammo_152mm2A65_HE",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpAmmo406Nuclear",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Ammo_406mm2A3_Nuclear",
+            "type": "ThingDef"
+          }
+        },
+        {
+          "as": "dumpRecipe20x138AP",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "MakeAmmo_20x138mm_AP",
+            "type": "RecipeDef"
+          }
+        },
+        {
+          "as": "dumpRecipeStandIn20HE",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "MakeAmmo_20x102mmNATO_HE",
+            "type": "RecipeDef"
+          }
+        },
+        {
+          "as": "dumpRecipeStandIn30Inc",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "MakeAmmo_30x173mmNATO_Incendiary",
+            "type": "RecipeDef"
+          }
+        },
+        {
+          "as": "traderKind",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_CombatSupplier",
+            "type": "TraderKindDef",
+            "depth": 2
+          }
+        },
+        {
+          "as": "traderWillTrade152",
+          "cmd": "trader_will_trade",
+          "args": {
+            "traderKind": "Orbital_CombatSupplier",
+            "defName": "Ammo_152mm2A65_HE"
+          }
+        },
+        {
+          "as": "trader_Base_Outlander_Standard",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Base_Outlander_Standard",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Caravan_Outlander_BulkGoods",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Caravan_Outlander_BulkGoods",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Caravan_Outlander_PirateMerchant",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Caravan_Outlander_PirateMerchant",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Caravan_Outlander_Exotic",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Caravan_Outlander_Exotic",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Caravan_Outlander_CombatSupplier",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Caravan_Outlander_CombatSupplier",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Orbital_BulkGoods",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_BulkGoods",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Orbital_PirateMerchant",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_PirateMerchant",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Orbital_Exotic",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_Exotic",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "trader_Orbital_CombatSupplier",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Orbital_CombatSupplier",
+            "type": "TraderKindDef",
+            "depth": 3
+          }
+        },
+        {
+          "as": "setupPatch",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons.Standalone.AmmoSetup"
+          }
+        },
+        {
+          "as": "travelingShellDef",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "AMC_TravelingShell",
+            "type": "WorldObjectDef"
+          }
+        },
+        {
+          "as": "shellingResponseDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 50
+          }
+        },
+        {
+          "as": "settlementDef",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Settlement",
+            "type": "WorldObjectDef",
+            "depth": 2
+          }
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "mode.value": "CE",
+          "amcDefs.count": 409,
+          "harmony.count": 121,
+          "info.mods.0.assemblies": {
+            "contains": "Payload/CE/AbsolutelyMoreCannons.dll"
+          },
+          "info2.mods.0.assemblies": {
+            "contains": "AMC.Loader"
+          },
+          "info.mods.0.modClasses": {
+            "contains": "AbsolutelyMoreCannons.TurretBarrelAnimationMod"
+          },
+          "info.mods.0.assemblies.length": 2,
+          "info.mods.0.loadFolders.length": 2,
+          "parThingDefs.count": 409,
+          "parRecipeDefs.count": 61,
+          "parResearchDefs.count": 58,
+          "parAmmoSets.count": 46,
+          "benchCNC.count": 62,
+          "benchTable.count": 131,
+          "dumpAmmo20x138AP.tree.tradeability": "All",
+          "dumpAmmo152HE.tree.tradeability": "All",
+          "dumpAmmo406Nuclear.tree.tradeability": "All",
+          "traderWillTrade152.willTrade": true,
+          "traderKind.tree.stockGenerators.length": 23,
+          "setupPatch.count": 0
+        }
+      },
+      "comment": "Copied from phase1.matrix.json, plus the parity probes (par*, dump*) that def_parity.mjs compares with standalone-load. loadFolders.length 2: '/' and 'Common', no 'Standalone'. The stand-in drift probes (dumpShell ... dumpAmmoCatGrenadeHE) dump Combat Extended's own defs here. harmony.count is pinned to 120 since phase 4 Task 6 (it was only required to be at least 1): baseline/ce_regression.report.json recorded 121 AMC patches with CE, and Task 6 removes one, AccuracyControl's postfix on Verb.CanHitTargetFrom(IntVec3, LocalTargetInfo) (the FCS range bonus, which never acted on CE's verb). Since phase 5 Task 10 it is 121: AccuracyControl also patches the two-argument Verb_LaunchProjectileCE.ShiftVecReportFor(LocalTargetInfo, IntVec3) (postfix Postfix_ShiftVecReportFor_Spread), so the spread reduction reaches the shot (the owner's answer to phase 5's question 2); without CE nothing is patched there (the kernel verb has no such method)."
+    },
+    {
+      "name": "standalone-trader",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "extra": "-AmcStandalone",
+      "wait": "playing",
+      "quicktest": true,
+      "baseline": "plain",
+      "probes": [
+        {
+          "as": "traderStock1",
+          "cmd": "trader_stock",
+          "args": {
+            "traderKind": "Orbital_CombatSupplier",
+            "seed": 1
+          }
+        },
+        {
+          "as": "traderStock2",
+          "cmd": "trader_stock",
+          "args": {
+            "traderKind": "Orbital_CombatSupplier",
+            "seed": 2
+          }
+        },
+        {
+          "as": "traderStock3",
+          "cmd": "trader_stock",
+          "args": {
+            "traderKind": "Orbital_CombatSupplier",
+            "seed": 3
+          }
+        },
+        {
+          "as": "traderWillTrade152",
+          "cmd": "trader_will_trade",
+          "args": {
+            "traderKind": "Orbital_CombatSupplier",
+            "defName": "Ammo_152mm2A65_HE"
+          }
+        },
+        {
+          "as": "parThingDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "traderWillTrade152.willTrade": true,
+          "traderStock1.leaked": 0,
+          "traderStock1.things": {
+            "contains": "\"def\":\"Ammo_"
+          },
+          "traderStock2.leaked": 0,
+          "traderStock2.things": {
+            "contains": "\"def\":\"Ammo_"
+          },
+          "traderStock3.leaked": 0,
+          "traderStock3.things": {
+            "contains": "\"def\":\"Ammo_"
+          }
+        }
+      }
+    },
+    {
+      "name": "ce-trader",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "ceteam.combatextended",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "wait": "playing",
+      "quicktest": true,
+      "baseline": "ce",
+      "probes": [
+        {
+          "as": "traderStock1",
+          "cmd": "trader_stock",
+          "args": {
+            "traderKind": "Orbital_CombatSupplier",
+            "seed": 1
+          }
+        },
+        {
+          "as": "traderStock2",
+          "cmd": "trader_stock",
+          "args": {
+            "traderKind": "Orbital_CombatSupplier",
+            "seed": 2
+          }
+        },
+        {
+          "as": "traderStock3",
+          "cmd": "trader_stock",
+          "args": {
+            "traderKind": "Orbital_CombatSupplier",
+            "seed": 3
+          }
+        },
+        {
+          "as": "traderWillTrade152",
+          "cmd": "trader_will_trade",
+          "args": {
+            "traderKind": "Orbital_CombatSupplier",
+            "defName": "Ammo_152mm2A65_HE"
+          }
+        },
+        {
+          "as": "parThingDefs",
+          "cmd": "defs",
+          "args": {
+            "type": "ThingDef",
+            "mod": "faryzal2020.amcce_copy",
+            "limit": 5000
+          }
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "traderWillTrade152.willTrade": true,
+          "traderStock1.leaked": 0,
+          "traderStock1.count": {
+            "min": 1
+          },
+          "traderStock2.leaked": 0,
+          "traderStock2.count": {
+            "min": 1
+          },
+          "traderStock3.leaked": 0,
+          "traderStock3.count": {
+            "min": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "muzzleflash-standalone",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "issaczhuang.muzzleflash",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "extra": "-AmcStandalone",
+      "wait": "playing",
+      "quicktest": true,
+      "baseline": "plain-muzzleflash",
+      "skipUnlessInstalled": [
+        "issaczhuang.muzzleflash"
+      ],
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "mfActive",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.AMCSettings",
+            "member": "IsMuzzleFlashModActive"
+          }
+        },
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "harmonySpawn",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "gunProps",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_U20mmFlak38_Weapon",
+            "depth": 3
+          }
+        },
+        {
+          "as": "devMode",
+          "cmd": "dev_mode",
+          "args": {
+            "on": true
+          }
+        },
+        {
+          "as": "power",
+          "cmd": "set_debug",
+          "args": {
+            "field": "unlimitedPower",
+            "value": true
+          }
+        },
+        {
+          "as": "storyteller",
+          "cmd": "set_debug",
+          "args": {
+            "field": "enableStoryteller",
+            "value": false
+          }
+        },
+        {
+          "as": "clear",
+          "cmd": "debug_action",
+          "args": {
+            "path": "Actions\\Destroy non-colonists"
+          }
+        },
+        {
+          "as": "logOn",
+          "cmd": "set_member",
+          "args": {
+            "root": "static:AbsolutelyMoreCannons.TurretBarrelAnimationMod",
+            "path": "settings.enableLogging",
+            "value": true
+          }
+        },
+        {
+          "as": "logMf",
+          "cmd": "set_member",
+          "args": {
+            "root": "static:AbsolutelyMoreCannons.TurretBarrelAnimationMod",
+            "path": "settings._logMuzzleFlashMod",
+            "value": true
+          }
+        },
+        {
+          "as": "cell",
+          "cmd": "find_cell",
+          "args": {
+            "x": 125,
+            "z": 125,
+            "radius": 50,
+            "clearRadius": 5
+          }
+        },
+        {
+          "as": "turret",
+          "cmd": "spawn_thing",
+          "args": {
+            "defName": "Turret_U20mmFlak38_Base",
+            "x": "${cell.x}",
+            "z": "${cell.z}",
+            "faction": "player",
+            "power": true
+          }
+        },
+        {
+          "as": "fcs",
+          "cmd": "turret_fcs",
+          "args": {
+            "id": "${turret.id}"
+          }
+        },
+        {
+          "as": "load",
+          "cmd": "turret_ammo",
+          "args": {
+            "id": "${turret.id}",
+            "ammoDef": "Ammo_20x138mm_AP",
+            "count": 1
+          }
+        },
+        {
+          "as": "telemetry",
+          "cmd": "telemetry_start",
+          "args": {
+            "runId": "muzzleflash"
+          }
+        },
+        {
+          "as": "hostile",
+          "cmd": "spawn_pawn",
+          "args": {
+            "kindDef": "Drifter",
+            "faction": "hostile",
+            "x": "${cell.x}+4",
+            "z": "${cell.z}"
+          }
+        },
+        {
+          "as": "hold",
+          "cmd": "pawn_hold",
+          "args": {
+            "id": "${hostile.id}",
+            "ticks": 3000
+          }
+        },
+        {
+          "as": "fire",
+          "cmd": "tick",
+          "args": {
+            "n": 900
+          }
+        },
+        {
+          "as": "launches",
+          "cmd": "events",
+          "args": {
+            "type": "launch",
+            "limit": 500
+          }
+        },
+        {
+          "as": "spawned",
+          "cmd": "log",
+          "args": {
+            "contains": "[SPAWNED]",
+            "limit": 200
+          }
+        },
+        {
+          "as": "prevented",
+          "cmd": "log",
+          "args": {
+            "contains": "[PREVENTED]",
+            "limit": 200
+          }
+        },
+        {
+          "as": "turretAfter",
+          "cmd": "query_things",
+          "args": {
+            "id": "${turret.id}"
+          }
+        },
+        {
+          "as": "telemetryStop",
+          "cmd": "telemetry_stop",
+          "args": {}
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "mode.value": "Standalone",
+          "mfActive.value": "True",
+          "harmony": {
+            "contains": "Postfix_TryCastShot_MuzzleFlashGate"
+          },
+          "harmonySpawn": {
+            "contains": "Prefix_MuzzleFlashUtility_SpawnMuzzleFlash"
+          },
+          "gunProps.tree": {
+            "contains": "MuzzleFlashProps"
+          },
+          "load.ammo.magCount": 1,
+          "hold.held": true,
+          "launches.events.length": 1,
+          "spawned.entries.length": 1,
+          "turretAfter.things.0.turret.ammo.magCount": 0
+        }
+      }
+    },
+    {
+      "name": "muzzleflash-ce",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "ceteam.combatextended",
+        "issaczhuang.muzzleflash",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "wait": "playing",
+      "quicktest": true,
+      "baseline": "ce-muzzleflash",
+      "skipUnlessInstalled": [
+        "issaczhuang.muzzleflash"
+      ],
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "mfActive",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.AMCSettings",
+            "member": "IsMuzzleFlashModActive"
+          }
+        },
+        {
+          "as": "harmony",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "harmonySpawn",
+          "cmd": "harmony_patches",
+          "args": {
+            "owner": "AbsolutelyMoreCannons"
+          }
+        },
+        {
+          "as": "gunProps",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_U20mmFlak38_Weapon",
+            "depth": 3
+          }
+        },
+        {
+          "as": "devMode",
+          "cmd": "dev_mode",
+          "args": {
+            "on": true
+          }
+        },
+        {
+          "as": "power",
+          "cmd": "set_debug",
+          "args": {
+            "field": "unlimitedPower",
+            "value": true
+          }
+        },
+        {
+          "as": "storyteller",
+          "cmd": "set_debug",
+          "args": {
+            "field": "enableStoryteller",
+            "value": false
+          }
+        },
+        {
+          "as": "clear",
+          "cmd": "debug_action",
+          "args": {
+            "path": "Actions\\Destroy non-colonists"
+          }
+        },
+        {
+          "as": "logOn",
+          "cmd": "set_member",
+          "args": {
+            "root": "static:AbsolutelyMoreCannons.TurretBarrelAnimationMod",
+            "path": "settings.enableLogging",
+            "value": true
+          }
+        },
+        {
+          "as": "logMf",
+          "cmd": "set_member",
+          "args": {
+            "root": "static:AbsolutelyMoreCannons.TurretBarrelAnimationMod",
+            "path": "settings._logMuzzleFlashMod",
+            "value": true
+          }
+        },
+        {
+          "as": "cell",
+          "cmd": "find_cell",
+          "args": {
+            "x": 125,
+            "z": 125,
+            "radius": 50,
+            "clearRadius": 5
+          }
+        },
+        {
+          "as": "turret",
+          "cmd": "spawn_thing",
+          "args": {
+            "defName": "Turret_U20mmFlak38_Base",
+            "x": "${cell.x}",
+            "z": "${cell.z}",
+            "faction": "player",
+            "power": true
+          }
+        },
+        {
+          "as": "fcs",
+          "cmd": "turret_fcs",
+          "args": {
+            "id": "${turret.id}"
+          }
+        },
+        {
+          "as": "load",
+          "cmd": "turret_ammo",
+          "args": {
+            "id": "${turret.id}",
+            "ammoDef": "Ammo_20x138mm_AP",
+            "count": 1
+          }
+        },
+        {
+          "as": "telemetry",
+          "cmd": "telemetry_start",
+          "args": {
+            "runId": "muzzleflash"
+          }
+        },
+        {
+          "as": "hostile",
+          "cmd": "spawn_pawn",
+          "args": {
+            "kindDef": "Drifter",
+            "faction": "hostile",
+            "x": "${cell.x}+4",
+            "z": "${cell.z}"
+          }
+        },
+        {
+          "as": "hold",
+          "cmd": "pawn_hold",
+          "args": {
+            "id": "${hostile.id}",
+            "ticks": 3000
+          }
+        },
+        {
+          "as": "fire",
+          "cmd": "tick",
+          "args": {
+            "n": 900
+          }
+        },
+        {
+          "as": "launches",
+          "cmd": "events",
+          "args": {
+            "type": "launch",
+            "limit": 500
+          }
+        },
+        {
+          "as": "spawned",
+          "cmd": "log",
+          "args": {
+            "contains": "[SPAWNED]",
+            "limit": 200
+          }
+        },
+        {
+          "as": "prevented",
+          "cmd": "log",
+          "args": {
+            "contains": "[PREVENTED]",
+            "limit": 200
+          }
+        },
+        {
+          "as": "turretAfter",
+          "cmd": "query_things",
+          "args": {
+            "id": "${turret.id}"
+          }
+        },
+        {
+          "as": "telemetryStop",
+          "cmd": "telemetry_stop",
+          "args": {}
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "mode.value": "CE",
+          "mfActive.value": "True",
+          "harmony": {
+            "contains": "Postfix_TryCastShot_MuzzleFlashGate"
+          },
+          "harmonySpawn": {
+            "contains": "Prefix_MuzzleFlashUtility_SpawnMuzzleFlash"
+          },
+          "gunProps.tree": {
+            "contains": "MuzzleFlashProps"
+          },
+          "load.ammo.magCount": 1,
+          "hold.held": true,
+          "launches.events.length": 1,
+          "spawned.entries.length": 1,
+          "turretAfter.things.0.turret.ammo.magCount": 0
+        }
+      }
+    },
+    {
+      "name": "sos2-patch-standalone",
+      "mods": [
+        "ludeon.rimworld",
+        "brrainz.harmony",
+        "smashphil.vehicleframework",
+        "kentington.saveourship2",
+        "faryzal2020.amcce_copy",
+        "rimtestharness.harness"
+      ],
+      "extra": "-AmcStandalone",
+      "baseline": "plain-sos2",
+      "skipUnlessInstalled": [
+        "smashphil.vehicleframework",
+        "kentington.saveourship2"
+      ],
+      "probes": [
+        {
+          "as": "mode",
+          "cmd": "get_static",
+          "args": {
+            "type": "AbsolutelyMoreCannons.Loader.AmcMode",
+            "member": "Summary"
+          }
+        },
+        {
+          "as": "sos2",
+          "cmd": "mod_info",
+          "args": {
+            "mod": "kentington.saveourship2"
+          }
+        },
+        {
+          "as": "turretBase",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_20mmFlak38_Base",
+            "depth": 2
+          }
+        },
+        {
+          "as": "artilleryBase",
+          "cmd": "def_dump",
+          "args": {
+            "defName": "Turret_150mmSIG33_indirect_Base",
+            "depth": 2
+          }
+        }
+      ],
+      "expect": {
+        "unexpectedErrors": 0,
+        "probes": {
+          "mode.value": "Standalone",
+          "sos2.mods.length": 1,
+          "turretBase.tree.placeWorkers": {
+            "contains": "SaveOurShip2.PlaceWorker_OnShipHull"
+          },
+          "artilleryBase.tree.placeWorkers": {
+            "contains": "SaveOurShip2.PlaceWorker_OnShipHull"
+          }
+        }
+      }
+    }
+  ]
+}

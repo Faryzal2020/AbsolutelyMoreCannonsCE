@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Standalone mode only. Stand-in for Combat Extended's 30x173mm ammo set, which AMC's GAU-8 and small autoloader use
+  directly, with its four cartridges and four projectiles. Masses, bulk, stack size, ammo classes, spawn chances and
+  ballistics are Combat Extended's; labels, descriptions and textures are AMC's own. The cartridges' recipes
+  are in Recipes_StandInAmmo.xml.
+-->
+<Defs>
+
+	<CombatExtended.AmmoSetDef>
+		<defName>AmmoSet_30x173mmNATO</defName>
+		<label>30x173mm cartridges</label>
+		<ammoTypes>
+			<Ammo_30x173mmNATO_AP>Bullet_30x173mmNATO_AP</Ammo_30x173mmNATO_AP>
+			<Ammo_30x173mmNATO_Incendiary>Bullet_30x173mmNATO_Incendiary</Ammo_30x173mmNATO_Incendiary>
+			<Ammo_30x173mmNATO_HE>Bullet_30x173mmNATO_HE</Ammo_30x173mmNATO_HE>
+			<Ammo_30x173mmNATO_Sabot>Bullet_30x173mmNATO_Sabot</Ammo_30x173mmNATO_Sabot>
+		</ammoTypes>
+		<similarTo>AmmoSet_Autocannon</similarTo>
+	</CombatExtended.AmmoSetDef>
+
+	<ThingDef Class="CombatExtended.AmmoDef" Name="AMC_StandIn_Ammo30x173mmBase" ParentName="MediumAmmoBase" Abstract="True">
+		<description>A large 30mm cartridge for heavy rotary cannons.</description>
+		<statBases>
+			<Mass>0.837</Mass>
+			<Bulk>1.22</Bulk>
+		</statBases>
+		<tradeTags>
+			<li>CE_AutoEnableTrade</li>
+			<li>CE_AutoEnableCrafting</li>
+		</tradeTags>
+		<thingCategories>
+			<li>Ammo30x173mmNATO</li>
+		</thingCategories>
+		<stackLimit>150</stackLimit>
+	</ThingDef>
+
+	<ThingDef Class="CombatExtended.AmmoDef" ParentName="AMC_StandIn_Ammo30x173mmBase">
+		<defName>Ammo_30x173mmNATO_AP</defName>
+		<label>30x173mm cartridge (armor piercing)</label>
+		<graphicData>
+			<texPath>Things/Projectile/30x170mm/APDS</texPath>
+			<graphicClass>Graphic_StackCount</graphicClass>
+		</graphicData>
+		<ammoClass>ArmorPiercing</ammoClass>
+		<cookOffProjectile>Bullet_30x173mmNATO_AP</cookOffProjectile>
+	</ThingDef>
+
+	<ThingDef Class="CombatExtended.AmmoDef" ParentName="AMC_StandIn_Ammo30x173mmBase">
+		<defName>Ammo_30x173mmNATO_Incendiary</defName>
+		<label>30x173mm cartridge (incendiary)</label>
+		<graphicData>
+			<texPath>Things/Projectile/30x165mm/HEI</texPath>
+			<graphicClass>Graphic_StackCount</graphicClass>
+		</graphicData>
+		<ammoClass>IncendiaryAP</ammoClass>
+		<generateAllowChance>0.65</generateAllowChance>
+		<cookOffProjectile>Bullet_30x173mmNATO_Incendiary</cookOffProjectile>
+	</ThingDef>
+
+	<ThingDef Class="CombatExtended.AmmoDef" ParentName="AMC_StandIn_Ammo30x173mmBase">
+		<defName>Ammo_30x173mmNATO_HE</defName>
+		<label>30x173mm cartridge (explosive)</label>
+		<graphicData>
+			<texPath>Things/Projectile/30x170mm/HEI</texPath>
+			<graphicClass>Graphic_StackCount</graphicClass>
+		</graphicData>
+		<ammoClass>ExplosiveAP</ammoClass>
+		<generateAllowChance>0.65</generateAllowChance>
+		<cookOffProjectile>Bullet_30x173mmNATO_HE</cookOffProjectile>
+	</ThingDef>
+
+	<ThingDef Class="CombatExtended.AmmoDef" ParentName="AMC_StandIn_Ammo30x173mmBase">
+		<defName>Ammo_30x173mmNATO_Sabot</defName>
+		<label>30x173mm cartridge (sabot)</label>
+		<graphicData>
+			<texPath>Things/Projectile/30x165mm/APDS</texPath>
+			<graphicClass>Graphic_StackCount</graphicClass>
+		</graphicData>
+		<statBases>
+			<Mass>0.678</Mass>
+		</statBases>
+		<ammoClass>Sabot</ammoClass>
+		<generateAllowChance>0.65</generateAllowChance>
+		<cookOffProjectile>Bullet_30x173mmNATO_Sabot</cookOffProjectile>
+	</ThingDef>
+
+	<ThingDef Name="AMC_StandIn_30x173mmBulletBase" ParentName="BaseBulletCE" Abstract="true">
+		<graphicData>
+			<texPath>Things/Projectile/Bullet_Big</texPath>
+			<graphicClass>Graphic_Single</graphicClass>
+		</graphicData>
+		<projectile Class="CombatExtended.ProjectilePropertiesCE">
+			<damageDef>Bullet</damageDef>
+			<speed>181</speed>
+			<dropsCasings>true</dropsCasings>
+			<casingMoteDefname>Fleck_RifleAmmoCasings_HighCal</casingMoteDefname>
+		</projectile>
+	</ThingDef>
+
+	<ThingDef ParentName="AMC_StandIn_30x173mmBulletBase">
+		<defName>Bullet_30x173mmNATO_AP</defName>
+		<label>30x173mm armor-piercing round</label>
+		<projectile Class="CombatExtended.ProjectilePropertiesCE">
+			<damageAmountBase>80</damageAmountBase>
+			<armorPenetrationSharp>70</armorPenetrationSharp>
+			<armorPenetrationBlunt>3849.480</armorPenetrationBlunt>
+		</projectile>
+	</ThingDef>
+
+	<ThingDef ParentName="AMC_StandIn_30x173mmBulletBase">
+		<defName>Bullet_30x173mmNATO_Incendiary</defName>
+		<label>30x173mm incendiary round</label>
+		<projectile Class="CombatExtended.ProjectilePropertiesCE">
+			<damageAmountBase>80</damageAmountBase>
+			<armorPenetrationSharp>70</armorPenetrationSharp>
+			<armorPenetrationBlunt>3849.480</armorPenetrationBlunt>
+			<secondaryDamage>
+				<li>
+					<def>Flame_Secondary</def>
+					<amount>50</amount>
+				</li>
+			</secondaryDamage>
+		</projectile>
+	</ThingDef>
+
+	<ThingDef ParentName="AMC_StandIn_30x173mmBulletBase">
+		<defName>Bullet_30x173mmNATO_HE</defName>
+		<label>30x173mm explosive round</label>
+		<projectile Class="CombatExtended.ProjectilePropertiesCE">
+			<damageAmountBase>127</damageAmountBase>
+			<armorPenetrationSharp>35</armorPenetrationSharp>
+			<armorPenetrationBlunt>3849.480</armorPenetrationBlunt>
+			<secondaryDamage>
+				<li>
+					<def>Bomb_Secondary</def>
+					<amount>69</amount>
+				</li>
+			</secondaryDamage>
+		</projectile>
+	</ThingDef>
+
+	<ThingDef ParentName="AMC_StandIn_30x173mmBulletBase">
+		<defName>Bullet_30x173mmNATO_Sabot</defName>
+		<label>30x173mm sabot round</label>
+		<projectile Class="CombatExtended.ProjectilePropertiesCE">
+			<damageAmountBase>58</damageAmountBase>
+			<armorPenetrationSharp>123</armorPenetrationSharp>
+			<armorPenetrationBlunt>4936.96</armorPenetrationBlunt>
+			<speed>245</speed>
+		</projectile>
+	</ThingDef>
+
+</Defs>

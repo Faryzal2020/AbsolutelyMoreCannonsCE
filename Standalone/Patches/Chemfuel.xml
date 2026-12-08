@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Standalone mode only (this folder loads when Combat Extended is not active). FSX and Prometheum are Combat Extended
+  resources and do not exist without it.
+  - AMC ammo recipes: every FSX ingredient and filter entry becomes Chemfuel; ingredient counts are unchanged.
+  - AMC ammo fabricator: its material list already accepts Chemfuel, so the FSX and Prometheum entries are removed
+    (turning them into Chemfuel would list Chemfuel three times with different values).
+  Every xpath names AMC defs by defName, so no other mod's defs are touched.
+-->
+<Patch>
+
+	<Operation Class="PatchOperationReplace">
+		<xpath>Defs/RecipeDef[defName="MakeAmmo_100mmBS3_APHE" or defName="MakeAmmo_100mmBS3_HE" or defName="MakeAmmo_100mmModel1953_HE" or defName="MakeAmmo_105mmL7A3_HEAT" or defName="MakeAmmo_106mmM40_HEAT" or defName="MakeAmmo_120mmTAK120_APHE" or defName="MakeAmmo_120mmTAK120_HE" or defName="MakeAmmo_122mm2A12_AB" or defName="MakeAmmo_122mm2A12_HE" or defName="MakeAmmo_127mmMark16_APHE" or defName="MakeAmmo_127mmMark16_HE" or defName="MakeAmmo_127mmSKC34_HE" or defName="MakeAmmo_127mmTypeC_HE" or defName="MakeAmmo_128mmPAK44_APHE" or defName="MakeAmmo_128mmPAK44_HE" or defName="MakeAmmo_150mmKC36_APHE" or defName="MakeAmmo_150mmKC36_HE" or defName="MakeAmmo_150mmSIG33_HE" or defName="MakeAmmo_152mm2A65_AB" or defName="MakeAmmo_152mm2A65_HE" or defName="MakeAmmo_155mmGCT_HE" or defName="MakeAmmo_203mmSKC34_APHE" or defName="MakeAmmo_203mmSKC34_Airburst" or defName="MakeAmmo_203mmSKC34_HE" or defName="MakeAmmo_20x138mm_AP" or defName="MakeAmmo_20x139mm_HE" or defName="MakeAmmo_25x137mm_HE" or defName="MakeAmmo_30x165mm_HE" or defName="MakeAmmo_30x170mm_HE" or defName="MakeAmmo_30x184mm_HE" or defName="MakeAmmo_37x249mm_HE" or defName="MakeAmmo_406mm2A3_Nuclear" or defName="MakeAmmo_40x365mm_HE" or defName="MakeAmmo_600mmKarlGeratLeichte_HE" or defName="MakeAmmo_600mmKarlGerat_HE" or defName="MakeAmmo_75mmLEIG18_HE" or defName="MakeAmmo_75mmPAK40_APHE" or defName="MakeAmmo_75mmPAK40_HE" or defName="MakeAmmo_76mmOtomelaraC_Airburst" or defName="MakeAmmo_76mmOtomelaraC_Guided" or defName="MakeAmmo_76mmOtomelaraC_HE" or defName="MakeAmmo_76mmOtomelaraC_SAP" or defName="MakeAmmo_88mmFLAK41_APHE" or defName="MakeAmmo_88mmFLAK41_HE" or defName="MakeAmmo_90mmM26_APHE" or defName="MakeAmmo_90mmM26_HE"]//li[text()="FSX"]</xpath>
+		<value>
+			<li>Chemfuel</li>
+		</value>
+	</Operation>
+
+	<Operation Class="PatchOperationRemove">
+		<xpath>Defs/ThingDef[defName="AMC_AmmoFabricator"]/comps/li[@Class="AbsolutelyMoreCannons.CompProperties_AmmoCapacitor"]/materials/li[thingDef="FSX" or thingDef="Prometheum"]</xpath>
+	</Operation>
+
+</Patch>

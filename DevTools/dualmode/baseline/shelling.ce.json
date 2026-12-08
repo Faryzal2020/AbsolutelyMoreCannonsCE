@@ -1,0 +1,128 @@
+{
+  "world-order-validation": {
+    "nearDist": 3,
+    "midDist": 8,
+    "mannedNear": {
+      "ordered": true,
+      "hasWorldTarget": true,
+      "targetTile": 23081,
+      "backend": "CE"
+    },
+    "leigOut": {
+      "ordered": true,
+      "hasWorldTarget": true,
+      "targetTile": 67510,
+      "backend": "CE"
+    },
+    "leigNear": {
+      "ordered": true,
+      "hasWorldTarget": true,
+      "targetTile": 23081,
+      "backend": "CE"
+    },
+    "ownTile": {
+      "ordered": true,
+      "hasWorldTarget": true,
+      "targetTile": 49722,
+      "backend": "CE"
+    },
+    "cleared": {
+      "ordered": false,
+      "hasWorldTarget": false,
+      "backend": "CE"
+    },
+    "unmannedOrdered": true,
+    "unmannedStayedTargeted": true,
+    "recordedAt": "2026-12-08T07:26:52.098Z"
+  },
+  "world-flight-timing": {
+    "spawned": true,
+    "spawnElapsedTicks": 520,
+    "distanceInTiles": 3,
+    "tilesPerTick": 0.15,
+    "expectedFlightTicks": 20,
+    "observedArriveElapsed": 30,
+    "initialTraveled": 0.6,
+    "healthBefore": 500,
+    "healthAfter": 461.369,
+    "recordedAt": "2026-12-08T07:26:53.832Z"
+  },
+  "world-loaded-arrival": {
+    "targetMapId": 1,
+    "initialFilth": 1002,
+    "afterFilth": 1017,
+    "afterFires": 0,
+    "shots": [
+      {
+        "label": "HE",
+        "spawned": true,
+        "arrived": true,
+        "lingeringProjectiles": 0
+      },
+      {
+        "label": "AB",
+        "spawned": true,
+        "arrived": true,
+        "lingeringProjectiles": 0
+      },
+      {
+        "label": "Guided",
+        "spawned": true,
+        "arrived": true,
+        "lingeringProjectiles": 0
+      }
+    ],
+    "recordedAt": "2026-12-08T07:26:58.281Z"
+  },
+  "world-unloaded-health-destroy": {
+    "peaceTalksDestroyed": true,
+    "settlementMaxHealth": 500,
+    "settlementHealthAfterHit1": 457.9243,
+    "settlementDestroyed": true,
+    "destroyedSettlementPlaced": false,
+    "turretClearedAfterDestroy": true,
+    "strengthMultiplierAfterDestroy": 0,
+    "recordedAt": "2026-12-08T07:26:59.924Z"
+  },
+  "world-nuclear": {
+    "initialMaxHp": 500,
+    "spawned": true,
+    "arrived": true,
+    "destroyed": true,
+    "destroyedSettlementPlaced": false,
+    "recordedAt": "2026-12-08T07:27:01.610Z"
+  },
+  "world-remembered-damage": {
+    "recentBeforeGen": 1,
+    "recentAfterGen": 1,
+    "mapId": 1,
+    "fires": 0,
+    "filth": 1026,
+    "recordedAt": "2026-12-08T07:27:03.539Z"
+  },
+  "world-goodwill-retaliation": {
+    "goodwillBefore": 20,
+    "goodwillAfter": -60,
+    "goodwillDelta": -80,
+    "retaliationState": {
+      "backend": "CE",
+      "counterBatteryActive": true,
+      "lastRaidTick": -1,
+      "strengthMultiplier": 1,
+      "destroyedCount": 0,
+      "faction": "The Pirates",
+      "factionDef": "Pirate"
+    },
+    "queuedIncidentsCount": 0,
+    "recordedAt": "2026-12-08T07:27:05.033Z"
+  },
+  "world-save-load": {
+    "shellsBeforeSave": 1,
+    "shellsAfterLoad": 1,
+    "traveledBefore": 0,
+    "traveledAfter": 0,
+    "arrivedAfterLoad": true,
+    "targetHealthAfter": 467.1311,
+    "recordedAt": "2026-12-08T07:27:08.404Z"
+  }
+}

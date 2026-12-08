@@ -1,0 +1,293 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Standalone mode only. Recipes for the eight stand-in cartridges (Ammo_20x102mm.xml, Ammo_30x173mm.xml), which with
+  Combat Extended are made from CE's own recipes. Parents, ingredients, ingredient counts, products and work amounts are
+  Combat Extended's, except that its FSX and Prometheum are Chemfuel here at the same counts (neither exists without it,
+  as in Standalone/Patches/Chemfuel.xml). Labels and texts are AMC's own.
+  No recipe names a bench: the setup pass (Source/AbsolutelyMoreCannons/Standalone/Setup/AmmoSetup.cs) adds the benches
+  from the cartridges' CE_AutoEnableCrafting tag, which in Standalone mode means AMC's CNC machine and the machining
+  table. Each recipe is named "Make" + the cartridge's defName, the name that pass looks for.
+-->
+<Defs>
+
+	<RecipeDef ParentName="AmmoRecipeBase">
+		<defName>MakeAmmo_20x102mmNATO_AP</defName>
+		<label>make 20x102mm armor-piercing cartridges x200</label>
+		<description>Machine a batch of 200 20x102mm armor-piercing cartridges.</description>
+		<jobString>Machining 20x102mm armor-piercing cartridges.</jobString>
+		<ingredients>
+			<li>
+				<filter>
+					<thingDefs>
+						<li>Steel</li>
+					</thingDefs>
+				</filter>
+				<count>104</count>
+			</li>
+		</ingredients>
+		<fixedIngredientFilter>
+			<thingDefs>
+				<li>Steel</li>
+			</thingDefs>
+		</fixedIngredientFilter>
+		<products>
+			<Ammo_20x102mmNATO_AP>200</Ammo_20x102mmNATO_AP>
+		</products>
+		<workAmount>12480</workAmount>
+	</RecipeDef>
+
+	<RecipeDef ParentName="AdvancedAmmoRecipeBase">
+		<defName>MakeAmmo_20x102mmNATO_Incendiary</defName>
+		<label>make 20x102mm incendiary cartridges x200</label>
+		<description>Machine a batch of 200 20x102mm incendiary cartridges.</description>
+		<jobString>Machining 20x102mm incendiary cartridges.</jobString>
+		<ingredients>
+			<li>
+				<filter>
+					<thingDefs>
+						<li>Steel</li>
+					</thingDefs>
+				</filter>
+				<count>104</count>
+			</li>
+			<li>
+				<filter>
+					<thingDefs>
+						<li>Chemfuel</li>
+					</thingDefs>
+				</filter>
+				<count>10</count>
+			</li>
+		</ingredients>
+		<fixedIngredientFilter>
+			<thingDefs>
+				<li>Steel</li>
+				<li>Chemfuel</li>
+			</thingDefs>
+		</fixedIngredientFilter>
+		<products>
+			<Ammo_20x102mmNATO_Incendiary>200</Ammo_20x102mmNATO_Incendiary>
+		</products>
+		<workAmount>14400</workAmount>
+	</RecipeDef>
+
+	<RecipeDef ParentName="AdvancedAmmoRecipeBase">
+		<defName>MakeAmmo_20x102mmNATO_HE</defName>
+		<label>make 20x102mm explosive cartridges x200</label>
+		<description>Machine a batch of 200 20x102mm explosive cartridges.</description>
+		<jobString>Machining 20x102mm explosive cartridges.</jobString>
+		<ingredients>
+			<li>
+				<filter>
+					<thingDefs>
+						<li>Steel</li>
+					</thingDefs>
+				</filter>
+				<count>104</count>
+			</li>
+			<li>
+				<filter>
+					<thingDefs>
+						<li>Chemfuel</li>
+					</thingDefs>
+				</filter>
+				<count>19</count>
+			</li>
+		</ingredients>
+		<fixedIngredientFilter>
+			<thingDefs>
+				<li>Steel</li>
+				<li>Chemfuel</li>
+			</thingDefs>
+		</fixedIngredientFilter>
+		<products>
+			<Ammo_20x102mmNATO_HE>200</Ammo_20x102mmNATO_HE>
+		</products>
+		<workAmount>18000</workAmount>
+	</RecipeDef>
+
+	<RecipeDef ParentName="AdvancedAmmoRecipeBase">
+		<defName>MakeAmmo_20x102mmNATO_Sabot</defName>
+		<label>make 20x102mm sabot cartridges x200</label>
+		<description>Machine a batch of 200 20x102mm sabot cartridges.</description>
+		<jobString>Machining 20x102mm sabot cartridges.</jobString>
+		<ingredients>
+			<li>
+				<filter>
+					<thingDefs>
+						<li>Steel</li>
+					</thingDefs>
+				</filter>
+				<count>64</count>
+			</li>
+			<li>
+				<filter>
+					<thingDefs>
+						<li>Uranium</li>
+					</thingDefs>
+				</filter>
+				<count>12</count>
+			</li>
+			<li>
+				<filter>
+					<thingDefs>
+						<li>Chemfuel</li>
+					</thingDefs>
+				</filter>
+				<count>12</count>
+			</li>
+		</ingredients>
+		<fixedIngredientFilter>
+			<thingDefs>
+				<li>Steel</li>
+				<li>Uranium</li>
+				<li>Chemfuel</li>
+			</thingDefs>
+		</fixedIngredientFilter>
+		<products>
+			<Ammo_20x102mmNATO_Sabot>200</Ammo_20x102mmNATO_Sabot>
+		</products>
+		<workAmount>13600</workAmount>
+	</RecipeDef>
+
+	<RecipeDef ParentName="AmmoRecipeBase">
+		<defName>MakeAmmo_30x173mmNATO_AP</defName>
+		<label>make 30x173mm armor-piercing cartridges x100</label>
+		<description>Machine a batch of 100 30x173mm armor-piercing cartridges.</description>
+		<jobString>Machining 30x173mm armor-piercing cartridges.</jobString>
+		<ingredients>
+			<li>
+				<filter>
+					<thingDefs>
+						<li>Steel</li>
+					</thingDefs>
+				</filter>
+				<count>168</count>
+			</li>
+		</ingredients>
+		<fixedIngredientFilter>
+			<thingDefs>
+				<li>Steel</li>
+			</thingDefs>
+		</fixedIngredientFilter>
+		<products>
+			<Ammo_30x173mmNATO_AP>100</Ammo_30x173mmNATO_AP>
+		</products>
+		<workAmount>20160</workAmount>
+	</RecipeDef>
+
+	<RecipeDef ParentName="AdvancedAmmoRecipeBase">
+		<defName>MakeAmmo_30x173mmNATO_Incendiary</defName>
+		<label>make 30x173mm incendiary cartridges x100</label>
+		<description>Machine a batch of 100 30x173mm incendiary cartridges.</description>
+		<jobString>Machining 30x173mm incendiary cartridges.</jobString>
+		<ingredients>
+			<li>
+				<filter>
+					<thingDefs>
+						<li>Steel</li>
+					</thingDefs>
+				</filter>
+				<count>168</count>
+			</li>
+			<li>
+				<filter>
+					<thingDefs>
+						<li>Chemfuel</li>
+					</thingDefs>
+				</filter>
+				<count>19</count>
+			</li>
+		</ingredients>
+		<fixedIngredientFilter>
+			<thingDefs>
+				<li>Steel</li>
+				<li>Chemfuel</li>
+			</thingDefs>
+		</fixedIngredientFilter>
+		<products>
+			<Ammo_30x173mmNATO_Incendiary>100</Ammo_30x173mmNATO_Incendiary>
+		</products>
+		<workAmount>24400</workAmount>
+	</RecipeDef>
+
+	<RecipeDef ParentName="AdvancedAmmoRecipeBase">
+		<defName>MakeAmmo_30x173mmNATO_HE</defName>
+		<label>make 30x173mm explosive cartridges x100</label>
+		<description>Machine a batch of 100 30x173mm explosive cartridges.</description>
+		<jobString>Machining 30x173mm explosive cartridges.</jobString>
+		<ingredients>
+			<li>
+				<filter>
+					<thingDefs>
+						<li>Steel</li>
+					</thingDefs>
+				</filter>
+				<count>168</count>
+			</li>
+			<li>
+				<filter>
+					<thingDefs>
+						<li>Chemfuel</li>
+					</thingDefs>
+				</filter>
+				<count>35</count>
+			</li>
+		</ingredients>
+		<fixedIngredientFilter>
+			<thingDefs>
+				<li>Steel</li>
+				<li>Chemfuel</li>
+			</thingDefs>
+		</fixedIngredientFilter>
+		<products>
+			<Ammo_30x173mmNATO_HE>100</Ammo_30x173mmNATO_HE>
+		</products>
+		<workAmount>30800</workAmount>
+	</RecipeDef>
+
+	<RecipeDef ParentName="AdvancedAmmoRecipeBase">
+		<defName>MakeAmmo_30x173mmNATO_Sabot</defName>
+		<label>make 30x173mm sabot cartridges x100</label>
+		<description>Machine a batch of 100 30x173mm sabot cartridges.</description>
+		<jobString>Machining 30x173mm sabot cartridges.</jobString>
+		<ingredients>
+			<li>
+				<filter>
+					<thingDefs>
+						<li>Steel</li>
+					</thingDefs>
+				</filter>
+				<count>94</count>
+			</li>
+			<li>
+				<filter>
+					<thingDefs>
+						<li>Uranium</li>
+					</thingDefs>
+				</filter>
+				<count>22</count>
+			</li>
+			<li>
+				<filter>
+					<thingDefs>
+						<li>Chemfuel</li>
+					</thingDefs>
+				</filter>
+				<count>22</count>
+			</li>
+		</ingredients>
+		<fixedIngredientFilter>
+			<thingDefs>
+				<li>Steel</li>
+				<li>Uranium</li>
+				<li>Chemfuel</li>
+			</thingDefs>
+		</fixedIngredientFilter>
+		<products>
+			<Ammo_30x173mmNATO_Sabot>100</Ammo_30x173mmNATO_Sabot>
+		</products>
+		<workAmount>22600</workAmount>
+	</RecipeDef>
+
+</Defs>

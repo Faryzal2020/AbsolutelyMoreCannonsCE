@@ -67,7 +67,6 @@
 			<flyOverhead>false</flyOverhead>
 			<dropsCasings>false</dropsCasings>
 			<casingMoteDefname>Fleck_BigShell</casingMoteDefname>
-			<casingFilthDefname>Filth_CannonAmmoCasings</casingFilthDefname>
 			<soundImpactAnticipate>AMC_Directfire_PreImpact</soundImpactAnticipate>
 		</projectile>
 	</ThingDef>

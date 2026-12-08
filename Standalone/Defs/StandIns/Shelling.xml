@@ -1,0 +1,281 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Standalone mode only. Stand-in world-map shelling defs reproducing CE's probabilities, point budgets, and weights
+     without Combat Extended, using vanilla Core mortar shells for counter-battery fire. -->
+<Defs>
+
+	<WorldObjectDef>
+		<defName>AMC_TravelingShell</defName>
+		<label>traveling shell</label>
+		<description>An artillery shell in flight across the world map.</description>
+		<worldObjectClass>AbsolutelyMoreCannons.Standalone.TravelingShell</worldObjectClass>
+		<texture>WorldObjects/AMC_TravelingShell</texture>
+		<useDynamicDrawer>true</useDynamicDrawer>
+		<expandingIcon>true</expandingIcon>
+		<expandingIconTexture>WorldObjects/AMC_TravelingShell</expandingIconTexture>
+		<expandingIconPriority>65</expandingIconPriority>
+		<expandMore>true</expandMore>
+		<canHaveMap>false</canHaveMap>
+		<validLaunchTarget>false</validLaunchTarget>
+	</WorldObjectDef>
+
+	<AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef>
+		<defName>AMC_ShellingResponse_Undefined</defName>
+		<label>undefined shelling response</label>
+		<defaultShellingProbability>0</defaultShellingProbability>
+		<defaultRaidProbability>0</defaultRaidProbability>
+		<defaultRaidMTBDays>3</defaultRaidMTBDays>
+	</AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef>
+
+	<AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef>
+		<defName>AMC_ShellingResponse_Animal</defName>
+		<label>animal shelling response</label>
+		<defaultShellingProbability>0</defaultShellingProbability>
+		<defaultRaidProbability>0</defaultRaidProbability>
+		<defaultRaidMTBDays>3</defaultRaidMTBDays>
+	</AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef>
+
+	<AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef>
+		<defName>AMC_ShellingResponse_Neolithic</defName>
+		<label>neolithic shelling response</label>
+		<defaultShellingProbability>0</defaultShellingProbability>
+		<defaultRaidProbability>0.25</defaultRaidProbability>
+		<defaultRaidMTBDays>8</defaultRaidMTBDays>
+		<worldObjects>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_WorldObject">
+				<worldObject>Settlement</worldObject>
+				<shellingProbability>0</shellingProbability>
+				<raidProbability>0.25</raidProbability>
+				<raidMTBDays>8</raidMTBDays>
+			</li>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_WorldObject">
+				<worldObject>Site</worldObject>
+				<shellingProbability>0</shellingProbability>
+				<raidProbability>0.25</raidProbability>
+				<raidMTBDays>8</raidMTBDays>
+			</li>
+		</worldObjects>
+	</AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef>
+
+	<AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef>
+		<defName>AMC_ShellingResponse_Medieval</defName>
+		<label>medieval shelling response</label>
+		<defaultShellingProbability>0</defaultShellingProbability>
+		<defaultRaidProbability>0.25</defaultRaidProbability>
+		<defaultRaidMTBDays>4</defaultRaidMTBDays>
+		<worldObjects>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_WorldObject">
+				<worldObject>Settlement</worldObject>
+				<shellingProbability>0</shellingProbability>
+				<raidProbability>0.25</raidProbability>
+				<raidMTBDays>4</raidMTBDays>
+			</li>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_WorldObject">
+				<worldObject>Site</worldObject>
+				<shellingProbability>0</shellingProbability>
+				<raidProbability>0.25</raidProbability>
+				<raidMTBDays>4</raidMTBDays>
+			</li>
+		</worldObjects>
+	</AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef>
+
+	<AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef>
+		<defName>AMC_ShellingResponse_Industrial</defName>
+		<label>industrial shelling response</label>
+		<defaultShellingProbability>0</defaultShellingProbability>
+		<defaultRaidProbability>0.1</defaultRaidProbability>
+		<defaultRaidMTBDays>3</defaultRaidMTBDays>
+		<worldObjects>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_WorldObject">
+				<worldObject>Settlement</worldObject>
+				<shellingProbability>0.5</shellingProbability>
+				<raidProbability>0.1</raidProbability>
+				<raidMTBDays>3</raidMTBDays>
+			</li>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_WorldObject">
+				<worldObject>Site</worldObject>
+				<shellingProbability>0</shellingProbability>
+				<raidProbability>0.3</raidProbability>
+				<raidMTBDays>7</raidMTBDays>
+			</li>
+		</worldObjects>
+		<projectiles>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_Projectile">
+				<projectile>Bullet_Shell_HighExplosive</projectile>
+				<points>250</points>
+				<weight>0.75</weight>
+			</li>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_Projectile">
+				<projectile>Bullet_Shell_Incendiary</projectile>
+				<points>300</points>
+				<weight>0.40</weight>
+			</li>
+		</projectiles>
+	</AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef>
+
+	<AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef>
+		<defName>AMC_ShellingResponse_Spacer</defName>
+		<label>spacer shelling response</label>
+		<defaultShellingProbability>0</defaultShellingProbability>
+		<defaultRaidProbability>0.1</defaultRaidProbability>
+		<defaultRaidMTBDays>3</defaultRaidMTBDays>
+		<worldObjects>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_WorldObject">
+				<worldObject>Settlement</worldObject>
+				<shellingProbability>0.5</shellingProbability>
+				<raidProbability>0.4</raidProbability>
+				<raidMTBDays>2.5</raidMTBDays>
+			</li>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_WorldObject">
+				<worldObject>Site</worldObject>
+				<shellingProbability>0.05</shellingProbability>
+				<raidProbability>0.75</raidProbability>
+				<raidMTBDays>5</raidMTBDays>
+			</li>
+		</worldObjects>
+		<projectiles>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_Projectile">
+				<projectile>Bullet_Shell_HighExplosive</projectile>
+				<points>250</points>
+				<weight>0.75</weight>
+			</li>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_Projectile">
+				<projectile>Bullet_Shell_Incendiary</projectile>
+				<points>300</points>
+				<weight>0.40</weight>
+			</li>
+		</projectiles>
+	</AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef>
+
+	<AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef>
+		<defName>AMC_ShellingResponse_Ultra</defName>
+		<label>ultra shelling response</label>
+		<defaultShellingProbability>0.05</defaultShellingProbability>
+		<defaultRaidProbability>0.66</defaultRaidProbability>
+		<defaultRaidMTBDays>2</defaultRaidMTBDays>
+		<worldObjects>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_WorldObject">
+				<worldObject>Settlement</worldObject>
+				<shellingProbability>0.5</shellingProbability>
+				<raidProbability>0.75</raidProbability>
+				<raidMTBDays>2</raidMTBDays>
+			</li>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_WorldObject">
+				<worldObject>Site</worldObject>
+				<shellingProbability>0.05</shellingProbability>
+				<raidProbability>1.0</raidProbability>
+				<raidMTBDays>3</raidMTBDays>
+			</li>
+		</worldObjects>
+		<projectiles>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_Projectile">
+				<projectile>Bullet_Shell_HighExplosive</projectile>
+				<points>250</points>
+				<weight>0.75</weight>
+			</li>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_Projectile">
+				<projectile>Bullet_Shell_Incendiary</projectile>
+				<points>300</points>
+				<weight>0.40</weight>
+			</li>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_Projectile">
+				<projectile>Bullet_Shell_HighExplosive</projectile>
+				<points>1000</points>
+				<weight>0.30</weight>
+			</li>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_Projectile">
+				<projectile>Bullet_Shell_Incendiary</projectile>
+				<points>1200</points>
+				<weight>0.20</weight>
+			</li>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_Projectile">
+				<projectile>Bullet_Shell_AntigrainWarhead</projectile>
+				<points>7000</points>
+				<weight>0.001</weight>
+			</li>
+		</projectiles>
+	</AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef>
+
+	<AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef>
+		<defName>AMC_ShellingResponse_Archotech</defName>
+		<label>archotech shelling response</label>
+		<defaultShellingProbability>0.05</defaultShellingProbability>
+		<defaultRaidProbability>0.66</defaultRaidProbability>
+		<defaultRaidMTBDays>2</defaultRaidMTBDays>
+		<worldObjects>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_WorldObject">
+				<worldObject>Settlement</worldObject>
+				<shellingProbability>0.5</shellingProbability>
+				<raidProbability>0.75</raidProbability>
+				<raidMTBDays>2</raidMTBDays>
+			</li>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_WorldObject">
+				<worldObject>Site</worldObject>
+				<shellingProbability>0.05</shellingProbability>
+				<raidProbability>1.0</raidProbability>
+				<raidMTBDays>3</raidMTBDays>
+			</li>
+		</worldObjects>
+		<projectiles>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_Projectile">
+				<projectile>Bullet_Shell_HighExplosive</projectile>
+				<points>250</points>
+				<weight>0.75</weight>
+			</li>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_Projectile">
+				<projectile>Bullet_Shell_Incendiary</projectile>
+				<points>300</points>
+				<weight>0.40</weight>
+			</li>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_Projectile">
+				<projectile>Bullet_Shell_HighExplosive</projectile>
+				<points>1000</points>
+				<weight>0.30</weight>
+			</li>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_Projectile">
+				<projectile>Bullet_Shell_Incendiary</projectile>
+				<points>1200</points>
+				<weight>0.20</weight>
+			</li>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_Projectile">
+				<projectile>Bullet_Shell_AntigrainWarhead</projectile>
+				<points>7000</points>
+				<weight>0.01</weight>
+			</li>
+		</projectiles>
+	</AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef>
+
+	<AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef>
+		<defName>AMC_ShellingResponse_Mechanoid</defName>
+		<label>mechanoid shelling response</label>
+		<defaultShellingProbability>0.05</defaultShellingProbability>
+		<defaultRaidProbability>0.66</defaultRaidProbability>
+		<defaultRaidMTBDays>2</defaultRaidMTBDays>
+		<worldObjects>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_WorldObject">
+				<worldObject>Settlement</worldObject>
+				<shellingProbability>0.5</shellingProbability>
+				<raidProbability>0.75</raidProbability>
+				<raidMTBDays>2</raidMTBDays>
+			</li>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_WorldObject">
+				<worldObject>Site</worldObject>
+				<shellingProbability>0.05</shellingProbability>
+				<raidProbability>1.0</raidProbability>
+				<raidMTBDays>3</raidMTBDays>
+			</li>
+		</worldObjects>
+		<projectiles>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_Projectile">
+				<projectile>Bullet_Shell_Incendiary</projectile>
+				<points>250</points>
+				<weight>0.75</weight>
+			</li>
+			<li Class="AbsolutelyMoreCannons.Standalone.ShellingResponsePart_Projectile">
+				<projectile>Bullet_Shell_HighExplosive</projectile>
+				<points>750</points>
+				<weight>0.40</weight>
+			</li>
+		</projectiles>
+	</AbsolutelyMoreCannons.Standalone.AMC_ShellingResponseDef>
+
+</Defs>

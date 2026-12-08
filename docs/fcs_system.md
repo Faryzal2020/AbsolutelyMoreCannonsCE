@@ -22,7 +22,7 @@ Without a loaded FCS module, an unmanned turret is classified as **inoperable** 
                                   │  - recoilMultiplier       │
                                   │  - spreadMultiplier       │
                                   │  - aimTimeMultiplier      │
-                                  │  - rangeMultiplier        │
+                                  │  - cooldownMultiplier     │
                                   └─────────────┬─────────────┘
                                                 │ Loaded into
 ┌───────────────────────────┐     ┌─────────────▼─────────────┐
@@ -36,7 +36,7 @@ Without a loaded FCS module, an unmanned turret is classified as **inoperable** 
 ```
 
 ### 1. `CompProperties_TurretFCS` & `CompTurretFCS`
-* **File**: `Source/Absolutely More Cannons - CE Version/CompTurretFCS.cs`
+* **File**: `Source/AbsolutelyMoreCannons/Shared/CompTurretFCS.cs`
 * **Function**: A `ThingComp` attached to unmanned turret `ThingDef`s.
 * **Storage**: Encapsulates an internal `ThingOwner` container (`innerContainer`) holding exactly one physical FCS item.
 * **Properties**:
@@ -46,14 +46,14 @@ Without a loaded FCS module, an unmanned turret is classified as **inoperable** 
   * `targetFCSDef`: Set when the player selects a module to load; used by hauling job drivers.
 
 ### 2. `FCSPropertiesDefExtension`
-* **File**: `Source/Absolutely More Cannons - CE Version/FCSPropertiesDefExtension.cs`
+* **File**: `Source/AbsolutelyMoreCannons/Shared/FCSPropertiesDefExtension.cs`
 * **Function**: `DefModExtension` added to FCS `ThingDef`s in XML (`Defs/ThingDefs_Items/Items_FCS.xml`).
 * **Stat Multipliers**:
   * `swayMultiplier` (float, default `1.0f`): Scales continuous weapon sway/wobble.
   * `recoilMultiplier` (float, default `1.0f`): Scales per-shot burst kickback.
   * `spreadMultiplier` (float, default `1.0f`): Scales mechanical projectile dispersion cone (`0.15` = 85% spread reduction).
   * `aimTimeMultiplier` (float, default `1.0f`): Scales turret lock-on warmup duration (`0.15` = 85% faster aim).
-  * `rangeMultiplier` (float, default `1.0f`): Scales maximum engagement distance (`1.10` = +10% max range).
+  * `cooldownMultiplier` (float, default `1.0f`): Scales the pause between bursts (`0.75` = 25% shorter). Basic `1.00`, Advanced `0.90`, Spacer `0.75`. (It replaced `rangeMultiplier`, a range bonus that Combat Extended turrets never had, on 2026-12-05.)
 
 ---
 
@@ -102,11 +102,11 @@ FCS stat alterations hook dynamically into RimWorld and Combat Extended (CE) cor
     * `spreadDegrees *= spreadMultiplier`
     * `swayDegrees *= swayMultiplier`
 
-### 3. Extended Range Engagement (`Postfix_CanHitTargetFrom`)
-* **Target**: `Verse.Verb.CanHitTargetFrom(IntVec3 root, LocalTargetInfo targ)`.
+### 3. Shorter Pause Between Bursts (`HarmonyPatches.Postfix_BurstComplete`)
+* **Target**: the backend turret's `BurstComplete()` (Combat Extended's `Building_TurretGunCE`, or the AMC Standalone turret without CE).
 * **Mechanism**:
-  * If `rangeMultiplier > 1.0f`, calculates `extendedRange = baseRange * rangeMultiplier`.
-  * If target distance is beyond base range but within `extendedRange` and has clear line of sight, `__result` is overridden to `true`, authorizing the turret to acquire and fire at beyond-normal range targets.
+  * Right after the turret has set its burst cooldown, `burstCooldownTicksLeft` is multiplied by `cooldownMultiplier`, rounded to the nearest tick (half away from zero), at least 1 tick. `1.0` leaves it as it was.
+  * Works the same with and without Combat Extended. The FCS gives no range bonus.
 
 ### 4. Direct Sway & Recoil Vector Reduction (`Postfix_GetSwayVec`, `Postfix_GetRecoilVec`)
 * **Target**: `CombatExtended.Verb_LaunchProjectileCE.GetSwayVec` and `GetRecoilVec`.
@@ -129,7 +129,7 @@ FCS stat alterations hook dynamically into RimWorld and Combat Extended (CE) cor
     Spread: 85% reduction
     Recoil: 85% reduction
     Aim Time: 85% faster
-    Range: +10% bonus
+    Burst cooldown: -25%
   ```
 
 ### Diagnostic Logging (`AMCLogger.LogFCS`)
@@ -137,7 +137,6 @@ FCS stat alterations hook dynamically into RimWorld and Combat Extended (CE) cor
 * Formatted Log Events:
   * `[AMC FCS Log] TURRET AIMING & TARGET ACQUIRED`: Logs base vs scaled warmup ticks.
   * `[AMC FCS Log] ACCURACY REPORT`: Logs base spread angle vs FCS-modified spread angle.
-  * `[AMC FCS Log] EXTENDED RANGE TARGETING`: Logs target acquisition beyond normal max range.
   * `[AMC FCS Log] SHOT FIRED`: Logs projectile launch event and target entity.
 
 ---
@@ -146,10 +145,10 @@ FCS stat alterations hook dynamically into RimWorld and Combat Extended (CE) cor
 
 | Component / Utility | File Path |
 | :--- | :--- |
-| **FCS Component & Gizmo UI** | `Source/Absolutely More Cannons - CE Version/CompTurretFCS.cs` |
-| **FCS DefModExtension** | `Source/Absolutely More Cannons - CE Version/FCSPropertiesDefExtension.cs` |
-| **Harmony Accuracy Patches** | `Source/Absolutely More Cannons - CE Version/HarmonyPatches_AccuracyControl.cs` |
-| **Hauling WorkGiver** | `Source/Absolutely More Cannons - CE Version/WorkGiver_LoadTurretFCS.cs` |
-| **Hauling JobDriver** | `Source/Absolutely More Cannons - CE Version/JobDriver_LoadTurretFCS.cs` |
-| **Mod Settings & Toggles** | `Source/Absolutely More Cannons - CE Version/AMCSettings.cs` |
+| **FCS Component & Gizmo UI** | `Source/AbsolutelyMoreCannons/Shared/CompTurretFCS.cs` |
+| **FCS DefModExtension** | `Source/AbsolutelyMoreCannons/Shared/FCSPropertiesDefExtension.cs` |
+| **Harmony Accuracy Patches** | `Source/AbsolutelyMoreCannons/Shared/HarmonyPatches_AccuracyControl.cs` |
+| **Hauling WorkGiver** | `Source/AbsolutelyMoreCannons/Shared/WorkGiver_LoadTurretFCS.cs` |
+| **Hauling JobDriver** | `Source/AbsolutelyMoreCannons/Shared/JobDriver_LoadTurretFCS.cs` |
+| **Mod Settings & Toggles** | `Source/AbsolutelyMoreCannons/Shared/AMCSettings.cs` |
 | **FCS Item Defs (XML)** | `Common/Defs/ThingDefs_Items/Items_FCS.xml` |
