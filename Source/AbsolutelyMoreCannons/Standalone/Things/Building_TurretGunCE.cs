@@ -137,6 +137,9 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <summary>True while the player has ordered the turret onto a target (vanilla's forced target).</summary>
         public bool HasForcedTarget => ForcedTarget.IsValid;
 
+        /// <summary>Allow unmanned indirect turrets to retain their forced target while shelling a world tile.</summary>
+        protected override bool CanSetForcedTarget => base.CanSetForcedTarget || HasWorldTarget;
+
         /// <summary>Ordered cross-map world target, or <see cref="GlobalTargetInfo.Invalid"/> when none.</summary>
         public GlobalTargetInfo WorldTarget => worldTarget;
 
