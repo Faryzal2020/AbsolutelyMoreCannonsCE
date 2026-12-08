@@ -4,13 +4,18 @@
 
 | Repository | Branch | Head | Against its remote |
 |---|---|---|---|
-| AMC | `testing` | `0e0dae7` | 221 commits ahead of `origin/testing` |
-| RimTestHarness | `main` | `77d1fca` | 37 commits ahead of `origin/main` |
+| AMC | `vanilla-wip` | this folder's commits, on top of `0e0dae7` (phase 5's last commit) | pushed: equal to `origin/vanilla-wip` |
+| AMC | `testing` | `1dde9c4` (phase 5 plus this folder's first commit) | not pushed: 222 commits ahead of `origin/testing` |
+| RimTestHarness | `main` | `77d1fca` | not pushed: 37 commits ahead of `origin/main` |
 
-- Nothing is pushed. Pushing waits for the owner to ask.
+- On 2026-12-08 the owner had AMC pushed to a new remote branch, `vanilla-wip`, and made a local branch of that name.
+  `origin/testing` was left as it was. The harness has not been pushed, and the AMC test scripts need the harness's
+  unpushed commits. Run `git branch -vv` in both repositories to see where each branch stands now. Any further push
+  waits for the owner to ask.
 - The phase 5 feature branches were merged by fast-forward and deleted on 2026-12-08.
-- The handover folder (`docs/handover/`) was written after the merge. Check `git status` to see whether it has been
-  committed.
+- The handover folder (`docs/handover/`) was written after the merge and is committed.
+- Ask the owner which AMC branch the next phase's feature branch is cut from: `vanilla-wip` or `testing`. Earlier
+  phases used `testing`.
 - The harness has a branch `fix/headless-autosave-stall` that is not part of this work. Leave it alone.
 - The owner also commits to AMC themself (def and texture work). Expect commits you did not make.
 
