@@ -295,6 +295,7 @@ internal static partial class Program
         GunShieldTests();
         AmmoBurnRulesTests();
         ShellingRulesTests();
+        CIWSRulesTests();
 
         if (failures > 0)
         {

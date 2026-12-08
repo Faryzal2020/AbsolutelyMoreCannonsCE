@@ -32,5 +32,6 @@
     <Compile Include="GunShieldTests.cs" />
     <Compile Include="AmmoBurnRulesTests.cs" />
     <Compile Include="ShellingRulesTests.cs" />
+    <Compile Include="CIWSRulesTests.cs" />
   </ItemGroup>
 </Project>

@@ -88,4 +88,8 @@
   <AMC_Standalone_RetaliationRaidLetterTitle>Retaliatory raid: {0}</AMC_Standalone_RetaliationRaidLetterTitle>
   <AMC_Standalone_RetaliationRaidLetterText>Scouts report that {0} is marshalling a punitive raid in response to our artillery strikes.</AMC_Standalone_RetaliationRaidLetterText>
   <AMC_Standalone_TravelingShellInspect>Targeting: {0} ({1} tiles away)</AMC_Standalone_TravelingShellInspect>
+
+  <!-- CIWS, AMC Standalone mode -->
+  <AMC_Standalone_CIWS_Projectiles>Intercept Projectiles</AMC_Standalone_CIWS_Projectiles>
+  <AMC_Standalone_CIWS_Skyfallers>Intercept Drop Pods</AMC_Standalone_CIWS_Skyfallers>
 </LanguageData>

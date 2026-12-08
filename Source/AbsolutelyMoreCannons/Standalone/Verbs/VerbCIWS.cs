@@ -1,11 +1,14 @@
 namespace AbsolutelyMoreCannons.Standalone
 {
-    /// <summary>A close-in weapon verb. Interception is the last phase; until then the turret uses its ordinary verb.</summary>
+    /// <summary>A close-in weapon verb.</summary>
     public abstract class VerbCIWS : Verb_ShootCE
     {
+        public VerbProperties_CIWS CiwsProps => verbProps as VerbProperties_CIWS;
+
+        public float CiwsRange => verbProps?.range ?? 0f;
     }
 
-    /// <summary>Close-in weapon verb that shoots down incoming projectiles.</summary>
+    /// <summary>Close-in weapon verb that shoots down incoming overhead projectiles.</summary>
     public class VerbCIWSProjectile : VerbCIWS
     {
     }
