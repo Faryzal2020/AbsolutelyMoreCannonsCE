@@ -185,19 +185,19 @@ namespace AbsolutelyMoreCannons
                 float dmgScale = Mathf.Clamp(totalDamageDealt / 15f, 0.35f, 1.5f);
                 baseChance = fireCookOffChance * dmgScale;
             }
-            // 2. Blunt / Melee / Cut / Stab / Animal Bite / Scratch (almost impossible)
-            else if (def == DamageDefOf.Blunt || def == DamageDefOf.Cut || def == DamageDefOf.Stab ||
-                     def == DamageDefOf.Bite || def == DamageDefOf.Scratch || def == DamageDefOf.Crush ||
-                     (def.armorCategory != null && def.armorCategory.defName == "Blunt"))
-            {
-                baseChance = bluntCookOffChance;
-            }
-            // 3. High-Explosive / Bomb / Blast (excluding low-pen shrapnel/fragments which fall under sharp pen check)
+            // 2. High-Explosive / Bomb / Blast (checked before Blunt because CE classes Bomb as Blunt; excludes low-pen fragments)
             else if ((def == DamageDefOf.Bomb || def.isExplosive || defName.Contains("Bomb") || defName.Contains("Explosion") || defName.Contains("Thermobaric")) &&
                      !defName.Contains("Fragment") && !defName.Contains("Shrapnel"))
             {
                 float dmgFactor = Mathf.Clamp(totalDamageDealt / Mathf.Max(1f, referenceDamageForFullChance), 0.2f, 1.5f);
                 baseChance = explosiveCookOffChance * dmgFactor;
+            }
+            // 3. Blunt / Melee / Cut / Stab / Animal Bite / Scratch (almost impossible)
+            else if (def == DamageDefOf.Blunt || def == DamageDefOf.Cut || def == DamageDefOf.Stab ||
+                     def == DamageDefOf.Bite || def == DamageDefOf.Scratch || def == DamageDefOf.Crush ||
+                     (def.armorCategory != null && def.armorCategory.defName == "Blunt"))
+            {
+                baseChance = bluntCookOffChance;
             }
             // 4. Bullets / AP Shells / Fragments / Sharp Projectiles (scaled by ArmorPenetrationInt)
             else if (def == DamageDefOf.Bullet ||

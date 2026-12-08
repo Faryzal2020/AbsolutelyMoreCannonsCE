@@ -7,8 +7,7 @@ These came from the owner over five phases. They bind you until the owner says o
 - **Never push.** Not a branch, not a tag. Pushing needs the owner to ask for it.
 - **Merges only on the owner's explicit choice.** At the end of a phase, offer exactly: merge locally, push and open
   a pull request, or keep the branch. So far the owner chose "merge locally" every time.
-- Work on feature branches cut from AMC `testing` and harness `main`. The owner's chosen way of working covers
-  commits on those feature branches. Do not commit to `testing` or `main` directly unless the owner asks.
+- Work on `vanilla-wip` (or feature branches cut from `vanilla-wip`) for AMC and `main` for the harness. The owner's chosen way of working covers commits on those working branches. `testing` is only for the stable working build — do not commit to `testing` or `main` directly unless the owner asks.
 - AMC's `main` is the release branch (it has no `Source/` folder). Leave it alone.
 - Work in place, not in a separate worktree: the game only loads mods from `Mods/`.
 - End your commit messages with the attribution line your own session gives you. A subagent uses its own line.

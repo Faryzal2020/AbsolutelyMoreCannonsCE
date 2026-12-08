@@ -280,6 +280,9 @@ namespace AbsolutelyMoreCannons
             if (target.ThingDestroyed)
                 return false;
 
+            if (!target.HasThing && turret.ForcedTarget != target)
+                return false;
+
             if (target.HasThing)
             {
                 Thing t = target.Thing;

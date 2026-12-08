@@ -32,9 +32,9 @@ rem The game's reference assemblies and Harmony come from the packages the paylo
 set "AMC_NUGET_ROOT="
 set "AMC_KRAFS_VERSION="
 set "AMC_HARMONY_VERSION="
-for /f "usebackq delims=" %%i in (`dotnet msbuild "%~dp0AbsolutelyMoreCannons.csproj" -p:Backend=Standalone -getProperty:NuGetPackageRoot`) do set "AMC_NUGET_ROOT=%%i"
-for /f "usebackq delims=" %%i in (`dotnet msbuild "%~dp0AbsolutelyMoreCannons.csproj" -p:Backend=Standalone -getProperty:KrafsRefVersion`) do set "AMC_KRAFS_VERSION=%%i"
-for /f "usebackq delims=" %%i in (`dotnet msbuild "%~dp0AbsolutelyMoreCannons.csproj" -p:Backend=Standalone -getProperty:HarmonyRefVersion`) do set "AMC_HARMONY_VERSION=%%i"
+for /f "usebackq delims=" %%i in (`dotnet msbuild "%~dp0AbsolutelyMoreCannons.csproj" "-p:Backend=Standalone" -getProperty:NuGetPackageRoot`) do set "AMC_NUGET_ROOT=%%i"
+for /f "usebackq delims=" %%i in (`dotnet msbuild "%~dp0AbsolutelyMoreCannons.csproj" "-p:Backend=Standalone" -getProperty:KrafsRefVersion`) do set "AMC_KRAFS_VERSION=%%i"
+for /f "usebackq delims=" %%i in (`dotnet msbuild "%~dp0AbsolutelyMoreCannons.csproj" "-p:Backend=Standalone" -getProperty:HarmonyRefVersion`) do set "AMC_HARMONY_VERSION=%%i"
 if not defined AMC_NUGET_ROOT (
     echo Could not read MSBuild property NuGetPackageRoot from AbsolutelyMoreCannons.csproj
     goto failed

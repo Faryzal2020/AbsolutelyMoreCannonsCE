@@ -86,15 +86,34 @@ internal static partial class Program
             Near(stopped, 751, 1, "1000 even rolls from the front");
         });
 
-        Test("gun_shield_own_turret_skipped_inside_the_arc", () =>
+        Test("gun_shield_own_turret_skipped_all_sides", () =>
         {
-            // Fix round 1: inside the arc only the shield decides, so the gunner's own turret is no cover on the way.
+            // O9 / TODO 132: for a shielded partial-fill turret, skipped from every side so vanilla corner-cell cover
+            // is never asymmetric (still false for arc 0 or full-fill turrets).
             True(GunShield.OwnTurretSkipped(0f, -1f, 0f, FlakArc, false), "from the front: skipped");
-            True(!GunShield.OwnTurretSkipped(0f, 1f, 0f, FlakArc, false), "from the rear: the turret is cover as any");
-            True(!GunShield.OwnTurretSkipped(-1f, 0f, 0f, FlakArc, false), "from the side: the turret is cover as any");
+            True(GunShield.OwnTurretSkipped(0f, 1f, 0f, FlakArc, false), "from the rear: skipped on shielded turret");
+            True(GunShield.OwnTurretSkipped(-1f, 0f, 0f, FlakArc, false), "from the west: skipped on shielded turret");
+            True(GunShield.OwnTurretSkipped(1f, 0f, 0f, FlakArc, false), "from the east: skipped on shielded turret");
             True(!GunShield.OwnTurretSkipped(0f, -1f, 0f, 0f, false), "no shield (arc 0): never skipped");
             True(!GunShield.OwnTurretSkipped(0f, -1f, 0f, FlakArc, true), "a full-fill turret still stops a shot");
             True(GunShield.OwnTurretSkipped(0f, 1f, 0f, 360f, false), "an all-round shield: from the rear too");
+        });
+
+        Test("gun_shield_symmetric_hull_cover", () =>
+        {
+            float hullH = GunShield.HullHeight(0.7f);
+            Near(hullH, 0.42f, 1e-5f, "Flak 38 hull height at fill 0.7");
+            Near(GunShield.HullHeight(0.2f), 0f, 0f, "low fill <= 0.2 has no hull cover");
+            // Roll 0.2 -> height 0.3 <= 0.42: HullStopped identically from west, east, and south.
+            True(GunShield.Resolve(1f, 0f, 0f, FlakArc, FlakShield, false, FlakBottom, FlakTop, 0.2f, false, true, 3f, FlakArmour, 0.7f).outcome == ShieldOutcome.HullStopped, "west low shot hits hull");
+            True(GunShield.Resolve(-1f, 0f, 0f, FlakArc, FlakShield, false, FlakBottom, FlakTop, 0.2f, false, true, 3f, FlakArmour, 0.7f).outcome == ShieldOutcome.HullStopped, "east low shot hits hull");
+            True(GunShield.Resolve(0f, 1f, 0f, FlakArc, FlakShield, false, FlakBottom, FlakTop, 0.2f, false, true, 3f, FlakArmour, 0.7f).outcome == ShieldOutcome.HullStopped, "south low shot hits hull");
+            // Roll 0.5 -> height 0.6 > 0.42: NotCovered outside the arc.
+            True(GunShield.Resolve(1f, 0f, 0f, FlakArc, FlakShield, false, FlakBottom, FlakTop, 0.5f, false, true, 3f, FlakArmour, 0.7f).outcome == ShieldOutcome.NotCovered, "west mid shot passes hull");
+            True(GunShield.Resolve(-1f, 0f, 0f, FlakArc, FlakShield, false, FlakBottom, FlakTop, 0.5f, false, true, 3f, FlakArmour, 0.7f).outcome == ShieldOutcome.NotCovered, "east mid shot passes hull");
+            True(GunShield.Resolve(0f, 1f, 0f, FlakArc, FlakShield, false, FlakBottom, FlakTop, 0.5f, false, true, 3f, FlakArmour, 0.7f).outcome == ShieldOutcome.NotCovered, "south mid shot passes hull");
+            // Inside the arc, high shot above shield (roll 0.85 -> 0.95) does not trigger HullStopped.
+            True(GunShield.Resolve(0f, -1f, 0f, FlakArc, FlakShield, false, FlakBottom, FlakTop, 0.85f, false, true, 3f, FlakArmour, 0.7f).outcome == ShieldOutcome.NotCovered, "front high shot over shield");
         });
 
         Test("gun_shield_body_band_on_the_seated_box", () =>

@@ -4314,8 +4314,8 @@ async function shieldPawnFire(h, { mode, name, need }) {
       frontShieldStops: !!n && n.stops >= 1,
       shotReportNoOwnTurretInArc: !!n && n.reportCoversTurret === false,
       noShotSentAtOwnTurretInArc: !!n && n.sentAtTurret === 0,
-      shotReportOwnTurretOutsideArc: !!w && w.reportCoversTurret === true,
-      coverShotsStrikeTurret: !!w && w.sentAtTurret >= 1 && w.sentAtTurretGround === 0,
+      shotReportNoOwnTurretOutsideArc: !!w && w.reportCoversTurret === false,
+      hullStopsOutsideArc: !!w && w.toTurret >= 1 && w.stops === 0,
       turretDamagedByStops: !!n && n.turretDamageEvents >= n.stops,
       forcedAttackHitsTurret: !!t && t.toTurret >= 1,
     });

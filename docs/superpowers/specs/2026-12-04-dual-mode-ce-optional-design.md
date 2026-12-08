@@ -703,3 +703,12 @@ above).
      Hostility for an airburst's fuse and the guided round's retarget is judged against the launcher's faction at launch.
   3. A stack at full health destroyed by one hit does not go up (CE's rule, 0.75 − (hit points ÷ maximum)² in whole
      numbers, kept so the modes agree): the owner's question O15 in the phase 5 plan's "Outcome".
+- 2026-12-08 (on `vanilla-wip`; owner's branch policy & answers to phase 5 open questions O1–O16):
+  1. **Branch policy:** active dual-mode work continues on `vanilla-wip`; `testing` is reserved for the stable working build.
+  2. **Approved CE-mode fixes (new pinned hash `73f0b771...`):**
+     - **O1 (TODO 99):** `Shared/TurretTrackingUtility.cs` tracks `Current.Game` and `WeakReference<Building_TurretGunCE>` identity so stale traverse state is never inherited across game loads or reused thing IDs in either mode.
+     - **O2a (TODO 106):** `BackendCE/HarmonyPatches_SprayDiscipline.cs` runs `SyncTurretTargetWithVerb` only when Continuous Firing is active and no forced target is held.
+     - **O2b (TODO 122):** `Shared/CompTurretPrioritizeClosest.cs` drops unforced ground-cell targets (`!target.HasThing && turret.ForcedTarget != target`) in both modes so clearing an order stops shelling.
+     - **O3 (TODO 43):** `Shared/CompProperties_TurretAmmoCookOff.cs` tests `Bomb` / explosive damage before `Blunt`, fixing CE mode's 400× lower Bomb cook-off chance.
+  3. **Standalone-only fixes:** **O9 (TODO 132)** symmetric open-top hull cover from outside-arc directions (`GunShield.HullHeight`, skipping asymmetric corner-cell cover); **O12 (TODO 124)** indirect turrets refuse forced orders under thick roofs (`AMC_Standalone_CannotTargetThickRoof`); **O13 (TODO 134)** colonists cannot haul or reload ammo stacks while `IsCookingOff` (`AmmoCookingHaulPatch`, `ReloadUtility.FindAmmo`; Standalone Harmony pins `67` / `60`).
+  4. **Kept/deferred & documented in `docs/KNOWN_ISSUES.md`:** O4–O8, O10 (measured cause: CE globally patches `Fire.DoFireDamage` and fire growth), O11, remaining O13 items, O14, O15, O16.

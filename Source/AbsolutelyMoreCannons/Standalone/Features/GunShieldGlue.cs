@@ -72,11 +72,13 @@ namespace AbsolutelyMoreCannons.Standalone
             bool sharp = dinfo.Def?.armorCategory == DamageArmorCategoryDefOf.Sharp;
             float mm = Penetration.VanillaToSharpMm(dinfo.ArmorPenetrationInt);
             ShieldShot shot = GunShield.Resolve(dir.x, dir.z, OpenTopSeatUtility.TopAngle(turret), props.shieldArc, props.shieldHeight,
-                props.hidePawnGraphics, box.min, box.max, roll, explosive, sharp, mm, props.shieldArmor);
+                props.hidePawnGraphics, box.min, box.max, roll, explosive, sharp, mm, props.shieldArmor, turret.def.fillPercent);
             switch (shot.outcome)
             {
                 case ShieldOutcome.NotCovered:
                     return hit;
+                case ShieldOutcome.HullStopped:
+                    return turret;
                 case ShieldOutcome.Pierced:
                     // The band of the height on the seated box it was rolled on (fix round 1; a box from the ground put it 0.1 low).
                     int band = GunShield.BodyBand(shot.height, box.min, box.max);

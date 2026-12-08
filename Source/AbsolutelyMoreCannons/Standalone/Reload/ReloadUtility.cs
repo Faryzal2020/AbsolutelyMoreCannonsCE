@@ -113,7 +113,7 @@ namespace AbsolutelyMoreCannons.Standalone
 
             return GenClosest.ClosestThingReachable(pawn.Position, pawn.Map, ThingRequest.ForDef(selected), PathEndMode.ClosestTouch,
                 TraverseParms.For(pawn), AmmoSearchRadius,
-                t => !t.IsForbidden(pawn) && !t.IsBurning() && RoundsReservable(pawn, t) > 0);
+                t => !t.IsForbidden(pawn) && !t.IsBurning() && !(t is AmmoThing cooking && cooking.IsCookingOff) && RoundsReservable(pawn, t) > 0);
         }
 
         /// <summary>

@@ -213,9 +213,6 @@ namespace AbsolutelyMoreCannons
 
             Thing caster = __instance.caster;
 
-            // Keep Turret Target synced if CE's native Retarget() updated Verb Target
-            SyncTurretTargetWithVerb(__instance, caster);
-
             // 1. Get Spray Discipline component
             var sprayComp = caster.TryGetComp<CompTurretSprayDiscipline>();
             if (sprayComp == null || !sprayComp.sprayDisciplineEnabled) return;
@@ -238,6 +235,12 @@ namespace AbsolutelyMoreCannons
                 ReleaseTrigger(__instance, sprayComp);
                 NotifyForcedRelease(__instance, caster, sprayComp, curTarget, "Forced Target Is Not The Burst's Target");
                 return;
+            }
+
+            // Keep Turret Target synced if CE's native Retarget() updated Verb Target (only when continuous firing is active and no forced target is held)
+            if (!hasForcedTarget)
+            {
+                SyncTurretTargetWithVerb(__instance, caster);
             }
 
             // 3b. Adaptive Armored / Ineffective Target Check:

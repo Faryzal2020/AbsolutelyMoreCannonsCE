@@ -194,6 +194,18 @@ namespace AbsolutelyMoreCannons.Standalone
             }
         }
 
+        public override void OrderAttack(LocalTargetInfo targ)
+        {
+            if (IsMortarOrProjectileFliesOverhead && targ.IsValid && Map != null && targ.Cell.InBounds(Map)
+                && Map.roofGrid?.RoofAt(targ.Cell)?.isThickRoof == true)
+            {
+                Messages.Message("AMC_Standalone_CannotTargetThickRoof".Translate(), this, MessageTypeDefOf.RejectInput, historical: false);
+                return;
+            }
+
+            base.OrderAttack(targ);
+        }
+
         public override void PostMake()
         {
             base.PostMake();
@@ -234,25 +246,9 @@ namespace AbsolutelyMoreCannons.Standalone
             ForgetTraverseState();
         }
 
-        // The shared traverse keeps each NonSnap turret's state (heading, turning speed) in a static dictionary keyed by
-        // thing id that it never clears (Shared/TurretTrackingUtility.cs), and thing ids repeat across loads of a save
-        // and new games in one process: a turret would start from another game's turret's heading and speed
-        // (docs/TODO.md 99). The kernel drops its own entry whenever it spawns or despawns, so a spawned kernel turret
-        // starts from its own top's rotation, at rest. The dictionary is private to shared code, which this task may not
-        // change without changing the CE payload; it is reached by reflection, once.
-        private static readonly Dictionary<int, TurretTrackingUtility.TurretTraverseState> sharedTraverseStates =
-            typeof(TurretTrackingUtility).GetField("traverseStates", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
-                ?.GetValue(null) as Dictionary<int, TurretTrackingUtility.TurretTraverseState>;
-
         private void ForgetTraverseState()
         {
-            if (sharedTraverseStates == null)
-            {
-                Log.ErrorOnce("[AMC] TurretTrackingUtility.traverseStates not found: a kernel turret may start from another game's traverse state (docs/TODO.md 99).", 6620411);
-                return;
-            }
-
-            sharedTraverseStates.Remove(thingIDNumber);
+            TurretTrackingUtility.ForgetTraverseState(thingIDNumber);
         }
 
         public override void ExposeData()

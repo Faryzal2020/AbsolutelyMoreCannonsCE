@@ -6,6 +6,7 @@
   <AMC_Standalone_Magazine>Magazine: {0} / {1} ({2})</AMC_Standalone_Magazine>
   <AMC_Standalone_NoAmmo>No ammo: load the magazine to fire.</AMC_Standalone_NoAmmo>
   <AMC_Standalone_TurretReloading>Loading new rounds...</AMC_Standalone_TurretReloading>
+  <AMC_Standalone_CannotTargetThickRoof>Cannot target under overhead mountain / thick roof.</AMC_Standalone_CannotTargetThickRoof>
   <!-- Why a colonist will not reload a turret (right-click), AMC Standalone mode -->
   <AMC_Standalone_TurretAlreadyReloading>someone is loading it already</AMC_Standalone_TurretAlreadyReloading>
   <AMC_Standalone_TurretBurning>it is on fire</AMC_Standalone_TurretBurning>

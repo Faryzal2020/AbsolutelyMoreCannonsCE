@@ -11,6 +11,8 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         Stopped,
         /// <summary>The shield is struck (the turret takes the hit) and the round goes through to the gunner.</summary>
         Pierced,
+        /// <summary>Outside the shield's arc, a low shot strikes the turret's hull instead of the gunner.</summary>
+        HullStopped,
     }
 
     /// <summary>One shot's result at the shield.</summary>
@@ -62,16 +64,23 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             return share < BottomBandTop ? 0 : share < MiddleBandTop ? 1 : 2;
         }
 
+        /// <summary>Share of a partial-fill turret's fillPercent used as its symmetric hull height above ground.</summary>
+        public const float HullHeightFactor = 0.6f;
+
+        /// <summary>Symmetric hull height above the ground for a partial-fill turret (0 when fillPercent is at most 0.2).</summary>
+        public static float HullHeight(float fillPercent) => fillPercent > 0.2f ? fillPercent * HullHeightFactor : 0f;
+
         /// <summary>
         /// True when a shot travelling along (<paramref name="shotDirX"/>, <paramref name="shotDirZ"/>) whose intended
         /// target is the shielded gunner of a turret whose top faces <paramref name="topAngleDeg"/> must not meet that
-        /// turret on the way as cover (fix round 1): it comes from inside the shield's arc, so the shield's roll on
-        /// arrival is the one decision (the shield, not the hull, is what stands between him and the shot there). A
-        /// full-fill turret still stops a shot as a wall does. Outside the arc the turret is cover as any thing.
+        /// turret on the way as cover (O9 / TODO 132): for a shielded partial-fill turret, his own turret is skipped
+        /// from every direction so vanilla's corner-cell cover is never asymmetric; inside the shield arc the shield
+        /// decides on arrival, and outside the arc <see cref="HullHeight"/> decides symmetrically.
+        /// A full-fill turret still stops a shot as a wall does; an unshielded turret keeps vanilla's cover.
         /// </summary>
         public static bool OwnTurretSkipped(float shotDirX, float shotDirZ, float topAngleDeg, float shieldArc, bool fullFill)
         {
-            return !fullFill && OpenTopGeometry.InShieldArc(shotDirX, shotDirZ, topAngleDeg, shieldArc);
+            return !fullFill && shieldArc > 0f;
         }
 
         /// <summary>
@@ -94,12 +103,18 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         /// <paramref name="sharp"/> and/or <paramref name="explosive"/>.
         /// </summary>
         public static ShieldShot Resolve(float shotDirX, float shotDirZ, float topAngleDeg, float shieldArc, float shieldHeight, bool closedTop,
-            float gunnerBottom, float gunnerTop, float roll, bool explosive, bool sharp, float penetrationMm, float shieldArmorMm)
+            float gunnerBottom, float gunnerTop, float roll, bool explosive, bool sharp, float penetrationMm, float shieldArmorMm,
+            float hullFillPercent = 0f)
         {
             float height = HitHeight(gunnerBottom, gunnerTop, roll);
             var shot = new ShieldShot { outcome = ShieldOutcome.NotCovered, height = height, remainingMm = 0f };
             if (!OpenTopGeometry.IsShieldCovered(shotDirX, shotDirZ, topAngleDeg, shieldArc, shieldHeight, height, closedTop))
             {
+                if (!OpenTopGeometry.InShieldArc(shotDirX, shotDirZ, topAngleDeg, shieldArc) && height <= HullHeight(hullFillPercent))
+                {
+                    shot.outcome = ShieldOutcome.HullStopped;
+                }
+
                 return shot;
             }
 

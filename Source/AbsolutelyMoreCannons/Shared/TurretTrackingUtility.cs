@@ -36,10 +36,38 @@ namespace AbsolutelyMoreCannons
             public bool Initialized;
         }
 
+        private static Game lastGame;
         private static readonly Dictionary<int, TurretTraverseState> traverseStates = new Dictionary<int, TurretTraverseState>();
+        private static readonly Dictionary<int, System.WeakReference<Building_TurretGunCE>> traverseOwners = new Dictionary<int, System.WeakReference<Building_TurretGunCE>>();
+
+        private static void EnsureCurrentGame()
+        {
+            Game game = Current.Game;
+            if (!ReferenceEquals(game, lastGame))
+            {
+                traverseStates.Clear();
+                traverseOwners.Clear();
+                lastGame = game;
+            }
+        }
+
+        private static bool IsSameTurret(int id, Building_TurretGunCE turret)
+        {
+            return turret != null
+                && traverseOwners.TryGetValue(id, out var wr)
+                && wr.TryGetTarget(out var owner)
+                && ReferenceEquals(owner, turret);
+        }
+
+        public static void ForgetTraverseState(int thingID)
+        {
+            traverseStates.Remove(thingID);
+            traverseOwners.Remove(thingID);
+        }
 
         public static bool TryGetTraverseState(int thingID, out TurretTraverseState state)
         {
+            EnsureCurrentGame();
             return traverseStates.TryGetValue(thingID, out state);
         }
 
@@ -49,11 +77,12 @@ namespace AbsolutelyMoreCannons
         /// </summary>
         public static float GetAuthoritativeBarrelRotation(Building_Turret turret)
         {
+            EnsureCurrentGame();
             if (turret is Building_TurretGunCE ceTurret)
             {
                 if (ceTurret.NonSnap)
                 {
-                    if (traverseStates.TryGetValue(ceTurret.thingIDNumber, out var st) && st.Initialized)
+                    if (IsSameTurret(ceTurret.thingIDNumber, ceTurret) && traverseStates.TryGetValue(ceTurret.thingIDNumber, out var st) && st.Initialized)
                     {
                         return st.AuthoritativeRot;
                     }
@@ -113,12 +142,13 @@ namespace AbsolutelyMoreCannons
         /// </summary>
         public static void StepInertialTraversePreTick(Building_TurretGunCE turret)
         {
+            EnsureCurrentGame();
             if (turret == null || !turret.Spawned || !turret.NonSnap || turret.NonSnapExtension == null) return;
 
             int id = turret.thingIDNumber;
             int nowTick = Find.TickManager?.TicksGame ?? 0;
 
-            if (!traverseStates.TryGetValue(id, out TurretTraverseState state) || !state.Initialized)
+            if (!IsSameTurret(id, turret) || !traverseStates.TryGetValue(id, out TurretTraverseState state) || !state.Initialized)
             {
                 state = new TurretTraverseState
                 {
@@ -215,6 +245,7 @@ namespace AbsolutelyMoreCannons
             // mid-tick via TryStartShootSomething(); leave LastTickUpdated at nowTick - 1 so PostTick steps onto the new target immediately.
             state.LastTickUpdated = hasTargetAtPreTick ? nowTick : (nowTick - 1);
             traverseStates[id] = state;
+            traverseOwners[id] = new System.WeakReference<Building_TurretGunCE>(turret);
 
             SyncTurretRotationFields(turret, newRot);
         }
@@ -228,12 +259,13 @@ namespace AbsolutelyMoreCannons
         /// </summary>
         public static void EnforceAuthoritativeRotationPostTick(Building_TurretGunCE turret)
         {
+            EnsureCurrentGame();
             if (turret == null || !turret.Spawned || !turret.NonSnap) return;
 
             int id = turret.thingIDNumber;
             int nowTick = Find.TickManager?.TicksGame ?? 0;
 
-            if (!traverseStates.TryGetValue(id, out TurretTraverseState state) || !state.Initialized)
+            if (!IsSameTurret(id, turret) || !traverseStates.TryGetValue(id, out TurretTraverseState state) || !state.Initialized)
             {
                 StepInertialTraversePreTick(turret);
                 if (!traverseStates.TryGetValue(id, out state)) return;

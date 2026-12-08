@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using System.Text;
 using AbsolutelyMoreCannons.Standalone.Combat;
+using HarmonyLib;
 using RimWorld;
 using Verse;
+using Verse.AI;
 
 namespace AbsolutelyMoreCannons.Standalone
 {
@@ -137,6 +139,27 @@ namespace AbsolutelyMoreCannons.Standalone
 
             builder.Append("AMC_Standalone_AmmoUsedBy".Translate(guns));
             return builder.ToString();
+        }
+    }
+
+    /// <summary>
+    /// Standalone payload only (applied by the shared <c>PatchAll</c>; O13 / TODO 134): colonists never haul an ammo
+    /// stack that is actively cooking off, even when the stack itself is not on fire.
+    /// </summary>
+    [HarmonyPatch(typeof(HaulAIUtility), nameof(HaulAIUtility.PawnCanAutomaticallyHaulFast))]
+    public static class AmmoCookingHaulPatch
+    {
+        public static bool Prepare() => PatchGuard.Check(nameof(AmmoCookingHaulPatch), "colonists can haul an ammo stack that is cooking off", () =>
+            PatchGuard.One(typeof(HaulAIUtility), nameof(HaulAIUtility.PawnCanAutomaticallyHaulFast), out var m)
+            ?? PatchGuard.Returns(m, typeof(bool))
+            ?? PatchGuard.Param(m, "t", typeof(Thing)));
+
+        public static void Postfix(Thing t, ref bool __result)
+        {
+            if (__result && t is AmmoThing ammo && ammo.IsCookingOff)
+            {
+                __result = false;
+            }
         }
     }
 }
