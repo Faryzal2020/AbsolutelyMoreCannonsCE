@@ -10,8 +10,6 @@ namespace AbsolutelyMoreCannons.Loader
             {
                 case RefusalReason.CeLoadedAfter:
                     return Prefix + "Combat Extended is active but loads after it. Move Absolutely More Cannons below Combat Extended in the mod list and restart.";
-                case RefusalReason.CeRequiredInThisBuild:
-                    return Prefix + "this build requires Combat Extended.";
                 case RefusalReason.PayloadMissing:
                     return Prefix + "payload not found at " + detail + ".";
                 case RefusalReason.PayloadLoadFailed:

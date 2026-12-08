@@ -13,7 +13,7 @@
     "amc-turret-editor": {
       "command": "node",
       "args": [
-        "/Users/visiadidayateknologi/Library/Application Support/Steam/steamapps/common/RimWorld/Mods/AbsolutelyMoreCannonsCE/TurretEditor/mcp-server.js"
+        "<path-to-RimWorld>/Mods/AbsolutelyMoreCannons/TurretEditor/mcp-server.js"
       ]
     }
   }

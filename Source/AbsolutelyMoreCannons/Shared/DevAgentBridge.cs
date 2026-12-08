@@ -45,6 +45,11 @@ namespace AbsolutelyMoreCannons
 
         static DevAgentBridge()
         {
+            if (!GenCommandLine.CommandLineArgPassed("AmcDevBridge"))
+            {
+                return;
+            }
+
             try
             {
                 EnsureRunnerComponent();

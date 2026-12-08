@@ -23,7 +23,6 @@ namespace AbsolutelyMoreCannons.Standalone
 
         private static readonly FieldInfo HoldFireField = AccessTools.Field(typeof(Building_TurretGun), "holdFire");
         private static readonly FieldInfo TicksToImpactField = AccessTools.Field(typeof(Projectile), "ticksToImpact");
-        private static readonly StatDef SightsEfficiencyStat = DefDatabase<StatDef>.GetNamedSilentFail("SightsEfficiency");
         private static readonly List<Thing> SkyfallerContentsScratch = new List<Thing>(16);
 
         private Thing airTarget;
@@ -411,7 +410,8 @@ namespace AbsolutelyMoreCannons.Standalone
 
             if (airTarget is Projectile proj)
             {
-                float sights = SightsEfficiencyStat != null && Gun != null ? Gun.GetStatValue(SightsEfficiencyStat) : 1f;
+                StatDef sightsStat = DefDatabase<StatDef>.GetNamedSilentFail("SightsEfficiency");
+                float sights = sightsStat != null && Gun != null ? Gun.GetStatValue(sightsStat) : 1f;
                 float chance = CIWSRules.ProjectileInterceptChance(dist, maxRange, sights);
                 if (CIWSRules.ShouldInterceptShot(thingIDNumber ^ proj.thingIDNumber, ciwsShotCounter, chance))
                 {

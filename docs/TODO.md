@@ -8,12 +8,13 @@ Not on this list: the checks only the owner can do (Windows `Build.bat`, the ref
 
 Items that must be settled before a public release, whatever else is parked. "Before release" means before any publication of the mod, interim builds included (a CE-only build put out before the dual-mode work is finished counts: its CE payload carries the same code).
 
-### 13. `TurretEditor/mcp-config-sample.json` holds an absolute path with an account name
+### 13. `TurretEditor/mcp-config-sample.json` holds an absolute path with an account name (closed)
 
-- Pre-existing. Replace with a placeholder before the release.
+- **Closed (2026-12-08, phase 7):** replaced the `/Users/visiadidayateknologi/...` path in `TurretEditor/mcp-config-sample.json` with the `<path-to-RimWorld>/Mods/AbsolutelyMoreCannons/TurretEditor/mcp-server.js` placeholder.
 
-### 22. `DevAgentBridge` lets any local program control the running game
+### 22. `DevAgentBridge` lets any local program control the running game (closed)
 
+- **Closed (2026-12-08, phase 7):** `Shared/DevAgentBridge.cs` now exits immediately in its static constructor unless `-AmcDevBridge` is passed on the command line (normal players never open port `8765` or apply its 2 Harmony patches on `Root.Update`/`Root.OnGUI`; test runs of `fabricator_scenario.mjs` pass `-AmcDevBridge`).
 - **Seen:** 2026-12-04, phase 2 research (section 7.3); restated 2026-12-05 by the phase 3 Task 8 review, which found the scope below.
 - **Evidence:** `Shared/DevAgentBridge.cs` starts a `TcpListener` on 127.0.0.1:8765 from a static constructor on every game start, for every player, in both payloads: no Dev Mode check, no setting, no build flag and no token. Its endpoints change the running game: `/spawn`, `/load`, `/godmode`, `/tick`, `/screenshot`, `/reflect` (reads and writes members by name), among others. Any program on the same computer can call them, and so can a web page the player has open, through a browser request to localhost. It also patches `Root.Update`/`Root.OnGUI` (its two Harmony patches are in the pinned counts of `DevTools/dualmode/phase3.matrix.json`). Pre-existing; phase 3 did not change it.
 - **Why it is still on:** the test tooling depends on it being reachable in a headless game: `DevTools/dualmode/fabricator_scenario.mjs` drives the Ammo Fabricator through it, in both modes, in `run_phase3.sh`.
@@ -21,7 +22,9 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Scope (2026-12-05, phase 3 final review):** "before release" here means before any publication, interim CE-only builds included: the bridge is in shared code, so the CE payload has it as well.
 - **Decided 2026-12-06 (owner):** low priority, on the condition "if our testing process doesn't require it". The testing does use the bridge today (the fabricator scenario, in both modes), so nothing changes now; gating it before any publication is still owed.
 
-### 36. Standalone: a dev-mode debug action ships in the Standalone payload
+### 36. Standalone: a dev-mode debug action ships in the Standalone payload (kept)
+
+- **Decided (2026-12-08, phase 7 owner review):** kept in `Standalone/Util/AmmoDebugActions.cs` (Dev Mode only, zero impact on normal play, used by `standalone_fire.mjs` `magazine-rules`).
 
 - **Seen:** 2026-12-05, phase 3 final review.
 - **Evidence:** `Source/AbsolutelyMoreCannons/Standalone/Util/AmmoDebugActions.cs` adds "Load selected ammo from nearest stack" (debug actions menu, category "AMC Standalone", Dev Mode only) to every Standalone build. It loads the selected turrets from the nearest stack without a pawn. `standalone_fire.mjs` `magazine-rules` needs it to load a walled-in turret no colonist can reach (phase 3 ruling 7). Not in the CE payload.
@@ -411,8 +414,9 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **What is known of the cause:** the kernel verb's `stopBurstWithoutLos` is true (read in game), so the kernel's `TryCastShot` line check (`TryFindShootLineFromTo` from the turret's position) found a line in those runs; why vanilla's check passes beside the wall while CE's does not was not confirmed. A shot that leaves starts, since Task 8, inside the wall's cell and is not stopped by it (vanilla's flight never intercepts within 5 cells of its origin), as it was not stopped from the centre before Task 8. So the difference is older than the barrel-tip origin.
 - **Owner:** phase 5, which judges the line of fire from the muzzle. `muzzle-edge` asserts only what holds in both modes (no error; every shot fired ends) and records each mode's outcome in `wallOutcomeRecordOnly` (not a pass/fail).
 
-### 56. Without CE, close-in defence (CIWS) turrets have no ground-target fallback (phase 7)
+### 56. Without CE, close-in defence (CIWS) turrets have no ground-target fallback (closed)
 
+- **Closed (2026-12-08, phase 7):** `Standalone/Things/Building_CIWS_CE.cs` now implements air-target scanning and interception (`VerbCIWSProjectile` / `VerbCIWSSkyfaller`) with `CompVerbDisabler` toggle persistence and falls back cleanly to `base.TryFindNewTarget()` (ground `Verb_ShootCE`) whenever no enabled air threat is in range.
 - **Seen:** 2026-12-05, phase 4 Task 9 review (recorded in Task 10).
 - **Evidence:** the shared postfix `HarmonyPatches.Postfix_TurretGun_TryFindNewTarget` (`Shared/HarmonyPatches.cs`) has a CIWS part (`TryCIWSGroundTargetFallback`: a turret whose type name contains "CIWS" and that found no target gets a ground target). Since Task 9 that part sits in a `Backend.IsCE` branch, so it is compiled out of the Standalone build, and without CE the kernel turret's own `TryFindNewTarget` (`Standalone/Things/Building_TurretGunCE.cs`, `TurretTargeting.Find`) owns target choice; it has no CIWS fallback. (With CE the postfix's body never reached CE's turrets either, which are not `Building_TurretGun`s; CE's own multi-verb turret looks for a projectile with its CIWS verbs first and falls back to its ground search, decompiled `Building_Turret_MultiVerbs.TryFindNewTarget`.)
 - **Today (from the code, not run):** nothing is lost yet. The kernel's `Building_CIWS_CE` (`Standalone/Things/Building_CIWS_CE.cs`) is an empty subclass of `Building_Turret_MultiVerbs`, whose `AttackVerb` (`Standalone/Things/Building_Turret_MultiVerbs.cs`) returns the gun's primary verb, or its first verb that is not a `VerbCIWS` when the primary is one; the turret's `TryFindNewTarget` (`Standalone/Things/Building_TurretGunCE.cs`) for a player turret is `TurretTargeting.Find`, which searches with `turret.AttackVerb` and the game's finder (`Standalone/Targeting/TurretTargeting.cs`), i.e. for ground targets. So without CE a CIWS turret intercepts nothing and takes ground targets with its ordinary verb. No scenario runs a CIWS turret against a ground hostile. The gap opens when interception is built: the "air first, else ground" choice must then be part of the kernel's own target choice; the shared postfix will not supply it.

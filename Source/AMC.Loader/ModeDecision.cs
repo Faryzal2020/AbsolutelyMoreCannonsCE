@@ -5,7 +5,7 @@ namespace AbsolutelyMoreCannons.Loader
 {
     public enum AmcModeKind { CE, Standalone, Refused }
 
-    public enum RefusalReason { None, CeLoadedAfter, CeRequiredInThisBuild, PayloadMissing, PayloadLoadFailed, StaleAssemblyInAssembliesFolder }
+    public enum RefusalReason { None, CeLoadedAfter, PayloadMissing, PayloadLoadFailed, StaleAssemblyInAssembliesFolder }
 
     public readonly struct ModeResult
     {
@@ -23,7 +23,6 @@ namespace AbsolutelyMoreCannons.Loader
     {
         public const string CePackageId = "ceteam.combatextended";
         public const string CeAssemblyName = "CombatExtended";
-        public const string StandaloneSwitch = "AmcStandalone";
         /// <summary>Assembly name of the payload DLL (Payload/&lt;mode&gt;/AbsolutelyMoreCannons.dll; Assemblies/ in the old layout).</summary>
         public const string PayloadAssemblyName = "AbsolutelyMoreCannons";
 
@@ -59,7 +58,7 @@ namespace AbsolutelyMoreCannons.Loader
             return false;
         }
 
-        public static ModeResult Decide(int selfIndex, int ceIndex, bool standaloneSwitch)
+        public static ModeResult Decide(int selfIndex, int ceIndex)
         {
             if (ceIndex >= 0)
             {
@@ -67,9 +66,7 @@ namespace AbsolutelyMoreCannons.Loader
                     ? new ModeResult(AmcModeKind.CE, RefusalReason.None)
                     : new ModeResult(AmcModeKind.Refused, RefusalReason.CeLoadedAfter);
             }
-            return standaloneSwitch
-                ? new ModeResult(AmcModeKind.Standalone, RefusalReason.None)
-                : new ModeResult(AmcModeKind.Refused, RefusalReason.CeRequiredInThisBuild);
+            return new ModeResult(AmcModeKind.Standalone, RefusalReason.None);
         }
 
         /// <summary>

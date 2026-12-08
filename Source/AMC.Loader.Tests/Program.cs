@@ -26,20 +26,17 @@ internal static class Program
         return ModeDecision.FindCeIndex(ids, asm);
     }
 
-    private static void Decide(int self, int ce, bool sw, string expected) =>
-        Eq(ModeDecision.Summary(ModeDecision.Decide(self, ce, sw)), expected, "Decide(" + self + "," + ce + "," + sw + ")");
+    private static void Decide(int self, int ce, string expected) =>
+        Eq(ModeDecision.Summary(ModeDecision.Decide(self, ce)), expected, "Decide(" + self + "," + ce + ")");
 
     private static void Folders(AmcModeKind mode, string[] folders, string[] expected, string name) =>
         Eq(string.Join("|", ModeDecision.ReconcileFolders(mode, folders, "/m/Standalone")), string.Join("|", expected), "ReconcileFolders " + name);
 
     private static int Main()
     {
-        Decide(3, 2, false, "CE");
-        Decide(3, 2, true, "CE");
-        Decide(2, 3, false, "Refused:CeLoadedAfter");
-        Decide(2, 3, true, "Refused:CeLoadedAfter");
-        Decide(2, -1, false, "Refused:CeRequiredInThisBuild");
-        Decide(2, -1, true, "Standalone");
+        Decide(3, 2, "CE");
+        Decide(2, 3, "Refused:CeLoadedAfter");
+        Decide(2, -1, "Standalone");
 
         Eq(ModeDecision.NormalizePackageId("Faryzal2020.AMCCE_copy"), "faryzal2020.amcce", "norm copy");
         Eq(ModeDecision.NormalizePackageId("CETeam.CombatExtended_steam"), "ceteam.combatextended", "norm steam");
@@ -57,8 +54,6 @@ internal static class Program
         const string pre = "Absolutely More Cannons was not loaded: ";
         Eq(RefusalMessages.For(RefusalReason.CeLoadedAfter, null),
             pre + "Combat Extended is active but loads after it. Move Absolutely More Cannons below Combat Extended in the mod list and restart.", "msg after");
-        Eq(RefusalMessages.For(RefusalReason.CeRequiredInThisBuild, null),
-            pre + "this build requires Combat Extended.", "msg required");
         Eq(RefusalMessages.For(RefusalReason.PayloadMissing, "/m/Payload/CE/AbsolutelyMoreCannons.dll"),
             pre + "payload not found at /m/Payload/CE/AbsolutelyMoreCannons.dll.", "msg missing");
         Eq(RefusalMessages.For(RefusalReason.PayloadLoadFailed, "boom"),

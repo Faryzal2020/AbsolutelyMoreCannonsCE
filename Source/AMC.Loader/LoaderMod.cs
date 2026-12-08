@@ -117,11 +117,9 @@ namespace AbsolutelyMoreCannons.Loader
                 return new ModeResult(AmcModeKind.Refused, RefusalReason.StaleAssemblyInAssembliesFolder);
             }
 
-            bool standaloneSwitch = GenCommandLine.CommandLineArgPassed(ModeDecision.StandaloneSwitch);
-
             // 3. Decide.
             int ceIndex = ModeDecision.FindCeIndex(packageIds, assemblyNames);
-            ModeResult decision = ModeDecision.Decide(selfIndex, ceIndex, standaloneSwitch);
+            ModeResult decision = ModeDecision.Decide(selfIndex, ceIndex);
             if (decision.Mode == AmcModeKind.Refused) return decision;
 
             string folder = decision.Mode == AmcModeKind.CE ? "CE" : "Standalone";
