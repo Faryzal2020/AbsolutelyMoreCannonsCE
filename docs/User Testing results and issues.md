@@ -5,6 +5,11 @@ Notes:
 Mode:
 # NON-CE / Standalone
 ## Not implemented
+- Currently overall damage in standalone mode is too weak, an AP 20mm round to a flesh should destroy the part that got hit, not bruise, not crack. an HE should destroy the part and damage the part around it. HE shell cannot hit body parts that are armored but depends on the caliber of the shell and the thickness of the armor, it should at least bruise the flesh behind the armor.
+- Turrets sometimes cannot acquire or shoot target that are behind cover that's actively shooting back at the turret, even with suppression mode on.
+- Turrets with 'careful aim' mode on often only aims/warmup repeatedly without shooting at the target
+- Firing mode selection (full burst, short burst, single shot) doesn't do anything if the turret has multiple burst number selection.
+- Turret that got hit with cookoff chance (when the chance hits) should not instantly explodes, but instead starts with the 'sssss' effect (the effect that battery does when short-circuited in rain before explodes idk what its called).
 
 ## Implemented/Fixed by agent
 - **World-tile shelling firing effects (`2A3 Kondensator` & indirect turrets):** Routed cross-map world shots (`HasWorldTarget`) through `Verb_LaunchProjectileCE.TryCastShot` (`Standalone/Verbs/Verb_LaunchProjectileCE.cs` & `Verb_ShootMortarCE.cs`) so `CompTurretSmoker` muzzle/heat/shockwave smoke and `CompTurretBarrel` recoil/flash/audio trigger identically to map shots.

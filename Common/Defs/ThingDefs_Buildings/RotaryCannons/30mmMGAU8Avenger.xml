@@ -127,7 +127,7 @@
 			<li Class="AbsolutelyMoreCannons.TurretBarrelExtension">
 				<barrelHeight>3</barrelHeight>
 				<controlMode>MachineActuated</controlMode>
-				<actuatorStrength>2.0</actuatorStrength>
+				<actuatorStrength>2.8</actuatorStrength>
 				<turretHeadWeight>8.0</turretHeadWeight>
 				<barrelGraphic>
 					<texPath>Things/Building/M30mmGAU8Avenger_Barrel</texPath>

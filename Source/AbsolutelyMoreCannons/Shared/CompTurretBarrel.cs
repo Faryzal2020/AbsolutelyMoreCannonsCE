@@ -99,6 +99,9 @@ namespace AbsolutelyMoreCannons
         private bool isFiringBurst = false;
         private int burstLoopDelayTicksRemaining = 0;
         private int externalBurstHoldTicks = 0;
+        private bool externalBurstActive = false;
+        private int externalWarmupTicksLeft = 0;
+        private float externalRemainingTraverseSeconds = 0f;
 
         /// <summary>
         /// Gets the turret this component is attached to.
@@ -570,7 +573,29 @@ namespace AbsolutelyMoreCannons
             isFiringBurst = false;
             burstLoopDelayTicksRemaining = 0;
             externalBurstHoldTicks = 0;
+            externalBurstActive = false;
+            externalWarmupTicksLeft = 0;
+            externalRemainingTraverseSeconds = 0f;
             hasFiredThisSpinCycle = false;
+        }
+
+        /// <summary>
+        /// Drives pre-spin warmup and dry-spin audio when an external controller (such as Standalone CIWS interception)
+        /// warms up or slews onto an air target without setting <c>CurrentTarget</c> or <c>burstWarmupTicksLeft</c>.
+        /// </summary>
+        public void NotifyExternalWarmupTick(int warmupTicksLeft, float remainingTraverseSeconds = 0f)
+        {
+            externalWarmupTicksLeft = Mathf.Max(0, warmupTicksLeft);
+            externalRemainingTraverseSeconds = Mathf.Max(0f, remainingTraverseSeconds);
+        }
+
+        /// <summary>
+        /// Clears any active external CIWS warmup state (triggering dry spin-down if no burst was fired).
+        /// </summary>
+        public void NotifyExternalWarmupEnded()
+        {
+            externalWarmupTicksLeft = 0;
+            externalRemainingTraverseSeconds = 0f;
         }
 
         /// <summary>
@@ -579,17 +604,25 @@ namespace AbsolutelyMoreCannons
         /// </summary>
         public void NotifyExternalBurstShot(int holdTicks = 4)
         {
+            externalWarmupTicksLeft = 0;
+            externalRemainingTraverseSeconds = 0f;
+            externalBurstActive = true;
             externalBurstHoldTicks = Mathf.Max(externalBurstHoldTicks, Mathf.Max(1, holdTicks));
             TriggerFiring();
         }
 
         /// <summary>
         /// Immediately concludes an external CIWS burst and plays end-of-burst / spin-down audio.
+        /// Never interrupts standard ground-verb bursts (<c>AttackVerb.state == VerbState.Bursting</c>).
         /// </summary>
         public void NotifyExternalBurstEnded()
         {
+            externalWarmupTicksLeft = 0;
+            externalRemainingTraverseSeconds = 0f;
+            bool wasExternal = externalBurstActive || externalBurstHoldTicks > 0;
+            externalBurstActive = false;
             externalBurstHoldTicks = 0;
-            if (isFiringBurst)
+            if (wasExternal && isFiringBurst)
             {
                 OnBurstComplete();
             }
@@ -942,7 +975,12 @@ namespace AbsolutelyMoreCannons
 
             // 2. For NonSnap turrets, CE holds burstWarmupTicksLeft at 1 while slewing to the target.
             // Ensure remaining physical slewing time is also < maxStartSec so the barrel doesn't spin up early during long rotations.
-            if (Turret is CEBackend.Building_TurretGunCE ceTurret && ceTurret.NonSnap && ceTurret.CurrentTarget.IsValid)
+            if (externalWarmupTicksLeft > 0)
+            {
+                if (externalRemainingTraverseSeconds >= maxStartSec)
+                    return false;
+            }
+            else if (Turret is CEBackend.Building_TurretGunCE ceTurret && ceTurret.NonSnap && ceTurret.CurrentTarget.IsValid)
             {
                 float estTraverseSec = EstimateRemainingTraverseSeconds(ceTurret);
                 if (estTraverseSec >= maxStartSec)
@@ -1147,6 +1185,8 @@ namespace AbsolutelyMoreCannons
         /// </summary>
         public virtual void OnBurstComplete()
         {
+            externalBurstActive = false;
+            externalBurstHoldTicks = 0;
             EndBurstAudioSequence();
 
             if (Extension.spinningAnimation != null && Extension.spinningAnimation.enabled)
@@ -1952,6 +1992,10 @@ namespace AbsolutelyMoreCannons
         /// </summary>
         private int GetTurretWarmupTicksLeft()
         {
+            if (externalWarmupTicksLeft > 0)
+            {
+                return externalWarmupTicksLeft;
+            }
             if (Turret is CEBackend.Building_TurretGunCE ceTurret)
             {
                 return ceWarmupField != null ? (int)ceWarmupField.GetValue(ceTurret) : ceTurret.burstWarmupTicksLeft;
@@ -1988,7 +2032,7 @@ namespace AbsolutelyMoreCannons
         {
             try
             {
-                if (externalBurstHoldTicks > 0)
+                if (externalBurstHoldTicks > 0 || externalWarmupTicksLeft > 0)
                 {
                     return true;
                 }

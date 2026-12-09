@@ -36,6 +36,8 @@ namespace AbsolutelyMoreCannons.Standalone
         private readonly HashSet<int> engagedCycleSetScratch = new HashSet<int>();
 
         private Thing airTarget;
+        private int warmupTicksLeft;
+        private int warmupTargetId = -1;
         private int burstShotsRemaining;
         private int shotCooldownTicks;
         private int interBurstCooldownTicks;
@@ -102,6 +104,8 @@ namespace AbsolutelyMoreCannons.Standalone
         {
             StopExternalBurstIfActive();
             airTarget = null;
+            warmupTicksLeft = 0;
+            warmupTargetId = -1;
             engagedCycleTargetIds.Clear();
             lastEngagedTargetId = -1;
             base.DeSpawn(mode);
@@ -111,6 +115,8 @@ namespace AbsolutelyMoreCannons.Standalone
         {
             base.ExposeData();
             Scribe_References.Look(ref airTarget, "amcCiwsAirTarget");
+            Scribe_Values.Look(ref warmupTicksLeft, "amcCiwsWarmupTicksLeft", 0);
+            Scribe_Values.Look(ref warmupTargetId, "amcCiwsWarmupTargetId", -1);
             Scribe_Values.Look(ref burstShotsRemaining, "amcCiwsBurstShotsRemaining", 0);
             Scribe_Values.Look(ref shotCooldownTicks, "amcCiwsShotCooldownTicks", 0);
             Scribe_Values.Look(ref interBurstCooldownTicks, "amcCiwsInterBurstCooldownTicks", 0);
@@ -144,20 +150,40 @@ namespace AbsolutelyMoreCannons.Standalone
             {
                 StopExternalBurstIfActive();
                 airTarget = null;
+                warmupTicksLeft = 0;
+                warmupTargetId = -1;
                 base.Tick();
                 return;
             }
 
             FindCiwsVerbs(out VerbCIWSProjectile projVerb, out VerbCIWSSkyfaller skyVerb);
+            bool hadValidTarget = airTarget != null;
             if (!IsValidCurrentAirTarget(airTarget, projVerb, skyVerb, out Verb activeVerb))
             {
                 StopExternalBurstIfActive();
                 airTarget = SelectNextAirTarget(projVerb, skyVerb, recordCycleReset: true, out activeVerb);
+                if (airTarget != null && activeVerb != null)
+                {
+                    BeginAirTargetWarmup(airTarget, activeVerb, playAcquireSound: !hadValidTarget);
+                }
+                else
+                {
+                    warmupTicksLeft = 0;
+                    warmupTargetId = -1;
+                }
+            }
+            else if (airTarget != null && activeVerb != null && warmupTargetId != airTarget.thingIDNumber && burstShotsRemaining <= 0)
+            {
+                BeginAirTargetWarmup(airTarget, activeVerb, playAcquireSound: false);
             }
 
             // Air threats take priority over auto-acquired ground targets (manual ForcedTarget bypasses CanRunCiwsAirDefense).
             if (airTarget != null && CurrentTarget.IsValid)
             {
+                if (AttackVerb != null && AttackVerb.state == VerbState.Bursting)
+                {
+                    AttackVerb.Reset();
+                }
                 ResetCurrentTarget();
             }
 
@@ -177,6 +203,18 @@ namespace AbsolutelyMoreCannons.Standalone
                     ext.minCiwsSlewDegPerTick);
             }
 
+            // Advance CIWS warmup & feed external pre-spin state BEFORE base.Tick() ticks CompTurretBarrel,
+            // matching CE's Building_TurretGunCE warmup -> SpinUp / DrySpinLoop / DrySpinDown lifecycle.
+            bool readyToEngageAir = false;
+            if (airTarget != null && !airTarget.Destroyed && airTarget.Spawned && activeVerb != null)
+            {
+                readyToEngageAir = StepAirWarmupBeforeCompTick(activeVerb, absAngleError);
+            }
+            else
+            {
+                GetComp<CompTurretBarrel>()?.NotifyExternalWarmupEnded();
+            }
+
             base.Tick();
 
             if (!float.IsNaN(steppedRot))
@@ -184,19 +222,149 @@ namespace AbsolutelyMoreCannons.Standalone
                 TurretTrackingUtility.SyncTurretRotationFields(this, steppedRot);
             }
 
-            if (airTarget != null && !airTarget.Destroyed && airTarget.Spawned && activeVerb != null)
+            if (readyToEngageAir && airTarget != null && !airTarget.Destroyed && airTarget.Spawned && activeVerb != null)
             {
-                EngageAirTarget(activeVerb, steppedRot, absAngleError);
+                EngageAirTarget(activeVerb, steppedRot);
             }
+        }
+
+        private void BeginAirTargetWarmup(Thing target, Verb activeVerb, bool playAcquireSound)
+        {
+            if (playAcquireSound && Spawned && Map != null)
+            {
+                SoundDefOf.TurretAcquireTarget?.PlayOneShot(new TargetInfo(Position, Map, false));
+            }
+
+            warmupTargetId = target.thingIDNumber;
+            float warmupSec = activeVerb?.verbProps?.warmupTime ?? 0f;
+            warmupTicksLeft = warmupSec > 0f ? Mathf.Max(1, warmupSec.SecondsToTicks()) : 0;
+            GetComp<CompTurretBarrel>()?.ResetShotAccumulator();
+        }
+
+        private bool StepAirWarmupBeforeCompTick(Verb activeVerb, float absAngleError)
+        {
+            CompTurretBarrel barrelComp = GetComp<CompTurretBarrel>();
+
+            if (burstShotsRemaining > 0)
+            {
+                barrelComp?.NotifyExternalWarmupEnded();
+                return true;
+            }
+
+            if (interBurstCooldownTicks > 0)
+            {
+                barrelComp?.NotifyExternalWarmupEnded();
+                return false;
+            }
+
+            if (warmupTargetId != airTarget.thingIDNumber)
+            {
+                BeginAirTargetWarmup(airTarget, activeVerb, playAcquireSound: false);
+            }
+
+            TurretCIWSExtension ext = CiwsExtension;
+            bool aligned = absAngleError <= ext.maxEngageAngleDelta;
+
+            if (warmupTicksLeft > 0)
+            {
+                if (!(warmupTicksLeft == 1 && !aligned))
+                {
+                    warmupTicksLeft--;
+                }
+            }
+            else if (!aligned)
+            {
+                // Hold at 1 warmup tick while slewing onto the target, matching NonSnap turret alignment.
+                warmupTicksLeft = 1;
+            }
+
+            if (warmupTicksLeft > 0)
+            {
+                float estTraverseSec = EstimateCiwsRemainingTraverseSeconds(absAngleError, ext);
+                barrelComp?.NotifyExternalWarmupTick(warmupTicksLeft, estTraverseSec);
+                return false;
+            }
+
+            barrelComp?.NotifyExternalWarmupEnded();
+            return true;
+        }
+
+        private float EstimateCiwsRemainingTraverseSeconds(float absAngle, TurretCIWSExtension ext)
+        {
+            if (!NonSnap || absAngle <= 0.1f)
+            {
+                return 0f;
+            }
+
+            float baseSpeed = NonSnapExtension != null ? Mathf.Max(0.01f, NonSnapExtension.speed) : 2.0f;
+            float maxSpeedDegPerTick = Mathf.Max(ext.minCiwsSlewDegPerTick, baseSpeed * Mathf.Max(0.01f, ext.ciwsSlewSpeedMultiplier));
+            float accelDegPerTickSq = TurretTrackingUtility.GetAngularAcceleration(this, out _, out _);
+            float safeAccel = Mathf.Max(0.0001f, accelDegPerTickSq);
+            float critAngle = (maxSpeedDegPerTick * maxSpeedDegPerTick) / safeAccel;
+            float traverseTicks = absAngle <= critAngle
+                ? 2f * Mathf.Sqrt(absAngle / safeAccel)
+                : (absAngle / maxSpeedDegPerTick) + (maxSpeedDegPerTick / safeAccel);
+            return traverseTicks / 60f;
+        }
+
+        private int ResolveCiwsBurstShotCount(Verb activeVerb, CompTurretBarrel barrelComp, TurretCIWSExtension ext)
+        {
+            if (barrelComp != null)
+            {
+                int selected = barrelComp.GetCurrentBurstCount();
+                if (selected > 0)
+                {
+                    return selected;
+                }
+            }
+
+            int verbBurst = activeVerb?.verbProps?.burstShotCount ?? 0;
+            if (verbBurst > 0)
+            {
+                return verbBurst;
+            }
+
+            return Mathf.Max(1, ext.burstShotsPerTarget);
+        }
+
+        private int ResolveCiwsBurstCooldownTicks(Verb activeVerb, TurretCIWSExtension ext)
+        {
+            float cooldownSec = def?.building != null && def.building.turretBurstCooldownTime >= 0f
+                ? def.building.turretBurstCooldownTime
+                : -1f;
+
+            if (cooldownSec < 0f && Gun != null)
+            {
+                cooldownSec = Gun.GetStatValue(StatDefOf.RangedWeapon_Cooldown);
+            }
+
+            int ticks = cooldownSec > 0f
+                ? cooldownSec.SecondsToTicks()
+                : Mathf.Max(1, ext.ticksBetweenBursts);
+
+            var fcsStats = HarmonyPatches_AccuracyControl.GetFCSCompFromCaster(this)?.ActiveStats;
+            if (fcsStats != null)
+            {
+                ticks = HarmonyPatches.ScaleBurstCooldown(ticks, fcsStats.cooldownMultiplier);
+            }
+
+            return Mathf.Max(1, ticks);
         }
 
         private void StopExternalBurstIfActive()
         {
-            if (burstShotsRemaining > 0)
+            bool hadExternalActivity = burstShotsRemaining > 0 || warmupTicksLeft > 0;
+            burstShotsRemaining = 0;
+            warmupTicksLeft = 0;
+            warmupTargetId = -1;
+            if (hadExternalActivity)
             {
-                burstShotsRemaining = 0;
+                GetComp<CompTurretBarrel>()?.NotifyExternalBurstEnded();
             }
-            GetComp<CompTurretBarrel>()?.NotifyExternalBurstEnded();
+            else
+            {
+                GetComp<CompTurretBarrel>()?.NotifyExternalWarmupEnded();
+            }
         }
 
         internal void RecordProjectileIntercept() => InterceptedProjectilesCount++;
@@ -207,10 +375,21 @@ namespace AbsolutelyMoreCannons.Standalone
         {
             if (airTarget != null && airTarget.thingIDNumber == targetId)
             {
+                bool wasFiring = burstShotsRemaining > 0;
+                Verb cooldownVerb = null;
+                if (wasFiring)
+                {
+                    FindCiwsVerbs(out VerbCIWSProjectile projVerb, out VerbCIWSSkyfaller skyVerb);
+                    IsValidCurrentAirTarget(airTarget, projVerb, skyVerb, out cooldownVerb);
+                }
+
                 StopExternalBurstIfActive();
                 lastEngagedTargetId = targetId;
                 airTarget = null;
-                interBurstCooldownTicks = Mathf.Max(interBurstCooldownTicks, 2);
+                if (wasFiring)
+                {
+                    interBurstCooldownTicks = Mathf.Max(interBurstCooldownTicks, ResolveCiwsBurstCooldownTicks(cooldownVerb, CiwsExtension));
+                }
             }
         }
 
@@ -488,14 +667,10 @@ namespace AbsolutelyMoreCannons.Standalone
             return false;
         }
 
-        private void EngageAirTarget(Verb activeVerb, float nextRot, float absAngleError)
+        private void EngageAirTarget(Verb activeVerb, float nextRot)
         {
             TurretCIWSExtension ext = CiwsExtension;
-
-            if (absAngleError > ext.maxEngageAngleDelta)
-            {
-                return;
-            }
+            CompTurretBarrel barrelComp = GetComp<CompTurretBarrel>();
 
             if (burstShotsRemaining <= 0)
             {
@@ -504,7 +679,8 @@ namespace AbsolutelyMoreCannons.Standalone
                     return;
                 }
 
-                burstShotsRemaining = Mathf.Max(1, ext.burstShotsPerTarget);
+                burstShotsRemaining = ResolveCiwsBurstShotCount(activeVerb, barrelComp, ext);
+                barrelComp?.ResetShotAccumulator();
             }
 
             if (shotCooldownTicks > 0)
@@ -512,21 +688,14 @@ namespace AbsolutelyMoreCannons.Standalone
                 return;
             }
 
+            float maxRpm = barrelComp?.GetMaxRPM() ?? 0f;
+            int shotInterval = CIWSRules.ShotIntervalTicksFromRpm(maxRpm, ext.ticksBetweenShots);
+            int subTickShots = (ext.ticksBetweenShots <= 0 && barrelComp != null && maxRpm > 3600f)
+                ? barrelComp.ConsumeShotsForCurrentTick()
+                : 1;
+            int shotsToFire = Mathf.Min(burstShotsRemaining, Mathf.Max(1, subTickShots));
+
             CompAmmoUser ammo = CompAmmo;
-            if (ammo != null && ammo.UseAmmo && !ammo.TryReduceAmmoCount(1))
-            {
-                StopExternalBurstIfActive();
-                airTarget = null;
-                TryOrderReload(forced: true);
-                return;
-            }
-
-            CompTurretBarrel barrelComp = GetComp<CompTurretBarrel>();
-            int shotInterval = CIWSRules.ShotIntervalTicksFromRpm(barrelComp?.GetMaxRPM() ?? 0f, ext.ticksBetweenShots);
-            shotCooldownTicks = shotInterval;
-            ciwsShotCounter++;
-            burstShotsRemaining--;
-
             ThingDef roundDef = ammo?.CurAmmoProjectile ?? activeVerb.verbProps?.defaultProjectile ?? AttackVerb?.verbProps?.defaultProjectile;
             Vector3 targetPos = airTarget is Projectile proj ? proj.ExactPosition : airTarget.DrawPos;
             Vector3 forward = Quaternion.AngleAxis(nextRot, Vector3.up) * Vector3.forward;
@@ -558,32 +727,86 @@ namespace AbsolutelyMoreCannons.Standalone
                 destroyChance = 0.25f;
             }
 
-            // Spawn real visual air-intercept bullet/tracer streaming toward the airborne target.
-            if (roundDef != null && Map != null)
-            {
-                Thing launcher = MannableComp?.ManningPawn ?? (Thing)this;
-                Thing equipment = Gun ?? (Thing)this;
-                Vector2 jitter2D = Rand.InsideUnitCircle * Mathf.Max(0f, ext.bulletJitterRadius);
-                Vector3 jitter = new Vector3(jitter2D.x, 0f, jitter2D.y);
+            float roundSpeed = roundDef?.projectile?.speed ?? 110f;
+            float subTickSpacing = (shotsToFire > 1 && maxRpm > 0f) ? (60f * roundSpeed) / maxRpm : 0f;
 
-                Thing spawned = GenSpawn.Spawn(roundDef, Position, Map);
-                if (spawned is ProjectileCE projCe)
+            int firedCount = 0;
+            for (int i = 0; i < shotsToFire; i++)
+            {
+                if (airTarget == null || airTarget.Destroyed || !airTarget.Spawned)
                 {
-                    projCe.LaunchCiwsAirIntercept(this, launcher, equipment, muzzle, airTarget, targetPos,
-                        roundDef.projectile?.speed ?? 110f, destroyChance, ciwsShotCounter, jitter);
+                    break;
+                }
+
+                if (ammo != null && ammo.UseAmmo && !ammo.TryReduceAmmoCount(1))
+                {
+                    StopExternalBurstIfActive();
+                    airTarget = null;
+                    TryOrderReload(forced: true);
+                    return;
+                }
+
+                firedCount++;
+                ciwsShotCounter++;
+                burstShotsRemaining--;
+
+                Vector3 shotMuzzle = muzzle;
+                if (shotsToFire > 1 && subTickSpacing > 0f)
+                {
+                    float advance = (shotsToFire - 1 - i) * subTickSpacing;
+                    Vector3 candidate = muzzle + forward * advance;
+                    if (candidate.InBounds(Map))
+                    {
+                        shotMuzzle = candidate;
+                    }
+                }
+
+                // Spawn real visual air-intercept bullet/tracer streaming toward the airborne target.
+                if (roundDef != null && Map != null)
+                {
+                    Thing launcher = MannableComp?.ManningPawn ?? (Thing)this;
+                    Thing equipment = Gun ?? (Thing)this;
+                    Vector2 jitter2D = Rand.InsideUnitCircle * Mathf.Max(0f, ext.bulletJitterRadius);
+                    Vector3 jitter = new Vector3(jitter2D.x, 0f, jitter2D.y);
+
+                    Thing spawned = GenSpawn.Spawn(roundDef, Position, Map);
+                    if (spawned is ProjectileCE projCe)
+                    {
+                        projCe.LaunchCiwsAirIntercept(this, launcher, equipment, shotMuzzle, airTarget, targetPos,
+                            roundSpeed, destroyChance, ciwsShotCounter, jitter);
+                    }
+                    else
+                    {
+                        spawned.Destroy(DestroyMode.Vanish);
+                        NotifyCiwsBulletArrived(this, airTarget, targetPos, destroyChance, ciwsShotCounter);
+                    }
                 }
                 else
                 {
-                    spawned.Destroy(DestroyMode.Vanish);
                     NotifyCiwsBulletArrived(this, airTarget, targetPos, destroyChance, ciwsShotCounter);
                 }
-            }
-            else
-            {
-                NotifyCiwsBulletArrived(this, airTarget, targetPos, destroyChance, ciwsShotCounter);
+
+                if (roundDef != null && activeVerb is Verb_LaunchProjectileCE vce)
+                {
+                    try
+                    {
+                        Casings.Throw(vce, roundDef, nextRot);
+                    }
+                    catch
+                    {
+                    }
+                }
             }
 
-            // Full rotary cannon visual & audio suite (barrel spin, muzzle flash, burst-loop audio, smoke, casings).
+            if (firedCount <= 0)
+            {
+                return;
+            }
+
+            shotCooldownTicks = shotInterval;
+
+            // Full rotary cannon visual & audio suite (barrel spin, muzzle flash, burst-loop audio, tail sound, smoke, casings).
+            SoundDef tailSound = activeVerb.verbProps?.soundCastTail ?? AttackVerb?.verbProps?.soundCastTail;
             if (barrelComp != null)
             {
                 barrelComp.NotifyExternalBurstShot(shotInterval + 3);
@@ -604,22 +827,21 @@ namespace AbsolutelyMoreCannons.Standalone
                 (activeVerb.verbProps?.soundCast ?? AttackVerb?.verbProps?.soundCast)?.PlayOneShot(new TargetInfo(Position, Map));
             }
 
+            if (Map != null)
+            {
+                tailSound?.PlayOneShotOnCamera(Map);
+            }
+
             GetComp<CompTurretSmoker>()?.OnFired(nextRot);
             GetComp<CompTracerLine>()?.OnFired();
 
-            if (roundDef != null && activeVerb is Verb_LaunchProjectileCE vce)
+            // If a synchronous fallback hit already destroyed airTarget inside the loop, AbortBurstOnTargetDestroyed handled cleanup.
+            if (airTarget == null)
             {
-                try
-                {
-                    Casings.Throw(vce, roundDef, nextRot);
-                }
-                catch
-                {
-                }
+                return;
             }
 
-            // Shoot-and-scoot: after finishing this target's burst (default 10 rounds), switch cleanly to next target
-            // while these tracer bullets are still travelling toward this target.
+            // Conclude burst cleanly with full turret cooldown & spin-down audio, then cycle to next surviving air threat.
             if (burstShotsRemaining <= 0)
             {
                 barrelComp?.NotifyExternalBurstEnded();
@@ -628,8 +850,10 @@ namespace AbsolutelyMoreCannons.Standalone
                 {
                     engagedCycleTargetIds.Add(lastEngagedTargetId);
                 }
-                interBurstCooldownTicks = Mathf.Max(1, ext.ticksBetweenBursts);
+                interBurstCooldownTicks = ResolveCiwsBurstCooldownTicks(activeVerb, ext);
                 airTarget = null;
+                warmupTicksLeft = 0;
+                warmupTargetId = -1;
             }
         }
 

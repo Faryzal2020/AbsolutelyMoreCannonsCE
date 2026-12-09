@@ -140,7 +140,7 @@
 			<li Class="AbsolutelyMoreCannons.TurretBarrelExtension">
 				<barrelHeight>2</barrelHeight>
 				<controlMode>MachineActuated</controlMode>
-				<actuatorStrength>1.8</actuatorStrength>
+				<actuatorStrength>2.5</actuatorStrength>
 				<turretHeadWeight>5.0</turretHeadWeight>
 				<barrelGraphic>
 					<texPath>Things/Building/M20mmM61Vulcan_Barrel</texPath>
