@@ -148,6 +148,100 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             return Math.Min(1f, clamped + StrengthRecoveryPerDay * (deltaTicks / (float)TicksPerDay));
         }
 
+        /// <summary>
+        /// Clockwise 2D UI rotation degrees in [0, 360) for a vertically-up texture traveling along (<paramref name="dx"/>, <paramref name="dy"/>)
+        /// in screen space (+X right, +Y down). Returns 0 for near-zero deltas.
+        /// </summary>
+        public static float ScreenHeadingDegreesFromUp(float dx, float dy)
+        {
+            float sqrLen = dx * dx + dy * dy;
+            if (sqrLen < 1e-6f || float.IsNaN(sqrLen) || float.IsInfinity(sqrLen))
+            {
+                return 0f;
+            }
+
+            double deg = Math.Atan2(dy, dx) * (180.0 / Math.PI) + 90.0;
+            deg %= 360.0;
+            if (deg < 0.0)
+            {
+                deg += 360.0;
+            }
+            return (float)deg;
+        }
+
+        /// <summary>
+        /// Signed tangential rotation degrees around the surface outward normal at <c>(cx, cy, cz)</c> aligning
+        /// <c>Cross(normal, +Y_up)</c> to the projected travel direction toward <c>(dx, dy, dz)</c> (fallback <c>(dx-sx, dy-sy, dz-sz)</c>).
+        /// </summary>
+        public static float SurfaceTangentialRotationDegrees(
+            float cx, float cy, float cz,
+            float sx, float sy, float sz,
+            float dx, float dy, float dz)
+        {
+            float cLenSq = cx * cx + cy * cy + cz * cz;
+            if (cLenSq < 1e-8f)
+            {
+                return 0f;
+            }
+
+            float invCLen = 1f / (float)Math.Sqrt(cLenSq);
+            float nx = cx * invCLen;
+            float ny = cy * invCLen;
+            float nz = cz * invCLen;
+
+            // Cross(normal, (0, 1, 0)) = (-nz, 0, nx), matching WorldRendererUtility.DrawQuadTangentialToPlanet base forward.
+            float fx = -nz;
+            float fy = 0f;
+            float fz = nx;
+            float fLenSq = fx * fx + fz * fz;
+            if (fLenSq < 1e-8f)
+            {
+                return 0f;
+            }
+
+            float invFLen = 1f / (float)Math.Sqrt(fLenSq);
+            fx *= invFLen;
+            fz *= invFLen;
+
+            float vx = dx - cx;
+            float vy = dy - cy;
+            float vz = dz - cz;
+            float vDotN = vx * nx + vy * ny + vz * nz;
+            float tx = vx - vDotN * nx;
+            float ty = vy - vDotN * ny;
+            float tz = vz - vDotN * nz;
+            float tLenSq = tx * tx + ty * ty + tz * tz;
+
+            if (tLenSq < 1e-8f)
+            {
+                vx = dx - sx;
+                vy = dy - sy;
+                vz = dz - sz;
+                vDotN = vx * nx + vy * ny + vz * nz;
+                tx = vx - vDotN * nx;
+                ty = vy - vDotN * ny;
+                tz = vz - vDotN * nz;
+                tLenSq = tx * tx + ty * ty + tz * tz;
+                if (tLenSq < 1e-8f)
+                {
+                    return 0f;
+                }
+            }
+
+            float invTLen = 1f / (float)Math.Sqrt(tLenSq);
+            tx *= invTLen;
+            ty *= invTLen;
+            tz *= invTLen;
+
+            // Signed angle from forward0 to travelTangent around normal: atan2(dot(cross(f, t), n), dot(f, t)).
+            float crossX = fy * tz - fz * ty;
+            float crossY = fz * tx - fx * tz;
+            float crossZ = fx * ty - fy * tx;
+            float sinTerm = crossX * nx + crossY * ny + crossZ * nz;
+            float cosTerm = fx * tx + fy * ty + fz * tz;
+            return (float)(Math.Atan2(sinTerm, cosTerm) * (180.0 / Math.PI));
+        }
+
         private static float Clamp(float v, float lo, float hi) => v < lo ? lo : (v > hi ? hi : v);
 
         private static float Clamp01(float v) => Clamp(v, 0f, 1f);

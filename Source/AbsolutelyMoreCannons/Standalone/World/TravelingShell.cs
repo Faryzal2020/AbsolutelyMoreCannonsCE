@@ -47,16 +47,77 @@ namespace AbsolutelyMoreCannons.Standalone
             }
         }
 
+        /// <summary>
+        /// Computes clockwise 2D UI rotation degrees (where 0 degrees means a sprite pointing straight up in screen space)
+        /// from <paramref name="fromUi"/> toward <paramref name="toUi"/>.
+        /// </summary>
+        public static float ScreenHeadingDegreesFromUp(Vector2 fromUi, Vector2 toUi)
+        {
+            Vector2 d = toUi - fromUi;
+            return ShellingRules.ScreenHeadingDegreesFromUp(d.x, d.y);
+        }
+
+        /// <summary>
+        /// Computes the tangential rotation angle in degrees around the planet surface normal at <paramref name="currentWorldPos"/>
+        /// for <see cref="WorldRendererUtility.DrawQuadTangentialToPlanet"/> when the texture points up (along +Z in quad space).
+        /// </summary>
+        public static float SurfaceTangentialRotationDegrees(Vector3 currentWorldPos, Vector3 startWorldPos, Vector3 destWorldPos)
+        {
+            return ShellingRules.SurfaceTangentialRotationDegrees(
+                currentWorldPos.x, currentWorldPos.y, currentWorldPos.z,
+                startWorldPos.x, startWorldPos.y, startWorldPos.z,
+                destWorldPos.x, destWorldPos.y, destWorldPos.z);
+        }
+
+        public override float ExpandingIconRotation
+        {
+            get
+            {
+                if (Find.WorldGrid == null || !startingTile.Valid || !destinationTile.Valid || Find.WorldCamera == null)
+                {
+                    return 0f;
+                }
+
+                Vector3 a = Find.WorldGrid.GetTileCenter(startingTile);
+                Vector3 b = Find.WorldGrid.GetTileCenter(destinationTile);
+                float p = Progress;
+                float t0 = Mathf.Max(0f, p - 0.01f);
+                float t1 = Mathf.Min(1f, t0 + 0.02f);
+                if (t1 <= t0 + 1e-5f)
+                {
+                    return 0f;
+                }
+
+                Vector2 u0 = GenWorldUI.WorldToUIPosition(Vector3.Slerp(a, b, t0));
+                Vector2 u1 = GenWorldUI.WorldToUIPosition(Vector3.Slerp(a, b, t1));
+                return ScreenHeadingDegreesFromUp(u0, u1);
+            }
+        }
+
         public override void Draw()
         {
+            if (def != null && def.expandingIcon && ExpandableWorldObjectsUtility.TransitionPct(this) >= 1f)
+            {
+                return;
+            }
+
             if (Material != null && Find.WorldGrid != null)
             {
+                Vector3 pos = DrawPos;
+                float rotAngle = 0f;
+                if (startingTile.Valid && destinationTile.Valid)
+                {
+                    Vector3 a = Find.WorldGrid.GetTileCenter(startingTile);
+                    Vector3 b = Find.WorldGrid.GetTileCenter(destinationTile);
+                    rotAngle = SurfaceTangentialRotationDegrees(pos, a, b);
+                }
+
                 WorldRendererUtility.DrawQuadTangentialToPlanet(
-                    DrawPos,
+                    pos,
                     0.7f * Find.WorldGrid.AverageTileSize,
                     0.015f,
                     Material,
-                    rotationAngle: 0f,
+                    rotationAngle: rotAngle,
                     counterClockwise: false,
                     useSkyboxLayer: false,
                     propertyBlock: null);

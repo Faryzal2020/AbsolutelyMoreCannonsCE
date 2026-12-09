@@ -134,6 +134,8 @@ namespace AbsolutelyMoreCannons
         private static MonoDummy _monoDummy;
 
         private static readonly Action<Thing> _tickAction;
+        private static Func<float, float> cachedSharpToVanilla;
+        private static Func<float, float> cachedBluntToVanilla;
 
         internal struct ShrapnelSmokeConfig
         {
@@ -591,8 +593,8 @@ namespace AbsolutelyMoreCannons
                     // byte-identical.
                     if (!Backend.IsCE)
                     {
-                        if (spec.armorPenetrationSharp >= 0) amcFrag.armorPenetrationSharpOverride = Backend.Type("Combat.Penetration").GetMethod("SharpToVanilla").CreateDelegate<Func<float, float>>()(spec.armorPenetrationSharp);
-                        if (spec.armorPenetrationBlunt >= 0) amcFrag.armorPenetrationBluntOverride = Backend.Type("Combat.Penetration").GetMethod("BluntToVanilla").CreateDelegate<Func<float, float>>()(spec.armorPenetrationBlunt);
+                        if (spec.armorPenetrationSharp >= 0) amcFrag.armorPenetrationSharpOverride = (cachedSharpToVanilla ??= Backend.Type("Combat.Penetration").GetMethod("SharpToVanilla").CreateDelegate<Func<float, float>>())(spec.armorPenetrationSharp);
+                        if (spec.armorPenetrationBlunt >= 0) amcFrag.armorPenetrationBluntOverride = (cachedBluntToVanilla ??= Backend.Type("Combat.Penetration").GetMethod("BluntToVanilla").CreateDelegate<Func<float, float>>())(spec.armorPenetrationBlunt);
                     }
 #pragma warning restore CS0162
                     if (spec.explosionRadius > 0)

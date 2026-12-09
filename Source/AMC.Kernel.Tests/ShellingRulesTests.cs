@@ -115,5 +115,21 @@ internal static partial class Program
             Near(recovered, 0.52f, 1e-5f, "+0.02 per day");
             Near(ShellingRules.RecoverStrengthMultiplier(0.99f, ShellingRules.TicksPerDay), 1f, 1e-5f, "capped at 1.0");
         });
+
+        Test("shelling_icon_rotation_math", () =>
+        {
+            Near(ShellingRules.ScreenHeadingDegreesFromUp(0f, -10f), 0f, 1e-4f, "UI up -> 0 deg");
+            Near(ShellingRules.ScreenHeadingDegreesFromUp(10f, 0f), 90f, 1e-4f, "UI right -> 90 deg");
+            Near(ShellingRules.ScreenHeadingDegreesFromUp(0f, 10f), 180f, 1e-4f, "UI down -> 180 deg");
+            Near(ShellingRules.ScreenHeadingDegreesFromUp(-10f, 0f), 270f, 1e-4f, "UI left -> 270 deg");
+            Near(ShellingRules.ScreenHeadingDegreesFromUp(0f, 0f), 0f, 1e-4f, "UI zero delta -> 0 deg");
+
+            // Equator point at (0, 0, 1): normal = (0,0,1), forward0 = Cross(normal, +Y) = (-1, 0, 0) = West.
+            // Traveling North (+Y) rotates 90 deg clockwise around +Z normal? Let's verify consistency:
+            // Cross(f=(-1,0,0), t=(0,1,0)) = (0,0,-1); dot((0,0,-1),(0,0,1)) = -1 -> -90 deg.
+            Near(ShellingRules.SurfaceTangentialRotationDegrees(0f, 0f, 1f, 0f, -0.1f, 1f, 0f, 0.5f, 0.9f), -90f, 5f, "equator north heading");
+            Near(ShellingRules.SurfaceTangentialRotationDegrees(0f, 0f, 1f, 0.5f, 0f, 0.9f, -0.5f, 0f, 0.9f), 0f, 1e-3f, "aligned with forward0 -> 0 deg");
+            Near(ShellingRules.SurfaceTangentialRotationDegrees(0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f), 0f, 1e-5f, "degenerate origin -> 0 deg");
+        });
     }
 }

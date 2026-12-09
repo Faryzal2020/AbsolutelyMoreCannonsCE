@@ -18,8 +18,8 @@
   <AMC_Standalone_MagazineTooltip>Rounds in the magazine out of the rounds it holds.\n\nIn the magazine: {0}\nNext load: {1}</AMC_Standalone_MagazineTooltip>
   <AMC_Standalone_MagazineTitleOf>{0}: {1}</AMC_Standalone_MagazineTitleOf>
   <AMC_Standalone_DevTitle>DEV: {0}</AMC_Standalone_DevTitle>
-  <AMC_Standalone_ReloadLabel>Load rounds</AMC_Standalone_ReloadLabel>
-  <AMC_Standalone_ReloadDesc>Pick the kind of round the crew loads next; the rounds in the magazine are swapped out at the next load. On a manned turret a click sends the gunner to load now (or opens the list when there is nothing to load) and a right-click opens the list.</AMC_Standalone_ReloadDesc>
+  <AMC_Standalone_ReloadLabel>Select Ammo</AMC_Standalone_ReloadLabel>
+  <AMC_Standalone_ReloadDesc>This selected ammo will be loaded by a pawn next, need a pawn to replace the ammo already in the chamber.</AMC_Standalone_ReloadDesc>
   <AMC_Standalone_ReloadNow>Load now</AMC_Standalone_ReloadNow>
   <AMC_Standalone_UnloadMagazine>Empty the magazine</AMC_Standalone_UnloadMagazine>
   <AMC_Standalone_NoAmmoTypes>This gun takes no known ammunition</AMC_Standalone_NoAmmoTypes>
@@ -92,4 +92,5 @@
   <!-- CIWS, AMC Standalone mode -->
   <AMC_Standalone_CIWS_Projectiles>Intercept Projectiles</AMC_Standalone_CIWS_Projectiles>
   <AMC_Standalone_CIWS_Skyfallers>Intercept Drop Pods</AMC_Standalone_CIWS_Skyfallers>
+  <AMC_Standalone_CIWSRaidReport>CIWS air defense: {0} incoming drop pods detected, {1} shot down.</AMC_Standalone_CIWSRaidReport>
 </LanguageData>

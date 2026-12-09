@@ -18,9 +18,16 @@ namespace AbsolutelyMoreCannons.Standalone
 
         public override PathEndMode PathEndMode => PathEndMode.Touch;
 
+        public override bool ShouldSkip(Pawn pawn, bool forced = false)
+        {
+            return pawn?.Map == null
+                || pawn.Faction != Faction.OfPlayer
+                || !ReloadablesRegistry.AnyPlayerAutoloaderCandidate(pawn.Map, requireNeedsReloadAndAmmo: !forced);
+        }
+
         public override IEnumerable<Thing> PotentialWorkThingsGlobal(Pawn pawn)
         {
-            return pawn.Map.listerBuildings.AllBuildingsColonistOfClass<Building_AutoloaderCE>();
+            return ReloadablesRegistry.AutoloaderThingsOnMap(pawn?.Map);
         }
 
         public override bool HasJobOnThing(Pawn pawn, Thing t, bool forced = false)

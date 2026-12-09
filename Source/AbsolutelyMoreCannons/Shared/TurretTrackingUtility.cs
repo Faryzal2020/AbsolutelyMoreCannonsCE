@@ -132,6 +132,131 @@ namespace AbsolutelyMoreCannons
             return Mathf.Max(0.002f, BaseTraverseAccelPerTickSq * ratio);
         }
 
+        private static float ComputeSteppedRotationAndVelocity(
+            float startRot,
+            float currentVel,
+            bool hasTarget,
+            float deltaAngle,
+            float maxSpeed,
+            float accel,
+            out float newVel)
+        {
+            if (!hasTarget)
+            {
+                // No active target: brake smoothly to a stop under actuator damping.
+                newVel = Mathf.MoveTowards(currentVel, 0f, accel);
+                return Mathf.Repeat(startRot + newVel, 360f);
+            }
+
+            float dist = Mathf.Abs(deltaAngle);
+            if (dist <= 0.001f && Mathf.Abs(currentVel) <= accel)
+            {
+                newVel = 0f;
+                return Mathf.Repeat(startRot + deltaAngle, 360f);
+            }
+
+            float dir = Mathf.Sign(deltaAngle);
+            // Kinematic braking curve: v_brake = sqrt(2 * a * dist).
+            float brakingSpeed = Mathf.Sqrt(2f * accel * dist);
+            float desiredSpeed = Mathf.Min(maxSpeed, brakingSpeed);
+            float desiredVel = dir * desiredSpeed;
+
+            newVel = Mathf.MoveTowards(currentVel, desiredVel, accel);
+            if (Mathf.Sign(newVel) == dir && Mathf.Abs(newVel) >= dist && brakingSpeed <= accel * 1.5f)
+            {
+                newVel = 0f;
+                return Mathf.Repeat(startRot + deltaAngle, 360f);
+            }
+
+            return Mathf.Repeat(startRot + newVel, 360f);
+        }
+
+        /// <summary>
+        /// Steps a turret's inertial traverse toward an explicit angle <paramref name="targetAngleDeg"/> (used by CIWS air-defense tracking),
+        /// respecting <c>NonSnapTurretExtension.speed</c>, actuator torque, and turret head weight, and marks the tick updated so
+        /// <see cref="StepInertialTraversePreTick"/> and <see cref="EnforceAuthoritativeRotationPostTick"/> preserve the motion.
+        /// </summary>
+        public static float StepInertialTraverseToAngle(
+            Building_TurretGunCE turret,
+            float targetAngleDeg,
+            bool isBursting,
+            out float remainingAbsDelta,
+            float speedMultiplier = 1f,
+            float minSpeedDegPerTick = 0f)
+        {
+            EnsureCurrentGame();
+            if (turret == null || !turret.Spawned)
+            {
+                remainingAbsDelta = 0f;
+                return 0f;
+            }
+
+            if (!turret.NonSnap || turret.NonSnapExtension == null)
+            {
+                float snapRot = Mathf.Repeat(targetAngleDeg, 360f);
+                SyncTurretRotationFields(turret, snapRot);
+                remainingAbsDelta = 0f;
+                return snapRot;
+            }
+
+            int id = turret.thingIDNumber;
+            int nowTick = Find.TickManager?.TicksGame ?? 0;
+
+            if (!IsSameTurret(id, turret) || !traverseStates.TryGetValue(id, out TurretTraverseState state) || !state.Initialized)
+            {
+                state = new TurretTraverseState
+                {
+                    AuthoritativeRot = Mathf.Repeat(turret.NonSnapTurretRot, 360f),
+                    CurrentAngularVelocity = 0f,
+                    LastTickUpdated = nowTick,
+                    Initialized = true
+                };
+            }
+
+            if (state.LastTickUpdated == nowTick && state.MaxSpeed > 0f)
+            {
+                SyncTurretRotationFields(turret, state.AuthoritativeRot);
+                remainingAbsDelta = Mathf.Abs(Mathf.DeltaAngle(state.AuthoritativeRot, targetAngleDeg));
+                return state.AuthoritativeRot;
+            }
+
+            bool isActiveAndManned = turret.Active && (turret.MannableComp == null || turret.MannableComp.MannedNow);
+            bool canRotateThisTick = isActiveAndManned && (!isBursting || CanTrackMidBurst(turret));
+
+            float startRot = state.AuthoritativeRot;
+            if (nowTick - state.LastTickUpdated > 5)
+            {
+                startRot = Mathf.Repeat(turret.NonSnapTurretRot, 360f);
+                state.CurrentAngularVelocity = 0f;
+            }
+
+            float baseSpeed = Mathf.Max(0.01f, turret.NonSnapExtension.speed);
+            float maxSpeed = Mathf.Max(minSpeedDegPerTick, baseSpeed * Mathf.Max(0.01f, speedMultiplier));
+            float accel = GetAngularAcceleration(turret, out float actStrength, out float headWeight);
+            float newVel = 0f;
+            float newRot = startRot;
+
+            if (canRotateThisTick)
+            {
+                float deltaAngle = Mathf.DeltaAngle(startRot, targetAngleDeg);
+                newRot = ComputeSteppedRotationAndVelocity(startRot, state.CurrentAngularVelocity, true, deltaAngle, maxSpeed, accel, out newVel);
+            }
+
+            state.AuthoritativeRot = newRot;
+            state.CurrentAngularVelocity = newVel;
+            state.MaxSpeed = maxSpeed;
+            state.AccelPerTickSq = accel;
+            state.ActuatorStrength = actStrength;
+            state.HeadWeight = headWeight;
+            state.LastTickUpdated = nowTick;
+            traverseStates[id] = state;
+            traverseOwners[id] = new System.WeakReference<Building_TurretGunCE>(turret);
+
+            SyncTurretRotationFields(turret, newRot);
+            remainingAbsDelta = Mathf.Abs(Mathf.DeltaAngle(newRot, targetAngleDeg));
+            return newRot;
+        }
+
         /// <summary>
         /// Steps the turret's physical traverse once per tick BEFORE Building_TurretGunCE.Tick() runs VerbsTick().
         /// This guarantees that when VerbsTick() fires a burst shot on this tick:
@@ -181,7 +306,7 @@ namespace AbsolutelyMoreCannons
 
             float maxSpeed = Mathf.Max(0.01f, turret.NonSnapExtension.speed);
             float accel = GetAngularAcceleration(turret, out float actStrength, out float headWeight);
-            float newVel = state.CurrentAngularVelocity;
+            float newVel = 0f;
             float newRot = startRot;
 
             if (canRotateThisTick)
@@ -190,44 +315,8 @@ namespace AbsolutelyMoreCannons
                 turret.NonSnapTurretRot = startRot;
 
                 bool hasActiveTarget = turret.CurrentTarget != null && turret.CurrentTarget.IsValid;
-                if (!hasActiveTarget)
-                {
-                    // No active target: brake smoothly to a stop under actuator damping
-                    newVel = Mathf.MoveTowards(newVel, 0f, accel);
-                    newRot = Mathf.Repeat(startRot + newVel, 360f);
-                }
-                else
-                {
-                    float deltaAngle = turret.DeltaAngle; // signed degrees in [-180, +180]
-                    float dist = Mathf.Abs(deltaAngle);
-
-                    if (dist <= 0.001f && Mathf.Abs(newVel) <= accel)
-                    {
-                        newVel = 0f;
-                        newRot = Mathf.Repeat(startRot + deltaAngle, 360f);
-                    }
-                    else
-                    {
-                        float dir = Mathf.Sign(deltaAngle);
-
-                        // Kinematic braking curve: v_brake = sqrt(2 * a * dist)
-                        float brakingSpeed = Mathf.Sqrt(2f * accel * dist);
-                        float desiredSpeed = Mathf.Min(maxSpeed, brakingSpeed);
-                        float desiredVel = dir * desiredSpeed;
-
-                        newVel = Mathf.MoveTowards(newVel, desiredVel, accel);
-
-                        if (Mathf.Sign(newVel) == dir && Mathf.Abs(newVel) >= dist && brakingSpeed <= accel * 1.5f)
-                        {
-                            newRot = Mathf.Repeat(startRot + deltaAngle, 360f);
-                            newVel = 0f;
-                        }
-                        else
-                        {
-                            newRot = Mathf.Repeat(startRot + newVel, 360f);
-                        }
-                    }
-                }
+                float deltaAngle = hasActiveTarget ? turret.DeltaAngle : 0f;
+                newRot = ComputeSteppedRotationAndVelocity(startRot, state.CurrentAngularVelocity, hasActiveTarget, deltaAngle, maxSpeed, accel, out newVel);
             }
             else
             {

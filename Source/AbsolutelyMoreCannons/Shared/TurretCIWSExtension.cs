@@ -19,13 +19,13 @@ namespace AbsolutelyMoreCannons
         public int ticksBetweenBursts = 6;
 
         /// <summary>Multiplier applied to turret traverse speed while slewing between air threats.</summary>
-        public float ciwsSlewSpeedMultiplier = 2.5f;
+        public float ciwsSlewSpeedMultiplier = 1f;
 
         /// <summary>Floor traverse speed (degrees/tick) during CIWS engagements.</summary>
-        public float minCiwsSlewDegPerTick = 4.5f;
+        public float minCiwsSlewDegPerTick = 0f;
 
         /// <summary>Maximum allowed angle error (degrees) before starting a CIWS burst.</summary>
-        public float maxEngageAngleDelta = 14f;
+        public float maxEngageAngleDelta = 3f;
 
         /// <summary>Base per-hit probability that an arriving bullet destroys an overhead mortar/artillery shell.</summary>
         public float projectileDestroyChancePerHit = 0.26f;

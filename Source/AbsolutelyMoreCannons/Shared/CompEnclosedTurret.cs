@@ -48,10 +48,7 @@ namespace AbsolutelyMoreCannons
                     {
                         iconTex = ContentFinder<Texture2D>.Get(Props.dismountGizmoIcon, false);
                     }
-                    if (iconTex == null)
-                    {
-                        iconTex = ContentFinder<Texture2D>.Get("UI/Commands/Deselect", true);
-                    }
+                    iconTex = iconTex ?? AMCTextures.Missing;
 
                     yield return new Command_Action
                     {

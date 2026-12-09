@@ -30,7 +30,7 @@ namespace AbsolutelyMoreCannons
             {
                 defaultLabel = Props.gizmoLabel ?? "Switch Fire Mode",
                 defaultDesc = Props.gizmoDesc ?? "Rebuild this turret in alternate fire mode",
-                icon = ContentFinder<Texture2D>.Get(Props.gizmoIcon ?? "UI/Commands/Attack", reportFailure: false),
+                icon = ContentFinder<Texture2D>.Get(Props.gizmoIcon ?? "UI/Commands/Attack", reportFailure: false) ?? AMCTextures.Missing,
                 action = () => TrySwapMode(),
                 hotKey = KeyBindingDefOf.Misc1
             };

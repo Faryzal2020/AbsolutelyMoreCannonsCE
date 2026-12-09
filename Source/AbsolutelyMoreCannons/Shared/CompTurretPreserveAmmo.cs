@@ -60,8 +60,8 @@ namespace AbsolutelyMoreCannons
             bool lockedByContinuousFiring = sprayComp != null && sprayComp.sprayDisciplineEnabled;
 
             Texture2D icon = preserveAmmo
-                ? (ContentFinder<Texture2D>.Get("UI/Buttons/AMC_preserveAmmoON", false) ?? ContentFinder<Texture2D>.Get("UI/Buttons/AMC_preserveAmmo", false))
-                : (ContentFinder<Texture2D>.Get("UI/Buttons/AMC_preserveAmmoOFF", false) ?? ContentFinder<Texture2D>.Get("UI/Buttons/AMC_preserveAmmo", false));
+                ? (ContentFinder<Texture2D>.Get("UI/Buttons/AMC_preserveAmmoON", false) ?? AMCTextures.Missing)
+                : (ContentFinder<Texture2D>.Get("UI/Buttons/AMC_preserveAmmoOFF", false) ?? AMCTextures.Missing);
 
             var toggleCmd = new Command_Toggle
             {

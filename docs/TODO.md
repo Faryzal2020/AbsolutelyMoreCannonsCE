@@ -341,7 +341,9 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **The same holds for `WarmupSetup` (2026-12-06, phase 4 final review):** since phase 4 Task 13 the same hook also runs `Standalone/Setup/WarmupSetup.cs` (each kernel turret's building warm-up set to its gun's `warmupTime`), so after "Hot reload Defs" the turrets' warm-up is the XML's again until a restart (from the code, not run).
 - **Idea:** also hook the end of `HotReloadDefs`, if a player ever needs it.
 
-### 34. The Ammo Fabricator's recipe and module lists go stale after a play data reload
+### 34. The Ammo Fabricator's recipe and module lists go stale after a play data reload (closed)
+
+- **Closed:** 2026-12-09 (Phase 7 Batch 2): `Shared/CompAmmoCapacitor.cs` now checks a `ThingDefOf.Steel` reference sentinel (`EnsureCachesCurrent()`) on `AllModuleDefs` and `AllAmmoRecipes` plus `ClearStaticCaches()` from `StandaloneBootstrap.RunSetup()`, automatically resetting both static lists whenever an in-process play-data reload rebinds defs in either CE or Standalone mode. Verified by `DevTools/dualmode/fabricator_scenario.mjs` `reload-cycle` in both Standalone (`64/64` AMC recipes + batch crafted cleanly after `reload_playdata`) and CE (`56/56` AMC recipes, `930` total + batch crafted cleanly after `reload_playdata`).
 
 - **Seen:** 2026-12-05, phase 3 Task 8 (code reading of `Shared/CompAmmoCapacitor.cs`, not run); confirmed by the Task 8 review.
 - **Evidence:** `Shared/CompAmmoCapacitor.cs` keeps two static lists, `cachedAmmoRecipes` and `cachedModuleDefs` (behind `AllAmmoRecipes` and `AllModuleDefs`), filled on first use and never cleared. A play data reload in the same process (changing the language does one) builds new def objects, so afterwards the fabricator's tabs and the tickets made from them use the old `RecipeDef` objects, whose products are old `ThingDef`s no longer in the game's database.
@@ -361,7 +363,9 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Evidence:** `JobDriver_ReloadTurret.cs` sets `isReloading` false in its load step (`Load`) and in its finish action, unconditionally. If an adjacent autoloader began a feeding cycle on the same turret while the colonist was working (`Building_AutoloaderCE` sets `isReloading` true when it starts a cycle), the colonist's job clears the flag under the autoloader. Harmless as far as known: the turret is then free to fire for the rest of the cycle and the autoloader's cycle still completes and clears the flag again; no round is lost. The autoloader's stocking job does check (`JobDriver_ReloadAutoLoader.cs`, it fails while the autoloader is feeding).
 - **Idea:** clear the flag only when no autoloader is feeding the turret.
 
-### 39. Standalone: both reload work givers enumerate every colonist building of their class on every scan
+### 39. Standalone: both reload work givers enumerate every colonist building of their class on every scan (closed)
+
+- **Closed:** 2026-12-09 (Phase 7 Batch 2): Added `Standalone/Reload/ReloadablesRegistry.cs` (registered in `Building_TurretGunCE` and `Building_AutoloaderCE` `SpawnSetup`/`DeSpawn`) and fast `ShouldSkip` + `PotentialWorkThingsGlobal` in `WorkGiver_ReloadTurrets.cs` and `WorkGiver_ReloadAutoLoader.cs` (preserving `forced` right-click `JobFailReason` float menus while skipping idle colony Hauling scans cleanly).
 
 - **Seen:** 2026-12-05, phase 3 final review (code reading).
 - **Evidence:** `Standalone/Reload/WorkGiver_ReloadTurrets.cs` and `WorkGiver_ReloadAutoLoader.cs` return `listerBuildings.AllBuildingsColonistOfClass<…>()` from `PotentialWorkThingsGlobal` and have no `ShouldSkip`, so each Hauling scan of each colonist walks every player turret (or autoloader) even when none needs rounds. Cheap on today's colonies; a cost on a base with many turrets.
@@ -928,7 +932,9 @@ Items that must be settled before a public release, whatever else is parked. "Be
 - **Final parity run (2026-12-08, phase 5 Task 20):** on fire CE 48.25 (reference) and 47.92 (this run), without CE 19.92; after the blast CE 68.67 / 62.33, without CE 84.17. Question O10 of the phase 5 plan's "Outcome".
 - **Root cause checked (2026-12-08, `vanilla-wip`):** `CombatExtended.dll` globally patches `RimWorld.Fire.DoFireDamage` (`Harmony_Fire_DoFireDamage`) and fire growth/ticking, so CE fires deal more damage per hit to burning items than vanilla `Fire`; because `AmmoThing` queues rounds in proportion to `damage / hitPoints`, burning stacks cook off slower in Standalone mode while blast-damaged stacks match. Documented in `docs/KNOWN_ISSUES.md`.
 
-### 137. Without CE, shared code builds a reflection delegate for every fragment and every hit, and the kernel looks its tuning def up on every read
+### 137. Without CE, shared code builds a reflection delegate for every fragment and every hit, and the kernel looks its tuning def up on every read (closed)
+
+- **Closed:** 2026-12-09 (Phase 7 Batch 2): Cached the four `Combat.Penetration` delegates in static fields behind `if (!Backend.IsCE)` inside `Shared/CompAirburstFragments.cs`, `Shared/CompTurretAmmoCookOff.cs`, and `Shared/CompProperties_TurretAmmoCookOff.cs` (zero `#if` directives), and cached `CombatTuningDef.Lookup()` with `ResetCache()` on XML translation / play-data reload in `StandaloneBootstrap.cs`.
 
 - **Seen:** 2026-12-08, the phase 5 whole-branch review (M4; Task 8 and Task 12 reviews before it). Not measured.
 - **Evidence:** the Standalone branches inside shared methods call the kernel's penetration conversions by reflection, a `GetMethod(...).CreateDelegate(...)` each time: `Shared/CompAirburstFragments.cs:594-595` (once or twice per fragment of a burst), `Shared/CompProperties_TurretAmmoCookOff.cs:219` and `Shared/CompTurretAmmoCookOff.cs:198` (per hit on a turret that can cook off). They are written so because no new member may be added in `Shared/` (the CE build must stay byte-identical), so the delegate cannot be cached in a field there. `CombatTuning.Current` (`Standalone/Combat/CombatTuning.cs`) reads the `AMC_CombatTuning` def through its source on every read, several times per hit and once per fragment.

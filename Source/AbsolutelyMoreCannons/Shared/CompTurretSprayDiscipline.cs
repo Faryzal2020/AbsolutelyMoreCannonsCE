@@ -783,9 +783,9 @@ namespace AbsolutelyMoreCannons
                 yield break;
             }
 
-            Texture2D icon = sprayDisciplineEnabled
-                ? (ContentFinder<Texture2D>.Get("UI/Buttons/AMC_preserveAmmoON", false) ?? ContentFinder<Texture2D>.Get("UI/Buttons/AMC_preserveAmmo", false))
-                : (ContentFinder<Texture2D>.Get("UI/Buttons/AMC_preserveAmmoOFF", false) ?? ContentFinder<Texture2D>.Get("UI/Buttons/AMC_preserveAmmo", false));
+            Texture2D icon = string.IsNullOrEmpty(Props.gizmoIcon)
+                ? AMCTextures.Missing
+                : ContentFinder<Texture2D>.Get(Props.gizmoIcon, false) ?? AMCTextures.Missing;
 
             yield return new Command_Toggle
             {

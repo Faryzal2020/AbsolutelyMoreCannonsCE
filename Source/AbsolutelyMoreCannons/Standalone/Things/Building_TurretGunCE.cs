@@ -321,6 +321,7 @@ namespace AbsolutelyMoreCannons.Standalone
         public override void SpawnSetup(Map map, bool respawningAfterLoad)
         {
             base.SpawnSetup(map, respawningAfterLoad);
+            ReloadablesRegistry.Register(this, map);
             if (respawningAfterLoad && !float.IsNaN(savedTopRotation) && top != null)
             {
                 // Vanilla does not save the top's rotation (a loaded top faces north until its next snap); a top that
@@ -342,6 +343,7 @@ namespace AbsolutelyMoreCannons.Standalone
 
         public override void DeSpawn(DestroyMode mode = DestroyMode.Vanish)
         {
+            Map prevMap = Map;
             // Still spawned here, so the rounds drop at the turret's cell.
             if (mode == DestroyMode.Deconstruct)
             {
@@ -351,6 +353,7 @@ namespace AbsolutelyMoreCannons.Standalone
             worldTarget = GlobalTargetInfo.Invalid;
             worldTargetCell = IntVec3.Invalid;
             base.DeSpawn(mode);
+            ReloadablesRegistry.Unregister(this, prevMap);
             ForgetTraverseState();
         }
 

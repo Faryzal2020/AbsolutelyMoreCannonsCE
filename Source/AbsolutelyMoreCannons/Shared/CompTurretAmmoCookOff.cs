@@ -12,6 +12,8 @@ namespace AbsolutelyMoreCannons
     /// </summary>
     public class CompTurretAmmoCookOff : ThingComp
     {
+        private static System.Func<float, float> cachedBluntToVanilla;
+
         private bool cookedOff;
 
         // Pre-damage snapshot so lethal hits that destroy the turret mid-TakeDamage preserve map, position, and ammo count
@@ -195,7 +197,7 @@ namespace AbsolutelyMoreCannons
             // byte-identical.
             if (!Backend.IsCE)
             {
-                armorPen = Backend.Type("Combat.Penetration").GetMethod("BluntToVanilla").CreateDelegate<System.Func<float, float>>()(armorPen);
+                armorPen = (cachedBluntToVanilla ??= Backend.Type("Combat.Penetration").GetMethod("BluntToVanilla").CreateDelegate<System.Func<float, float>>())(armorPen);
             }
 #pragma warning restore CS0162
             DamageDef explosionDamageDef = Props.damageDef ?? DamageDefOf.Bomb;

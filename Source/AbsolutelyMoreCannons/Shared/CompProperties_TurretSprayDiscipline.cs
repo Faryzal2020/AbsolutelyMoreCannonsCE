@@ -13,6 +13,9 @@ namespace AbsolutelyMoreCannons
         public float ineffectiveCooldownSeconds = 15f;
         public bool allowToggle = true;
 
+        /// <summary>Texture path (under Textures/) of the Continuous Firing toggle button.</summary>
+        public string gizmoIcon = "UI/Buttons/AMC_continuous";
+
         public CompProperties_TurretSprayDiscipline()
         {
             compClass = typeof(CompTurretSprayDiscipline);

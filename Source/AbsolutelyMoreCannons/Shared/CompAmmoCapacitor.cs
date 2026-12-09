@@ -97,6 +97,26 @@ namespace AbsolutelyMoreCannons
 
         private static List<RecipeDef> cachedAmmoRecipes;
         private static List<ThingDef> cachedModuleDefs;
+        private static ThingDef cachedDatabaseSentinel;
+
+        /// <summary>Clears cached recipe and module def lists so an in-process play-data reload picks up fresh Def instances.</summary>
+        public static void ClearStaticCaches()
+        {
+            cachedAmmoRecipes = null;
+            cachedModuleDefs = null;
+            cachedDatabaseSentinel = null;
+        }
+
+        private static void EnsureCachesCurrent()
+        {
+            ThingDef currentSentinel = ThingDefOf.Steel;
+            if (currentSentinel == null || !ReferenceEquals(cachedDatabaseSentinel, currentSentinel))
+            {
+                cachedAmmoRecipes = null;
+                cachedModuleDefs = null;
+                cachedDatabaseSentinel = currentSentinel;
+            }
+        }
 
         public CompProperties_AmmoCapacitor Props => (CompProperties_AmmoCapacitor)props;
 
@@ -128,6 +148,7 @@ namespace AbsolutelyMoreCannons
         {
             get
             {
+                EnsureCachesCurrent();
                 if (cachedModuleDefs == null)
                 {
                     cachedModuleDefs = DefDatabase<ThingDef>.AllDefsListForReading
@@ -445,6 +466,7 @@ namespace AbsolutelyMoreCannons
         {
             get
             {
+                EnsureCachesCurrent();
                 if (cachedAmmoRecipes == null)
                 {
                     cachedAmmoRecipes = DefDatabase<RecipeDef>.AllDefsListForReading

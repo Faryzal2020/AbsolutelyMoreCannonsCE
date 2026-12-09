@@ -200,9 +200,9 @@
 				<burstShotsPerTarget>10</burstShotsPerTarget>
 				<ticksBetweenShots>0</ticksBetweenShots>
 				<ticksBetweenBursts>6</ticksBetweenBursts>
-				<ciwsSlewSpeedMultiplier>2.5</ciwsSlewSpeedMultiplier>
-				<minCiwsSlewDegPerTick>4.5</minCiwsSlewDegPerTick>
-				<maxEngageAngleDelta>14</maxEngageAngleDelta>
+				<ciwsSlewSpeedMultiplier>1.0</ciwsSlewSpeedMultiplier>
+				<minCiwsSlewDegPerTick>0</minCiwsSlewDegPerTick>
+				<maxEngageAngleDelta>3</maxEngageAngleDelta>
 				<projectileDestroyChancePerHit>0.26</projectileDestroyChancePerHit>
 				<dropPodDestroyChancePerHit>0.13</dropPodDestroyChancePerHit>
 				<heavySkyfallerDestroyChanceFactor>0.35</heavySkyfallerDestroyChanceFactor>

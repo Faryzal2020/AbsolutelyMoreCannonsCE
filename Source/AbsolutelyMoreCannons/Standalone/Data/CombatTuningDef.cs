@@ -34,7 +34,27 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             explosionWallMultiplier = explosionWallMultiplier,
         };
 
+        private static CombatTuning cachedLookup;
+
+        /// <summary>Clears the cached <c>AMC_CombatTuning</c> lookup so the next read resolves the live def database.</summary>
+        public static void ResetCache() => cachedLookup = null;
+
         /// <summary>The current def's values, or null when the def database holds none (CombatTuning then uses its defaults).</summary>
-        public static CombatTuning Lookup() => DefDatabase<CombatTuningDef>.GetNamedSilentFail(DefName)?.Tuning;
+        public static CombatTuning Lookup()
+        {
+            if (cachedLookup != null)
+            {
+                return cachedLookup;
+            }
+
+            CombatTuningDef def = DefDatabase<CombatTuningDef>.GetNamedSilentFail(DefName);
+            if (def == null)
+            {
+                return null;
+            }
+
+            cachedLookup = def.Tuning;
+            return cachedLookup;
+        }
     }
 }

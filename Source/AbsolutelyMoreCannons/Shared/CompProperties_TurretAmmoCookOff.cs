@@ -11,6 +11,8 @@ namespace AbsolutelyMoreCannons
     /// </summary>
     public class CompProperties_TurretAmmoCookOff : CompProperties
     {
+        private static System.Func<float, float> cachedVanillaToSharpMm;
+
         // === Explosion Scaling Settings ===
 
         /// <summary>
@@ -216,7 +218,7 @@ namespace AbsolutelyMoreCannons
                 // code in .maxstack), so the CE build is byte-identical.
                 if (!Backend.IsCE)
                 {
-                    incomingPen = Backend.Type("Combat.Penetration").GetMethod("VanillaToSharpMm").CreateDelegate<System.Func<float, float>>()(incomingPen);
+                    incomingPen = (cachedVanillaToSharpMm ??= Backend.Type("Combat.Penetration").GetMethod("VanillaToSharpMm").CreateDelegate<System.Func<float, float>>())(incomingPen);
                 }
 #pragma warning restore CS0162
 

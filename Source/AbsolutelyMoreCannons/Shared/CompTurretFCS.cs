@@ -79,19 +79,19 @@ namespace AbsolutelyMoreCannons
 
             if (LoadedFCSItem != null)
             {
-                gizmoIcon = LoadedFCSItem.def.uiIcon;
+                gizmoIcon = LoadedFCSItem.def.uiIcon.OrMissing();
                 label = $"FCS: {LoadedFCSItem.def.label}";
                 desc = $"Currently loaded: {LoadedFCSItem.def.label}.\nClick to select a different module or eject the current one.";
             }
             else if (targetFCSDef != null)
             {
-                gizmoIcon = targetFCSDef.uiIcon;
+                gizmoIcon = targetFCSDef.uiIcon.OrMissing();
                 label = $"Set FCS: {targetFCSDef.label}";
                 desc = $"Waiting for colonist to haul and load {targetFCSDef.label}.\nClick to change selection or cancel.";
             }
             else
             {
-                gizmoIcon = ContentFinder<Texture2D>.Get("UI/Commands/LoadFCS", false) ?? ContentFinder<Texture2D>.Get(Backend.IsCE ? "UI/Buttons/Reload" : "UI/Buttons/AMC_Reload", true);
+                gizmoIcon = ContentFinder<Texture2D>.Get("UI/Commands/LoadFCS", false) ?? AMCTextures.Missing;
                 label = "Load FCS";
                 desc = "No Fire Control System loaded! Turret is inoperable.\nClick to select an FCS module for colonists to install.";
             }
@@ -112,7 +112,7 @@ namespace AbsolutelyMoreCannons
             // Option 1: Unload / Eject / Clear Target
             if (HasFCS || targetFCSDef != null)
             {
-                Texture2D ejectIcon = ContentFinder<Texture2D>.Get("UI/Commands/EjectFCS", false);
+                Texture2D ejectIcon = ContentFinder<Texture2D>.Get("UI/Commands/EjectFCS", false) ?? AMCTextures.Missing;
                 options.Add(new FloatMenuOption(
                     "Unload / Clear FCS Target",
                     () =>

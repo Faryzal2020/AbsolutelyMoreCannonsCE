@@ -16,7 +16,7 @@ namespace AbsolutelyMoreCannons.Standalone
         public const string AttackWorldTileIconPath = "UI/Buttons/AMC_AttackWorldTile";
 
         public static Texture2D AttackWorldTileIcon =>
-            ContentFinder<Texture2D>.Get(AttackWorldTileIconPath, reportFailure: true);
+            ContentFinder<Texture2D>.Get(AttackWorldTileIconPath, reportFailure: true) ?? AMCTextures.Missing;
 
         /// <summary>Returns the loaded/selected projectile's <see cref="TravelingShellProperties"/> for indirect turrets, or null.</summary>
         public static TravelingShellProperties ShellingPropsOf(Building_TurretGunCE turret)

@@ -224,7 +224,45 @@ export async function hauledInput({ port }) {
   });
 }
 
-export const CASES = { cycle, 'recipe-list': recipeList, 'standin-cycle': standinCycle, 'hauled-input': hauledInput };
+export async function reloadCycle({ port }) {
+  const h = client(port);
+  await world(h);
+  // Warm both CompAmmoCapacitor static caches (AllAmmoRecipes & AllModuleDefs) before play-data reload.
+  await bridge('/capacitor/recipes', { limit: 50 });
+  await h.call('get_static', { type: 'AbsolutelyMoreCannons.CompAmmoCapacitor', member: 'AllModuleDefs' });
+
+  await h.call('main_menu');
+  const deadline = Date.now() + 60000;
+  while (Date.now() < deadline) {
+    try {
+      const s = await h.call('status', {}, 5000);
+      if (s.programState === 'Entry' && !s.anyLongEvent && s.playDataLoaded) break;
+    } catch { /* scene switching */ }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  await h.call('reload_playdata', { timeout_s: 300 }, 330000);
+
+  const cycleRes = await craftCycle(port, 'reload-cycle', 'MakeAmmo_20x138mm_AP', true);
+  const listedRes = await recipeList({ port });
+  const mergedChecks = {
+    ...cycleRes.details.checks,
+    reloadAmcRecipeCount: listedRes.details.checks.amcRecipeCount,
+    reloadAllListed: listedRes.details.checks.allListed,
+    reloadListNoErrors: listedRes.details.checks.noErrors,
+  };
+  return result('reload-cycle', FABRICATOR, cycleRes.backend, mergedChecks, {
+    ...cycleRes.details,
+    reloadRecipeList: listedRes.details,
+  });
+}
+
+export const CASES = {
+  cycle,
+  'recipe-list': recipeList,
+  'standin-cycle': standinCycle,
+  'hauled-input': hauledInput,
+  'reload-cycle': reloadCycle,
+};
 
 async function main() {
   const args = Object.fromEntries(process.argv.slice(2).map((a) => {

@@ -45,14 +45,14 @@ namespace AbsolutelyMoreCannons.Standalone
                 {
                     defaultLabel = "AMC_Standalone_AutoloaderUnload".Translate(),
                     defaultDesc = "AMC_Standalone_AutoloaderUnloadDesc".Translate(),
-                    icon = ContentFinder<Texture2D>.Get(UnloadIconPath),
+                    icon = ContentFinder<Texture2D>.Get(UnloadIconPath) ?? AMCTextures.Missing,
                     action = () => autoloader.CompAmmoUser?.TryUnload(out _, forbid: autoloader.Faction != Faction.OfPlayer),
                 };
                 yield return new Command_Action
                 {
                     defaultLabel = "AMC_Standalone_AutoloaderFeed".Translate(),
                     defaultDesc = "AMC_Standalone_AutoloaderFeedDesc".Translate(),
-                    icon = ContentFinder<Texture2D>.Get(ReloadTurretsIconPath),
+                    icon = ContentFinder<Texture2D>.Get(ReloadTurretsIconPath) ?? AMCTextures.Missing,
                     action = () =>
                     {
                         string reason = autoloader.TryReloadTurrets();
@@ -69,7 +69,7 @@ namespace AbsolutelyMoreCannons.Standalone
             {
                 defaultLabel = (on ? "AMC_Standalone_AutoloaderReplaceOn" : "AMC_Standalone_AutoloaderReplaceOff").Translate(),
                 defaultDesc = (on ? "AMC_Standalone_AutoloaderReplaceOnDesc" : "AMC_Standalone_AutoloaderReplaceOffDesc").Translate(),
-                icon = ContentFinder<Texture2D>.Get(on ? ReplaceOnIconPath : ReplaceOffIconPath),
+                icon = ContentFinder<Texture2D>.Get(on ? ReplaceOnIconPath : ReplaceOffIconPath) ?? AMCTextures.Missing,
                 action = () => autoloader.shouldReplaceAmmo = !on,
             };
 
@@ -164,7 +164,7 @@ namespace AbsolutelyMoreCannons.Standalone
         {
             defaultLabel = "AMC_Standalone_AutoloaderSelectSet".Translate();
             defaultDesc = "AMC_Standalone_AutoloaderSelectSetDesc".Translate();
-            icon = ContentFinder<Texture2D>.Get(AutoloaderGizmos.SelectAmmoSetIconPath);
+            icon = ContentFinder<Texture2D>.Get(AutoloaderGizmos.SelectAmmoSetIconPath) ?? AMCTextures.Missing;
         }
 
         public override bool GroupsWith(Gizmo other) => other is Command_SelectAmmoSet command && command.autoloader.def == autoloader.def;

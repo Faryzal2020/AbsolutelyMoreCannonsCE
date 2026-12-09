@@ -44,7 +44,7 @@ namespace AbsolutelyMoreCannons.Standalone
                 {
                     defaultLabel = "AMC_Standalone_ResetReload".Translate(),
                     defaultDesc = "AMC_Standalone_ResetReloadDesc".Translate(),
-                    icon = ContentFinder<Texture2D>.Get(ResetReloadIconPath),
+                    icon = ContentFinder<Texture2D>.Get(ResetReloadIconPath) ?? AMCTextures.Missing,
                     // Looked up again at the click: the command may have been made a frame before the cycle ended.
                     action = () => AutoloaderWaitingForPower(turret)?.AbandonReload(),
                 };
@@ -127,9 +127,12 @@ namespace AbsolutelyMoreCannons.Standalone
 
         private static Def LoadedCategory(CompAmmoUser comp) => (Def)comp.CurrentAmmo?.ammoClass ?? comp.CurrentAmmo;
 
-        /// <summary>The icon of a command that loads <paramref name="ammo"/>: the ammo's own, else AMC's reload icon.</summary>
+        /// <summary>
+        /// The icon of a command that loads <paramref name="ammo"/>: the ammo's own, or AMC's reload icon when no ammo is
+        /// selected; a missing texture is drawn as <see cref="AMCTextures.Missing"/>.
+        /// </summary>
         internal static Texture2D AmmoIcon(AmmoDef ammo) =>
-            ammo?.uiIcon != null && ammo.uiIcon != BaseContent.BadTex ? ammo.uiIcon : ContentFinder<Texture2D>.Get(Command_ReloadTurret.FallbackIconPath);
+            ammo != null ? ammo.uiIcon.OrMissing() : ContentFinder<Texture2D>.Get(Command_ReloadTurret.FallbackIconPath) ?? AMCTextures.Missing;
     }
 
     /// <summary>
@@ -228,7 +231,7 @@ namespace AbsolutelyMoreCannons.Standalone
     /// </summary>
     public class Command_ReloadTurret : Command
     {
-        /// <summary>Icon when the selected ammo has none (a placeholder until drawn).</summary>
+        /// <summary>Icon when no ammo is selected (a placeholder until drawn).</summary>
         public const string FallbackIconPath = "UI/Buttons/AMC_Reload";
 
         private readonly Building_TurretGunCE turret;

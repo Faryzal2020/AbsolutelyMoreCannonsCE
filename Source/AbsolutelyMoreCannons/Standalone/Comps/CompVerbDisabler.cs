@@ -130,14 +130,10 @@ namespace AbsolutelyMoreCannons.Standalone
         {
             if (vp != null && !string.IsNullOrEmpty(vp.holdFireIcon))
             {
-                Texture2D custom = ContentFinder<Texture2D>.Get(vp.holdFireIcon, reportFailure: false);
-                if (custom != null)
-                {
-                    return custom;
-                }
+                return ContentFinder<Texture2D>.Get(vp.holdFireIcon, reportFailure: false) ?? AMCTextures.Missing;
             }
 
-            return ContentFinder<Texture2D>.Get(HoldFireIconPath);
+            return ContentFinder<Texture2D>.Get(HoldFireIconPath) ?? AMCTextures.Missing;
         }
     }
 }

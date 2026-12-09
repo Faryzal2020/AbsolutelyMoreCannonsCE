@@ -161,41 +161,33 @@ namespace AbsolutelyMoreCannons.Standalone
                 ResetCurrentTarget();
             }
 
-            float desiredRot = float.NaN;
+            float steppedRot = float.NaN;
+            float absAngleError = float.MaxValue;
             if (airTarget != null && !airTarget.Destroyed && airTarget.Spawned && activeVerb != null)
             {
-                desiredRot = ComputeAndStepSlewRotation(airTarget, out _);
+                Vector3 targetPos = airTarget is Projectile p ? p.ExactPosition : airTarget.DrawPos;
+                float wantedAngle = (targetPos - DrawPos).AngleFlat();
+                TurretCIWSExtension ext = CiwsExtension;
+                steppedRot = TurretTrackingUtility.StepInertialTraverseToAngle(
+                    this,
+                    wantedAngle,
+                    burstShotsRemaining > 0,
+                    out absAngleError,
+                    ext.ciwsSlewSpeedMultiplier,
+                    ext.minCiwsSlewDegPerTick);
             }
 
             base.Tick();
 
-            if (!float.IsNaN(desiredRot) && top != null)
+            if (!float.IsNaN(steppedRot))
             {
-                top.CurRotation = desiredRot;
-                TurretTrackingUtility.ForgetTraverseState(thingIDNumber);
+                TurretTrackingUtility.SyncTurretRotationFields(this, steppedRot);
             }
 
             if (airTarget != null && !airTarget.Destroyed && airTarget.Spawned && activeVerb != null)
             {
-                EngageAirTarget(activeVerb);
+                EngageAirTarget(activeVerb, steppedRot, absAngleError);
             }
-        }
-
-        private float ComputeAndStepSlewRotation(Thing target, out float wantedAngle)
-        {
-            Vector3 targetPos = target is Projectile p ? p.ExactPosition : target.DrawPos;
-            wantedAngle = (targetPos - DrawPos).AngleFlat();
-            float curRot = top?.CurRotation ?? 0f;
-            TurretCIWSExtension ext = CiwsExtension;
-            float baseSpeed = NonSnapExtension?.speed ?? 2f;
-            float slewStep = Mathf.Max(ext.minCiwsSlewDegPerTick, baseSpeed * ext.ciwsSlewSpeedMultiplier);
-            float nextRot = Mathf.MoveTowardsAngle(curRot, wantedAngle, slewStep);
-            if (top != null)
-            {
-                top.CurRotation = nextRot;
-            }
-            TurretTrackingUtility.ForgetTraverseState(thingIDNumber);
-            return nextRot;
         }
 
         private void StopExternalBurstIfActive()
@@ -457,19 +449,29 @@ namespace AbsolutelyMoreCannons.Standalone
                 return false;
             }
 
-            return IsHostileSkyfaller(sf);
+            if (!IsSkyfallerHostileTo(sf, Faction))
+            {
+                return false;
+            }
+
+            if (Faction == Faction.OfPlayer)
+            {
+                Map?.GetComponent<MapComponent_CIWSRaidTracker>()?.NotifyHostileSkyfallerDetected(sf);
+            }
+
+            return true;
         }
 
-        private bool IsHostileSkyfaller(Skyfaller sf)
+        internal static bool IsSkyfallerHostileTo(Skyfaller sf, Faction referenceFaction)
         {
-            if (Faction == null)
+            if (sf == null || referenceFaction == null)
             {
                 return false;
             }
 
             if (sf.Faction != null)
             {
-                return sf.Faction.HostileTo(Faction);
+                return sf.Faction.HostileTo(referenceFaction);
             }
 
             SkyfallerContentsScratch.Clear();
@@ -477,7 +479,7 @@ namespace AbsolutelyMoreCannons.Standalone
             for (int i = 0; i < SkyfallerContentsScratch.Count; i++)
             {
                 Thing inner = SkyfallerContentsScratch[i];
-                if (inner != null && !ReferenceEquals(inner, sf) && inner.Faction != null && inner.Faction.HostileTo(Faction))
+                if (inner != null && !ReferenceEquals(inner, sf) && inner.Faction != null && inner.Faction.HostileTo(referenceFaction))
                 {
                     return true;
                 }
@@ -486,12 +488,11 @@ namespace AbsolutelyMoreCannons.Standalone
             return false;
         }
 
-        private void EngageAirTarget(Verb activeVerb)
+        private void EngageAirTarget(Verb activeVerb, float nextRot, float absAngleError)
         {
-            float nextRot = ComputeAndStepSlewRotation(airTarget, out float wantedAngle);
             TurretCIWSExtension ext = CiwsExtension;
 
-            if (Mathf.Abs(Mathf.DeltaAngle(nextRot, wantedAngle)) > ext.maxEngageAngleDelta)
+            if (absAngleError > ext.maxEngageAngleDelta)
             {
                 return;
             }
@@ -671,6 +672,10 @@ namespace AbsolutelyMoreCannons.Standalone
 
             if (target is Skyfaller sf)
             {
+                if (ownerTurret == null || ownerTurret.Faction == Faction.OfPlayer)
+                {
+                    map.GetComponent<MapComponent_CIWSRaidTracker>()?.NotifySkyfallerShotDown(sf, sf.Position.ClampInsideMap(map));
+                }
                 ownerTurret?.RecordSkyfallerIntercept();
                 ownerTurret?.AbortBurstOnTargetDestroyed(sf.thingIDNumber);
                 DestroySkyfallerWithCrashDebris(sf, map, ownerTurret?.CiwsExtension ?? DefaultCiwsExtension);

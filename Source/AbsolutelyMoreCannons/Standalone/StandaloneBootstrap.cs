@@ -102,6 +102,8 @@ namespace AbsolutelyMoreCannons.Standalone
         // The def passes of every play data load: the ammo setup, then the turrets' warm-up.
         private static void RunSetup()
         {
+            Combat.CombatTuningDef.ResetCache();
+            CompAmmoCapacitor.ClearStaticCaches();
             AmmoSetup.Run(CurrentOwnPack());
             WarmupSetup.Run();
         }
@@ -127,6 +129,7 @@ namespace AbsolutelyMoreCannons.Standalone
         {
             try
             {
+                Combat.CombatTuningDef.ResetCache();
                 ModContentPack own = CurrentOwnPack();
                 if (xmls == null || own == null) return;
                 bool reported = false;

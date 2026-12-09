@@ -380,11 +380,13 @@ namespace AbsolutelyMoreCannons.Standalone
         public override void SpawnSetup(Map map, bool respawningAfterLoad)
         {
             base.SpawnSetup(map, respawningAfterLoad);
+            ReloadablesRegistry.Register(this, map);
             printedLevel = GraphicLevel;
         }
 
         public override void DeSpawn(DestroyMode mode = DestroyMode.Vanish)
         {
+            Map prevMap = Map;
             AbandonReload();
             // Still spawned here, so the rounds drop next to the autoloader.
             if (mode != DestroyMode.WillReplace)
@@ -401,6 +403,7 @@ namespace AbsolutelyMoreCannons.Standalone
             }
 
             base.DeSpawn(mode);
+            ReloadablesRegistry.Unregister(this, prevMap);
         }
 
         public override void ExposeData()

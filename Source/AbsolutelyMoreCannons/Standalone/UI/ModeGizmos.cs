@@ -90,16 +90,16 @@ namespace AbsolutelyMoreCannons.Standalone
 
     /// <summary>
     /// The mode commands' icons, loaded once on the main thread when the game starts. A missing texture is reported by the
-    /// game and drawn as its "bad texture", as before.
+    /// game and drawn as <see cref="AMCTextures.Missing"/>.
     /// </summary>
     [StaticConstructorOnStartup]
     internal static class ModeIcons
     {
-        public static readonly Texture2D Auto = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_FireMode_Auto");
-        public static readonly Texture2D Burst = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_FireMode_Burst");
-        public static readonly Texture2D Single = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_FireMode_Single");
-        public static readonly Texture2D Aimed = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_AimMode_Aimed");
-        public static readonly Texture2D Snapshot = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_AimMode_Snapshot");
-        public static readonly Texture2D Suppress = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_AimMode_Suppress");
+        public static readonly Texture2D Auto = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_FireMode_Auto") ?? AMCTextures.Missing;
+        public static readonly Texture2D Burst = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_FireMode_Burst") ?? AMCTextures.Missing;
+        public static readonly Texture2D Single = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_FireMode_Single") ?? AMCTextures.Missing;
+        public static readonly Texture2D Aimed = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_AimMode_Aimed") ?? AMCTextures.Missing;
+        public static readonly Texture2D Snapshot = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_AimMode_Snapshot") ?? AMCTextures.Missing;
+        public static readonly Texture2D Suppress = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_AimMode_Suppress") ?? AMCTextures.Missing;
     }
 }

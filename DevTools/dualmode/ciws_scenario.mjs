@@ -92,8 +92,9 @@ async function spawnCiwsTurret(h, defName, ammoDef, cell) {
   return { turretId: turret.id, gunnerId: colonist.id, magStart, cell };
 }
 
-async function readIntMember(h, id, pathName) {
-  const res = await h.call('read_object', { root: `thing:${id}`, path: pathName });
+async function readIntMember(h, idOrRoot, pathName, rawRoot = false) {
+  const root = rawRoot ? String(idOrRoot) : `thing:${idOrRoot}`;
+  const res = await h.call('read_object', { root, path: pathName });
   return Number(res.value ?? 0);
 }
 
@@ -237,14 +238,17 @@ async function caseSkyfallerIntercept({ port, mode }) {
     if (intercepted >= 1 && !podAlive) break;
   }
 
-  // Wait past the original impact window to confirm no raider or corpse spawns, while crash steel/slag remains.
-  await h.tick(40);
+  // Wait past the original impact window + 45-tick raid-wave quiet window so MapComponent_CIWSRaidTracker emits its summary alert.
+  await h.tick(65);
   const raiderSpawned = await isThingAlive(h, pod.pawnId);
   const corpsesNear = await countCorpsesNear(h, dropCell, 6);
   const steelNear = await countDefNear(h, 'Steel', dropCell, 5);
   const slagNear = await countDefNear(h, 'ChunkSlagSteel', dropCell, 5);
   const smokerHeat = Number((await h.call('read_object', { root: `comp:${ciws.turretId}:CompTurretSmoker`, path: 'currentBurstHeat' }).catch(() => ({ value: 0 }))).value ?? 0);
   const magAfter = await magCountOf(h, ciws.turretId);
+  const reportsSent = await readIntMember(h, 'mapComponent:MapComponent_CIWSRaidTracker', 'TotalRaidReportsSent', true);
+  const reportedDetected = await readIntMember(h, 'mapComponent:MapComponent_CIWSRaidTracker', 'LastReportedDetectedCount', true);
+  const reportedShotDown = await readIntMember(h, 'mapComponent:MapComponent_CIWSRaidTracker', 'LastReportedShotDownCount', true);
   const errs = await newErrors(h, cursor);
 
   const checks = {
@@ -254,6 +258,7 @@ async function caseSkyfallerIntercept({ port, mode }) {
     crashDebrisDropped: steelNear >= 1 && slagNear >= 1,
     firingEffectsTriggered: smokerHeat > 0,
     ammoConsumed: magAfter < ciws.magStart,
+    raidAlertSentOnce: reportsSent === 1 && reportedDetected === 1 && reportedShotDown === 1,
     noErrors: errs.length === 0,
   };
   return caseResult('skyfaller-intercept', (await h.call('status')).backend, checks, {
@@ -266,6 +271,9 @@ async function caseSkyfallerIntercept({ port, mode }) {
     smokerHeat,
     magStart: ciws.magStart,
     magAfter,
+    reportsSent,
+    reportedDetected,
+    reportedShotDown,
     ticked,
   }, errs);
 }
@@ -298,7 +306,7 @@ async function caseMultiPodBurstCycle({ port, mode }) {
     if (intercepted >= 2 && !pod1Alive && !pod2Alive) break;
   }
 
-  await h.tick(40);
+  await h.tick(65);
   const raider1Alive = await isThingAlive(h, pod1.pawnId);
   const raider2Alive = await isThingAlive(h, pod2.pawnId);
   const corpses1 = await countCorpsesNear(h, drop1, 6);
@@ -309,6 +317,9 @@ async function caseMultiPodBurstCycle({ port, mode }) {
   const slag2 = await countDefNear(h, 'ChunkSlagSteel', drop2, 5);
   const smokerHeat = Number((await h.call('read_object', { root: `comp:${ciws.turretId}:CompTurretSmoker`, path: 'currentBurstHeat' }).catch(() => ({ value: 0 }))).value ?? 0);
   const magAfter = await magCountOf(h, ciws.turretId);
+  const reportsSent = await readIntMember(h, 'mapComponent:MapComponent_CIWSRaidTracker', 'TotalRaidReportsSent', true);
+  const reportedDetected = await readIntMember(h, 'mapComponent:MapComponent_CIWSRaidTracker', 'LastReportedDetectedCount', true);
+  const reportedShotDown = await readIntMember(h, 'mapComponent:MapComponent_CIWSRaidTracker', 'LastReportedShotDownCount', true);
   const errs = await newErrors(h, cursor);
 
   const checks = {
@@ -316,6 +327,7 @@ async function caseMultiPodBurstCycle({ port, mode }) {
     allRaidersVaporized: !raider1Alive && !raider2Alive && corpses1 === 0 && corpses2 === 0,
     debrisAtBothSites: steel1 >= 1 && slag1 >= 1 && steel2 >= 1 && slag2 >= 1,
     firingEffectsTriggered: smokerHeat > 0 && magAfter < ciws.magStart,
+    singleRaidSummaryAlert: reportsSent === 1 && reportedDetected === 2 && reportedShotDown === 2,
     noErrors: errs.length === 0,
   };
   return caseResult('multi-pod-burst-cycle', (await h.call('status')).backend, checks, {
@@ -333,6 +345,9 @@ async function caseMultiPodBurstCycle({ port, mode }) {
     smokerHeat,
     magStart: ciws.magStart,
     magAfter,
+    reportsSent,
+    reportedDetected,
+    reportedShotDown,
     ticked,
   }, errs);
 }
@@ -472,15 +487,28 @@ async function caseGroundFallback({ port, mode }) {
     if (magAfter < ciws.magStart) break;
   }
 
+  // Regression check for [Error_1]: Architect-style blueprint placement of direct-fire autocannons/cannons must not throw NullReferenceException.
+  const bpSpot = { x: at.x + 12, z: at.z };
+  await h.call('clear_area', { x: bpSpot.x - 4, z: bpSpot.z - 4, w: 9, h: 9 });
+  const blueprintDefs = ['Turret_20mmFlak38_Base', VULCAN, 'Turret_155mmGCT_Base'];
+  const blueprintsPlaced = [];
+  for (const defName of blueprintDefs) {
+    const bp = await h.call('place_blueprint', { defName, x: bpSpot.x, z: bpSpot.z });
+    blueprintsPlaced.push({ defName, id: bp.id });
+    await h.call('destroy_thing', { id: bp.id });
+  }
+
   const errs = await newErrors(h, cursor);
   const checks = {
     engagedGroundTarget: magAfter < ciws.magStart,
+    blueprintsPlacedCleanly: blueprintsPlaced.length === blueprintDefs.length && blueprintsPlaced.every((b) => b.id > 0),
     noErrors: errs.length === 0,
   };
   return caseResult('ground-fallback', (await h.call('status')).backend, checks, {
     magStart: ciws.magStart,
     magAfter,
     ticked,
+    blueprintsPlaced,
   }, errs);
 }
 

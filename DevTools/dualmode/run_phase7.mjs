@@ -261,9 +261,9 @@ async function main() {
 
   // Step 7: Fabricator scenarios with -AmcDevBridge (verifies TODO 22 opt-in bridge works cleanly)
   if (want('fabricator')) {
-    await runFabricatorMode('standalone', MODS_STANDALONE, ['cycle', 'recipe-list', 'standin-cycle', 'hauled-input'], outDir);
+    await runFabricatorMode('standalone', MODS_STANDALONE, ['cycle', 'recipe-list', 'standin-cycle', 'hauled-input', 'reload-cycle'], outDir);
     if (!isQuick || want('ce')) {
-      await runFabricatorMode('ce', MODS_CE, ['cycle', 'recipe-list', 'hauled-input'], outDir);
+      await runFabricatorMode('ce', MODS_CE, ['cycle', 'recipe-list', 'hauled-input', 'reload-cycle'], outDir);
     }
   }
 

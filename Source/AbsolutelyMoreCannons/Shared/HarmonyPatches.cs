@@ -227,7 +227,7 @@ namespace AbsolutelyMoreCannons
             }
         }
 
-        public static bool Prefix_PlaceWorker_ShowTurretRadius_AllowsPlacing(BuildableDef checkingDef, Map map, ref AcceptanceReport __result)
+        public static bool Prefix_PlaceWorker_ShowTurretRadius_AllowsPlacing(BuildableDef checkingDef, IntVec3 __1, Map map, ref AcceptanceReport __result)
         {
             if (map == null)
             {
@@ -238,14 +238,63 @@ namespace AbsolutelyMoreCannons
             if (checkingDef is ThingDef thingDef && thingDef.building?.turretGunDef != null)
             {
                 var verbs = thingDef.building.turretGunDef.Verbs;
-                if (verbs != null && verbs.Count > 0)
+                if (verbs == null || verbs.Count == 0)
                 {
-                    var verb = verbs[0];
-                    if (verb != null && (!verb.requireLineOfSight || (verb.verbClass != null && verb.verbClass.Name.Contains("Mortar")) || verb.range > 100f))
+                    __result = true;
+                    return false;
+                }
+
+                bool vanillaCompatible = false;
+                for (int i = 0; i < verbs.Count; i++)
+                {
+                    var v = verbs[i];
+                    if (v?.verbClass != null && (v.verbClass == typeof(Verb_Shoot) || typeof(Verb_Spray).IsAssignableFrom(v.verbClass)))
                     {
-                        __result = true;
-                        return false;
+                        vanillaCompatible = true;
+                        break;
                     }
+                }
+
+                VerbProperties verb = verbs.Find(v => v?.verbClass != null &&
+                    (v.verbClass == typeof(Verb_Shoot)
+                     || typeof(Verb_Spray).IsAssignableFrom(v.verbClass)
+                     || typeof(Verb_LaunchProjectile).IsAssignableFrom(v.verbClass)
+                     || v.verbClass.Name.Contains("Verb_Shoot"))) ?? verbs[0];
+
+                if (verb == null)
+                {
+                    __result = true;
+                    return false;
+                }
+
+                if (!vanillaCompatible || !verb.requireLineOfSight || (verb.verbClass != null && verb.verbClass.Name.Contains("Mortar")) || verb.range > 100f)
+                {
+                    if (verb.range > 0f && verb.range < 400f)
+                    {
+                        if (verb.range < GenRadial.MaxRadialPatternRadius)
+                        {
+                            GenDraw.DrawRadiusRing(__1, verb.range);
+                        }
+                        else
+                        {
+                            GenDraw.DrawCircleOutline(__1.ToVector3Shifted(), verb.range, SimpleColor.White);
+                        }
+                    }
+
+                    if (verb.minRange > 0f && verb.minRange < 400f)
+                    {
+                        if (verb.minRange < GenRadial.MaxRadialPatternRadius)
+                        {
+                            GenDraw.DrawRadiusRing(__1, verb.minRange);
+                        }
+                        else
+                        {
+                            GenDraw.DrawCircleOutline(__1.ToVector3Shifted(), verb.minRange, SimpleColor.White);
+                        }
+                    }
+
+                    __result = true;
+                    return false;
                 }
             }
             return true;

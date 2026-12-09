@@ -2,18 +2,9 @@ Notes:
 - Issues written in this document may or may not be caused by recent implementation.
 - Entries inputted in this document are not always issues or bugs, can be an improvement, changes, or a new feature.
 
-# Still Testing (Ignore)
-- TODO 137 (Standalone perf): CompAirburstFragments and cook-off comps currently build a reflection delegate on every fragment/hit (written that way earlier to keep Shared/ untouched), and CombatTuning.Current looks up AMC_CombatTuning on every read instead of caching once per load. Easy win for heavy airburst/rotary firefights.
-- TODO 39 (Standalone perf on large bases): Reload WorkGivers enumerate all player turrets/autoloaders on every colonist Hauling scan without a fast ShouldSkip check.
-- TODO 34 (Both modes): CompAmmoCapacitor (Ammo Fabricator) caches recipes/modules in static lists that are never cleared on an in-process play-data reload (e.g., changing game language without restarting).
-
-
 Mode:
 # NON-CE / Standalone
 ## Not implemented
-- when artillery attacking other settlements, i want the shell icon (AMC_TravelingShell) on the world map to point towards the target instead of pointing up/north. i will draw the texture with the shell pointing vertically.
-- when CIWS detects drop pods / projectiles, make it compatible with NonSnapTurretExtension and respect the rotational rate when firing towards the target instead of snap-rotate between each targets.
-- when CIWS intercepted a drop pod raid, send an event alert message about how many drop pod was detected and how many shot down. one message for one raid event, not per turret.
 
 ## Implemented/Fixed by agent
 - **World-tile shelling firing effects (`2A3 Kondensator` & indirect turrets):** Routed cross-map world shots (`HasWorldTarget`) through `Verb_LaunchProjectileCE.TryCastShot` (`Standalone/Verbs/Verb_LaunchProjectileCE.cs` & `Verb_ShootMortarCE.cs`) so `CompTurretSmoker` muzzle/heat/shockwave smoke and `CompTurretBarrel` recoil/flash/audio trigger identically to map shots.
@@ -26,6 +17,13 @@ Mode:
   - Round-robin shoot-and-scoot burst cycling (`10` rounds at Pod 1 -> slew to Pod 2 while Burst 1 bullets are in flight -> per-arriving-bullet hit sparks & destroy roll -> repeat cycle until all targets are destroyed).
   - Drop-pod crash debris & raider vaporization: vaporizes all pawns (no corpses/survivors) and scatters `Steel`, `ChunkSlagSteel`, and a low chance of carried raider/cargo items around the landing site.
   - Configurable per-turret XML tuning parameters via `<li Class="AbsolutelyMoreCannons.TurretCIWSExtension">` on `Turret_20mmM61Vulcan_Base` (`20mmM61Vulcan.xml`) and `Turret_30mmGAU8Avenger_Base` (`30mmMGAU8Avenger.xml`).
+- **World-map `AMC_TravelingShell` nose rotation (`Standalone/World/TravelingShell.cs`, `ShellingRules.cs`):** Overrode `ExpandingIconRotation` (`GenWorldUI.WorldToUIPosition` screen tangent + `90°` for vertically-UP sprites) and updated `Draw()`'s tangential planet-surface rotation (`SurfaceTangentialRotationDegrees`, skipping the 3D quad when `TransitionPct >= 1f`) so flying shells point toward the target settlement/tile on the world map.
+- **CIWS `NonSnapTurretExtension` rotational rate & inertia (`Shared/TurretTrackingUtility.cs`, `TurretCIWSExtension.cs`, `Standalone/Things/Building_CIWS_CE.cs`, `20mmM61Vulcan.xml`, `30mmMGAU8Avenger.xml`):** Added `TurretTrackingUtility.StepInertialTraverseToAngle` using the same actuator/head-weight kinematic braking curve (`NonSnapExtension.speed`), removed `ForgetTraverseState` snap overrides, and lowered `maxEngageAngleDelta` to `3°` (`ciwsSlewSpeedMultiplier = 1.0`, `minCiwsSlewDegPerTick = 0`) so CIWS turrets slew smoothly at their true rotational rate before firing.
+- **CIWS drop-pod raid summary alert (`Standalone/Things/MapComponent_CIWSRaidTracker.cs`, `Common/Languages/English/Keyed/AMC_Keys.xml`, `Building_CIWS_CE.cs`):** Consolidated per-wave drop-pod detections and CIWS interceptions across the map and emits a single summary `Messages.Message` (`AMC_Standalone_CIWSRaidReport`: detected count & shot-down count with `LookTargets`) once the wave finishes (`45` ticks after the last hostile skyfaller lands or is destroyed).
+- **Architect menu turret placement `[Error_1]` (`Shared/HarmonyPatches.cs`):** Updated `Prefix_PlaceWorker_ShowTurretRadius_AllowsPlacing` so CE-derived turret verbs (`Verb_ShootCE`, etc.) that vanilla `PlaceWorker_ShowTurretRadius.AllowsPlacing` fails to match never dereference a null `VerbProperties` when placing blueprints, safely drawing `<range>` and `<minRange>` highlights directly in the prefix.
+- **`TODO 137` — Cached reflection delegates & `CombatTuningDef` lookup (`Shared/CompAirburstFragments.cs`, `Shared/CompTurretAmmoCookOff.cs`, `Shared/CompProperties_TurretAmmoCookOff.cs`, `Standalone/Data/CombatTuningDef.cs`, `StandaloneBootstrap.cs`):** Cached all `Combat.Penetration` delegates in static fields (`!Backend.IsCE`) and cached `CombatTuningDef.Lookup()` with automatic reset across XML translation / play-data reloads.
+- **`TODO 39` — Per-map `ReloadablesRegistry` & fast `ShouldSkip` (`Standalone/Reload/ReloadablesRegistry.cs`, `WorkGiver_ReloadTurrets.cs`, `WorkGiver_ReloadAutoLoader.cs`, `Building_TurretGunCE.cs`, `Building_AutoloaderCE.cs`):** Maintained per-map lists of spawned Standalone turrets and autoloaders via `SpawnSetup`/`DeSpawn` and implemented fast `ShouldSkip` (while keeping right-click `forced` `JobFailReason` messages intact).
+- **`TODO 34` — `CompAmmoCapacitor` play-data reload cache reset (`Shared/CompAmmoCapacitor.cs`, `StandaloneBootstrap.cs`, `DevTools/dualmode/fabricator_scenario.mjs`):** Added `ThingDefOf.Steel` reference-sentinel invalidation (`EnsureCachesCurrent()` / `ClearStaticCaches()`) so `AllAmmoRecipes` and `AllModuleDefs` refresh automatically on in-process play-data reloads in both modes (`reload-cycle` verified).
 
 ## Confirmed working without issues
 - Enabling CE below AMC in the mod list shows the clean refusal Dialog_MessageBox on startup.
@@ -40,5 +38,32 @@ Mode:
 ## Implemented/Fixed by agent
 - **World-tile shelling firing effects (`HarmonyPatches.cs`):** Patched `CombatExtended.Verb_ShootMortarCE.TryCastGlobalShot` so `CompTurretSmoker` and `CompTurretBarrel` recoil/flash/audio also trigger when firing artillery at world targets in CE mode.
 - **Nuclear explosion (`406mm W23`) `120%` grass clear, `BurnedTree` stumps & explosion performance (`MapComponent_NuclearDetonationManager.cs`, `Common/Defs/Ammo/406mm2A3.xml`):** Shared ring-bucketed `120%` (`60`-tile) non-tree plant clear (ignoring wall LOS shadows behind multi-layer walls), `BurnedTree` stump conversion, Zone 3 thermal ignition subsampling, and capped per-cell ash/fleck spawning (`doExplosionVFX = false`, `postExplosionSpawnChance = 0.05` while preserving `AMC_NukeEffect`) active in both CE and Standalone.
-- **Shared XML extension schema (`TurretCIWSExtension.cs`, `20mmM61Vulcan.xml`, `30mmMGAU8Avenger.xml`):** Defined `TurretCIWSExtension` in `Shared/` so rotary cannon XML tuning loads cleanly in both modes.
+- **Shared XML extension schema (`TurretCIWSExtension.cs`, `20mmM61Vulcan.xml`, `30mmMGAU8Avenger.xml`):** Defined `TurretCIWSExtension` in `Shared/` with `ciwsSlewSpeedMultiplier = 1.0`, `minCiwsSlewDegPerTick = 0`, and `maxEngageAngleDelta = 3` so rotary cannon XML tuning loads cleanly in both modes.
+- **Architect menu turret placement `[Error_1]` (`Shared/HarmonyPatches.cs`):** Updated `Prefix_PlaceWorker_ShowTurretRadius_AllowsPlacing` to handle non-vanilla turret verb classes cleanly without `NullReferenceException` when placing turrets.
+- **Shared inertial traverse helper & reflection caching (`Shared/TurretTrackingUtility.cs`, `CompAirburstFragments.cs`, `CompTurretAmmoCookOff.cs`, `CompProperties_TurretAmmoCookOff.cs`):** Added `StepInertialTraverseToAngle` and cached Standalone penetration delegates cleanly behind `!Backend.IsCE` with zero `#if` directives in `Shared/`.
+- **`TODO 34` — `CompAmmoCapacitor` play-data reload cache reset (`Shared/CompAmmoCapacitor.cs`):** Automatically invalidates `AllAmmoRecipes` and `AllModuleDefs` when `ThingDefOf.Steel` changes across in-process play-data reloads (verified by `fabricator_scenario.mjs --case=reload-cycle` in CE mode).
 ## Confirmed working without issues
+
+
+
+
+
+# Error messages
+- [Error_1] Exception in UIRootUpdate: System.NullReferenceException: Object reference not set to an instance of an object.
+[Ref 6E0CD285]
+   at RimWorld.PlaceWorker_ShowTurretRadius.AllowsPlacing(BuildableDef checkingDef, IntVec3 loc, Rot4 rot, Map map, Thing thingToIgnore, Thing thing) in Assembly-CSharp.dll:token 0x600d0dc+0x74
+   at RimWorld.GenConstruct.CanPlaceBlueprintAt_NewTemp(BuildableDef entDef, IntVec3 center, Rot4 rot, Map map, Boolean godMode, Thing thingToIgnore, Thing thing, ThingDef stuffDef, Boolean ignoreEdgeArea, Boolean ignoreInteractionSpots, Boolean ignoreClearableFreeBuildings, Predicate`1 skipBlockingThing) in Assembly-CSharp.dll:token 0x600cb21+0x0
+   at RimWorld.Designator_Place.SelectedUpdate() in Assembly-CSharp.dll:token 0x600b9d9+0x5f
+   at RimWorld.Designator_Build.SelectedUpdate() in Assembly-CSharp.dll:token 0x600b9b3+0x0
+   at RimWorld.MapInterface.MapInterfaceUpdate() in Assembly-CSharp.dll:token 0x600c55e+0x25
+   at RimWorld.UIRoot_Play.UIRootUpdate() in Assembly-CSharp.dll:token 0x600c881+0x15
+    - PREFIX AbsolutelyMoreCannons.TurretBarrelAnimation: RimWorld.PlaceWorker_ShowTurretRadius.AllowsPlacing <- Boolean AbsolutelyMoreCannons.HarmonyPatches:Prefix_PlaceWorker_ShowTurretRadius_AllowsPlacing(BuildableDef checkingDef, Map map, AcceptanceReport& __result)
+    at Verse.Log.Error(String text) [0x41]
+    at RimWorld.UIRoot_Play.UIRootUpdate() [0x15]
+    at Verse.Root.Update() [0x7A]
+    at Verse.Root_Play.Update() [0x0]
+    at .InvokeMessageMethod_Verse.Root_Play.Update(Closure , Object ) [0xFFFFFFFF]
+    at Waylith.UnityCompat.UnityWorld.InvokeMessage(UnityComponentState component, UnityMessageType messageType) [0x2A]
+    at RimWorldWaylith.Bootstrap+<>c__DisplayClass21_0.<Initialize>b__4() [0x0]
+    at Waylith.EngineApplication.RunFrame() [0x5DC]
+    at RimWorldWaylith.Program.Main(String[] args) [0x216]

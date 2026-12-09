@@ -696,8 +696,7 @@ namespace AbsolutelyMoreCannons
                 prioritizeClosestEnabled = false;
             }
 
-            Texture2D icon = ContentFinder<Texture2D>.Get("UI/Commands/Switch", false)
-                          ?? ContentFinder<Texture2D>.Get("UI/Buttons/AMC_preserveAmmo", false);
+            Texture2D icon = ContentFinder<Texture2D>.Get("UI/Commands/Switch", false) ?? AMCTextures.Missing;
 
             var toggleCmd = new Command_Toggle
             {
