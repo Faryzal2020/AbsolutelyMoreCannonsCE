@@ -5,9 +5,6 @@ Source: [User Testing results and issues.md](file:///e:/SteamLibrary/steamapps/c
 > [!IMPORTANT]
 > Items 2, 3, 4 and 5 touch `Shared/` or `Common/Defs`, so **the CE payload will change** (`ce_payload.sha256` must be re-pinned). Every Shared edit below is marked **[CE]** (changes both modes) or **[gated]** (behind `!Backend.IsCE`, CE build byte-identical). Please confirm the CE changes in the questions at the end.
 
-> [!WARNING]
-> The working tree already has uncommitted edits (`20mmM61Vulcan.xml`, `30mmMGAU8Avenger.xml`, `CompTurretBarrel.cs`, `Building_CIWS_CE.cs`, both payload DLLs, the testing doc). The plan assumes they are committed first, or that I work on top of them.
-
 ## Order of work
 
 ```mermaid
@@ -169,9 +166,9 @@ New fields: `pawnHitDamageScale` (default 1.0), `behindArmorTraumaFactor` (0.25)
 
 ## Questions (defaults in bold)
 
-1. **Item 2, CE mode:** apply the view-transfer comp to all turrets and the Prioritize Closest sight change in CE mode too? **Yes, both modes.**
-2. **Item 1 numbers:** start `pawnHitDamageScale` at **1.0** and rely on the armour model, or raise it now (for example 1.25)?
-3. **Item 4 opt-in list:** Full auto on **the autocannons and the rotary guns listed above**? Should the 76 mm / 127 mm naval rapid-fire guns get it too? **No.**
-4. **Full auto in CE mode:** **Standalone only for now** (CE still gets the Burst: N / Single fix), or build it for CE too (more work: CE's verb is patched, not ours)?
-5. **Full auto vs. Continuous Firing on the Vulcan / GAU-8:** **keep both.** Full auto holds the trigger on one target; Continuous Firing also chains targets in the cone and takes priority when it is on.
-6. **Cook-off wick:** can it be stopped (for example by EMP, as vanilla's stun stops wicks)? **No, it always explodes.**
+1. **Item 2, CE mode:** apply the view-transfer comp to all turrets and the Prioritize Closest sight change in CE mode too? **Answer: Yes, both modes.**
+2. **Item 1 numbers:** start `pawnHitDamageScale` at **1.0** and rely on the armour model, or raise it now (for example 1.25)? **Answer: Raise it to 1.25**
+3. **Item 4 opt-in list:** Full auto on **the autocannons and the rotary guns listed above**? Should the 76 mm / 127 mm naval rapid-fire guns get it too? **Answer: No.**
+4. **Full auto in CE mode:** **Standalone only for now** (CE still gets the Burst: N / Single fix), or build it for CE too (more work: CE's verb is patched, not ours)? **Answer: Standalone only**
+5. **Full auto vs. Continuous Firing on the Vulcan / GAU-8:** Full auto holds the trigger on one target; Continuous Firing also chains targets in the cone and takes priority when it is on. **Answer: Full auto has different behavior compared to Continuous firing (check each mechanics so you know what i mean), the gatling turrets can have both but both can't be enabled at the same time.**
+6. **Cook-off wick:** can it be stopped (for example by EMP, as vanilla's stun stops wicks)? **Answer: No, it always explodes.**
