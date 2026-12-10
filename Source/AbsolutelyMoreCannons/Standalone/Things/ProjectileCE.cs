@@ -1259,7 +1259,25 @@ namespace AbsolutelyMoreCannons.Standalone
                     dinfo.SetAmount(dinfo.Amount * plantFactor);
                 }
 
-                result = hitThing.TakeDamage(dinfo);
+                // Only AMC hits use the kernel armour model; the marker is cleared however TakeDamage ends.
+                ArmorRules.LastResolvedDamage = 0f;
+                ArmorRules.BluntPenetrationMpa = (def.projectile as ProjectilePropertiesCE)?.armorPenetrationBlunt ?? 0f;
+                ArmorRules.BaseDamage = dinfo.Amount;
+                ArmorRules.BeginAmcHit();
+                try
+                {
+                    result = hitThing.TakeDamage(dinfo);
+                }
+                finally
+                {
+                    ArmorRules.EndAmcHit();
+                }
+
+                if (hitThing is Pawn hitPawn)
+                {
+                    ArmorResolver.ApplyOverkill(hitPawn, dinfo, result);
+                }
+
                 if (entry != null)
                 {
                     result.AssociateWithLog(entry);
@@ -1349,23 +1367,47 @@ namespace AbsolutelyMoreCannons.Standalone
             }
 
             DamageInfo hit = DamageInfo;
-            foreach (SecondaryDamage sec in entries)
+            ArmorRules.BeginAmcHit();
+            try
             {
-                if (hitThing.Destroyed || (hitThing is Pawn pawn && pawn.Dead) || !Rand.Chance(sec.chance))
+                foreach (SecondaryDamage sec in entries)
                 {
-                    break;
-                }
+                    if (hitThing.Destroyed || (hitThing is Pawn pawn && pawn.Dead) || !Rand.Chance(sec.chance))
+                    {
+                        break;
+                    }
 
-                float amount = Penetration.ScaleDamage(sec.amount);
-                if (sec.def == null || amount <= 0f)
-                {
-                    continue;
-                }
+                    float amount = Penetration.ScaleDamage(sec.amount);
+                    if (sec.def == null || amount <= 0f)
+                    {
+                        continue;
+                    }
 
-                float pen = Penetration.SecondaryToVanilla(sec.def.isExplosive, ArmourKindOf(sec.def) == ArmourKind.Sharp, sec.amount, hit.ArmorPenetrationInt);
-                var dinfo = new DamageInfo(sec.def, amount, pen, hit.Angle, hit.Instigator, primaryPart,
-                    hit.Weapon, DamageInfo.SourceCategory.ThingOrUnknown, null, hit.InstigatorGuilty);
-                hitThing.TakeDamage(dinfo);
+                    float pen = Penetration.SecondaryToVanilla(sec.def.isExplosive, ArmourKindOf(sec.def) == ArmourKind.Sharp, sec.amount, hit.ArmorPenetrationInt);
+                    var dinfo = new DamageInfo(sec.def, amount, pen, hit.Angle, hit.Instigator, primaryPart,
+                        hit.Weapon, DamageInfo.SourceCategory.ThingOrUnknown, null, hit.InstigatorGuilty);
+
+                    // An AP-HE round's Bomb_Secondary goes into the struck part and its neighbours, as Combat Extended's
+                    // blast does (TODO 115 1c), instead of doing all its work on that one part.
+                    if (hitThing is Pawn hitPawn && sec.def.defName == "Bomb_Secondary")
+                    {
+                        BodyPartRecord primary = primaryPart != null && primaryPart.coverage > 0f
+                            && !hitPawn.health.hediffSet.PartIsMissing(primaryPart)
+                            ? primaryPart
+                            : hitPawn.health?.hediffSet?.GetRandomNotMissingPart(sec.def);
+                        if (primary != null)
+                        {
+                            SpreadBlast(hitPawn, primary, dinfo, amount, CombatTuning.Current.heNeighbourFalloff);
+                            continue;
+                        }
+                    }
+
+                    hitThing.TakeDamage(dinfo);
+                }
+            }
+            finally
+            {
+                ArmorRules.EndAmcHit();
             }
         }
 
@@ -1389,16 +1431,27 @@ namespace AbsolutelyMoreCannons.Standalone
 
             IntVec3 cell = BurstCell(hitThing, map);
             float direction = ExplosionDirection;
-            if (def.projectile.explosionRadius > 0f)
+
+            // A shell that strikes a pawn directly puts its blast damage into the struck part and its neighbours before the
+            // area explosion, and that explosion then skips the pawn (TODO 115 1c). A dead pawn's corpse is left out too,
+            // as Combat Extended does.
+            System.Collections.Generic.List<Thing> ignored = null;
+            if (hitThing is Pawn hitPawn)
             {
-                ExplodeOwn(cell, map, direction);
+                bool spread = !hitPawn.Dead && def.projectile.explosionRadius > 0f && ApplyDirectBlast(hitPawn);
+                if (spread || hitPawn.Dead)
+                {
+                    ignored = new System.Collections.Generic.List<Thing> { hitPawn };
+                    if (hitPawn.Dead && hitPawn.Corpse != null)
+                    {
+                        ignored.Add(hitPawn.Corpse);
+                    }
+                }
             }
 
-            // Combat Extended leaves the corpse of a pawn the hit killed out of the filler's blast.
-            System.Collections.Generic.List<Thing> ignored = null;
-            if (hitThing is Pawn hitPawn && hitPawn.Dead && hitPawn.Corpse != null)
+            if (def.projectile.explosionRadius > 0f)
             {
-                ignored = new System.Collections.Generic.List<Thing> { hitPawn.Corpse };
+                ExplodeOwn(cell, map, direction, ignored);
             }
 
             GetComp<CompExplosiveCE>()?.Explode(launcher, cell, map, direction, equipmentDef, def, intendedTargetThing, ignored);
@@ -1411,6 +1464,111 @@ namespace AbsolutelyMoreCannons.Standalone
             {
                 fragments.Throw(FragmentOrigin(hitThing, map), map, launcher, BurstHeight());
             }
+        }
+
+        /// <summary>
+        /// Blast damage of a shell that struck a pawn directly (<see cref="ExplodeOnImpact"/>): the full explosion damage on
+        /// the struck part, half on its parent and a quarter on its children and siblings (TODO 115 1c). Returns whether
+        /// anything was applied, so the area explosion knows to skip the pawn.
+        /// </summary>
+        private bool ApplyDirectBlast(Pawn pawn)
+        {
+            DamageDef damageDef = def.projectile?.damageDef;
+            if (pawn?.health?.hediffSet == null || damageDef == null)
+            {
+                return false;
+            }
+
+            BodyPartRecord primary = pawn.health.hediffSet.GetRandomNotMissingPart(damageDef);
+            float amount = Mathf.RoundToInt(DamageAmount);
+            if (primary == null || !(amount > 0f))
+            {
+                return false;
+            }
+
+            float pen = Penetration.ExplosionToVanilla(VanillaDamageAmount);
+            var blast = new DamageInfo(damageDef, amount, pen, ExactRotation.eulerAngles.y, launcher, primary, equipmentDef,
+                DamageInfo.SourceCategory.ThingOrUnknown, intendedTargetThing,
+                !(launcher is Pawn shooter) || !shooter.Drafted);
+            SpreadBlast(pawn, primary, blast, amount, CombatTuning.Current.heNeighbourFalloff);
+            return true;
+        }
+
+        /// <summary>
+        /// Applies <paramref name="template"/>'s damage to a struck body part and then to its parent (50 %) and its
+        /// children and siblings (25 %), the plan's HE spread (TODO 115 1c). Every part is resolved by the kernel's armour
+        /// model; a pawn that dies part-way takes no more.
+        /// </summary>
+        private static void SpreadBlast(Pawn pawn, BodyPartRecord primary, DamageInfo template, float amount, float falloff)
+        {
+            if (pawn == null || primary == null || template.Def == null || !(amount > 0f))
+            {
+                return;
+            }
+
+            ArmorRules.BeginAmcHit(true);
+            try
+            {
+                BlastPart(pawn, primary, template, ArmorRules.SpreadDamage(amount, falloff, 0));
+                if (pawn.Dead)
+                {
+                    return;
+                }
+
+                if (primary.parent != null)
+                {
+                    BlastPart(pawn, primary.parent, template, ArmorRules.SpreadDamage(amount, falloff, 1));
+                }
+
+                if (primary.parts != null)
+                {
+                    for (int i = 0; i < primary.parts.Count; i++)
+                    {
+                        if (pawn.Dead)
+                        {
+                            return;
+                        }
+
+                        BlastPart(pawn, primary.parts[i], template, ArmorRules.SpreadDamage(amount, falloff, 2));
+                    }
+                }
+
+                if (primary.parent?.parts != null)
+                {
+                    var siblings = primary.parent.parts;
+                    for (int i = 0; i < siblings.Count; i++)
+                    {
+                        if (pawn.Dead)
+                        {
+                            return;
+                        }
+
+                        if (siblings[i] != primary)
+                        {
+                            BlastPart(pawn, siblings[i], template, ArmorRules.SpreadDamage(amount, falloff, 2));
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                ArmorRules.EndAmcHit();
+            }
+        }
+
+        private static void BlastPart(Pawn pawn, BodyPartRecord part, DamageInfo template, float amount)
+        {
+            // A part with no coverage (the waist) or one already missing cannot take an injury: vanilla logs that as an
+            // error, and the blast simply has no flesh there.
+            if (pawn == null || part == null || template.Def == null || !(amount > 0f) || pawn.Dead
+                || part.coverage <= 0f || pawn.health.hediffSet.PartIsMissing(part))
+            {
+                return;
+            }
+
+            var dinfo = new DamageInfo(template.Def, amount, template.ArmorPenetrationInt, template.Angle, template.Instigator,
+                part, template.Weapon, DamageInfo.SourceCategory.ThingOrUnknown, null, template.InstigatorGuilty);
+            pawn.TakeDamage(dinfo);
         }
 
         /// <summary>
@@ -1484,10 +1642,10 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <see cref="ExplodeDef"/> at scale 1, with <see cref="DamageAmount"/>, penetration
         /// <see cref="Penetration.ExplosionToVanilla"/> of the def's damage and the flight's direction.
         /// </summary>
-        protected void ExplodeOwn(IntVec3 cell, Map map, float direction)
+        protected void ExplodeOwn(IntVec3 cell, Map map, float direction, System.Collections.Generic.List<Thing> ignored = null)
         {
             ExplodeDef(def, cell, map, launcher, Mathf.RoundToInt(DamageAmount), Penetration.ExplosionToVanilla(VanillaDamageAmount),
-                equipmentDef, def, intendedTargetThing, direction, null, 1f);
+                equipmentDef, def, intendedTargetThing, direction, ignored, 1f);
         }
 
         /// <summary>

@@ -18,6 +18,10 @@ internal static partial class Program
             Near(t.bulletBuildingDamageFactor, 0.25f, 0f, "bulletBuildingDamageFactor");
             Near(t.bulletPlantDamageFactor, 0.25f, 0f, "bulletPlantDamageFactor");
             Near(t.ammoFireDamageMultiplier, 1.9f, 0f, "ammoFireDamageMultiplier");
+            Near(t.pawnHitDamageScale, 1.25f, 0f, "pawnHitDamageScale");
+            Near(t.behindArmorTraumaFactor, 0.25f, 0f, "behindArmorTraumaFactor");
+            Near(t.overkillCarryShare, 0.75f, 0f, "overkillCarryShare");
+            Near(t.heNeighbourFalloff, 0.5f, 0f, "heNeighbourFalloff");
         });
 
         Test("penetration_round_trips", () =>
@@ -30,6 +34,7 @@ internal static partial class Program
             Near(Penetration.SharpToVanilla(20.5f), 1.025f, 1e-5f, "SharpToVanilla(20.5)");
             Near(Penetration.SharpToVanilla(408f), 20.4f, 1e-4f, "SharpToVanilla(408): 105 mm APFSDS");
             Near(Penetration.BluntToVanilla(45f), 0.45f, 1e-5f, "BluntToVanilla(45): power armour's blunt");
+            Near(Penetration.VanillaToBluntMpa(0.45f), 45f, 1e-3f, "VanillaToBluntMpa(0.45)");
             Near(Penetration.BluntToVanilla(0f), 0f, 0f, "BluntToVanilla(0)");
             Near(Penetration.ExplosionPenetrationMpa(549f), 219.6f, 1e-3f, "ExplosionPenetrationMpa(549): 155 mm HE");
             Near(Penetration.ExplosionPenetrationMpa(132f), 52.8f, 1e-3f, "ExplosionPenetrationMpa(132): 76 mm HE");
@@ -70,6 +75,26 @@ internal static partial class Program
             Near(HighRpmSpacing.ExtraShotOffset(3, 2, 60f), 40f, 0f, "3 shots, extra 2");
             Near(HighRpmSpacing.ExtraShotOffset(1, 0, 60f), 0f, 0f, "one shot");
             Near(HighRpmSpacing.ExtraShotOffset(2, 0, 60f), 0f, 0f, "the first shot stays at the muzzle");
+        });
+
+        Test("armor_rules_proportional_and_trauma", () =>
+        {
+            // Sharp P >= A: D x (P - A) / P, and A spent. Stopped: trauma = D x factor x min(1, P / A).
+            Near(ArmorRules.Through(100f, 30f, 20f), 33.333f, 1e-3f, "100 at 30 mm through 20 mm");
+            Near(ArmorRules.PenetrationAfter(30f, 20f), 10f, 0f, "10 mm left");
+            Near(ArmorRules.Trauma(100f, 10f, 20f, 0.25f), 12.5f, 1e-4f, "stopped: quarter x half");
+            Near(ArmorRules.Trauma(100f, 30f, 20f, 0.25f), 25f, 1e-4f, "P >= A: full trauma factor");
+            Near(ArmorRules.Trauma(100f, 10f, 0f, 0.25f), 0f, 0f, "no armour stops nothing");
+            Near(ArmorRules.Overkill(30f, 10f, 0.75f), 15f, 1e-4f, "20 over 10 x 0.75");
+            Near(ArmorRules.Overkill(5f, 10f, 0.75f), 0f, 0f, "no overkill");
+            // CE's sharp partial-penetration blunt hit: cbrt(blunt MPa x 10000) / 10 x damage/base x armor/penetration.
+            Near(ArmorRules.SharpBlunt(44f, 1029.08f, 44f, 21.2f, 30f), 15.37f, 0.05f, "20 mm AP through power armour");
+            Near(ArmorRules.SharpBlunt(44f, 1029.08f, 44f, 30f, 30f), 21.75f, 0.05f, "stopped sharp hit");
+            // HE spread: the struck part keeps all of it, its parent half, children and siblings a quarter.
+            Near(ArmorRules.SpreadDamage(100f, 0.5f, 0), 100f, 1e-4f, "blast on the struck part");
+            Near(ArmorRules.SpreadDamage(100f, 0.5f, 1), 50f, 1e-4f, "blast on the parent");
+            Near(ArmorRules.SpreadDamage(100f, 0.5f, 2), 25f, 1e-4f, "blast on a child or sibling");
+            Near(ArmorRules.SpreadDamage(0f, 0.5f, 0), 0f, 0f, "no damage, no spread");
         });
 
         Test("bullet_building_factor", () =>

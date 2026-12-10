@@ -20,6 +20,10 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         public float bulletBuildingDamageFactor = 0.25f;
         public float bulletPlantDamageFactor = 0.25f;
         public float ammoFireDamageMultiplier = 1.9f;
+        public float pawnHitDamageScale = 1.25f;
+        public float behindArmorTraumaFactor = 0.25f;
+        public float overkillCarryShare = 0.75f;
+        public float heNeighbourFalloff = 0.5f;
         public float explosionWallMultiplier = 1f;
 
         // Built on first use; a play data reload makes a new def, so a new one.
@@ -35,6 +39,10 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             bulletBuildingDamageFactor = bulletBuildingDamageFactor,
             bulletPlantDamageFactor = bulletPlantDamageFactor,
             ammoFireDamageMultiplier = ammoFireDamageMultiplier,
+            pawnHitDamageScale = pawnHitDamageScale,
+            behindArmorTraumaFactor = behindArmorTraumaFactor,
+            overkillCarryShare = overkillCarryShare,
+            heNeighbourFalloff = heNeighbourFalloff,
             explosionWallMultiplier = explosionWallMultiplier,
         };
 

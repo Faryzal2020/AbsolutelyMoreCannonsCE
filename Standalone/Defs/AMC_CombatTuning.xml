@@ -16,6 +16,10 @@
        ammoFireDamageMultiplier  multiplier on a Flame hit's damage to an AMC ammo stack. Combat Extended's fire does
                                more damage per hit than vanilla's; the kernel applies that to its own stacks only so
                                they cook off at CE's rate. Set it to 1 for vanilla fire damage.
+       pawnHitDamageScale       multiplier on an AMC hit's damage to a pawn after the kernel's armour resolver.
+       behindArmorTraumaFactor  share of a stopped hit's damage that reaches the flesh as blunt trauma.
+       overkillCarryShare       share of damage past a body part's hit points carried to its parent part.
+       heNeighbourFalloff       falloff of a direct HE hit to a neighbouring body part (default 0.5).
        explosionWallMultiplier  what vanilla's Wall multiplies an AMC explosion's damage by, in place of its own
                               damageMultipliers entry for the explosion's damage def (vanilla's Wall: Bomb 2, Thump 2).
                               Combat Extended removes those entries: 1. Only AMC's explosions use it; vanilla's Wall def
@@ -33,6 +37,10 @@
 		<bulletBuildingDamageFactor>0.25</bulletBuildingDamageFactor>
 		<bulletPlantDamageFactor>0.25</bulletPlantDamageFactor>
 		<ammoFireDamageMultiplier>1.9</ammoFireDamageMultiplier>
+		<pawnHitDamageScale>1.25</pawnHitDamageScale>
+		<behindArmorTraumaFactor>0.25</behindArmorTraumaFactor>
+		<overkillCarryShare>0.75</overkillCarryShare>
+		<heNeighbourFalloff>0.5</heNeighbourFalloff>
 		<explosionWallMultiplier>1</explosionWallMultiplier>
 	</AbsolutelyMoreCannons.Standalone.Combat.CombatTuningDef>
 

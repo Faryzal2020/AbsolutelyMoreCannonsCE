@@ -20,6 +20,13 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             return scale > 0f ? ap / scale : 0f;
         }
 
+        /// <summary>The MPa a vanilla blunt armour penetration (or armour rating) stands for; 0 when the constant is 0.</summary>
+        public static float VanillaToBluntMpa(float ap)
+        {
+            float scale = CombatTuning.Current.bluntPenetrationScale;
+            return scale > 0f ? ap / scale : 0f;
+        }
+
         /// <summary>An explosion's penetration in MPa: 0.4 × its damage (R-CE 4).</summary>
         public static float ExplosionPenetrationMpa(float damage) => 0.4f * damage;
 

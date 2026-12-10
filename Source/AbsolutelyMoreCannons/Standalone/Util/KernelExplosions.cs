@@ -139,15 +139,25 @@ namespace AbsolutelyMoreCannons.Standalone
                 ?? PatchGuard.Param(m, "t", typeof(Thing));
 
             // The explosion and the thing are the method's first two arguments (vanilla's names: explosion, t).
-            public static void Prefix(Explosion explosion, Thing t, out (Explosion, Thing) __state)
+            public static void Prefix(Explosion explosion, Thing t, out (Explosion, Thing, bool) __state)
             {
-                __state = (damaging, damagingThing);
+                __state = (damaging, damagingThing, false);
                 damaging = explosion;
                 damagingThing = t;
+                if (KernelExplosions.IsKernel(explosion))
+                {
+                    __state.Item3 = true;
+                    ArmorRules.BeginAmcHit(true);
+                }
             }
 
-            public static System.Exception Finalizer(System.Exception __exception, (Explosion, Thing) __state)
+            public static System.Exception Finalizer(System.Exception __exception, (Explosion, Thing, bool) __state)
             {
+                if (__state.Item3)
+                {
+                    ArmorRules.EndAmcHit();
+                }
+
                 damaging = __state.Item1;
                 damagingThing = __state.Item2;
                 return __exception;

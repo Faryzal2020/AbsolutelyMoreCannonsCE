@@ -44,6 +44,18 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         /// </summary>
         public float ammoFireDamageMultiplier = 1.9f;
 
+        /// <summary>Multiplier on the damage an AMC hit deals to a pawn after the kernel's armour resolver (TODO 115).</summary>
+        public float pawnHitDamageScale = 1.25f;
+
+        /// <summary>Share of a stopped hit's damage that reaches the flesh as blunt trauma (TODO 115).</summary>
+        public float behindArmorTraumaFactor = 0.25f;
+
+        /// <summary>Share of damage past a body part's hit points carried to its parent part (TODO 115).</summary>
+        public float overkillCarryShare = 0.75f;
+
+        /// <summary>Falloff of a direct HE hit to a neighbouring body part (TODO 115).</summary>
+        public float heNeighbourFalloff = 0.5f;
+
         /// <summary>
         /// What vanilla's Wall multiplies an AMC explosion's damage by, in place of its own <c>damageMultipliers</c> entry
         /// for the explosion's damage def (vanilla's Wall: Bomb 2, Thump 2). Combat Extended removes those entries, so 1;

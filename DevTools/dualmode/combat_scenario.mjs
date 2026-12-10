@@ -1663,9 +1663,11 @@ function damageArmourChecks(values, hits, facts, mode) {
 // damage-secondary (phase 5 Task 12): the four rounds with secondary damage that AMC's Vulcan and GAU-8 fire, launched
 // 6 cells at a granite wall (hit points raised) and at a held, stripped Drifter (a fresh one for every hit, as ref-armour),
 // SECONDARY_HITS hits each: the secondary def's damage events on the wall per hit (perHit) and the share of hits with at
-// least one (share); on the pawn, per hit that left him alive (perLivingHit). The entry's chance is read from the launched round's def (1 for all four: none sets it). Band
-// +-0.15. Check, both modes: perHitIsChance (the brief's "one extra damage event of the secondary def per hit, by its
-// chance, within +-0.15", on the wall and on the hits that did not kill the pawn).
+// least one (share); on the pawn, per hit that left him alive (perLivingHit). The entry's chance is read from the launched
+// round's def (1 for all four: none sets it). Band +-0.15. Check, both modes: perHitIsChance (the brief's "one extra
+// damage event of the secondary def per hit, by its chance, within +-0.15", on the wall and on the hits that did not kill
+// the pawn). Since TODO 115 1c Bomb_Secondary spreads into the struck part's neighbours, a pawn hit is counted as one
+// secondary application per living hit (the part events are a fact, partEventsPerLivingHit); Flame_Secondary is still one.
 const SECONDARY_ROUNDS = [['Bullet_20x102mmVulcan_Incendiary', 'Flame_Secondary'], ['Bullet_20x102mmVulcan_HE', 'Bomb_Secondary'], ['Bullet_30x173mmNATO_Incendiary', 'Flame_Secondary'], ['Bullet_30x173mmNATO_HE', 'Bomb_Secondary']];
 const SECONDARY_HITS = sized(20);
 async function damageSecondary(h, { mode, name, need }) {
@@ -1725,14 +1727,16 @@ async function damageSecondary(h, { mode, name, need }) {
       // hits that left him alive (perLivingHit). How often the hit itself kills an unarmoured man is the injury model's
       // (ref-armour's subject), not the secondary damage's: it is a fact here (killedByTheHit, perHit over every hit).
       const alive = per.filter((x) => !x.primaryKilled);
-      const perLivingHit = alive.length ? round(alive.reduce((t, x) => t + x.secondary, 0) / alive.length, 3) : null;
+      // Bomb_Secondary now spreads into the struck part's neighbours (TODO 115 1c), so on a pawn the measure is the share
+      // of living hits that applied the secondary at all, not the number of part events; Flame_Secondary is still one hit.
+      const perLivingHit = alive.length ? round(alive.filter((x) => x.secondary > 0).length / alive.length, 3) : null;
       values[key][kind] = kind === 'wall'
         ? { perHit, share: per.length ? round(per.filter((x) => x.secondary > 0).length / per.length, 3) : null }
         : { perLivingHit };
       const measuredPerHit = kind === 'wall' ? perHit : perLivingHit;
       const ok = measuredPerHit !== null && Math.abs(measuredPerHit - chance) <= 0.15 + 1e-9;
       perHitIsChance &&= ok;
-      facts[key][kind] = { hits: per.length, tries, chance, killedByTheHit: per.length - alive.length, perHitOverAllHits: perHit, perHitWithinChance: ok, defs: [...new Set(per.flatMap((x) => x.defs))], dealt: per.map((x) => x.dealt) };
+      facts[key][kind] = { hits: per.length, tries, chance, killedByTheHit: per.length - alive.length, perHitOverAllHits: perHit, perLivingHit, partEventsPerLivingHit: alive.length ? round(alive.reduce((t, x) => t + x.secondary, 0) / alive.length, 3) : null, perHitWithinChance: ok, defs: [...new Set(per.flatMap((x) => x.defs))], dealt: per.map((x) => x.dealt) };
     }
   }
   // The brief's check: one extra damage event of the secondary def per hit, by its chance, within +-0.15.
@@ -1889,10 +1893,11 @@ async function damageCookoffScale(h, { mode, name, need }) {
 // outcome of each hit (the damage event's outcome), not compared with CE (that is ref-armour's pending part). A held,
 // stripped Drifter in marine armour and helmet (a fresh one every hit), ARMOUR_RULE_HITS hits each of Fragment_Small (2 mm:
 // 0.10 at the tuning's 0.05, far under the armour's 1.06) and Bullet_20x139mm_APDS (57 mm: 2.85, far above), launched 6
-// cells at his centre. Checks: belowMostlyStopped (at least 70% of the fragment's hits deflected or halved: vanilla's rule
-// deflects under half the armour left, halves under all of it, so about 95% at 0.10), aboveNeverStopped (no APDS hit
-// deflected or halved). Before Task 12 the APDS carried vanilla's 0.63 (its damage x 0.015) and a fifth of its hits were
-// deflected: aboveNeverStopped fails without the conversion. The outcome flags do not depend on how much of the hit the
+// cells at his centre. Checks: belowMostlyStopped (at least 70% of the fragment's hits deflected or halved: the fragment
+// cannot defeat the armour) and aboveNeverDeflected (no APDS hit is deflected; since TODO 115 the kernel's proportional
+// rule halves the damage through a covered part and leaves an uncovered one full, so "halved" is expected and only a
+// deflection is wrong). Before Task 12 the APDS carried vanilla's 0.63 (its damage x 0.015) and a fifth of its hits were
+// deflected: aboveNeverDeflected failed without the conversion. The outcome flags do not depend on how much of the hit the
 // body part's health let through.
 const ARMOUR_RULE_HITS = sized(20);
 async function damageArmourRule(h, { mode, name, need }) {
@@ -1919,15 +1924,64 @@ async function damageArmourRule(h, { mode, name, need }) {
     }
     need(`${round_} hits on the marine pawn`, ARMOUR_RULE_HITS, per.length);
     const stopped = per.filter((x) => x.outcomes.some((o) => o === 'deflected' || o === 'halved')).length;
-    res[key] = { round: round_, hits: per.length, tries, stoppedShare: per.length ? round(stopped / per.length, 3) : null, penetration: [...new Set(per.map((x) => round(x.ap, 3)))], outcomes: [...new Set(per.flatMap((x) => x.outcomes))], dealt: per.map((x) => x.dealt) };
+    const deflected = per.filter((x) => x.outcomes.some((o) => o === 'deflected')).length;
+    res[key] = { round: round_, hits: per.length, tries, stoppedShare: per.length ? round(stopped / per.length, 3) : null, deflectedShare: per.length ? round(deflected / per.length, 3) : null, penetration: [...new Set(per.map((x) => round(x.ap, 3)))], outcomes: [...new Set(per.flatMap((x) => x.outcomes))], dealt: per.map((x) => x.dealt) };
   }
   return {
     checks: {
       belowMostlyStopped: res.below.stoppedShare !== null && res.below.stoppedShare >= 0.7,
-      aboveNeverStopped: res.above.stoppedShare === 0,
+      aboveNeverDeflected: res.above.deflectedShare === 0,
     },
     facts: res,
   };
+}
+
+// he-direct-spread (TODO 115 1c; plain, without CE, and not part of the gate): an HE shell fired straight at a held,
+// stripped Drifter and at one in marine armour and helmet, HE_SPREAD_HITS hits each, a fresh pawn every hit. The full
+// blast goes into the struck part, half into its parent and a quarter into its children and siblings; the area explosion
+// then skips him. Checks, functional: spreadParts (for each shell at least one hit leaves Bomb damage on more than one
+// body part: vanilla's explosion hits one) and armourNotZero (the marine pawn still takes Bomb damage: a stopped blast
+// leaves trauma, TODO 115 1a). A hit that kills on the first part leaves no spread, which is why the check is at least
+// one hit, not every hit. Facts are the table of events and damage per hit.
+const HE_SPREAD_SHELLS = ['Bullet_155mmGCT_HE', 'Bullet_76mmOtomelaraC_HE'];
+const HE_SPREAD_HITS = sized(5);
+async function heDirectSpread(h, { mode, name, need }) {
+  const facts = {};
+  let spreadParts = true;
+  let armourNotZero = true;
+  for (const round_ of HE_SPREAD_SHELLS) {
+    const key = round_.replace(/^Bullet_/, '');
+    const s = await range(h, mode);
+    await dropColonists(h, s.m, [s.gunner]);
+    const c = rangeCell(s.m, SPOT);
+    const cell = add(c, 0, 6);
+    await openLine(h, c, cell, 0);
+    await startTelemetry(h, `${name}-${key}`);
+    facts[key] = {};
+    for (const target of ['unarmoured', 'marine']) {
+      const per = [];
+      let tries = 0;
+      while (per.length < HE_SPREAD_HITS && tries < HE_SPREAD_HITS * 3) {
+        tries++;
+        const pawn = await spawnHeld(h, cell);
+        await h.call('pawn_apparel', { id: pawn, strip: true, wear: target === 'marine' ? MARINE : [] });
+        const dmg0 = (await damageLog(h)).length;
+        const r = await launchOne(h, { def: round_, x: c.x, z: c.z, launcherId: s.pirate, targetId: pawn, height: 0.65, targetHeight: 0.65 });
+        await settle(h, 5);
+        const dmg = (await damageLog(h)).slice(dmg0).filter((d) => d.victim === pawn);
+        if (r.impact?.other_id === pawn || dmg.length) {
+          per.push({ bomb: dmg.filter((d) => d.def === 'Bomb').length, dealt: round(dmg.reduce((t, d) => t + d.amount, 0), 1), killed: dmg.some((d) => d.killed) });
+        }
+        await h.call('destroy_thing', { id: pawn }).catch(() => {});
+      }
+      need(`${round_} hits on the ${target} pawn`, HE_SPREAD_HITS, per.length);
+      const bomb = mean(per.map((x) => x.bomb));
+      if (target === 'unarmoured') spreadParts &&= per.some((x) => x.bomb >= 2);
+      else armourNotZero &&= per.some((x) => x.bomb >= 1);
+      facts[key][target] = { hits: per.length, tries, bombEventsPerHit: bomb, spreadHits: per.filter((x) => x.bomb >= 2).length, killed: per.filter((x) => x.killed).length, perHit: per.map((x) => x.dealt) };
+    }
+  }
+  return { checks: { spreadParts, armourNotZero }, facts };
 }
 
 // damage-buildings (phase 5 Task 12): five rounds launched 8 cells at a granite wall (hit points raised), BUILDING_HITS
@@ -6493,10 +6547,11 @@ const TABLE = {
   'ref-no-damage-rounds': C('ref-no-damage-rounds', 'explosions', refNoDamageRounds, bands(() => EQUAL)),
   'ref-speed': C('ref-speed', 'flight', refSpeed, bands(() => TIME)),
   'ref-armour': C('ref-armour', 'damage', refArmour, bands((k) => (/deflected$/.test(k) ? SHARE : par({ ratio: [0.67, 1.5], abs: 3 })))),
-  // damage-secondary: every entry's chance is 1, so one secondary event per hit is exact (deterministic), not a share.
+  // damage-secondary: every entry's chance is 1, so one secondary application per hit is exact (deterministic), not a share.
   'damage-secondary': C('damage-secondary', 'damage', damageSecondary, bands(() => det({ abs: 0.15 }))),
   'damage-cookoff-scale': { run: plainCase('damage-cookoff-scale', damageCookoffScale), modes: ['standalone'], area: 'damage' },
   'damage-armour-rule': { run: plainCase('damage-armour-rule', damageArmourRule), modes: ['standalone'], area: 'damage' },
+  'he-direct-spread': { run: plainCase('he-direct-spread', heDirectSpread), modes: ['standalone'], area: 'damage' },
   'damage-buildings': C('damage-buildings', 'damage', damageBuildings, bands(() => det({ rel: 0.2 }))),
   // ref-explosion: the blast (`.bomb`) at a fixed distance is deterministic; `.all` adds stray fragments (parity); without CE
   // the three numbers vanilla's falloff moves (FALLOFF_PENDING) are parity, with their reason.
