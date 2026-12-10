@@ -1001,7 +1001,7 @@
           "info.mods.0.loadFolders": {
             "contains": "Standalone\""
           },
-          "thingDefs.count": 431,
+          "thingDefs.count": 432,
           "ammoSets.count": 47,
           "combatTuningDefs.count": 1,
           "combatTuningDefs.defs.0.defName": "AMC_CombatTuning",
@@ -1030,7 +1030,7 @@
           "translatorPatch.patches.0": {
             "contains": "|prefix|Verse.LoadedModManager::CombineIntoUnifiedXML("
           },
-          "thingDefsBefore.count": 431,
+          "thingDefsBefore.count": 432,
           "ammoSetsBefore.count": 47,
           "reload.reloaded": true,
           "translated.entries.length": 2,
