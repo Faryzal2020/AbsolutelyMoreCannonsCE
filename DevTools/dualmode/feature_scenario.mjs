@@ -1615,11 +1615,22 @@ async function swapCarry({ port, mode }) {
   const twin = await h.call('spawn_thing', { defName: SWAP_UNMANNED, x: u0.x, z: u0.z, faction: 'player', power: true });
   await h.call('turret_fcs', { id: twin.id });
   await h.call('turret_ammo', { id: twin.id, ammoDef: SWAP_AMMO, count: SWAP_MAG_UNMANNED });
+  // Player choices a swap must carry (the plan's TODO 83): Burst/Single, Aimed/Snapshot, Continuous Firing and
+  // Prioritize Closest.
+  await h.call('turret_fire_mode', { id: s.turretId, mode: 'SingleFire', aimMode: 'Snapshot' });
+  await h.call('set_member', { root: compRoot(s.turretId, 'CompTurretSprayDiscipline'), path: 'sprayDisciplineEnabled', value: false }).catch(() => null);
+  await h.call('set_member', { root: compRoot(s.turretId, 'CompTurretPrioritizeClosest'), path: 'prioritizeClosestEnabled', value: false });
   const cursor = await logCursor(h);
   const tb = await turretOf(h, s.turretId);
   const ub = await turretOf(h, twin.id);
+  const modeOf = async (id) => ({
+    fire: await read(h, compRoot(id, 'CompFireModes'), 'CurrentFireMode').catch(() => null),
+    aim: await read(h, compRoot(id, 'CompFireModes'), 'CurrentAimMode').catch(() => null),
+    spray: await read(h, compRoot(id, 'CompTurretSprayDiscipline'), 'sprayDisciplineEnabled').catch(() => null),
+    prioritize: await read(h, compRoot(id, 'CompTurretPrioritizeClosest'), 'prioritizeClosestEnabled').catch(() => null),
+  });
   const before = {
-    manned: { id: s.turretId, def: SWAP_MANNED, cell: { x: cell.x, z: cell.z }, magCount: tb.ammo?.magCount, magSize: tb.ammo?.magSize, currentAmmo: tb.ammo?.currentAmmo, forcedTarget: tb.forcedTarget?.id ?? null, gunner: s.gunner, defaultAmmo },
+    manned: { id: s.turretId, def: SWAP_MANNED, cell: { x: cell.x, z: cell.z }, magCount: tb.ammo?.magCount, magSize: tb.ammo?.magSize, currentAmmo: tb.ammo?.currentAmmo, forcedTarget: tb.forcedTarget?.id ?? null, gunner: s.gunner, defaultAmmo, ...(await modeOf(s.turretId)) },
     unmanned: { id: twin.id, def: SWAP_UNMANNED, cell: { x: u0.x, z: u0.z }, magCount: ub.ammo?.magCount, magSize: ub.ammo?.magSize, currentAmmo: ub.ammo?.currentAmmo, fcsItem: await fcsItemId(h, twin.id) },
   };
   const m = await swapTurret(h, s.turretId);
@@ -1628,7 +1639,7 @@ async function swapCarry({ port, mode }) {
   const tn = await turretOf(h, m.newId);
   const un = await turretOf(h, u.newId);
   const after = {
-    manned: { ...m, magCount: tn?.ammo?.magCount, currentAmmo: tn?.ammo?.currentAmmo, forcedTarget: tn?.forcedTarget?.id ?? null },
+    manned: { ...m, magCount: tn?.ammo?.magCount, currentAmmo: tn?.ammo?.currentAmmo, forcedTarget: tn?.forcedTarget?.id ?? null, ...(await modeOf(m.newId)) },
     unmanned: { ...u, magCount: un?.ammo?.magCount, currentAmmo: un?.ammo?.currentAmmo, fcsItem: await fcsItemId(h, u.newId) },
   };
   // The gunner is sent to man the new turret; he mans it once he stands on its interaction cell.
@@ -1642,6 +1653,7 @@ async function swapCarry({ port, mode }) {
   const gunnerAfter = (await h.thing(s.gunner))?.pawn ?? null;
   after.manned.gunner = { mannedNow: manned, ticks: ticked, curJob: gunnerAfter?.curJob ?? null, curJobTarget: gunnerAfter?.curJobTarget?.id ?? null };
   after.manned.forcedTargetLater = (await turretOf(h, m.newId))?.forcedTarget?.id ?? null;
+  after.manned.late = await modeOf(m.newId);
   const events = { manned: await swapEvent(h, s.turretId, m.newId), unmanned: await swapEvent(h, twin.id, u.newId) };
   const errors = await newErrors(h, cursor);
   await h.call('telemetry_stop').catch(() => {});
@@ -1658,6 +1670,8 @@ async function swapCarry({ port, mode }) {
     ammoCarried: after.manned.currentAmmo === SWAP_AMMO && after.unmanned.currentAmmo === SWAP_AMMO,
     forcedTargetCarried: after.manned.forcedTarget === s.target,
     fcsItemCarried: after.unmanned.fcsItem === before.unmanned.fcsItem,
+    prioritizeCarried: after.manned.late.prioritize === before.manned.prioritize,
+    fireAimCarriedWhenOffered: ['fire', 'aim'].every((k) => after.manned.late[k] === null || after.manned.late[k] === before.manned[k]),
     gunnerCarried: manned && after.manned.gunner.curJob === 'ManTurret' && after.manned.gunner.curJobTarget === m.newId,
     modeSwapEvents: events.manned && events.unmanned,
     noErrors: errors.length === 0,

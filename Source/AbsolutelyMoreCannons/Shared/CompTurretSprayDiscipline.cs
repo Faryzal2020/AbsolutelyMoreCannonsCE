@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -102,6 +104,59 @@ namespace AbsolutelyMoreCannons
             Scribe_Values.Look(ref shotsFiredAtCurrentTarget, "shotsFiredAtCurrentTarget", 0);
             Scribe_Values.Look(ref lastTargetThingID, "lastTargetThingID", -1);
             Scribe_Values.Look(ref initialized, "initializedSprayDiscipline", true);
+            Scribe_Values.Look(ref windowTargetThingID, "sprayWindowTargetThingID", -1);
+            Scribe_Values.Look(ref windowStartTick, "sprayWindowStartTick", -1);
+            Scribe_Values.Look(ref windowLastShotTick, "sprayWindowLastShotTick", -1);
+            Scribe_Values.Look(ref windowShotsFired, "sprayWindowShotsFired", 0);
+            Scribe_Values.Look(ref windowStartHealth, "sprayWindowStartHealth", 1f);
+
+            // The ignore list (thing ids, expiry ticks, fail counts, health and ammo at the mark) now survives a load (the
+            // plan's TODO 62). One string, so Scribe_Values carries it in both payloads.
+            string ignoreData = null;
+            if (Scribe.mode == LoadSaveMode.Saving)
+            {
+                var sb = new StringBuilder();
+                foreach (KeyValuePair<int, IneffectiveTargetEntry> pair in ineffectiveTargets)
+                {
+                    IneffectiveTargetEntry e = pair.Value;
+                    if (sb.Length > 0)
+                    {
+                        sb.Append(';');
+                    }
+
+                    sb.Append(e.ThingID).Append('|').Append(e.ExpiryTick).Append('|').Append(e.ConsecutiveFailCount)
+                        .Append('|').Append(e.HealthAtMark.ToString("R", CultureInfo.InvariantCulture)).Append('|')
+                        .Append(e.AmmoDefAtMark?.defName ?? string.Empty).Append('|').Append(e.MarkedTick).Append('|')
+                        .Append((e.TargetLabel ?? string.Empty).Replace('|', '/').Replace(';', ','));
+                }
+
+                ignoreData = sb.ToString();
+            }
+
+            Scribe_Values.Look(ref ignoreData, "sprayIgnoreData");
+            if (Scribe.mode != LoadSaveMode.Saving && ignoreData != null)
+            {
+                ineffectiveTargets.Clear();
+                foreach (string record in ignoreData.Split(';'))
+                {
+                    string[] f = record.Split('|');
+                    if (f.Length < 5 || !int.TryParse(f[0], out int id))
+                    {
+                        continue;
+                    }
+
+                    ineffectiveTargets[id] = new IneffectiveTargetEntry
+                    {
+                        ThingID = id,
+                        ExpiryTick = int.TryParse(f[1], out int expiry) ? expiry : 0,
+                        ConsecutiveFailCount = int.TryParse(f[2], out int fails) ? fails : 0,
+                        HealthAtMark = float.TryParse(f[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float health) ? health : 1f,
+                        AmmoDefAtMark = string.IsNullOrEmpty(f[4]) ? null : DefDatabase<ThingDef>.GetNamedSilentFail(f[4]),
+                        MarkedTick = f.Length > 5 && int.TryParse(f[5], out int marked) ? marked : 0,
+                        TargetLabel = f.Length > 6 ? f[6] : null,
+                    };
+                }
+            }
         }
 
         public void Notify_ShotFired(LocalTargetInfo currentTarget)

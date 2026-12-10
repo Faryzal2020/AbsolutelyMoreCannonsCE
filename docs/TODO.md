@@ -1,10 +1,10 @@
-# To do after all phases (pending)
+﻿# To do after all phases (pending)
 
 Problems found during the dual-mode work that are not yet done or settled. Archived work is in
 [docs/archive/TODO-done.md](archive/TODO-done.md) (closed/fixed) and
 [docs/archive/TODO-settled.md](archive/TODO-settled.md) (owner-decided, kept, or documented as no action).
 
-Pending: 76 items (2026-12-10 split; 7 implemented and 1 settled added to the archive).
+Pending: 73 items (2026-12-10 split; 7 implemented and 1 settled added to the archive).
 
 Implemented on `feature/todo-implementation` but still pending a dedicated in-game case: TODO 19, 37, 38, 47, 66, 116, 118, 119, 145b, 146.
 
@@ -49,7 +49,7 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 
 ### 6. No committed test for the CE-mode reload path
 
-- **Why:** Combat Extended logs `… already has short hash.` errors on an in-process reload (45 alone, 101 with AMC, identical on the old layout), which would fail a matrix case. Checked by hand instead: 409 defs and 121 patches before and after.
+- **Why:** Combat Extended logs `â€¦ already has short hash.` errors on an in-process reload (45 alone, 101 with AMC, identical on the old layout), which would fail a matrix case. Checked by hand instead: 409 defs and 121 patches before and after.
 - **Ideas:** let a matrix case name expected error patterns from another mod.
 
 ### 7. Small gaps in the gate
@@ -162,7 +162,7 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 - **Not established:** why. With CE `NonSnapTurretRot` is a plain field of CE's turret, written by its tick and its `SpawnSetup`; no tick ran between the set and the read in the paused case.
 - **What changed:** the case now records both `set_member` replies (old and new value) and the tick as `facts.setAt`, so a repeat shows whether the set landed.
 - **Also seen in the same wave (CE mode, `targeting_scenario.mjs --case=all`, cases this wave did not change):** `spray-outside-cone` failed once on CE's own error "is hunkering without suppression, this should never happen" (the error TODO 61 met), and `hold-until-empty` ended on three setup errors in a row (no cell for its 30-cell five-pawn layout; TODO 81's kind). Both passed on a rerun.
-- **Changed (2026-12-06, phase 5 Task 4):** the phase 4 scenario scripts (feature, targeting, modes) give a CE-mode attempt whose only failures are no-errors checks, and whose every error since the attempt began is the "hunkering without suppression" error or TODO 35's suppression error (`standalone_fire.mjs CE_KNOWN_ERRORS`), one retry, printed on stderr as `RETRIED … ce-known-error` and recorded in `attemptOutcomes` with that kind. Their layouts no longer search a quicktest map (prepared ranges), so the setup errors of TODO 81's kind cannot occur there.
+- **Changed (2026-12-06, phase 5 Task 4):** the phase 4 scenario scripts (feature, targeting, modes) give a CE-mode attempt whose only failures are no-errors checks, and whose every error since the attempt began is the "hunkering without suppression" error or TODO 35's suppression error (`standalone_fire.mjs CE_KNOWN_ERRORS`), one retry, printed on stderr as `RETRIED â€¦ ce-known-error` and recorded in `attemptOutcomes` with that kind. Their layouts no longer search a quicktest map (prepared ranges), so the setup errors of TODO 81's kind cannot occur there.
 - **Rate in `targeting_scenario spray-hold` (CE), 2026-12-06, phase 5 Task 4:** the error came in 5 of 16 attempts on the `flat` range (twice in a row once: the case failed after its retry), 3 of 13 with the targets of random enemy factions instead of Pirates (so not the faction), and 1 of about 11 attempts with the old fresh-game code. How it arises, by reading CE's `CompSuppressable` (decompiled; nothing copied): `AddSuppression` on a pawn that cannot react (downed) zeroes `currentSuppression` and `isSuppressed` but leaves `ticksHunkered`; the next read of `IsHunkering` with `ticksHunkered` between 1 and 239 logs this error. spray-hold downs its five held, suppressed pawns 4 ticks apart while the burst goes on beside them, so a pawn downed less than 240 ticks into its hunkering and then suppressed again logs it. Not established: why the range raises the rate (fixed pawn and thing ids, the same tick at every start, flat Concrete with no cover). Read at the downings (the case records it now, `falls[].suppression`): the pawns' hunker counter stood at 180-225 after the 240-tick hold, inside that window.
 - **Changed (2026-12-06, phase 5 Task 4 fix round 1):** the hold before the downings is 360 ticks (`SD_HOLD_TICKS`, both modes; spray-hold, spray-chain and spray-outside-cone; every assertion unchanged). The counter then stood at 300-360 at every downing, and the error came in 0 of 32 spray-hold attempts (CE, flat range, one game); spray-chain, spray-outside-cone, spray-off and hold-until-empty 0 of 15 each.
 
@@ -261,7 +261,7 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 ### 59. With preserve ammo off, both modes fire at the downed pawn again in a later burst
 
 - **Seen:** 2026-12-05, phase 4 Task 10, `targeting_scenario.mjs` `preserve-off` (Marder, damage off, A downed after the first shot, 300 ticks watched after the burst).
-- **Measured:** CE mode: after the full burst at the downed A, the turret shot A again in a later burst: first shot 296 ticks after the burst's end in two runs (burst end 387 → 683; 416 → 712; the window ended a few ticks later, so only that shot is in the record). Standalone: a full second burst of 15 shots at A, starting 129 ticks after the first burst's end (169 → 298-368). (Task 10's first report said the kernel does not re-engage; that was wrong.)
+- **Measured:** CE mode: after the full burst at the downed A, the turret shot A again in a later burst: first shot 296 ticks after the burst's end in two runs (burst end 387 â†’ 683; 416 â†’ 712; the window ended a few ticks later, so only that shot is in the record). Standalone: a full second burst of 15 shots at A, starting 129 ticks after the first burst's end (169 â†’ 298-368). (Task 10's first report said the kernel does not re-engage; that was wrong.)
 - **Not explained:** the kernel's search runs the game's finder with its threat flags, which leaves out a downed pawn (`Pawn.ThreatDisabled`) unless it can attack while crawling; `finder-rules` saw a downed pawn never acquired by a fresh flak turret. Why the Marder takes the downed A again (it was its current target; crawling) was not investigated. With preserve ammo on, such a burst is aborted at its first shot in both modes, so no round is lost.
 
 ### 60. Without CE another faction's turret does not leave spray discipline's ignored targets out of its search
@@ -270,12 +270,6 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 - **Evidence:** with CE, AMC's postfix on CE's turret validator (`BackendCE/HarmonyPatches_SprayDiscipline.cs`, `Building_TurretGunCE.IsValidTarget`) drops a target on the comp's ignore list for every turret, whatever its faction. Without CE, `Standalone/Things/Building_TurretGunCE.TryFindNewTarget` passes the filter (`SprayDisciplineGlue.Ignored`) to the kernel's search, which serves only the player's turrets; another faction's turret uses vanilla's search (Task 9's choice, which keeps vanilla's rule that a hostile overhead gun shells a random colonist building), without the filter. A hostile Vulcan or GAU-8 with continuous firing on (the def's default) can then pick an ignored target again after each burst; the before-shot step releases the trigger at once, before any round is taken, so it wastes turns, not ammunition.
 - **Also skipped for another faction's turret (Task 9 review):** the fire-arc check. The kernel's search (`TurretTargeting.Find`, with `TurretTargeting.IsValid`) applies `CompFireArc.WithinFireArc`; vanilla's search, used when prioritize closest does not decide for a non-player turret, does not. No difference today: the kernel's `CompFireArc` admits every target and CE applies an arc only with its "arc of fire" setting on (off by default; `targeting_scenario.mjs fire-arc-default`); it matters once firing arcs act (phase 5).
 - **Idea:** filter vanilla's result for non-player turrets too (for example take the kernel's search when vanilla's answer is ignored), apply the fire arc there too, and add a non-player case to `spray-ineffective`.
-
-### 62. Spray discipline's ignore list and health window are not saved (both modes)
-
-- **Seen:** 2026-12-05, phase 4 Task 11, `targeting_scenario.mjs --case=spray-save-load` in both modes, and `Shared/CompTurretSprayDiscipline.PostExposeData` (it saves the toggle, the shot count, the last target and its init flag; `ineffectiveTargets` and the window fields are not saved).
-- **Effect:** after a load the turret has forgotten which targets it found ineffective and starts the window again: on a target it had already given up on it spends the window once more before ignoring it again (measured in `spray-ineffective`: 90 ticks and 46 rounds of the Vulcan).
-- **Idea:** save the list (thing ids, expiry ticks, fail counts, ammo def) and the window; it is a `Shared/` change, so it changes the CE payload. When it is done, `spray-save-load`'s `ignoreListRebuilt` check (the list is empty after the load) must become "the list is as saved".
 
 ### 63. Before a shot, does CE mode's preserve-ammo prefix still run after spray discipline refused the shot? (unverified)
 
@@ -324,12 +318,6 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 - **Seen:** 2026-12-05, phase 4 Task 7 review.
 - **Evidence (code):** `Shared/CompScatteredSparks.cs` calls `Rand.PushState()` and later `Rand.PopState()` without a `try`/`finally`. Since Task 7 the patches that call it catch and log any exception (so a visual effect can never cancel an impact), which means a throw between the push and the pop now leaves the game's random-state stack one level deeper instead of propagating. Pre-existing; no throw has been seen.
 - **Idea:** wrap the body in `try`/`finally` with the pop in `finally`. It changes the CE payload, so it waits for a phase that may change `Shared/`.
-
-### 83. Mode swap resets the fire mode, the aim mode and the continuous-firing toggle (both modes)
-
-- **Seen:** 2026-12-06, phase 4 final review ("declined to judge", recorded here).
-- **Evidence (code, not run):** `Shared/CompTurretModeSwap.cs` carries prioritize closest (`prioritizeClosestEnabled`) and preserve ammo (`preserveAmmo`) onto the replacement turret (lines 176-177, 256-269), and nothing else of the turret's toggles: the replacement starts with its def's fire mode and aim mode and its def's continuous-firing default. This is shared code from before phase 4, so CE mode does the same.
-- **Idea:** carry the three over as the two are; it changes the shared code, so the CE payload (needs the CE-invariance evidence of R-TEST section 5, or the owner's decision to change CE mode).
 
 ### 95. `modes_scenario burst-pacing` (Standalone): one attempt in which the unmanned Flak 38 never took its target
 
@@ -445,12 +433,6 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 - **Seen:** 2026-12-08, the phase 5 whole-branch review (a deferred minor of Task 9).
 - **Evidence:** `ProjectileCE.LaunchKernel` takes vanilla's `ProjectileHitFlags` and passes them to vanilla's launch, but `FlightRules` judges every thing on the way whatever they say (no "intended target only", no "non-target pawns" switch). Every kernel caller passes `All` today, so nothing differs in play; another mod launching an AMC projectile with narrower flags, or the harness's `hitFlags`, gets `All`.
 - **Idea:** carry the flags into the flight (`Flight`) and skip what they leave out, with a unit test per flag.
-
-### 139. Without CE, an explosion saved in the middle of its spread loses AMC's mark: after the load a Wall takes vanilla's doubled blast
-
-- **Seen:** 2026-12-08, the phase 5 whole-branch review (a deferred minor of Task 13).
-- **Evidence:** `KernelExplosions` marks AMC's explosions in a `ConditionalWeakTable` in memory (not saved). An explosion lasts a few ticks while it spreads over its cells; one saved then and loaded is vanilla's for its remaining cells, so a Wall among them takes vanilla's Bomb × 2 instead of the tuning's `explosionWallMultiplier` (1), and a building hit by an AMC Bullet-type blast misses the 0.25 building factor.
-- **Idea:** keep the mark on the explosion itself through a saved map component keyed by the explosion's id, or accept it (a save in the few ticks of a blast).
 
 ### 140. Rules and situations no case tests (phase 5)
 

@@ -4,7 +4,7 @@ Moved out of [docs/TODO.md](../TODO.md) on 2026-12-10. These items are closed or
 and are cited by plans and commits. Pending work is in [docs/TODO.md](../TODO.md); owner-settled decisions are in
 [docs/archive/TODO-settled.md](TODO-settled.md).
 
-Count: 53 items.
+Count: 56 items.
 
 ## Before release
 
@@ -379,6 +379,18 @@ Count: 53 items.
 - **Decided 2026-12-06 (owner):** keep them hidden without CE until phase 5 gives them an effect.
 
 ## Implemented 2026-12-10
+
+### 62. Spray discipline's ignore list and health window are not saved (both modes)
+
+**Implemented (2026-12-10, `feature/todo-implementation`):** `CompTurretSprayDiscipline.PostExposeData` saves the ignore entries (id, mark/expiry ticks, fail count, health and ammo def, label) and the health window; `spray-save-load` now checks the list is kept, in both modes.
+
+### 83. Mode swap resets the fire mode, the aim mode and the continuous-firing toggle (both modes)
+
+**Implemented (2026-12-10, `feature/todo-implementation`):** `CompTurretModeSwap` carries the gun's fire and aim mode (by name, for the kernel's and CE's comps), spray discipline and prioritize closest onto the replacement; `swap-carry` checks the prioritize toggle and the modes where the replacement's gun offers them, in both modes.
+
+### 139. Without CE, an explosion saved in the middle of its spread loses AMC's mark: after the load a Wall takes vanilla's doubled blast
+
+**Implemented (2026-12-10, `feature/todo-implementation`):** a saved `MapComponent_AMCExplosions` keeps the marked explosion ids across a load; `KernelExplosions.IsKernel` reads it, so the remaining cells keep the tuning's Wall and building factors.
 
 ### 77. Without CE the fire-mode command's description promises a burst-size change that most guns do not make (TODO 64)
 

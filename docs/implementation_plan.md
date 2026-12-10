@@ -409,6 +409,8 @@ none.
 
 ### TODO 139 — explosion mark lost on save/load [code]
 
+**Implemented (2026-12-10):** `MapComponent_AMCExplosions` saves the live explosion ids; `KernelExplosions.IsKernel` reads it after a load. No dedicated save-in-blast case yet; the ids are pruned to live explosions on save.
+
 Keep AMC's explosion mark on a saved map component keyed by the explosion's `thingIDNumber`, or accept the
 mid-blast save case. If implemented, test save/load in the few ticks of a blast and assert a vanilla Wall still
 takes the tuning's multiplier after the load. CE impact: none.
@@ -530,6 +532,8 @@ and apply `CompFireArc` there too. Add a non-player case to `spray-ineffective`.
 
 ### TODO 62 — spray ignore list and window not saved [code, CE]
 
+**Implemented (2026-12-10):** `PostExposeData` saves the ignore entries and the health window; `spray-save-load` checks the list survives, in both modes.
+
 Save each `IneffectiveTargetEntry` (`ThingID`, `TargetLabel`, `MarkedTick`, `ExpiryTick`, `ConsecutiveFailCount`,
 `HealthAtMark`, `AmmoDefAtMark`) plus the health window (`windowTargetThingID`, `windowStartTick`,
 `windowLastShotTick`, `windowShotsFired`, `windowStartHealth`) in `CompTurretSprayDiscipline.PostExposeData`. Update
@@ -566,6 +570,8 @@ After TODO 64's owner decision (barrel count wins), reword `AMC_Standalone_FireM
 how the burst ends, not its size, on guns with a "Burst: N" gizmo. [defs].
 
 ### TODO 83 — mode swap resets toggles [code, CE]
+
+**Implemented (2026-12-10):** `CompTurretModeSwap` carries fire mode, aim mode, spray discipline and prioritize closest; `swap-carry` checks what the replacement offers, in both modes.
 
 Carry `CompFireModes.CurrentFireMode`, `CompFireModes.CurrentAimMode` and
 `CompTurretSprayDiscipline.sprayDisciplineEnabled` onto the replacement turret as prioritize closest and preserve ammo

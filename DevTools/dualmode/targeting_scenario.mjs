@@ -1990,9 +1990,9 @@ const spraySaveLoad = sprayCase('spray-save-load', async (h, status) => {
     aIgnoredBeforeSave: before.ignored.includes(r.a.id),
     holdingWhenSaved: before.state === 'Bursting' && before.shotsLeft > 0,
     toggleKept: after.spray === before.spray,
-    // The comp saves its toggle and shot count, not its ignore list (Shared/CompTurretSprayDiscipline.PostExposeData),
-    // in either mode: after a load the list starts empty and is built again by firing.
-    ignoreListRebuilt: after.ignored.length === 0,
+    // The comp saves its toggle, shot count, ignore list and health window (the plan's TODO 62): after a load the same
+    // target is still on the list.
+    ignoreListKept: after.ignored.includes(r.a.id),
     firesAgainWithin300: refire !== null,
     noErrorsOnSaveLoad: errors.length === 0,
   };

@@ -172,9 +172,12 @@ namespace AbsolutelyMoreCannons
                 }
             }
 
-            // Get Prioritize Closest & Preserve Ammo states before destroying old turret
+            // Get Prioritize Closest, Preserve Ammo, spray discipline and the gun's modes before destroying old turret
             bool? savedPrioritizeClosest = parent.TryGetComp<CompTurretPrioritizeClosest>()?.prioritizeClosestEnabled;
             bool? savedPreserveAmmo = parent.TryGetComp<CompTurretPreserveAmmo>()?.preserveAmmo;
+            bool? savedSpray = parent.TryGetComp<CompTurretSprayDiscipline>()?.sprayDisciplineEnabled;
+            object savedFireMode = GetGunMode(parent, "CurrentFireMode");
+            object savedAimMode = GetGunMode(parent, "CurrentAimMode");
             
             // Destroy current turret (no resources)
             Log.Message($"[TurretModeSwap] Destroying old turret...");
@@ -259,6 +262,19 @@ namespace AbsolutelyMoreCannons
             {
                 Find.Selector.Select(newTurret);
             }
+
+            // Restore spray discipline first (prioritize closest's restoration checks whether spray locks it), then the
+            // turret's fire mode and aim mode (the plan's TODO 83).
+            if (savedSpray.HasValue)
+            {
+                var newSprayComp = newTurret.TryGetComp<CompTurretSprayDiscipline>();
+                if (newSprayComp != null)
+                {
+                    newSprayComp.sprayDisciplineEnabled = savedSpray.Value;
+                }
+            }
+            SetGunMode(newTurret, "CurrentFireMode", savedFireMode);
+            SetGunMode(newTurret, "CurrentAimMode", savedAimMode);
 
             // Restore Prioritize Closest & Preserve Ammo toggle states
             if (savedPrioritizeClosest.HasValue)
@@ -676,6 +692,28 @@ namespace AbsolutelyMoreCannons
         public override void PostExposeData()
         {
             base.PostExposeData();
+        }
+        // The gun's fire-mode comp (CE's or the kernel's, both expose CompFireModes on the turret), reached by name so
+        // this shared file compiles in both payloads.
+        private static object GunFireModes(Thing turret)
+            => turret?.GetType().GetProperty("CompFireModes")?.GetValue(turret, null);
+
+        private static object GetGunMode(Thing turret, string property)
+            => GunFireModes(turret)?.GetType().GetProperty(property)?.GetValue(GunFireModes(turret), null);
+
+        private static void SetGunMode(Thing turret, string property, object value)
+        {
+            if (value == null)
+            {
+                return;
+            }
+
+            object modes = GunFireModes(turret);
+            System.Reflection.PropertyInfo prop = modes?.GetType().GetProperty(property);
+            if (prop != null && prop.CanWrite && prop.PropertyType.IsInstanceOfType(value))
+            {
+                prop.SetValue(modes, value, null);
+            }
         }
     }
 }

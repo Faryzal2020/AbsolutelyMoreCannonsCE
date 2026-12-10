@@ -43,7 +43,10 @@ namespace AbsolutelyMoreCannons.Standalone
             ?? DamageThingPatch.Missing());
 
         /// <summary>True when <paramref name="explosion"/> was made by <see cref="GenExplosionCE.DoExplosion"/>.</summary>
-        public static bool IsKernel(Explosion explosion) => explosion != null && Marked.TryGetValue(explosion, out _);
+        public static bool IsKernel(Explosion explosion)
+            => explosion != null
+                && (Marked.TryGetValue(explosion, out _)
+                    || (explosion.Spawned && explosion.Map?.GetComponent<MapComponent_AMCExplosions>()?.IsMarked(explosion.thingIDNumber) == true));
 
         /// <summary>
         /// Marks the explosion vanilla's <see cref="GenExplosion.DoExplosion"/> has just spawned at <paramref name="center"/>
@@ -66,6 +69,7 @@ namespace AbsolutelyMoreCannons.Standalone
             if (newest != null)
             {
                 Marked.Add(newest, null);
+                map.GetComponent<MapComponent_AMCExplosions>()?.Mark(newest.thingIDNumber);
             }
         }
 
