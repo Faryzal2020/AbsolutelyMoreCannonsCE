@@ -24,11 +24,8 @@ Need to separate between things that are from CE (can't be fixed), is fine, or c
 These reflect vanilla RimWorld rules or deferred minor details in AMC's Standalone kernel (without Combat Extended).
 
 - **Lower per-hit damage to unarmoured pawns & fragments against power armour (O6 / TODO 115).** Vanilla RimWorld caps a single hit's damage at the struck body part's health (no overflow into parent parts) and uses vanilla's three-outcome armour roll (deflected / halved / full) instead of CE's proportional armour reduction. As a result, high-damage AP rounds deal less total damage per hit to unarmoured pawns (`0.62–0.85×` CE's), and small fragments that CE's power armour stops completely can sometimes slip through or deal half damage. **Potential Solution:** Create our own damage model that is not trying to mimic CE as performance baseline, but balancing against different kind of enemies; humans (armored and not, and shielded), animals, mechanoids, insectoids, etc, while being compatible with modded armors such as mecha suit and vehicles (mod testing will be separate, note in to do list.)
-- **Vanilla linear blast falloff on small shells (O7 / TODO 120).** AMC explosions in Standalone mode use vanilla's linear distance falloff (100% at centre down to 20% at the edge) rather than CE's plateau curve (100% out to 1.5 cells, 50% at 2.5 cells). Large shells are very close to CE; small-radius shells (such as 76 mm HE, radius 2.5, or 127 mm APHE filler, radius 1) deal less damage to walls 1–2 cells from the centre.
 - **Open-top gun shield protection vs. pawn fire (O8 / TODO 133).** Without CE, incoming shots roll uniformly across the seated gunner's vertical box rather than aiming above cover. From inside the front shield arc, the Flak 38's shield stops roughly 75% of arriving shots, making open-top gunners notably better protected against frontal rifle/sniper fire than in CE mode. *(Note: outside the shield arc, hull cover is now symmetric from all sides after the O9 / TODO 132 fix.)*
-- **Burning ammo stacks cook off ~2.6× slower and rarely end in whole-stack blasts (O10 / TODO 136).**
-  - *Fire rate cause:* CE globally patches `RimWorld.Fire.DoFireDamage` (`Harmony_Fire_DoFireDamage`) and fire growth/ticking, causing CE fires to deal more damage per hit to burning items than vanilla `Fire`. Because `AmmoThing` queues cook-off rounds in proportion to `damage / hitPoints`, stacks set on fire cook off slower in Standalone mode (`~19` flashes per stack over 25 s vs `~48` in CE), whereas blast-damaged stacks match closely.
-  - *Whole-stack blasts:* With CE, fragments thrown by detonating shells in a stack often strike nearby standing stacks, triggering whole-stack explosions; in Standalone mode, standing stacks cook off round-by-round unless directly destroyed by heavy damage.
+- **Whole-stack blasts after fire (O10 / TODO 136).** The fire cook-off rate now matches CE (see Recently Resolved), but the second half of O10 is not separately re-measured: with CE, fragments thrown by detonating shells in a stack often strike nearby standing stacks and trigger whole-stack explosions; in Standalone mode, standing stacks may still cook off round-by-round unless directly destroyed. **User note:** watch this in play; no dedicated case yet.
 - **Target selection when Prioritize Closest is off (O11 / TODO 96).** When Prioritize Closest is turned off, Standalone turrets use vanilla's target finder, which ignores which way the barrel is currently pointing, whereas CE's native finder prefers targets it is already facing. **User note:** This is completely fine.
 - **Direct-fire forced ground cell hits colonists on that cell (O16 / TODO 145a).** Ordering a direct-fire turret to attack a ground cell will strike any living pawn standing on that cell (about half the shots hit them), including your own colonists. Vanilla friendly-fire reduction and "prevent friendly fire" protect pawns along the flight line, not on the ordered target cell itself. **User note:** Expected behavior
 - **Phase 6 cross-map shelling differences (`docs/parity/phase6-shelling.md`):**
@@ -40,15 +37,7 @@ These reflect vanilla RimWorld rules or deferred minor details in AMC's Standalo
   - *Automatic Standalone mode & dev bridge gating:* Absent CE now selects Standalone mode automatically (no `-AmcStandalone` switch needed), and `DevAgentBridge` (`127.0.0.1:8765`) only starts when RimWorld is launched with `-AmcDevBridge`.
 - **Minor deferred combat/UI differences (O13 & review leftovers):**
   - *Smokepop belts & broadshields (TODO 108):* Kernel projectiles do not call `Notify_BulletImpactNearby`, so smokepop belts and broadshields do not trigger on kernel impacts, and stagger has no effecter.
-  - *Saved mid-aim recoil (TODO 66):* Recoil accumulated since the last aim is not saved across save/load (first aimed burst after a load aims ~2–3 ticks faster on light guns like the Flak 38).
-  - *Pawn target width (TODO 113):* Kernel flight treats a pawn target as roughly twice as wide as CE does.
-  - *Plant damage factor (TODO 116):* CE's `0.25` factor for `Bullet` damage against plants is not carried over (buildings keep `0.25`).
-  - *Secondary damage vs. interceptor shields (TODO 118):* Rounds stopped by a vanilla `CompProjectileInterceptor` shield bubble do not apply `secondaryDamage` entries to the shield.
-  - *Gun armour-penetration multiplier (TODO 119):* `RangedWeapon_ArmorPenetrationMultiplier` on turret guns is not read by kernel penetration.
-  - *Altitude-fuse shells over thick roofs (TODO 126):* An indirect shell with an altitude fuse bursts at `burstAltitude` above a thick roof before the thick-roof destruction rule runs.
   - *Guided round edge cases (TODO 129):* Minor steering/save-load edge differences from CE's VLS/guided worker.
-  - *Thin-roof collapse exception guard (TODO 145b):* On an indirect shell landing, vanilla's thin-roof collapse runs just outside the projectile's `try/finally` completion guard.
-  - *Orphaned round battle-log grammar error (TODO 146):* If a round's turret/gunner is destroyed while the round is in flight, the game is saved and loaded, and the round then hits a pawn, vanilla logs one `Grammar unresolvable` error because the launcher reference loaded as null.
 
 ---
 
@@ -69,3 +58,16 @@ For reference, these items from Phase 5 open questions were fixed:
 - **O9 (TODO 132):** Open-top turret hull cover in Standalone mode is now symmetric from all outside-arc directions (`GunShield.HullHeight`, skipping asymmetric corner-cell cover).
 - **O12 (TODO 124):** Standalone indirect turrets now refuse forced orders onto cells under thick roofs (`AMC_Standalone_CannotTargetThickRoof`), matching CE's refusal to fire there.
 - **O13 (TODO 134):** Colonists in Standalone mode no longer haul or reload from `AmmoThing` stacks that are actively cooking off (`AmmoCookingHaulPatch`, `ReloadUtility.FindAmmo`).
+
+## Recently Resolved (2026-12-10, `feature/todo-implementation`)
+
+- **O7 (TODO 120):** AMC explosions use CE's absolute-distance falloff; `ref-explosion` now gives the 76 mm HE 528 / 397 / 240 at 1 / 2 / 3 cells.
+- **O10 fire rate (TODO 136):** Flame hits on AMC ammo stacks use `ammoFireDamageMultiplier` 1.9; `ammo-cookoff` gives 47 flashes per stack against CE's 48.25. The whole-stack-blast half above is still being watched.
+- **TODO 66:** Burst recoil is saved on the turret and restored after load.
+- **TODO 84:** FCS `aimTimeMultiplier` text now says warm-up only; no AimDelay or CE aim-time change.
+- **TODO 113:** Kernel pawn half-width is CE's `0.25 × body size`.
+- **TODO 126:** CE also bursts altitude-fuse shells in mid-air before any thick-roof rule; no mode difference.
+- **TODO 141:** Airburst fragments with `explosionRadius > 0` now use `ProjectileCE_AMCFragment`; `ref-airburst` gives 40 fragments per shell in both modes.
+- **TODO 145b:** The thin-roof collapse runs inside the shell's destroy guard.
+- **TODO 146:** A round with no launcher writes no battle-log entry.
+- **TODO 24 / TODO 84 naming:** `Bulk` is hidden; `AimingAccuracy` and `ReloadSpeed` stay on pawns.
