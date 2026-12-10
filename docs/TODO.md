@@ -4,7 +4,7 @@ Problems found during the dual-mode work that are not yet done or settled. Archi
 [docs/archive/TODO-done.md](archive/TODO-done.md) (closed/fixed) and
 [docs/archive/TODO-settled.md](archive/TODO-settled.md) (owner-decided, kept, or documented as no action).
 
-Pending: 77 items (2026-12-10 split; 7 implemented and 1 settled added to the archive).
+Pending: 76 items (2026-12-10 split; 7 implemented and 1 settled added to the archive).
 
 Implemented on `feature/todo-implementation` but still pending a dedicated in-game case: TODO 19, 37, 38, 47, 66, 116, 118, 119, 145b, 146.
 
@@ -324,13 +324,6 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 - **Seen:** 2026-12-05, phase 4 Task 7 review.
 - **Evidence (code):** `Shared/CompScatteredSparks.cs` calls `Rand.PushState()` and later `Rand.PopState()` without a `try`/`finally`. Since Task 7 the patches that call it catch and log any exception (so a visual effect can never cancel an impact), which means a throw between the push and the pop now leaves the game's random-state stack one level deeper instead of propagating. Pre-existing; no throw has been seen.
 - **Idea:** wrap the body in `try`/`finally` with the pop in `finally`. It changes the CE payload, so it waits for a phase that may change `Shared/`.
-
-### 77. Without CE the fire-mode command's description promises a burst-size change that most guns do not make (TODO 64)
-
-- **Seen:** 2026-12-05, phase 4 Task 12 review.
-- **Evidence:** `AMC_Standalone_FireMode_Desc` (`Common/Languages/English/Keyed/AMC_Keys.xml`) says the mode sets how many rounds the gun fires each time it shoots (full burst, short burst, one round). On 15 of the 16 guns with a fire-mode command the barrel's "Burst: n" count replaces the burst size in every fire mode (TODO 64), so the command changes nothing the player sees in the burst there. (With CE the command and its text are CE's own; the same override applies there, TODO 64.)
-- **Idea:** settle TODO 64 first (the owner's choice), then word the description to match.
-- **Decided 2026-12-06 (owner):** TODO 64 stays as it is (the barrel's count decides), so the fire mode does not change the burst size on those guns. The description's promise is still wider than what most guns do; rewording it to match stays open here.
 
 ### 83. Mode swap resets the fire mode, the aim mode and the continuous-firing toggle (both modes)
 

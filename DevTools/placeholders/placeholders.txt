@@ -17,3 +17,4 @@ Common/Textures/Things/Filth/AMC_Casings_HighCal/AMC_Casings_HighCalA.png
 Common/Textures/Things/Filth/AMC_Casings_Cannon/AMC_Casings_CannonA.png
 Common/Textures/UI/Buttons/AMC_AttackWorldTile.png
 Common/Textures/WorldObjects/AMC_TravelingShell.png
+Common/Textures/UI/Buttons/AMC_FireMode_FullAuto.png

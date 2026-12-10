@@ -32,37 +32,40 @@
 //                  first fire mode offered and Aimed, and a fire-mode command is there exactly when more than one fire
 //                  mode is offered. The modes and commands per turret are recorded (`table`). No new errors.
 //   burst-size     (both) Turret_155mmGCT_Base: its gun has no selectableBurstCounts (Howitzers/155mmGCT.xml: an
-//                  empty TurretBarrel comp, so the barrel's "Burst: n" command, which overrides the fire mode in both
-//                  modes, is absent). No gun that offers Burst lacks selectable burst counts (every gun with an
-//                  aimedBurstShotCount above 1 has them), so Burst's size cannot be seen in game; the GCT offers Auto
-//                  and Single. The GCT (FCS, full magazine) is manned by a colonist and ordered onto a held hostile 15
-//                  cells away on a clear line; damage off (put back and checked in finally), so the hostile outlives
-//                  every burst. Modes set through the fire-mode command. Launches per burst are the launches at the
-//                  hostile by the turret or its gunner from the burst's burst_begin to its burst_complete (counted
-//                  between the previous burst_complete and this one). Burst 1 in Auto, with the mode switched to Single
-//                  right after its first launch: it still fires the verb's count (the switch applies to the next burst;
-//                  the verb's shots left are unchanged by the click). Burst 2: 1 launch (Single). During the warm-up
-//                  before burst 3 the mode is switched back to Auto: the warm-up left is unchanged by the click, and
-//                  burst 3 fires the verb's count. Then the unmanned Flak 38 (Turret_U20mmFlak38_Base) on its own
-//                  placement: its barrel's selectable burst counts (the def's TurretBarrelExtension list) are emptied with
-//                  set_member for the step and put back in finally (the restore is checked), so the barrel overrides
-//                  nothing; set to Burst through its command, one burst at a held hostile fires the gun's
-//                  aimedBurstShotCount (2; docs/TODO.md 64). No new errors.
-//   modes-save-load (both; Review Focus 4) Turret_20mmFlak38_Base set to Burst and Snapshot through its commands;
-//                  Turret_152mmMsta_Base set to Snapshot through its command and its fire-mode field written directly to
-//                  AutoFire, a mode its gun does not offer (the state a turret saved by the kernel before fire-mode
-//                  rules existed holds). Save, load: the Flak 38 keeps Burst and Snapshot and its commands name them;
-//                  the Msta is reset to its first fire mode (Single) and its aiAimMode (Aimed). No new errors from the
-//                  save to the end.
+//                  empty TurretBarrel comp, so the barrel's "Burst: n" command, which overrides the fire mode in Burst
+//                  fire only since the plan's Item 4, is absent). The GCT offers Burst fire and Single. The GCT (FCS, full
+//                  magazine) is manned by a colonist and ordered onto a held hostile 15 cells away on a clear line; damage
+//                  off (put back and checked in finally), so the hostile outlives every burst. Modes set through the
+//                  fire-mode command. Launches per burst are the launches at the hostile by the turret or its gunner from
+//                  the burst's burst_begin to its burst_complete (counted between the previous burst_complete and this one).
+//                  Burst 1 in Burst fire, with the mode switched to Single right after its first launch: it still fires the
+//                  verb's count (the switch applies to the next burst; the verb's shots left are unchanged by the click).
+//                  Burst 2: 1 launch (Single). During the warm-up before burst 3 the mode is switched back to Burst fire:
+//                  the warm-up left is unchanged by the click, and burst 3 fires the verb's count. Then the unmanned Flak
+//                  38 (Turret_U20mmFlak38_Base) on its own placement: its barrel's selectable burst counts (the def's
+//                  TurretBarrelExtension list) are emptied with set_member for the step and put back in finally (the
+//                  restore is checked), so the barrel overrides nothing; in Burst fire, one burst at a held hostile fires
+//                  CE's aimedBurstShotCount (2) or, without CE, the verb's count (8): the old short burst is gone.
+//                  No new errors.
+//   full-auto      (Standalone, the plan's Item 4) Turret_30mmBMP2_Base manned at the range, damage off: Single fires
+//                  one launch, Burst with the barrel's counts set to [2] fires two, and Full auto fires past any burst
+//                  length (more than 8 launches in 400 ticks) with its consecutive-shot counter rising; removing the
+//                  target ends the burst. The counts are put back and checked. No new errors.
+//   modes-save-load (both; Review Focus 4) Turret_20mmFlak38_Base set to Burst fire (CE: Burst) and Snapshot through
+//                  its commands; Turret_152mmMsta_Base set to Snapshot through its command and its fire-mode field written
+//                  directly to AutoFire, a mode its gun does not offer (the state a turret saved by the kernel before
+//                  fire-mode rules existed holds). Save, load: the Flak 38 keeps Burst fire and Snapshot and its commands
+//                  name them; the Msta is reset to its first fire mode (Single) and its aiAimMode (Aimed). No new errors
+//                  from the save to the end.
 //   non-player     (both; Review Focus 5) Another faction's (hostile) Turret_U20mmFlak38_Base and
 //                  Turret_U152mmMsta_Base, unmanned: no fire-mode or aim-mode command; Auto / Aimed and Single / Aimed
 //                  (the first fire mode offered and aiAimMode). The player's unmanned Turret_U20mmFlak38_Base and the
 //                  player's Turret_20mmFlak38_Base manned by a colonist: both commands. A hostile Turret_20mmFlak38_Base
 //                  manned by a colonist counts as player-controlled: both commands. Damage off while pawns walk (put
 //                  back and checked in finally). No new errors.
-//   unavailable-mode (Standalone) Turret_20mmSPzMarder_Base (Auto and Burst; noSingleShot): writing SingleFire to the
-//                  comp's CurrentFireMode property (set_member, as any code would) is refused and the mode stays Auto;
-//                  the same after the command has moved it to Burst (stays Burst). The harness's turret_fire_mode asking
+//   unavailable-mode (Standalone) Turret_20mmSPzMarder_Base (Burst fire and Full auto; noSingleShot): writing SingleFire
+//                  to the comp's CurrentFireMode property (set_member, as any code would) is refused and the mode stays
+//                  Burst fire; the same after the command has moved it to Full auto. The harness's turret_fire_mode asking
 //                  for SingleFire is refused too (it checks AvailableFireModes itself; recorded). No new errors. (With CE
 //                  the comp's property takes any value: CE leaves the check to its callers.)
 // Warm-up, aiming time and burst pacing (times in ticks from telemetry). Each turret is the player's, with FCS when it
@@ -129,7 +132,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ARGS = parseArgs();
 const KEYS_FILE = path.resolve(HERE, '../../Common/Languages/English/Keyed/AMC_Keys.xml');
 
-const FIRE_MODES = ['AutoFire', 'BurstFire', 'SingleFire'];
+const FIRE_MODES = ['AutoFire', 'BurstFire', 'SingleFire', 'FullAuto'];
 const AIM_MODES = ['AimedShot', 'Snapshot', 'SuppressFire'];
 // Combat Extended's labels of its mode commands (its Languages/English/Keyed/Keys.xml, CE_<mode>Label).
 const FIRE_LABELS_CE = { AutoFire: 'Auto', BurstFire: 'Burst', SingleFire: 'Single' };
@@ -145,6 +148,7 @@ const FIRE_MODES_COMP = 'CompFireModes';
 
 const A = 'AutoFire';
 const B = 'BurstFire';
+const F = 'FullAuto';
 const S = 'SingleFire';
 // R-PORT 3.2: the fire modes each gun offers with CE (by its turret's def), in the order Auto, Burst, Single.
 export const EXPECTED = {
@@ -172,6 +176,21 @@ export const EXPECTED = {
   Turret_U20mmSPzMarder_Base: [A, B],
   Turret_U40mmDCA40_Base: [A, B, S],
 };
+
+// Standalone: the plan's Item 4 set. Short burst is gone; Burst fire is `AutoFire`; the opt-in guns gain Full auto. The
+// guns outside the opt-in list (the naval guns and the howitzers) keep Burst fire and Single only.
+const FULL_AUTO_GUNS = new Set([
+  'Turret_20mmFlak38_Base', 'Turret_U20mmFlak38_Base',
+  'Turret_20mmSPzMarder_Base', 'Turret_U20mmSPzMarder_Base',
+  'Turret_25mmSIDAM_Base', 'Turret_30mmBMP2_Base', 'Turret_30mmFV510_Base', 'Turret_30mmKugelblitz_Base',
+  'Turret_37mmFlakM42_Base', 'Turret_40mmDCA40_Base', 'Turret_U40mmDCA40_Base', 'Turret_40mmM247_Base',
+  'Turret_20mmM61Vulcan_Base', 'Turret_30mmGAU8Avenger_Base',
+]);
+export const EXPECTED_STANDALONE = Object.fromEntries(Object.entries(EXPECTED).map(([def, modes]) => {
+  const out = modes.filter((m) => m !== B);
+  if (FULL_AUTO_GUNS.has(def)) out.splice(out.indexOf(A) + 1, 0, F);
+  return [def, out];
+}));
 
 const FIRST_SHOT_LIMIT = 3000;
 const BURST_LIMIT = 1500;
@@ -280,11 +299,10 @@ async function startCase(port, mode) {
 // ------------------------------------------------------------------ mode-commands, mode-table
 
 // One turret's offered modes, starting modes and commands; with `cycle`, every click of each command.
-async function inspectTurret(h, labels, def, cell, { cycle }) {
+async function inspectTurret(h, labels, def, cell, expected, { cycle }) {
   const id = await spawnTurret(h, def, cell);
   const st = await modeState(h, id);
   const cmds = await modeCommands(h, id, labels);
-  const expected = EXPECTED[def];
   const checks = {
     offersTable: same(st.fireModes, expected),
     offersAllAimModes: same(st.aimModes, AIM_MODES),
@@ -322,11 +340,12 @@ async function inspectTurret(h, labels, def, cell, { cycle }) {
 
 async function inspectAll(port, mode, name, defs, { cycle }) {
   const { h, status, labels, cursor } = await startCase(port, mode);
+  const expected = status.backend === 'CE' ? EXPECTED : EXPECTED_STANDALONE;
   const cell = await cellFor(h, defs);
   const checks = {};
   const table = {};
   for (const def of defs) {
-    const r = await inspectTurret(h, labels, def, cell, { cycle });
+    const r = await inspectTurret(h, labels, def, cell, expected[def], { cycle });
     for (const [k, v] of Object.entries(r.checks)) checks[`${def}.${k}`] = v;
     table[def] = r.facts;
   }
@@ -444,11 +463,15 @@ async function flakBurstMode(h, status, labels, cursor) {
   try {
     await h.call('set_member', { root: barrel, path: counts, value: [] });
     const override = Number(await read(h, barrel, 'GetCurrentBurstCount()'));
-    const toBurst = await clickModeTo(h, turretId, labels, 'fire', 'BurstFire');
+    const burstMode = status.backend === 'CE' ? 'BurstFire' : 'AutoFire';
+    const toBurst = await clickModeTo(h, turretId, labels, 'fire', burstMode);
     await startTelemetry(h, 'modes_scenario-burst-size-flak38');
     pawn = await spawnHeldHostile(h, p.target);
     const s = { backend: status.backend, cursor, turretId, gunner: null, target: pawn.id, ammoDef: ammo, mag0: null };
     const facts = { turret: U_FLAK, target: p.target, distance: p.distance, selectableBurstCounts: original, aimedBurstShotCount: aimedBurst, verbBurst, barrelOverrideEmptied: override };
+    // CE's BurstFire keeps its aimedBurstShotCount; the kernel's Burst fire (AutoFire) is the verb's burst once the
+    // barrel's counts are emptied (the old short burst is gone, the plan's Item 4).
+    const expectedBurst = status.backend === 'CE' ? aimedBurst : verbBurst;
     let first = null;
     const ticked = await tickUntil(h, FIRST_SHOT_LIMIT, 5, async () => (first = (await shotsAt(h, s))[0] ?? null) !== null);
     if (!first) {
@@ -460,9 +483,9 @@ async function flakBurstMode(h, status, labels, cursor) {
         checks: {
           flakEmptiedHasNoBarrelOverride: override === -1,
           flakSetBurst: toBurst.reached,
-          flakBurstIsAimedBurstCount: b?.count === aimedBurst,
+          flakBurstIsAimedBurstCount: b?.count === expectedBurst,
         },
-        facts: { ...facts, burst: b, complete: c?.tick ?? null },
+        facts: { ...facts, expectedBurst, burst: b, complete: c?.tick ?? null },
       };
     }
     await h.call('telemetry_stop').catch(() => {});
@@ -562,6 +585,100 @@ async function burstSizeRun(h, status, labels, cursor) {
   return { checks, facts: { ...facts, shotsLeftBefore, shotsLeftAfter, warmBefore, warmAfter, bursts: [b1, b2, b3], completes: [c1?.tick ?? null, c2?.tick ?? null, c3?.tick ?? null], stuck, held } };
 }
 
+// ------------------------------------------------------------------ full-auto
+
+// full-auto (Standalone): the BMP-2's new Full auto mode against a held hostile, with damage off so it cannot kill and
+// end the burst early: it fires past any burst length, its consecutive-shot count rises, and removing the target ends
+// the burst. Single gives one launch and Burst with the barrel's count set to 2 gives two (the plan's Item 4).
+const BMP = 'Turret_30mmBMP2_Base';
+const FULL_AUTO_TICKS = 400;
+
+async function fullAuto({ port, mode }) {
+  const { h, status, labels, cursor } = await startCase(port, mode);
+  let restored = null;
+  let out;
+  const used = [];
+  const nextCell = async (def) => { const c = await cellFor(h, [def], used); used.push(c); return c; };
+  try {
+    await damageOff(h);
+    const p = await placeOnRange(h, range, BMP, { at: await nextCell(BMP) });
+    const turretId = p.turret.id;
+    const ammo = (await h.thing(turretId)).turret?.ammo?.currentAmmo;
+    if (ammo) await h.call('turret_ammo', { id: turretId, ammoDef: ammo });
+    const behind = p.dir.z === 0
+      ? { x: p.turret.x - p.dir.x * (p.half + 2), z: p.turret.z }
+      : { x: p.turret.x, z: p.turret.z - p.dir.z * (p.half + 2) };
+    const colonist = await spawnGunner(h, behind);
+    const manned = await h.call('man_turret', { id: turretId, pawnId: colonist.id, timeoutTicks: MAN_TIMEOUT });
+    if (!manned.manned) throw new SetupError(`man_turret did not man ${BMP}: ${JSON.stringify(manned)}`);
+    await h.call('pause');
+
+    const start = await modeState(h, turretId);
+    const toSingle = await clickModeTo(h, turretId, labels, 'fire', 'SingleFire');
+    await startTelemetry(h, 'modes_scenario-full-auto-single');
+    let pawn = await spawnHeldHostile(h, p.target);
+    await h.call('turret_order_attack', { id: turretId, targetId: pawn.id });
+    const s = { backend: status.backend, cursor, turretId, gunner: manned.pawnId, target: pawn.id };
+    const singleFirst = await tickUntilEvent(h, FIRST_SHOT_LIMIT, 'launch', async () => (await shotsAt(h, s))[0] ?? null);
+    const singleComplete = singleFirst.value ? await nextComplete(h, turretId, singleFirst.value.tick - 1) : null;
+    const singleBurst = singleComplete ? await burstLaunches(h, s, -1, singleComplete) : null;
+    await h.call('destroy_thing', { id: pawn.id }).catch(() => {});
+    await h.call('telemetry_stop').catch(() => {});
+
+    // Burst fire with the barrel's count set to 2 for the step.
+    const barrel = compRoot(turretId, 'CompTurretBarrel');
+    const countsPath = 'Extension.selectableBurstCounts';
+    const originalCounts = listOf(await read(h, barrel, countsPath));
+    let countRestored = false;
+    try {
+      await h.call('set_member', { root: barrel, path: countsPath, value: [2] });
+      const toBurst = await clickModeTo(h, turretId, labels, 'fire', 'AutoFire');
+      await startTelemetry(h, 'modes_scenario-full-auto-burst');
+      pawn = await spawnHeldHostile(h, p.target);
+      await h.call('turret_order_attack', { id: turretId, targetId: pawn.id });
+      const s2 = { ...s, target: pawn.id };
+      const burstFirst = await tickUntilEvent(h, FIRST_SHOT_LIMIT, 'launch', async () => (await shotsAt(h, s2))[0] ?? null);
+      const burstComplete = burstFirst.value ? await nextComplete(h, turretId, burstFirst.value.tick - 1) : null;
+      const burst = burstComplete ? await burstLaunches(h, s2, -1, burstComplete) : null;
+      await h.call('destroy_thing', { id: pawn.id }).catch(() => {});
+      await h.call('telemetry_stop').catch(() => {});
+
+      // Full auto: keep the target present, count the launches and the verb's own consecutive-shot counter.
+      const toFull = await clickModeTo(h, turretId, labels, 'fire', 'FullAuto');
+      await startTelemetry(h, 'modes_scenario-full-auto');
+      pawn = await spawnHeldHostile(h, p.target);
+      await h.call('turret_order_attack', { id: turretId, targetId: pawn.id });
+      const s3 = { ...s, target: pawn.id };
+      await h.tick(FULL_AUTO_TICKS);
+      const fullShots = (await shotsAt(h, s3)).length;
+      const consecutive = Number(await read(h, `thing:${turretId}`, 'AttackVerb.fullAutoShots').catch(() => NaN));
+      await h.call('destroy_thing', { id: pawn.id }).catch(() => {});
+      const launchesAtGone = (await shotsAt(h, s3)).length;
+      await h.tick(120);
+      const launchesAfterGone = (await shotsAt(h, s3)).length;
+      out = {
+        checks: {
+          offersFullAuto: start.fireModes?.includes('FullAuto') === true,
+          singleOne: singleBurst?.count === 1,
+          burstIsTwo: burst?.count === 2,
+          fullAutoLong: fullShots > 8,
+          fullAutoCounted: Number.isFinite(consecutive) && consecutive > 0,
+          fullAutoStopsWithTargetGone: launchesAfterGone === launchesAtGone,
+        },
+        facts: { def: BMP, start, single: { reached: toSingle.reached, burst: singleBurst }, burst: { reached: toBurst.reached, counts: originalCounts, size: burst }, fullAuto: { reached: toFull.reached, ticks: FULL_AUTO_TICKS, shots: fullShots, consecutive, launchesAtGone, launchesAfterGone } },
+      };
+    } finally {
+      await h.call('set_member', { root: barrel, path: countsPath, value: originalCounts }).catch(() => {});
+      countRestored = same(listOf(await read(h, barrel, countsPath).catch(() => null)), originalCounts);
+    }
+    out.checks.burstCountsRestored = countRestored;
+  } finally {
+    restored = await damageOn(h);
+  }
+  const errors = await newErrors(h, cursor);
+  return caseResult('full-auto', status.backend, { ...out.checks, damageRestored: restored, noErrors: errors.length === 0 }, out.facts, errors);
+}
+
 // ------------------------------------------------------------------ modes-save-load
 
 async function modesSaveLoad({ port, mode }) {
@@ -570,7 +687,8 @@ async function modesSaveLoad({ port, mode }) {
   const c2 = await cellFor(h, [MSTA], [c1]);
   const flak = await spawnTurret(h, FLAK, c1);
   const msta = await spawnTurret(h, MSTA, c2);
-  const flakBurst = await clickModeTo(h, flak, labels, 'fire', 'BurstFire');
+  const burstMode = status.backend === 'CE' ? 'BurstFire' : 'AutoFire';
+  const flakBurst = await clickModeTo(h, flak, labels, 'fire', burstMode);
   const flakSnap = await clickModeTo(h, flak, labels, 'aim', 'Snapshot');
   const mstaSnap = await clickModeTo(h, msta, labels, 'aim', 'Snapshot');
   // The field behind CurrentFireMode (CE's currentFireModeInt, the kernel's currentFireMode), written past the property.
@@ -585,9 +703,9 @@ async function modesSaveLoad({ port, mode }) {
   const setupErrors = await newErrors(h, cursor);
   const checks = {
     setBeforeSave: flakBurst.reached && flakSnap.reached && mstaSnap.reached && before.msta.fireMode === 'AutoFire',
-    flakKeepsBurst: after.flak.fireMode === 'BurstFire',
+    flakKeepsBurst: after.flak.fireMode === burstMode,
     flakKeepsSnapshot: after.flak.aimMode === 'Snapshot',
-    commandsNameKeptModes: flakCmds.fire?.mode === 'BurstFire' && flakCmds.aim?.mode === 'Snapshot',
+    commandsNameKeptModes: flakCmds.fire?.mode === burstMode && flakCmds.aim?.mode === 'Snapshot',
     mstaResetToFirstFireMode: after.msta.fireMode === 'SingleFire',
     mstaResetToAiAimMode: after.msta.aimMode === 'AimedShot',
     noErrorsOnSaveLoad: errors.length === 0,
@@ -660,20 +778,21 @@ async function unavailableMode({ port, mode }) {
   const id = await spawnTurret(h, MARDER, await cellFor(h, [MARDER]));
   const root = compRoot(id, FIRE_MODES_COMP);
   const start = await modeState(h, id);
+  const burstMode = status.backend === 'CE' ? 'BurstFire' : 'FullAuto';
   const set1 = await h.call('set_member', { root, path: 'CurrentFireMode', value: 'SingleFire' }).catch((e) => ({ error: e.message }));
   const afterSet1 = (await modeState(h, id)).fireMode;
-  const toBurst = await clickModeTo(h, id, labels, 'fire', 'BurstFire');
+  const toBurst = await clickModeTo(h, id, labels, 'fire', burstMode);
   const set2 = await h.call('set_member', { root, path: 'CurrentFireMode', value: 'SingleFire' }).catch((e) => ({ error: e.message }));
   const afterSet2 = (await modeState(h, id)).fireMode;
   const harness = await h.call('turret_fire_mode', { id, mode: 'SingleFire' }).then((v) => ({ accepted: v.fireMode })).catch((e) => ({ refused: String(e.message).slice(0, 200) }));
   const afterHarness = (await modeState(h, id)).fireMode;
   const errors = await newErrors(h, cursor);
   const checks = {
-    singleNotOffered: same(start.fireModes, ['AutoFire', 'BurstFire']),
+    singleNotOffered: same(start.fireModes, status.backend === 'CE' ? ['AutoFire', 'BurstFire'] : ['AutoFire', 'FullAuto']),
     refusedFromAuto: start.fireMode === 'AutoFire' && afterSet1 === 'AutoFire',
     movedToBurst: toBurst.reached,
-    refusedFromBurst: afterSet2 === 'BurstFire',
-    harnessRefused: !!harness.refused && afterHarness === 'BurstFire',
+    refusedFromBurst: afterSet2 === burstMode,
+    harnessRefused: !!harness.refused && afterHarness === burstMode,
     noErrors: errors.length === 0,
   };
   return caseResult('unavailable-mode', status.backend, checks, { start, set1, afterSet1, set2, afterSet2, harness, afterHarness }, errors);
@@ -1309,6 +1428,7 @@ export const CASES = {
   'mode-commands': { run: modeCommandsCase, modes: BOTH },
   'mode-table': { run: modeTable, modes: BOTH },
   'burst-size': { run: burstSize, modes: BOTH },
+  'full-auto': { run: fullAuto, modes: ['standalone'] },
   'modes-save-load': { run: modesSaveLoad, modes: BOTH },
   'non-player': { run: nonPlayer, modes: BOTH },
   'unavailable-mode': { run: unavailableMode, modes: ['standalone'] },

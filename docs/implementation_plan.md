@@ -21,6 +21,8 @@ flowchart LR
 
 ## Item 2 — Turrets can't see enemies behind cover (BMP-2)
 
+**Implemented (2026-12-10, `feature/todo-implementation`):** the view-transfer comp is on `AMCTurretBase` and `AMCArtilleryBase` and the 20 per-def copies are gone; a per-map `MapComponent_TurretViewTransfer` replaces the building walk; `CompTurretPrioritizeClosest.CanHitTargetWithLoS` asks the verb; the kernel's muzzle check tries the target's shootable cells. `view-transfer` passes in both modes.
+
 **Cause (confirmed):** BMP-2 has no `CompProperties_TurretViewTransfer`, so a manned turret searches for targets from the gunner's cell (2 cells behind the turret on BMP-2, `interactionCellOffset (0,0,-2)`). Only 20 per-def copies across 13 turret XML files have it (checked 2026-12-10).
 
 **Changes**
@@ -39,6 +41,8 @@ flowchart LR
 ---
 
 ## Item 4 — Fire modes: Burst fire / Full auto / Single shot
+
+**Implemented (2026-12-10, `feature/todo-implementation`):** `TurretFireModesExtension` on the 14 opt-in autocannon/rotary guns; `FullAuto` added to the kernel with a magazine-sized burst, a 400-tick full-auto case, spread growth and settle; `AutoFire` is now Burst fire and the old short burst is retired; the shared Burst: N postfix applies only in Burst fire. CE keeps its own mode set and gets the Burst: N / Single fix.
 
 ### New mode set
 
@@ -91,6 +95,8 @@ Proposed opt-in for Full auto: the autocannons (Flak 38 manned/unmanned, Marder 
 ---
 
 ## Item 3 — "Careful aim" warms up again and again without shooting
+
+**Implemented (2026-12-10, `feature/todo-implementation`):** one warm-up stage (already in the verb) plus aim memory for a target lost and reacquired within 300 ticks, a 180-tick short ignore list for a muzzle line blocked for 60 ticks, and in `TurretTrackingUtility` the target's angular speed feeds the traverse and widens `alignTolerance`. `aim-interrupts`, `first-shot-timing` and `ref-traverse` pass in both modes.
 
 **Causes:** the two warm-up stages restart from zero if the target ducks at the end; `MuzzleBlocked` cancels the first shot after a full aim; heavy turrets trail moving targets past the 0.25° tolerance.
 
@@ -150,6 +156,8 @@ New fields: `pawnHitDamageScale` (default 1.0), `behindArmorTraumaFactor` (0.25)
 ---
 
 ## Item 5 — Cook-off wick ("sssss") before the explosion [CE]
+
+**Implemented (2026-12-10, `feature/todo-implementation`):** `cookOffWickTicks` (90-180) with the captured size, `HissSmall` sustainer, burning-wick overlay and danger notice; the turret cannot fire or reload while the wick burns; the lethal roll moved into `PostPreApplyDamage` with the damage clamped to 1 HP, `PostDestroy` detonates at once, and the state is saved. `cook-off` passes in both modes, including a save/load during the wick.
 
 `Shared/CompTurretAmmoCookOff.cs`, both modes:
 

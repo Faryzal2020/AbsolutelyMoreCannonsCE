@@ -4,7 +4,7 @@ Moved out of [docs/TODO.md](../TODO.md) on 2026-12-10. These items are closed or
 and are cited by plans and commits. Pending work is in [docs/TODO.md](../TODO.md); owner-settled decisions are in
 [docs/archive/TODO-settled.md](TODO-settled.md).
 
-Count: 52 items.
+Count: 53 items.
 
 ## Before release
 
@@ -379,6 +379,10 @@ Count: 52 items.
 - **Decided 2026-12-06 (owner):** keep them hidden without CE until phase 5 gives them an effect.
 
 ## Implemented 2026-12-10
+
+### 77. Without CE the fire-mode command's description promises a burst-size change that most guns do not make (TODO 64)
+
+**Implemented (2026-12-10, `feature/todo-implementation`):** with the plan's Item 4, the command now names Burst fire, Full auto and Single shot, and its description says the Burst: N command chooses the burst's length. The old short-burst mode is gone; the barrel's count applies only in Burst fire.
 
 ### 115. Without CE, a hit on an unarmoured man deals and kills less than with CE, and fragments get through power armour by half
 

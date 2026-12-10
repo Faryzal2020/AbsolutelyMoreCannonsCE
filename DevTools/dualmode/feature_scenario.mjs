@@ -78,12 +78,12 @@
 //                  cookOffChanceMultiplier 1e6 (the chance of any damage kind is clamped to 1), put back afterwards through a second, empty
 //                  turret of the same def far away (the first may be gone by then). damage_thing Bomb 10 leaves the
 //                  turret above its hitPointsPercentThreshold: nothing happens (magazine full, the colonist unhurt);
-//                  a second Bomb hit takes it to just under the threshold (never a lethal hit): the comp's own
-//                  PostPostApplyDamage cooks off: the colonist is hurt (or killed), no round of the magazine is left
-//                  (in the turret if it still stands, as a stack nearby if it does not) and the turret is destroyed
-//                  exactly when the def's destroyTurretOnCookOff says so. Then the same again on a newly loaded range with
-//                  destroyTurretOnCookOff set to false as well (put back the same way): the turret stays standing, its
-//                  magazine is 0 and the comp's cookedOff flag is true. No new errors in either run.
+//                  a second Bomb hit takes it to just under the threshold (never a lethal hit): the comp starts its
+//                  90-180-tick burning wick (no explosion in the first 60 ticks, no round left in the magazine), then the
+//                  explosion: the colonist is hurt (or killed) and the turret is destroyed exactly when the def's
+//                  destroyTurretOnCookOff says so. The same again with destroyTurretOnCookOff set to false: the turret
+//                  stays standing, its magazine is 0 and the comp's cookedOff flag is true. A third run saves 1-2 seconds
+//                  into the wick and loads: the wick survives the load and the turret still explodes. No new errors.
 //   decals         Turret_75mmPak40_Base (manned) shells the ground cell 15 cells north of it on the range's Concrete
 //                  (checked not water or marsh, where the decal patch makes none) with Ammo_75mmPAK40_HE, whose shell carries
 //                  ImpactGroundDecalExtension; its one-round magazine is refilled after each impact. For each of 3
@@ -246,7 +246,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
-import { SetupError, client, freshGame, newErrors, logCursor, spawnGunner, setup, noLaunchSnapshot, withRetries, rangeGame, placeOnRange, rangeCell, RANGE_SPOT, ceKnownErrorsIn, CE_KNOWN, outcomeKind, openLine } from './standalone_fire.mjs';
+import { SetupError, client, freshGame, newErrors, logCursor, spawnGunner, setup, noLaunchSnapshot, withRetries, rangeGame, placeOnRange, rangeCell, RANGE_SPOT, ceKnownErrorsIn, CE_KNOWN, outcomeKind, openLine, waitPlaying } from './standalone_fire.mjs';
 import { runWithChange } from './swap_check_lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -984,7 +984,7 @@ const FIRST_HIT = 10;
  * destroyTurretOnCookOff is set to false for the run (put back with the chance multiplier), so the turret stays standing
  * and its emptied magazine and the comp's cookedOff flag can be read in either mode.
  */
-async function cookOffRun(h, mode, { keepTurret }) {
+async function cookOffRun(h, mode, { keepTurret, saveLoad = false }) {
   const rng = await rangeGame(h, mode);
   const status = await h.call('status');
   const c = spot(rng);
@@ -1014,10 +1014,16 @@ async function cookOffRun(h, mode, { keepTurret }) {
   let first;
   let afterFirst;
   let second;
+  let wick0 = null;
+  let early = null;
+  let load = null;
+  let destroyAtStart = null;
+  let restoredBeforeLoad = false;
   const restored = {};
   try {
     await h.call('set_member', { root, path: 'props.cookOffChanceMultiplier', value: CHANCE_MULTIPLIER });
     if (keepTurret) await h.call('set_member', { root, path: 'props.destroyTurretOnCookOff', value: false });
+    destroyAtStart = await read(h, root, 'props.destroyTurretOnCookOff');
     // Above the threshold: nothing happens.
     first = await h.call('damage_thing', { id: turret.id, def: 'Bomb', amount: FIRST_HIT });
     await h.tick(30);
@@ -1032,12 +1038,44 @@ async function cookOffRun(h, mode, { keepTurret }) {
     const goal = Math.floor(props.hitPointsPercentThreshold * maxHp) - 5;
     const amount = Math.ceil((first.hpAfter - goal) / perPoint);
     second = await h.call('damage_thing', { id: turret.id, def: 'Bomb', amount });
+    wick0 = {
+      left: await read(h, root, 'wickTicksLeft').catch(() => 0),
+      cookedOff: await read(h, root, 'cookedOff').catch(() => false),
+    };
+    if (saveLoad)
+    {
+      // The def's properties are shared and a loaded game reads them again: put them back before saving, then let the
+      // saved wick finish (the def says destroy a cooking-off turret, which this run wants).
+      restored.cookOffChanceMultiplier = (await h.call('set_member', { root: handleRoot, path: 'props.cookOffChanceMultiplier', value: props.cookOffChanceMultiplier })).new;
+      restoredBeforeLoad = true;
+      const name = `amc_cookoff_wick_${Date.now()}`;
+      await h.call('save_game', { name });
+      await h.call('load_save', { name });
+      await waitPlaying(h);
+      await h.call('pause').catch(() => {});
+      const loadedThing = await h.thing(turret.id).catch(() => null);
+      const standingNow = !!loadedThing && loadedThing.spawned !== false && !loadedThing.destroyed;
+      load = {
+        wickLeft: standingNow ? await read(h, root, 'wickTicksLeft').catch(() => 0) : null,
+        standing: standingNow,
+      };
+    }
   } finally {
-    restored.cookOffChanceMultiplier = (await h.call('set_member', { root: handleRoot, path: 'props.cookOffChanceMultiplier', value: props.cookOffChanceMultiplier })).new;
-    if (keepTurret) restored.destroyTurretOnCookOff = (await h.call('set_member', { root: handleRoot, path: 'props.destroyTurretOnCookOff', value: props.destroyTurretOnCookOff })).new;
+    if (!restoredBeforeLoad)
+    {
+      restored.cookOffChanceMultiplier = (await h.call('set_member', { root: handleRoot, path: 'props.cookOffChanceMultiplier', value: props.cookOffChanceMultiplier })).new;
+      if (keepTurret) restored.destroyTurretOnCookOff = (await h.call('set_member', { root: handleRoot, path: 'props.destroyTurretOnCookOff', value: props.destroyTurretOnCookOff })).new;
+    }
   }
-  // The explosion spreads over a few ticks.
+  // The wick must not explode for its first 90 ticks; then it explodes and destroys the turret as the def says.
   await h.tick(60);
+  const earlyThing = await h.thing(turret.id).catch(() => null);
+  early = {
+    standing: !!earlyThing && earlyThing.spawned !== false && !earlyThing.destroyed,
+    wickLeft: await read(h, root, 'wickTicksLeft').catch(() => 0),
+    colonistHealth: (await h.thing(colonist.id))?.pawn?.health ?? null,
+  };
+  await h.tick(200);
   const tAfter = await h.thing(turret.id);
   const standing = !!tAfter && tAfter.spawned !== false && !tAfter.destroyed;
   const cookedOffAfter = standing ? await read(h, root, 'cookedOff') : null;
@@ -1049,7 +1087,7 @@ async function cookOffRun(h, mode, { keepTurret }) {
   const errors = await newErrors(h, cursor);
   const colonistHurt = cAfter ? (cAfter.pawn?.dead || cAfter.pawn?.health < afterFirst.colonistHealth) : corpses.length > 0;
   return {
-    backend: status.backend, errors, props, maxHp, ammo0, health0, first, afterFirst, second, restored,
+    backend: status.backend, errors, props, maxHp, ammo0, health0, first, afterFirst, second, wick0, early, load, saveLoad, destroyAtStart, restored,
     after: { standing, cookedOff: cookedOffAfter, magCount: magAfter, roundsNearby: roundCount, colonistHurt: !!colonistHurt, colonist: cAfter ? { health: cAfter.pawn?.health, dead: cAfter.pawn?.dead, downed: cAfter.pawn?.downed } : { gone: true, corpsesNearby: corpses.length } },
     bombArmorCategory,
   };
@@ -1058,6 +1096,7 @@ async function cookOffRun(h, mode, { keepTurret }) {
 const runFacts = (r) => ({
   firstHit: { amount: FIRST_HIT, hpBefore: r.first.hpBefore, hpAfter: r.first.hpAfter, destroyed: r.first.destroyed }, afterFirst: r.afterFirst,
   secondHit: { amount: r.second.amount, hpBefore: r.second.hpBefore, hpAfter: r.second.hpAfter, destroyed: r.second.destroyed, absorbed: r.second.absorbed },
+  wick: { left: r.wick0?.left ?? null, cookedOff: r.wick0?.cookedOff ?? null, destroyAtStart: r.destroyAtStart, after60Ticks: r.early, afterLoad: r.load },
   afterCookOff: { ...r.after, healthAtStart: r.health0 }, restored: r.restored,
 });
 
@@ -1065,6 +1104,7 @@ async function cookOff({ port, mode }) {
   const h = client(port);
   const a = await cookOffRun(h, mode, { keepTurret: false });
   const k = await cookOffRun(h, mode, { keepTurret: true });
+  const s = await cookOffRun(h, mode, { keepTurret: false, saveLoad: true });
   const p = a.props;
   // Checks every run makes: the setup, the hit under the threshold cooking the magazine off, the colonist hurt.
   const runChecks = (r) => ({
@@ -1073,6 +1113,10 @@ async function cookOff({ port, mode }) {
     nothingAboveThreshold: r.afterFirst.cookedOff === false && r.afterFirst.magCount === r.ammo0.magCount && r.afterFirst.colonistHealth === r.health0,
     secondHitUnderThreshold: r.second.hpAfter / r.maxHp <= p.hitPointsPercentThreshold,
     secondHitNotLethal: r.second.hpAfter > 0,
+    wickStarted: r.wick0?.left >= 90 && r.wick0?.cookedOff === true,
+    noExplosionBeforeWick: r.saveLoad
+      ? (r.load?.standing === false || r.load?.wickLeft > 0)
+      : (r.early?.standing === true && r.early?.colonistHealth === r.afterFirst.colonistHealth),
     colonistHurt: r.after.colonistHurt,
     chanceRestored: r.restored.cookOffChanceMultiplier === p.cookOffChanceMultiplier,
     noErrors: r.errors.length === 0,
@@ -1087,13 +1131,17 @@ async function cookOff({ port, mode }) {
     kept_magazineZero: k.after.magCount === 0,
     kept_cookedOffFlag: k.after.cookedOff === true,
     kept_destroyRestored: k.restored.destroyTurretOnCookOff === p.destroyTurretOnCookOff,
+    load_wickSurvives: (s.load?.standing === false || (s.load?.standing === true && s.load?.wickLeft > 0)) && s.after.standing === false,
+    load_explodesAfterLoad: s.after.standing === false,
+    load_noErrors: s.errors.length === 0,
   };
   return caseResult('cook-off', a.backend, checks, {
     turret: UNMANNED_FLAK, props: p, maxHp: a.maxHp, bombArmorCategory: a.bombArmorCategory,
     magazine: { magCount: a.ammo0.magCount, magSize: a.ammo0.magSize, ammo: a.ammo0.currentAmmo },
     ...runFacts(a),
     keptTurret: runFacts(k),
-  }, [...a.errors, ...k.errors]);
+    loadedWick: runFacts(s),
+  }, [...a.errors, ...k.errors, ...s.errors]);
 }
 
 // ------------------------------------------------------------------ shared by decals and nuclear
