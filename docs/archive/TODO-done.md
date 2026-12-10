@@ -382,7 +382,7 @@ Count: 53 items.
 
 ### 77. Without CE the fire-mode command's description promises a burst-size change that most guns do not make (TODO 64)
 
-**Implemented (2026-12-10, `feature/todo-implementation`):** with the plan's Item 4, the command now names Burst fire, Full auto and Single shot, and its description says the Burst: N command chooses the burst's length. The old short-burst mode is gone; the barrel's count applies only in Burst fire.
+**Implemented (2026-12-10, `feature/todo-implementation`):** with the plan's Item 4, the command now names Burst fire, Full auto and Single shot, and its description says the Burst: N command chooses the burst's length. The old short-burst mode is gone; the barrel's count applies in a burst mode (kernel Burst fire; CE Auto or Burst), never Single.
 
 ### 115. Without CE, a hit on an unarmoured man deals and kills less than with CE, and fragments get through power armour by half
 

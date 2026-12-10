@@ -203,7 +203,7 @@ namespace AbsolutelyMoreCannons
                 };
             }
 
-            // Burst Count Gizmo: only in Burst fire (the plan's Item 4; CE's short burst is its BurstFire, the kernel's is AutoFire).
+            // Burst Count Gizmo: only in a burst mode (the plan's Item 4; CE's Auto or Burst, the kernel's AutoFire).
             if (Extension.selectableBurstCounts != null && Extension.selectableBurstCounts.Count > 1 && BurstFireMode())
             {
                 var sprayComp = parent?.TryGetComp<CompTurretSprayDiscipline>();
@@ -232,7 +232,7 @@ namespace AbsolutelyMoreCannons
         }
 
 
-        /// <summary>True when the turret's gun is in the backend's burst fire mode: CE's BurstFire, the kernel's AutoFire.</summary>
+        /// <summary>True when the turret's gun is in a backend burst mode: CE's Auto or Burst, the kernel's AutoFire.</summary>
         private bool BurstFireMode()
         {
             object comp = parent?.GetType().GetProperty("CompFireModes")?.GetValue(parent, null);
@@ -242,7 +242,7 @@ namespace AbsolutelyMoreCannons
             }
 
             string mode = comp.GetType().GetProperty("CurrentFireMode")?.GetValue(comp, null)?.ToString();
-            return Backend.IsCE ? mode == "BurstFire" : mode == "AutoFire";
+            return Backend.IsCE ? mode == "AutoFire" || mode == "BurstFire" : mode == "AutoFire";
         }
 
         /// <summary>

@@ -42,7 +42,7 @@ flowchart LR
 
 ## Item 4 — Fire modes: Burst fire / Full auto / Single shot
 
-**Implemented (2026-12-10, `feature/todo-implementation`):** `TurretFireModesExtension` on the 14 opt-in autocannon/rotary guns; `FullAuto` added to the kernel with a magazine-sized burst, a 400-tick full-auto case, spread growth and settle; `AutoFire` is now Burst fire and the old short burst is retired; the shared Burst: N postfix applies only in Burst fire. CE keeps its own mode set and gets the Burst: N / Single fix.
+**Implemented (2026-12-10, `feature/todo-implementation`):** `TurretFireModesExtension` on the 14 opt-in autocannon/rotary guns; `FullAuto` added to the kernel with a magazine-sized burst, a 400-tick full-auto case, spread growth and settle; `AutoFire` is now Burst fire and the old short burst is retired; the shared Burst: N postfix applies only in a burst mode (kernel Burst fire; CE Auto or Burst), never Single or Full auto. CE keeps its own mode set and gets the Burst: N / Single fix.
 
 ### New mode set
 

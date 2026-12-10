@@ -71,7 +71,7 @@ Count: 16 items.
 - **Idea:** owner's choice: let the fire mode win over the barrel's count in Single (and Burst) mode, or hide the fire-mode command where the barrel's count decides. Either is a `Shared/` change (CE payload). The command's description without CE then needs rewording (TODO 77).
 - **Decided 2026-12-06 (owner):** fine as it is: the barrel's count keeps deciding the burst size in every fire mode on those 15 guns, in both modes; no change to the shared code.
 - **Verified (2026-12-05, phase 4 Task 13):** with the barrel's counts emptied for the step (`set_member` of the def's `TurretBarrelExtension.selectableBurstCounts` to `[]`, put back and checked), Burst mode on the unmanned Flak 38 fires the gun's `aimedBurstShotCount` (2 of the verb's 8) in both modes (`modes_scenario.mjs burst-size`, steps `flak*`): the fire mode's own burst size is right in the kernel; only the barrel's override hides it.
-- **Superseded (2026-12-10, the plan's Item 4):** the shared postfix now applies the barrel's count only in Burst fire; Single shot is one round and Full auto runs out the magazine. The old mode names and their table are retired on the kernel side; CE keeps its own Burst/Single modes and gets the same "Burst: N only in Burst fire" fix.
+- **Superseded (2026-12-10, the plan's Item 4):** the shared postfix now applies the barrel's count only in a burst mode: Burst fire on the kernel, Auto or Burst with CE; Single shot is one round and Full auto runs out the magazine. The old mode names and their table are retired on the kernel side; CE keeps its own Burst/Single modes and gets the same Single fix.
 
 ### 65. Aimed Shot when its aiming time is interrupted: the kernel aims afresh where Combat Extended does not (recorded difference)
 
