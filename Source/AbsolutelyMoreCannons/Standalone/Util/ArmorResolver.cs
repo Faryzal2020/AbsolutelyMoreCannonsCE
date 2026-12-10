@@ -71,6 +71,11 @@ namespace AbsolutelyMoreCannons.Standalone
                 return amount;
             }
 
+            if (sharp)
+            {
+                bluntStat ??= DefDatabase<StatDef>.GetNamedSilentFail("ArmorRating_Blunt");
+            }
+
             CombatTuning tuning = CombatTuning.Current;
             float penetration = sharp
                 ? Penetration.VanillaToSharpMm(armorPenetration)
@@ -78,7 +83,8 @@ namespace AbsolutelyMoreCannons.Standalone
             float damage = amount;
             float trauma = 0f;
 
-            // Each covering apparel layer, outermost first, then the pawn's own natural armour.
+            // Each covering apparel layer, outermost first, then the pawn's own natural armour. A sharp hit that loses
+            // some or all of its penetration also produces CE's blunt hit, judged against that same layer's blunt armour.
             if (pawn.apparel?.WornApparel != null)
             {
                 for (int i = 0; i < pawn.apparel.WornApparel.Count; i++)
@@ -89,7 +95,9 @@ namespace AbsolutelyMoreCannons.Standalone
                         continue;
                     }
 
-                    ApplyLayer(ref damage, ref penetration, ArmorValue(apparel, stat, sharp), sharp,
+                    float layerArmor = ArmorValue(apparel, stat, sharp);
+                    float layerBluntArmor = sharp && bluntStat != null ? ArmorValue(apparel, bluntStat, false) : 0f;
+                    ApplyLayer(ref damage, ref penetration, layerArmor, layerBluntArmor, sharp,
                         tuning.behindArmorTraumaFactor, ref trauma);
                     if (!(damage > 0f))
                     {
@@ -100,7 +108,9 @@ namespace AbsolutelyMoreCannons.Standalone
 
             if (damage > 0f)
             {
-                ApplyLayer(ref damage, ref penetration, ArmorValue(pawn, stat, sharp), sharp,
+                float natural = ArmorValue(pawn, stat, sharp);
+                float naturalBlunt = sharp && bluntStat != null ? ArmorValue(pawn, bluntStat, false) : 0f;
+                ApplyLayer(ref damage, ref penetration, natural, naturalBlunt, sharp,
                     tuning.behindArmorTraumaFactor, ref trauma);
             }
 
@@ -161,8 +171,8 @@ namespace AbsolutelyMoreCannons.Standalone
             return sharp ? Penetration.VanillaToSharpMm(vanilla) : Penetration.VanillaToBluntMpa(vanilla);
         }
 
-        private static void ApplyLayer(ref float damage, ref float penetration, float armor, bool sharp, float traumaFactor,
-            ref float trauma)
+        private static void ApplyLayer(ref float damage, ref float penetration, float armor, float bluntArmor, bool sharp,
+            float traumaFactor, ref float trauma)
         {
             if (!(armor > 0f) || !(damage > 0f))
             {
@@ -173,7 +183,9 @@ namespace AbsolutelyMoreCannons.Standalone
             {
                 if (sharp)
                 {
-                    trauma += ArmorRules.SharpBlunt(damage, ArmorRules.BluntPenetrationMpa, ArmorRules.BaseDamage, armor, penetration);
+                    float blunt = ArmorRules.SharpBlunt(damage, ArmorRules.BluntPenetrationMpa, ArmorRules.BaseDamage,
+                        armor, penetration);
+                    trauma += ArmorRules.Through(blunt, ArmorRules.BluntPenetrationMpa, bluntArmor);
                 }
 
                 damage = ArmorRules.Through(damage, penetration, armor);
@@ -182,7 +194,9 @@ namespace AbsolutelyMoreCannons.Standalone
             }
 
             trauma += sharp
-                ? ArmorRules.SharpBlunt(damage, ArmorRules.BluntPenetrationMpa, ArmorRules.BaseDamage, armor, penetration)
+                ? ArmorRules.Through(
+                    ArmorRules.SharpBlunt(damage, ArmorRules.BluntPenetrationMpa, ArmorRules.BaseDamage, armor, penetration),
+                    ArmorRules.BluntPenetrationMpa, bluntArmor)
                 : ArmorRules.Trauma(damage, penetration, armor, traumaFactor);
             damage = 0f;
             penetration = 0f;
