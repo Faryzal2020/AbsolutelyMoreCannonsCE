@@ -39,7 +39,7 @@ namespace AbsolutelyMoreCannons.Standalone
             AddFinishAction(_ =>
             {
                 Building_TurretGunCE turret = Turret;
-                if (turret != null)
+                if (turret != null && !AutoloaderFeeding(turret))
                 {
                     turret.isReloading = false;
                 }
@@ -63,12 +63,37 @@ namespace AbsolutelyMoreCannons.Standalone
             Toil load = ToilMaker.MakeToil("ReloadTurretLoad");
             load.initAction = Load;
             load.defaultCompleteMode = ToilCompleteMode.Instant;
+            // The selection changed while the pawn walked: leave the carried rounds for a fresh job (TODO 37).
+            load.FailOn(() =>
+            {
+                Thing carried = pawn.carryTracker.CarriedThing;
+                ThingDef selected = CompAmmo?.SelectedAmmo;
+                return carried != null && selected != null && carried.def != selected;
+            });
             yield return load;
         }
 
-        // The gun's reload time in ticks, divided by the pawn's reload speed.
-        private int ReloadTicks()
+        // True while an adjacent autoloader is feeding this turret: its cycle owns the turret's isReloading flag (TODO 38).
+        private static bool AutoloaderFeeding(Building_TurretGunCE turret)
         {
+            if (turret?.Map == null)
+            {
+                return false;
+            }
+
+            foreach (Thing thing in ReloadablesRegistry.AutoloaderThingsOnMap(turret.Map))
+            {
+                if (thing is Building_AutoloaderCE autoloader && autoloader.Feeding && autoloader.TargetTurret == turret)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The gun's reload time in ticks, divided by the pawn's reload speed.
+        private int ReloadTicks()        {
             CompAmmoUser comp = CompAmmo;
             float seconds = comp?.ReloadTime ?? 1f;
             float speed = pawn.GetStatValue(ReloadUtility.ReloadSpeed);
@@ -98,7 +123,7 @@ namespace AbsolutelyMoreCannons.Standalone
             Building_TurretGunCE turret = Turret;
             CompAmmoUser comp = CompAmmo;
             Thing carried = pawn.carryTracker.CarriedThing;
-            if (turret != null)
+            if (turret != null && !AutoloaderFeeding(turret))
             {
                 turret.isReloading = false;
             }

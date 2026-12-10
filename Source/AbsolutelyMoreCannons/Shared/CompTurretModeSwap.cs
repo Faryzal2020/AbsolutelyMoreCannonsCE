@@ -192,7 +192,15 @@ namespace AbsolutelyMoreCannons
             // the branch declares no local, so the CE build is byte-identical.)
             if (!Backend.IsCE)
             {
-                newTurret.GetType().GetField("everSpawned", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.SetValue(newTurret, true);
+                // everSpawned is private on the kernel turret; GetField does not see a private field of a base class, so
+                // walk the base types (TODO 47). The CE build's branch is dead.
+                System.Reflection.FieldInfo spawnedField = null;
+                for (System.Type type = newTurret.GetType(); type != null && spawnedField == null; type = type.BaseType)
+                {
+                    spawnedField = type.GetField("everSpawned", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                }
+
+                spawnedField?.SetValue(newTurret, true);
             }
             
             GenSpawn.Spawn(newTurret, position, map, rotation);
