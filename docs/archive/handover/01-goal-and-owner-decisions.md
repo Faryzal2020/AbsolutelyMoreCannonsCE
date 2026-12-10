@@ -60,7 +60,7 @@ compatible with vanilla, not a vanilla mod with a CE patch.
 - **2026-12-07.** The test standard ([02-working-rules.md](02-working-rules.md), "Tests"). This overrides any
   statistical pass or fail rule in older plans.
 - **2026-12-08.** Work continues on `vanilla-wip`; `testing` is reserved for the stable working build.
-- **2026-12-08.** Phase 5 open questions O1–O16 resolved by applying all recommendations: O1 (stale traverse state across loads/sessions), O2a (CE spray discipline target write-back), O2b (cleared ground-cell order with Prioritize Closest in both modes), O3 (Bomb cook-off chance before Blunt in both modes), O9 (symmetric gun-shield hull cover without CE), O12 (refuse forced thick-roof orders without CE), and O13/TODO 134 (no hauling/reloading cooking-off ammo without CE). Kept caveats and CE-mode issues are recorded in [docs/KNOWN_ISSUES.md](../KNOWN_ISSUES.md).
+- **2026-12-08.** Phase 5 open questions O1–O16 resolved by applying all recommendations: O1 (stale traverse state across loads/sessions), O2a (CE spray discipline target write-back), O2b (cleared ground-cell order with Prioritize Closest in both modes), O3 (Bomb cook-off chance before Blunt in both modes), O9 (symmetric gun-shield hull cover without CE), O12 (refuse forced thick-roof orders without CE), and O13/TODO 134 (no hauling/reloading cooking-off ammo without CE). Kept caveats and CE-mode issues are recorded in [docs/KNOWN_ISSUES.md](../../KNOWN_ISSUES.md).
 
 ## Changes to CE mode the owner approved
 

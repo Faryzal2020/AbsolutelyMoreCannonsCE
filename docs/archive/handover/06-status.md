@@ -10,7 +10,7 @@
 
 - On 2026-12-08 the owner pushed `vanilla-wip` for AMC and `main` for RimTestHarness from Mac and designated `vanilla-wip` as the active development branch on Windows (`testing` is only for the stable working build). Any push waits for the owner to ask.
 - The phase 5 feature branches were merged by fast-forward and deleted on 2026-12-08.
-- The handover folder (`docs/handover/`) was written after the merge and is committed.
+- The handover folder (`docs/archive/handover/`) was written after the merge and is committed.
 - Cut future phase feature branches from `vanilla-wip` (or work on `vanilla-wip` per owner direction).
 - The harness has a branch `fix/headless-autosave-stall` that is not part of this work. Leave it alone.
 - The owner also commits to AMC themself (def and texture work). Expect commits you did not make.
@@ -40,12 +40,14 @@ Phase 6's full cross-platform gate (`node DevTools/dualmode/run_phase6.mjs`) pri
 
 | Record | Where |
 |---|---|
-| Design, with a dated decisions log at its end | `docs/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md` |
-| Plan and "Outcome" of each phase | `docs/superpowers/plans/2026-12-04-dual-mode-phase1-loader.md` to `2026-12-08-dual-mode-phase6-cross-map-shelling.md` |
-| Research per phase (CE's behaviour described without code, AMC inventories, vanilla hook points) | `docs/superpowers/research/` |
+| Design, with a dated decisions log at its end | `docs/archive/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md` |
+| Plan and "Outcome" of each phase | `docs/archive/superpowers/plans/2026-12-04-dual-mode-phase1-loader.md` to `2026-12-08-dual-mode-phase6-cross-map-shelling.md` |
+| Research per phase (CE's behaviour described without code, AMC inventories, vanilla hook points) | `docs/archive/superpowers/research/` |
 | One-off comparisons with CE, phases 5 & 6 | `docs/parity/phase5-combat.md`, `docs/parity/phase6-shelling.md` |
 | Known issues and mode differences | `docs/KNOWN_ISSUES.md` |
-| Parked problems, 145 entries numbered up to 146 | `docs/TODO.md` |
+| Pending problems (86 entries) | `docs/TODO.md` |
+| Completed problems (44 entries) | `docs/archive/TODO-done.md` |
+| Owner-settled problems (15 entries) | `docs/archive/TODO-settled.md` |
 | Placeholder textures still to draw (19) | `DevTools/placeholders/placeholders.txt` |
 
 Phase 6's Outcome and `docs/parity/phase6-shelling.md` hold the latest live checks, known differences from CE, and visual/audio play-test checklist.

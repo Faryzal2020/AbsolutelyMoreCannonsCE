@@ -9,7 +9,7 @@ follows on 2026-12-08: `run_phase5.sh` passed in full on AMC `73f379e`, after ph
 passed every step but its last, which failed on the known-flaky `open_top` checks it has no tolerance for
 (`docs/TODO.md` 1 and 2; the phase 5 plan's "Outcome", section "Final gate runs", has every run); phases 6
 (cross-map shelling) and 7 (remainder and release) are to do. Phase 5's differences from CE and its questions for the
-owner are in its plan's "Outcome" (`docs/superpowers/plans/2026-12-06-dual-mode-phase5-combat-model.md`).
+owner are in its plan's "Outcome" (`docs/archive/superpowers/plans/2026-12-06-dual-mode-phase5-combat-model.md`).
 
 ## Intent
 

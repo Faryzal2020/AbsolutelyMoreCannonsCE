@@ -4,19 +4,19 @@ Date: 2026-12-08 (`vanilla-wip`, post-Phase 6 merge `d2b16a1`)
 
 ## 1. Phase 7 Scope & Owner Constraints
 
-From [07-remaining-work.md](../../handover/07-remaining-work.md), [2026-12-04-dual-mode-ce-optional-design.md](../specs/2026-12-04-dual-mode-ce-optional-design.md), and [TODO.md](../../TODO.md) ("Before release"):
+From [07-remaining-work.md](../../handover/07-remaining-work.md), [2026-12-04-dual-mode-ce-optional-design.md](../specs/2026-12-04-dual-mode-ce-optional-design.md), and [TODO.md](../../../TODO.md) ("Before release"):
 
 1. **CIWS interception in Standalone mode (TODO 56):** simplified interception of hostile overhead projectiles and incoming drop pods / skyfallers for the two rotary close-in guns, with ground-target fallback when no air threat is in range.
 2. **Remove `-AmcStandalone` switch:** when Combat Extended is absent (`ceIndex < 0`), `AMC.Loader` selects `Standalone` automatically instead of refusing with `CeRequiredInThisBuild`.
 3. **Flip `About/About.xml`:** remove `CETeam.CombatExtended` from `<modDependencies>` so `brrainz.harmony` is the only declared dependency, while keeping `CETeam.CombatExtended` in `<loadAfter>` and `<forceLoadAfter>`.
-4. **Skip `packageId` rename (owner override, 2026-12-08):** keep `<packageId>Faryzal2020.AMCCE_copy</packageId>` and `<incompatibleWith><li>Faryzal2020.AMC</li></incompatibleWith>` unchanged in [About.xml](../../../About/About.xml).
+4. **Skip `packageId` rename (owner override, 2026-12-08):** keep `<packageId>Faryzal2020.AMCCE_copy</packageId>` and `<incompatibleWith><li>Faryzal2020.AMC</li></incompatibleWith>` unchanged in [About.xml](../../../../About/About.xml).
 5. **Before-release blockers (`docs/TODO.md`):**
-   - **TODO 13:** Replace the hardcoded `/Users/visiadidayateknologi/...` machine path in [TurretEditor/mcp-config-sample.json](../../../TurretEditor/mcp-config-sample.json).
-   - **TODO 22:** Gate [DevAgentBridge.cs](../../../Source/AbsolutelyMoreCannons/Shared/DevAgentBridge.cs) (which currently opens `127.0.0.1:8765` and applies 2 Harmony patches on `Root.Update`/`Root.OnGUI` unconditionally in both payloads) so players never run an unrequested local control server while tests (`fabricator_scenario.mjs`) still function.
-   - **TODO 36:** Decide whether [AmmoDebugActions.cs](../../../Source/AbsolutelyMoreCannons/Standalone/Util/AmmoDebugActions.cs) (Dev Mode debug action `"Load selected ammo from nearest stack"`) stays as-is or is gated.
-   - **19 Placeholder textures:** Listed in [placeholders.txt](../../../DevTools/placeholders/placeholders.txt) (17 from Phases 2–5 + 2 added in Phase 6). Phase 7 introduces **0** new placeholders; all 19 remain for the owner to draw before Workshop publish.
-6. **Documentation & Workshop text:** update [README.md](../../../README.md), [About.xml](../../../About/About.xml) `<description>`, [KNOWN_ISSUES.md](../../KNOWN_ISSUES.md), and [06-status.md](../../handover/06-status.md), and note CE Workshop attribution.
-7. **Post-release items:** RimWorld 1.6 check (`LoadFolders.xml` currently only declares `<v1.7>`, parked as low priority per owner) and parked TODOs in [TODO.md](../../TODO.md).
+   - **TODO 13:** Replace the hardcoded `/Users/visiadidayateknologi/...` machine path in [TurretEditor/mcp-config-sample.json](../../../../TurretEditor/mcp-config-sample.json).
+   - **TODO 22:** Gate [DevAgentBridge.cs](../../../../Source/AbsolutelyMoreCannons/Shared/DevAgentBridge.cs) (which currently opens `127.0.0.1:8765` and applies 2 Harmony patches on `Root.Update`/`Root.OnGUI` unconditionally in both payloads) so players never run an unrequested local control server while tests (`fabricator_scenario.mjs`) still function.
+   - **TODO 36:** Decide whether [AmmoDebugActions.cs](../../../../Source/AbsolutelyMoreCannons/Standalone/Util/AmmoDebugActions.cs) (Dev Mode debug action `"Load selected ammo from nearest stack"`) stays as-is or is gated.
+   - **19 Placeholder textures:** Listed in [placeholders.txt](../../../../DevTools/placeholders/placeholders.txt) (17 from Phases 2–5 + 2 added in Phase 6). Phase 7 introduces **0** new placeholders; all 19 remain for the owner to draw before Workshop publish.
+6. **Documentation & Workshop text:** update [README.md](../../../../README.md), [About.xml](../../../../About/About.xml) `<description>`, [KNOWN_ISSUES.md](../../../KNOWN_ISSUES.md), and [06-status.md](../../handover/06-status.md), and note CE Workshop attribution.
+7. **Post-release items:** RimWorld 1.6 check (`LoadFolders.xml` currently only declares `<v1.7>`, parked as low priority per owner) and parked TODOs in [TODO.md](../../../TODO.md).
 
 ---
 
@@ -24,7 +24,7 @@ From [07-remaining-work.md](../../handover/07-remaining-work.md), [2026-12-04-du
 
 ### 2.1 The Two CIWS Turrets in AMC XML
 
-Verified directly from [20mmM61Vulcan.xml](../../../Common/Defs/ThingDefs_Buildings/RotaryCannons/20mmM61Vulcan.xml) and [30mmMGAU8Avenger.xml](../../../Common/Defs/ThingDefs_Buildings/RotaryCannons/30mmMGAU8Avenger.xml):
+Verified directly from [20mmM61Vulcan.xml](../../../../Common/Defs/ThingDefs_Buildings/RotaryCannons/20mmM61Vulcan.xml) and [30mmMGAU8Avenger.xml](../../../../Common/Defs/ThingDefs_Buildings/RotaryCannons/30mmMGAU8Avenger.xml):
 
 | Property | `Turret_20mmM61Vulcan_Base` | `Turret_30mmGAU8Avenger_Base` |
 | --- | --- | --- |
@@ -41,18 +41,18 @@ Both weapon defs also attach `NonSnapTurretExtension` (`speed=2`), `TurretTracki
 
 ### 2.2 Existing Standalone Stubs & XML Translator Support
 
-- [Building_Turret_MultiVerbs.cs](../../../Source/AbsolutelyMoreCannons/Standalone/Things/Building_Turret_MultiVerbs.cs): overrides `AttackVerb` to return the first non-`VerbCIWS` verb (`Verb_ShootCE`, index 0) when the primary verb is a `VerbCIWS`.
-- [Building_CIWS_CE.cs](../../../Source/AbsolutelyMoreCannons/Standalone/Things/Building_CIWS_CE.cs): currently an empty subclass of `Building_Turret_MultiVerbs`.
-- [VerbCIWS.cs](../../../Source/AbsolutelyMoreCannons/Standalone/Verbs/VerbCIWS.cs): `VerbCIWS : Verb_ShootCE`, `VerbCIWSProjectile : VerbCIWS`, `VerbCIWSSkyfaller : VerbCIWS`.
-- [VerbProperties.cs](../../../Source/AbsolutelyMoreCannons/Standalone/Data/VerbProperties.cs): `VerbProperties_CIWS : VerbPropertiesCE` (`holdFireIcon` defaulting to `"UI/Commands/HoldFire"`, `holdFireLabel`, `holdFireDesc`), `VerbProperties_CIWSProjectile`, `VerbProperties_CIWSSkyfaller`.
-- [CompVerbDisabler.cs](../../../Source/AbsolutelyMoreCannons/Standalone/Comps/CompVerbDisabler.cs): empty `ThingComp`.
-- [CompCIWSImpactHandler.cs](../../../Source/AbsolutelyMoreCannons/Standalone/Comps/CompCIWSImpactHandler.cs): empty `ThingComp` and `CompCIWSImpactHandler_Projectile`.
+- [Building_Turret_MultiVerbs.cs](../../../../Source/AbsolutelyMoreCannons/Standalone/Things/Building_Turret_MultiVerbs.cs): overrides `AttackVerb` to return the first non-`VerbCIWS` verb (`Verb_ShootCE`, index 0) when the primary verb is a `VerbCIWS`.
+- [Building_CIWS_CE.cs](../../../../Source/AbsolutelyMoreCannons/Standalone/Things/Building_CIWS_CE.cs): currently an empty subclass of `Building_Turret_MultiVerbs`.
+- [VerbCIWS.cs](../../../../Source/AbsolutelyMoreCannons/Standalone/Verbs/VerbCIWS.cs): `VerbCIWS : Verb_ShootCE`, `VerbCIWSProjectile : VerbCIWS`, `VerbCIWSSkyfaller : VerbCIWS`.
+- [VerbProperties.cs](../../../../Source/AbsolutelyMoreCannons/Standalone/Data/VerbProperties.cs): `VerbProperties_CIWS : VerbPropertiesCE` (`holdFireIcon` defaulting to `"UI/Commands/HoldFire"`, `holdFireLabel`, `holdFireDesc`), `VerbProperties_CIWSProjectile`, `VerbProperties_CIWSSkyfaller`.
+- [CompVerbDisabler.cs](../../../../Source/AbsolutelyMoreCannons/Standalone/Comps/CompVerbDisabler.cs): empty `ThingComp`.
+- [CompCIWSImpactHandler.cs](../../../../Source/AbsolutelyMoreCannons/Standalone/Comps/CompCIWSImpactHandler.cs): empty `ThingComp` and `CompCIWSImpactHandler_Projectile`.
 
 Because `XmlTranslator` already translates `CombatExtended.Building_CIWS_CE`, `CombatExtended.VerbCIWS*`, `CombatExtended.VerbProperties_CIWS*`, and `CombatExtended.CompVerbDisabler` to `AbsolutelyMoreCannons.Standalone.*`, zero XML edits are needed on either turret def for Standalone CIWS!
 
 ### 2.3 Why TODO 56 Exists & Ground-Target Fallback
 
-In [HarmonyPatches.cs](../../../Source/AbsolutelyMoreCannons/Shared/HarmonyPatches.cs#L542-L625), `Postfix_TurretGun_TryFindNewTarget` calls `TryCIWSGroundTargetFallback` only inside `if (Backend.IsCE)`. In Standalone mode, `Building_TurretGunCE.TryFindNewTarget()` calls `PrioritizeClosestGlue.TryChoose(...)` and then `TurretTargeting.Find(this, ...)` (using `AttackVerb`, which on `Building_Turret_MultiVerbs` already resolves to Verb 0 `Verb_ShootCE`).
+In [HarmonyPatches.cs](../../../../Source/AbsolutelyMoreCannons/Shared/HarmonyPatches.cs#L542-L625), `Postfix_TurretGun_TryFindNewTarget` calls `TryCIWSGroundTargetFallback` only inside `if (Backend.IsCE)`. In Standalone mode, `Building_TurretGunCE.TryFindNewTarget()` calls `PrioritizeClosestGlue.TryChoose(...)` and then `TurretTargeting.Find(this, ...)` (using `AttackVerb`, which on `Building_Turret_MultiVerbs` already resolves to Verb 0 `Verb_ShootCE`).
 
 When Phase 7 adds air interception to `Building_CIWS_CE`:
 - `Building_CIWS_CE` must scan for active air threats first (overhead projectiles via `VerbCIWSProjectile` and hostile incoming skyfallers/drop pods via `VerbCIWSSkyfaller`, respecting `CompVerbDisabler`, roof checks, power/manning, hold-fire, and ammo).
@@ -91,7 +91,7 @@ Pure helper rules go in `Standalone/Combat/CIWSRules.cs` and are unit-tested in 
 
 ## 3. Loader Switch Removal (`-AmcStandalone`) & `About.xml` Flip
 
-Verified in [ModeDecision.cs](../../../Source/AMC.Loader/ModeDecision.cs), [LoaderMod.cs](../../../Source/AMC.Loader/LoaderMod.cs), [RefusalMessages.cs](../../../Source/AMC.Loader/RefusalMessages.cs), and [Program.cs](../../../Source/AMC.Loader.Tests/Program.cs):
+Verified in [ModeDecision.cs](../../../../Source/AMC.Loader/ModeDecision.cs), [LoaderMod.cs](../../../../Source/AMC.Loader/LoaderMod.cs), [RefusalMessages.cs](../../../../Source/AMC.Loader/RefusalMessages.cs), and [Program.cs](../../../../Source/AMC.Loader.Tests/Program.cs):
 
 - **Current logic (`ModeDecision.Decide`):**
   - `ceIndex >= 0 && ceIndex < selfIndex` -> `AmcModeKind.CE`
@@ -101,8 +101,8 @@ Verified in [ModeDecision.cs](../../../Source/AMC.Loader/ModeDecision.cs), [Load
 - **Phase 7 change:**
   - When `ceIndex < 0`, `ModeDecision.Decide(selfIndex, ceIndex)` always returns `new ModeResult(AmcModeKind.Standalone, RefusalReason.None)`.
   - Remove `StandaloneSwitch` check from `LoaderMod.cs` and remove `CeRequiredInThisBuild` from `ModeDecision.cs` and `RefusalMessages.cs` (or keep overloaded signature removed cleanly once all callers and `AMC.Loader.Tests` are updated).
-  - Update [Program.cs](../../../Source/AMC.Loader.Tests/Program.cs) so `Decide(2, -1)` asserts `"Standalone"`.
-- **[About.xml](../../../About/About.xml):**
+  - Update [Program.cs](../../../../Source/AMC.Loader.Tests/Program.cs) so `Decide(2, -1)` asserts `"Standalone"`.
+- **[About.xml](../../../../About/About.xml):**
   - Remove the `<li ...><packageId>CETeam.CombatExtended</packageId>...</li>` entry from `<modDependencies>`, leaving only `brrainz.harmony`.
   - Keep `<li ...>CETeam.CombatExtended</li>` in `<loadAfter>` and `<forceLoadAfter>`.
   - **Keep `<packageId>Faryzal2020.AMCCE_copy</packageId>`** and `<incompatibleWith><li>Faryzal2020.AMC</li></incompatibleWith>` unchanged per owner instruction ("skip the renaming packageId").
@@ -120,7 +120,7 @@ Verified in [ModeDecision.cs](../../../Source/AMC.Loader/ModeDecision.cs), [Load
    - Fix: replace with a neutral placeholder such as `"<path-to-RimWorld>/Mods/AbsolutelyMoreCannons/TurretEditor/mcp-server.js"`.
 2. **TODO 22 (`Shared/DevAgentBridge.cs`):**
    - Currently `[StaticConstructorOnStartup]` unconditionally patches `Root.Update` / `Root.OnGUI` (2 Harmony patches) and starts a `TcpListener` on `127.0.0.1:8765` for every player in both CE and Standalone payloads.
-   - Searched entire codebase: the **only** caller of `127.0.0.1:8765` is [fabricator_scenario.mjs](../../../DevTools/dualmode/fabricator_scenario.mjs).
+   - Searched entire codebase: the **only** caller of `127.0.0.1:8765` is [fabricator_scenario.mjs](../../../../DevTools/dualmode/fabricator_scenario.mjs).
    - **Important CE payload implication:** Because `DevAgentBridge.cs` sits under `Source/AbsolutelyMoreCannons/Shared/`, any change to it changes `Payload/CE/AbsolutelyMoreCannons.dll` (pinned at `73f0b771...`).
    - **Recommended fix (pending owner approval):**
      - Gate `DevAgentBridge`'s static constructor behind `GenCommandLine.CommandLineArgPassed("AmcDevBridge")`: when not passed, do **not** create `AMC_DevAgentBridgeRunner`, do **not** patch `Root.Update`/`Root.OnGUI`, and do **not** bind port `8765`.

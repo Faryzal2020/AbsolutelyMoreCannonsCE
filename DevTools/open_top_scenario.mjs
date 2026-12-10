@@ -7,7 +7,7 @@
 // Prints one JSON line {case, turret, pass, details}; exit 0 on pass, 1 on fail, 2 on setup error.
 // Each case starts from a fresh quicktest game, so cases are independent.
 //
-// Spec: docs/superpowers/specs/2026-11-27-open-top-turret-seat-shield-design.md
+// Spec: docs/archive/superpowers/specs/2026-11-27-open-top-turret-seat-shield-design.md
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   const m = a.match(/^--([^=]+)=?(.*)$/);

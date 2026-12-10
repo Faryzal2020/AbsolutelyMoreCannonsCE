@@ -88,7 +88,7 @@ RW="$(cd "$AMC/../.." && pwd)"
 BASE_COMMIT=c4117db
 
 # ------------------------------------------------------------------ what the quick mode runs
-# The quick turret smoke: one turret of each kind of docs/superpowers/research/2026-12-06-phase5-amc-combat-inventory.md
+# The quick turret smoke: one turret of each kind of docs/archive/superpowers/research/2026-12-06-phase5-amc-combat-inventory.md
 # section 1.0.
 QUICK_SMOKE_TURRETS="\
 Turret_20mmFlak38_Base,\

@@ -8,13 +8,13 @@
 
 **Tech Stack:** C# (`net10.0`, `Krafs.Rimworld.Ref 1.7.4995-unstable`, `Lib.Harmony 3.0.0-rc.4`), RimWorld 1.7 (`1.7.5031 rev1344`), `RimTestHarness` (C# + Node `v24+`), `Source/AbsolutelyMoreCannons/Build.bat` (Windows) and `Source/build.sh` (bash).
 
-**Spec:** `docs/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md` — "Cross-map shelling" (`#cross-map-shelling`), "Anti-goals", "Testing", "Phases" (Phase 6).
+**Spec:** `docs/archive/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md` — "Cross-map shelling" (`#cross-map-shelling`), "Anti-goals", "Testing", "Phases" (Phase 6).
 
 **Research (read the part your task names; do not re-derive it):**
-- `docs/superpowers/research/2026-12-08-phase6-amc-shelling-inventory.md` — **R-INV6**: all 15 `Verb_ShootMortarCE` weapon defs, all 36 `<shellingProps>` XML blocks (15 abstract, 21 concrete), Shared/BackendCE guards, 2 placeholder textures.
-- `docs/superpowers/research/2026-12-08-phase6-ce-shelling-behaviour.md` — **R-CE6**: CE's ordering rules, flight time, loaded/unloaded arrival, health/modifiers (`Ancients`, `PeaceTalks`), goodwill, `ShellingResponseDef` tables, counter-battery & raid retaliation, faction strength reduction.
-- `docs/superpowers/research/2026-12-08-phase6-vanilla-world-hooks.md` — **R-VAN6**: RimWorld 1.7 `PlanetTile`, `WorldTargeter`, `WorldObject` / `MapParent` / `Settlement` / `Site` / `PeaceTalks` / `DestroyedSettlement`, `WorldObjectComp`, `ExpandableWorldObjectsUtility`, `IncidentQueue`, `Building_TurretGun` firing loop, save/load rules.
-- `docs/superpowers/research/2026-12-08-phase6-test-tooling.md` — **R-TEST6**: 9 new `RimTestHarness` world commands, `ranges.mjs` Windows `EXDEV` fix, cross-platform `run_phase6.mjs`, owner's 2026-12-07 functional test standard.
+- `docs/archive/superpowers/research/2026-12-08-phase6-amc-shelling-inventory.md` — **R-INV6**: all 15 `Verb_ShootMortarCE` weapon defs, all 36 `<shellingProps>` XML blocks (15 abstract, 21 concrete), Shared/BackendCE guards, 2 placeholder textures.
+- `docs/archive/superpowers/research/2026-12-08-phase6-ce-shelling-behaviour.md` — **R-CE6**: CE's ordering rules, flight time, loaded/unloaded arrival, health/modifiers (`Ancients`, `PeaceTalks`), goodwill, `ShellingResponseDef` tables, counter-battery & raid retaliation, faction strength reduction.
+- `docs/archive/superpowers/research/2026-12-08-phase6-vanilla-world-hooks.md` — **R-VAN6**: RimWorld 1.7 `PlanetTile`, `WorldTargeter`, `WorldObject` / `MapParent` / `Settlement` / `Site` / `PeaceTalks` / `DestroyedSettlement`, `WorldObjectComp`, `ExpandableWorldObjectsUtility`, `IncidentQueue`, `Building_TurretGun` firing loop, save/load rules.
+- `docs/archive/superpowers/research/2026-12-08-phase6-test-tooling.md` — **R-TEST6**: 9 new `RimTestHarness` world commands, `ranges.mjs` Windows `EXDEV` fix, cross-platform `run_phase6.mjs`, owner's 2026-12-07 functional test standard.
 
 **Paths:** `$RW` = `<RimWorld>` install folder; `$AMC` = `<RimWorld>/Mods/(Dev) Absolutely More Cannons - CE Version 1.6` (or current mod folder); `$RTH` = `<RimWorld>/Mods/RimTestHarness`; `$K` = `$AMC/Source/AbsolutelyMoreCannons/Standalone`.
 
@@ -147,7 +147,7 @@ $AMC/DevTools/dualmode/
 ### Task 10 (`$AMC`): Whole-branch review, full gate, Outcome & spec update
 - [ ] Run whole-branch review, execute at most one fix round + scoped re-review.
 - [ ] Run full `node DevTools/dualmode/run_phase6.mjs` (both modes, all Phases 1–6 green, 0 unexpected errors, `ce_payload.sha256` intact, no RimWorld process left behind).
-- [ ] Write the `## Outcome` section of this plan, update `docs/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md` and `docs/handover/06-status.md`, and present the closing report + merge options (`merge locally`, `push and open PR`, or `keep branch`).
+- [ ] Write the `## Outcome` section of this plan, update `docs/archive/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md` and `docs/archive/handover/06-status.md`, and present the closing report + merge options (`merge locally`, `push and open PR`, or `keep branch`).
 
 ---
 

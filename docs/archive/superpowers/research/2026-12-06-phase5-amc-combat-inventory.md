@@ -595,7 +595,7 @@ charge by `chargeOffset` (:64-101). The design lists "Charge boost (steep arcs)"
 
 ### 4.2 The design
 
-- **Mechanic mapping rows marked Analogue** (`docs/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md:291-301`):
+- **Mechanic mapping rows marked Analogue** (`docs/archive/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md:291-301`):
   projectile flight "Flat 2D flight at the XML speed, hits what it crosses; indirect shells fly overhead"; accuracy
   "Same numbers feed an AMC angular-spread model" (sway, spread, sights, recoil, aim modes, FCS bonus, accuracy override,
   light penalty); armour penetration and damage "Converted by global constants"; explosions, fragments, secondary
@@ -634,7 +634,7 @@ charge by `chargeOffset` (:64-101). The design lists "Charge boost (steep arcs)"
 
 ### 4.3 Earlier plans' "Outcome" sections
 
-- Phase 2 (`docs/superpowers/plans/2026-12-04-dual-mode-phase2-standalone-foundation.md:439-485`): the `PHASE5:` switch
+- Phase 2 (`docs/archive/superpowers/plans/2026-12-04-dual-mode-phase2-standalone-foundation.md:439-485`): the `PHASE5:` switch
   in `ProjectileCE_Airburst.Tick`; decision 4 "Indirect-fire turrets fire flat in this phase. Overhead shells and
   charges are phase 5" (:416); the phase-5 list: accuracy and spread, penetration, fragments and secondary damage,
   airburst (incl. `CompAirburstFragments` pre-ticking through `Thing.Tick` while the kernel moves in `TickInterval`),

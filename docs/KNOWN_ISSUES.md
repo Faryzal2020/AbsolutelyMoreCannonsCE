@@ -1,7 +1,5 @@
 # Known Issues and Mode Differences
 
-Last updated: 2026-12-08 (`vanilla-wip`, after Phase 5 open-question resolution).
-
 This document lists known issues, upstream Combat Extended (CE) behaviours, and intentional or deferred differences between **CE mode** (with Combat Extended active) and **Standalone mode** (without Combat Extended).
 
 ---
@@ -17,20 +15,22 @@ These affect players running AMC with Combat Extended. They either originate in 
 - **CE "already has short hash" errors on play-data reload (TODO 12).** Upstream CE issue: using RimWorld's in-process play-data reload (e.g., changing language) logs short-hash duplicate errors from CE itself.
 - **CE mid-burst retarget off a downed forced target (TODO 93).** Under CE, CE's native 3-cell `Retarget()` can occasionally move one shot off a downed forced target during a burst.
 
+Need to separate between things that are from CE (can't be fixed), is fine, or can be 'fixed'.
+
 ---
 
 ## Standalone Mode Caveats & Differences from CE
 
 These reflect vanilla RimWorld rules or deferred minor details in AMC's Standalone kernel (without Combat Extended).
 
-- **Lower per-hit damage to unarmoured pawns & fragments against power armour (O6 / TODO 115).** Vanilla RimWorld caps a single hit's damage at the struck body part's health (no overflow into parent parts) and uses vanilla's three-outcome armour roll (deflected / halved / full) instead of CE's proportional armour reduction. As a result, high-damage AP rounds deal less total damage per hit to unarmoured pawns (`0.62–0.85×` CE's), and small fragments that CE's power armour stops completely can sometimes slip through or deal half damage.
+- **Lower per-hit damage to unarmoured pawns & fragments against power armour (O6 / TODO 115).** Vanilla RimWorld caps a single hit's damage at the struck body part's health (no overflow into parent parts) and uses vanilla's three-outcome armour roll (deflected / halved / full) instead of CE's proportional armour reduction. As a result, high-damage AP rounds deal less total damage per hit to unarmoured pawns (`0.62–0.85×` CE's), and small fragments that CE's power armour stops completely can sometimes slip through or deal half damage. **Potential Solution:** Create our own damage model that is not trying to mimic CE as performance baseline, but balancing against different kind of enemies; humans (armored and not, and shielded), animals, mechanoids, insectoids, etc, while being compatible with modded armors such as mecha suit and vehicles (mod testing will be separate, note in to do list.)
 - **Vanilla linear blast falloff on small shells (O7 / TODO 120).** AMC explosions in Standalone mode use vanilla's linear distance falloff (100% at centre down to 20% at the edge) rather than CE's plateau curve (100% out to 1.5 cells, 50% at 2.5 cells). Large shells are very close to CE; small-radius shells (such as 76 mm HE, radius 2.5, or 127 mm APHE filler, radius 1) deal less damage to walls 1–2 cells from the centre.
 - **Open-top gun shield protection vs. pawn fire (O8 / TODO 133).** Without CE, incoming shots roll uniformly across the seated gunner's vertical box rather than aiming above cover. From inside the front shield arc, the Flak 38's shield stops roughly 75% of arriving shots, making open-top gunners notably better protected against frontal rifle/sniper fire than in CE mode. *(Note: outside the shield arc, hull cover is now symmetric from all sides after the O9 / TODO 132 fix.)*
 - **Burning ammo stacks cook off ~2.6× slower and rarely end in whole-stack blasts (O10 / TODO 136).**
   - *Fire rate cause:* CE globally patches `RimWorld.Fire.DoFireDamage` (`Harmony_Fire_DoFireDamage`) and fire growth/ticking, causing CE fires to deal more damage per hit to burning items than vanilla `Fire`. Because `AmmoThing` queues cook-off rounds in proportion to `damage / hitPoints`, stacks set on fire cook off slower in Standalone mode (`~19` flashes per stack over 25 s vs `~48` in CE), whereas blast-damaged stacks match closely.
   - *Whole-stack blasts:* With CE, fragments thrown by detonating shells in a stack often strike nearby standing stacks, triggering whole-stack explosions; in Standalone mode, standing stacks cook off round-by-round unless directly destroyed by heavy damage.
-- **Target selection when Prioritize Closest is off (O11 / TODO 96).** When Prioritize Closest is turned off, Standalone turrets use vanilla's target finder, which ignores which way the barrel is currently pointing, whereas CE's native finder prefers targets it is already facing.
-- **Direct-fire forced ground cell hits colonists on that cell (O16 / TODO 145a).** Ordering a direct-fire turret to attack a ground cell will strike any living pawn standing on that cell (about half the shots hit them), including your own colonists. Vanilla friendly-fire reduction and "prevent friendly fire" protect pawns along the flight line, not on the ordered target cell itself.
+- **Target selection when Prioritize Closest is off (O11 / TODO 96).** When Prioritize Closest is turned off, Standalone turrets use vanilla's target finder, which ignores which way the barrel is currently pointing, whereas CE's native finder prefers targets it is already facing. **User note:** This is completely fine.
+- **Direct-fire forced ground cell hits colonists on that cell (O16 / TODO 145a).** Ordering a direct-fire turret to attack a ground cell will strike any living pawn standing on that cell (about half the shots hit them), including your own colonists. Vanilla friendly-fire reduction and "prevent friendly fire" protect pawns along the flight line, not on the ordered target cell itself. **User note:** Expected behavior
 - **Phase 6 cross-map shelling differences (`docs/parity/phase6-shelling.md`):**
   - *Counter-battery projectiles:* Standalone counter-battery salvos from Industrial/Spacer/Ultra/Archotech/Mechanoid factions launch vanilla Core mortar shells (`Bullet_Shell_HighExplosive`, `Bullet_Shell_Incendiary`, `Bullet_Shell_AntigrainWarhead`) instead of CE's 81 mm / 105 mm shells or thermobaric bolts.
   - *C# order validation:* `Building_TurretGunCE.TryOrderAttackWorldTile` rejects own-tile, wrong-layer, out-of-range, roofed, and non-shelling-ammo orders directly in C# as well as in the world-targeter UI (CE checks those in its UI targeter).
@@ -54,8 +54,8 @@ These reflect vanilla RimWorld rules or deferred minor details in AMC's Standalo
 
 ## Both Modes
 
-- **Full-health ammo stacks destroyed in one hit vanish without detonating (O15).** Both CE and Standalone modes use CE's formula `0.75 - (hitPoints / maxHitPoints)^2` (integer division before the hit lands): `0.75` for any already-damaged stack, and `0` for an undamaged full-health stack. A full-health stack obliterated in a single huge blast disappears without a secondary explosion in both modes.
-- **Forced ground cell holds a burst under Continuous Firing (TODO 94).** Under the owner's rule that a forced target wins over Continuous Firing, a forced ground-cell order keeps the burst locked on that cell rather than chaining to nearby enemies.
+- **Full-health ammo stacks destroyed in one hit vanish without detonating (O15).** Both CE and Standalone modes use CE's formula `0.75 - (hitPoints / maxHitPoints)^2` (integer division before the hit lands): `0.75` for any already-damaged stack, and `0` for an undamaged full-health stack. A full-health stack obliterated in a single huge blast disappears without a secondary explosion in both modes. **User note:** Expected behavior.
+- **Forced ground cell holds a burst under Continuous Firing (TODO 94).** Under the owner's rule that a forced target wins over Continuous Firing, a forced ground-cell order keeps the burst locked on that cell rather than chaining to nearby enemies. **User note:** Expected behavior.
 
 ---
 

@@ -1,6 +1,6 @@
 # 03. Architecture
 
-The full design is `docs/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`. This is the short map.
+The full design is `docs/archive/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`. This is the short map.
 
 ## One package, two payloads
 

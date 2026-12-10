@@ -757,7 +757,7 @@ Flak 38 (a = 0.072 °/tick², top speed 2): reaches top speed in 28 ticks after 
 without one): Flak 38 (100°, 0.85, 10 mm), Flak M42 (120°, 1.45, 10), DCA 40 (360°, 0.95, 10), Deacon (360°, 1.2, 12),
 M61 Vulcan (360°, 1.75, 10), BS-3 (110°, 1.5, 20), Pak 40 and Pak 44 (100°, 1.1, 20), Flak 41 (110°, 2, 20), leIG 18 and
 its indirect form (70°, 0.75, 8), sIG 33 and its indirect form (70°, 0.95, 15), SKC/34 127 mm (140°, 1.5, 20), KC/36 150
-mm (100°, 1.5, 30). Design: `docs/superpowers/specs/2026-11-27-open-top-turret-seat-shield-design.md`.
+mm (100°, 1.5, 30). Design: `docs/archive/superpowers/specs/2026-11-27-open-top-turret-seat-shield-design.md`.
 
 ### What a gunner gets with CE, by direction of the shot
 

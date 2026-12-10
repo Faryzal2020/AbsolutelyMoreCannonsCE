@@ -1,5 +1,9 @@
 # Handover: AMC dual-mode work (written 2026-12-08)
 
+> **Archived 2026-12-10.** This handover is historical. It was written while phases 6 and 7 were still to do; both
+> were completed afterwards. Current work starts at [docs/TODO.md](../../TODO.md) and
+> [docs/implementation_plan.md](../../implementation_plan.md). The phase records are in this archive.
+
 For an AI agent that will orchestrate the rest of this project. It was written by the agent that ran phases 1 to 5.
 Everything here was true on 2026-12-08; check the repository before relying on a number.
 
@@ -24,10 +28,11 @@ project makes one package that runs with CE and without it. Phases 1 to 5 of 7 a
 
 ## The three documents that outrank this folder
 
-1. The design: `docs/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`. It is the binding authority.
-2. The plan of each phase, in `docs/superpowers/plans/`. Each ends with an "Outcome" section: what was built, the
+1. The design: `docs/archive/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`. It is the binding authority.
+2. The plan of each phase, in `docs/archive/superpowers/plans/`. Each ends with an "Outcome" section: what was built, the
    differences from CE, the decisions made on the owner's behalf, what no test has seen.
-3. `docs/TODO.md`: every problem that was parked (entries 1 to 146).
+3. `docs/TODO.md`: the pending problems. Completed entries are in `docs/archive/TODO-done.md`; owner-settled
+   entries are in `docs/archive/TODO-settled.md`. Item numbers 1 to 146 remain permanent in all three.
 
 If this folder and one of those disagree, they are right and this folder is stale.
 

@@ -8,7 +8,7 @@
 
 **Tech Stack:** C# / net10.0, RimWorld 1.7 (`Krafs.Rimworld.Ref 1.7.4995-unstable`), Harmony (payload only), Combat Extended workshop build 2890901044, Node ≥ 22.5 (`node:test`, `fetch`), RimTestHarness.
 
-**Spec:** `docs/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md` (this plan implements its phase 1 and the "Interim behaviour" section). Later phases get their own plans once this one lands.
+**Spec:** `docs/archive/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md` (this plan implements its phase 1 and the "Interim behaviour" section). Later phases get their own plans once this one lands.
 
 ## Global Constraints
 
@@ -80,7 +80,7 @@ cd "$RTH" && git switch -c feature/dual-mode-support
 - [ ] **Step 2: Commit the design, this plan and the removal of the modular deploy script (AMC)**
 
 ```bash
-cd "$AMC" && git add docs/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md docs/superpowers/plans/2026-12-04-dual-mode-phase1-loader.md && git commit -m "docs: dual-mode design and phase 1 plan; drop modular deploy script"
+cd "$AMC" && git add docs/archive/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md docs/archive/superpowers/plans/2026-12-04-dual-mode-phase1-loader.md && git commit -m "docs: dual-mode design and phase 1 plan; drop modular deploy script"
 ```
 
 The deletion of `DevTools/deploy_modules.py` is already staged and goes into this commit.

@@ -1,7 +1,7 @@
 # Phase 4 research: the "Same" row of shared features on the Standalone kernel
 
 Date: 2026-12-05. Read-only research for phase 4 of the dual-mode project
-(`docs/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`, "Mechanic mapping in Standalone mode").
+(`docs/archive/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`, "Mechanic mapping in Standalone mode").
 Nothing was built or run. Every statement is from reading AMC's source and defs, the game's
 `Assembly-CSharp.dll` (1.7, decompiled), the Muzzle Flash 1.7 assembly, and Combat Extended's assembly (decompiled
 for behaviour only; no CE code is quoted here).

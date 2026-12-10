@@ -8,12 +8,12 @@
 
 **Tech Stack:** C# (`net10.0`, `Krafs.Rimworld.Ref`, `Lib.Harmony` 3.0), RimWorld 1.7, RimTestHarness (C# mod + Node runner), bash and Node for dev scripts.
 
-**Spec:** `docs/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`. Read "Anti-goals", "Mechanic mapping" (rows: ammo items/magazines/reload hauling/ammo switching; autoloaders; recipes and fabricator; trader stock and bench enabling), "Standalone kernel components" (Ammo, Autoloader), "Stand-in defs", "Testing".
+**Spec:** `docs/archive/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`. Read "Anti-goals", "Mechanic mapping" (rows: ammo items/magazines/reload hauling/ammo switching; autoloaders; recipes and fabricator; trader stock and bench enabling), "Standalone kernel components" (Ammo, Autoloader), "Stand-in defs", "Testing".
 
 **Research (read the part your task names; do not re-derive it):**
-- `docs/superpowers/research/2026-12-04-phase3-ce-ammo-loop-behaviour.md` — how CE's turret reload, ammo selection, autoloaders, ammo items, injector and recipes behave, as numbered observable facts with the names and numbers involved, plus 20 edge cases. Called **R-CE** below. It is the behaviour to reproduce, written without CE's code.
-- `docs/superpowers/research/2026-12-04-phase3-amc-ammo-inventory.md` — the kernel as it is, every shared file that touches ammo and the exact members it needs, the fabricator, AMC's XML for ammo, benches, test tooling gaps. Called **R-AMC**.
-- Phase 2's plan, section "Outcome": `docs/superpowers/plans/2026-12-04-dual-mode-phase2-standalone-foundation.md` (what phase 3 inherits, pinned numbers, deferred items).
+- `docs/archive/superpowers/research/2026-12-04-phase3-ce-ammo-loop-behaviour.md` — how CE's turret reload, ammo selection, autoloaders, ammo items, injector and recipes behave, as numbered observable facts with the names and numbers involved, plus 20 edge cases. Called **R-CE** below. It is the behaviour to reproduce, written without CE's code.
+- `docs/archive/superpowers/research/2026-12-04-phase3-amc-ammo-inventory.md` — the kernel as it is, every shared file that touches ammo and the exact members it needs, the fabricator, AMC's XML for ammo, benches, test tooling gaps. Called **R-AMC**.
+- Phase 2's plan, section "Outcome": `docs/archive/superpowers/plans/2026-12-04-dual-mode-phase2-standalone-foundation.md` (what phase 3 inherits, pinned numbers, deferred items).
 
 **Paths:** `$RW` = the RimWorld install folder. `$AMC` = `$RW/Mods/AbsolutelyMoreCannonsCE`. `$RTH` = `$RW/Mods/RimTestHarness`. CE is the Workshop item `294100/2890901044`. Decompile with `~/.dotnet/tools/ilspycmd -t <Full.Type> <dll>`; the game assembly is `$RW/RimWorld.app/Contents/MacOS/Assembly-CSharp.dll`.
 
@@ -77,7 +77,7 @@ Source/Tools/AmcBuildTools/CheckTextures.cs
 ### Task 0: Branches and starting point
 
 **Files:**
-- Commit (AMC): `docs/superpowers/research/2026-12-04-phase3-*.md`, this plan.
+- Commit (AMC): `docs/archive/superpowers/research/2026-12-04-phase3-*.md`, this plan.
 - Create (harness): branch `feature/dual-mode-ammo-loop` from `main`.
 
 - [ ] **Step 1:** In `$AMC`, on `feature/dual-mode-phase3`, confirm the only untracked files are the two research files and this plan; commit them: `docs: phase 3 plan and research`.

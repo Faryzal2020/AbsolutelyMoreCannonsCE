@@ -7,7 +7,7 @@ Do not start any of this until the owner asks. Each phase gets its own research,
 
 The owner's requirement: it ships complete in one phase and plays like CE's on the surface, with AMC's own code. The
 design spells out the behaviour under "Cross-map shelling" in
-`docs/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`. In short:
+`docs/archive/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`. In short:
 
 - **Ordering.** An indirect turret whose loaded shell has `shellingProps` shows an "Attack world tile" command. It
   opens the world map with a range ring. Valid targets: a world object with a loaded map, or a settlement, site or
@@ -47,12 +47,13 @@ From the design's phase list:
 - Remove the `-AmcStandalone` switch, so that no CE means Standalone mode.
 - README, About and wiki text. The owner credits CE on the Workshop page.
 
-Owed before any publication, whatever else is parked (the "Before release" section of `docs/TODO.md`):
+Release blockers and their archived outcomes (see `docs/archive/TODO-done.md` and `docs/archive/TODO-settled.md`):
 
-- TODO 22: the developer bridge (`Shared/DevAgentBridge.cs`) opens a local control port for every player. Gate it so
-  that players never get it. One test still uses it.
-- TODO 36: a Dev Mode debug action ships in the Standalone build. The owner decides whether it stays.
-- TODO 13: a sample configuration file of the turret editor holds a machine path with an account name.
+- TODO 22: the developer bridge (`Shared/DevAgentBridge.cs`) opened a local control port for every player. Closed:
+  it now starts only with `-AmcDevBridge`.
+- TODO 36: a Dev Mode debug action ships in the Standalone build. Settled: kept (Dev Mode only).
+- TODO 13: a sample configuration file of the turret editor held a machine path with an account name. Closed: the
+  path is now a placeholder.
 - 17 placeholder textures are still red X's for the owner to draw (`DevTools/placeholders/placeholders.txt`).
 
 Also for release, from earlier outcomes: three checks only the owner can do (the Windows build script, the refusal
@@ -60,9 +61,10 @@ dialog in a windowed game, AMC listed under the game's mod settings). They are i
 
 ## After all phases: the parked list
 
-The owner said parked problems are investigated after all phases. `docs/TODO.md` groups them: tests and the phase 1
-gate; possible mod bugs; loader and build; harness; other. Entries marked "closed" are done. Suggested order when
-that time comes (a suggestion, not the owner's):
+The owner said parked problems are investigated after all phases. `docs/TODO.md` lists the pending ones; completed
+entries are in `docs/archive/TODO-done.md` and owner-settled entries are in `docs/archive/TODO-settled.md`. The
+pending list is grouped by tests and the phase 1 gate; possible mod bugs; loader and build; harness; other.
+Suggested order when that time comes (a suggestion, not the owner's):
 
 1. Anything a player would meet: the "Possible mod bugs" group.
 2. The flaky gun-shield checks (TODO 1, 2, 4), so that both gates lose their tolerance.

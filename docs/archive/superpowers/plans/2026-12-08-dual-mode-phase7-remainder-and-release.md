@@ -11,7 +11,7 @@
 
 **Tech Stack:** C# (`net10.0`, `Krafs.Rimworld.Ref 1.7.x`, `Lib.Harmony 3.0.0-rc.4`), RimWorld 1.7, `RimTestHarness` + Node, `Source/AbsolutelyMoreCannons/Build.bat` (Windows) and `Source/build.sh` (POSIX).
 
-**Research:** `docs/superpowers/research/2026-12-08-phase7-ciws-and-release.md`
+**Research:** `docs/archive/superpowers/research/2026-12-08-phase7-ciws-and-release.md`
 
 ---
 
@@ -31,7 +31,7 @@
    **Remove `CETeam.CombatExtended` from `<modDependencies>` (making Harmony the sole dependency while keeping CE in `<loadAfter>`/`<forceLoadAfter>`) and remove `-AmcStandalone` so absent CE loads Standalone automatically**, leaving `CeLoadedAfter` refusal intact if CE loads below AMC?
 
 5. **Documentation, CE Workshop attribution note & `README.md`:**
-   Update **`README.md`, `About/About.xml` `<description>`, `docs/KNOWN_ISSUES.md`, `docs/handover/06-status.md`, and `docs/TODO.md`** to describe dual-mode behavior, note CE optionality + CE credit/attribution note for Workshop, and mark resolved TODOs?
+   Update **`README.md`, `About/About.xml` `<description>`, `docs/KNOWN_ISSUES.md`, `docs/archive/handover/06-status.md`, and `docs/TODO.md`** to describe dual-mode behavior, note CE optionality + CE credit/attribution note for Workshop, and mark resolved TODOs?
 
 6. **Post-release items confirmation:**
    Confirm **RimWorld 1.6 testing** remains post-release (per `07-remaining-work.md`), and the **19 red-X placeholder textures** in `DevTools/placeholders/placeholders.txt` remain for you to draw before Workshop upload (Phase 7 adds 0 new placeholders)?
@@ -123,7 +123,7 @@ docs/
     - Create `DevTools/dualmode/run_phase7.mjs` and `run_phase7.sh` extending `run_phase6.mjs` (runs `phase7.matrix.json`, `ciws_scenario.mjs`, `shelling_scenario.mjs`, `fabricator_scenario.mjs` with `-AmcDevBridge`, all Phase 4/5 combat/targeting/reload/autoloader/crafting regressions, and turret smoke).
 11. **Task 10 (Final Gate & Outcome):**
     - Run full `node DevTools\dualmode\run_phase7.mjs` -> **`PHASE 7 GREEN`** with 0 errors and 0 lingering RimWorld processes.
-    - Update `## Outcome` in this plan, `docs/handover/06-status.md`, and `docs/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`.
+    - Update `## Outcome` in this plan, `docs/archive/handover/06-status.md`, and `docs/archive/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`.
     - Verify `git status` shows only clean intended changes and present local merge into `vanilla-wip` (plus remaining owner manual checks: windowed refusal dialog, Options mod settings view, 19 textures before Steam upload).
 
 ---

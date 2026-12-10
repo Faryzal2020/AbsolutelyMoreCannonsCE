@@ -22,7 +22,7 @@ gun shield that physically intercepts CE projectiles. Show both in the TurretEdi
 dll), .NET 10 SDK for the test console, Node ≥22.5 + React/Vite for TurretEditor,
 RimTestHarness for in-game scenarios.
 
-**Spec:** `docs/superpowers/specs/2026-11-27-open-top-turret-seat-shield-design.md`. Read it
+**Spec:** `docs/archive/superpowers/specs/2026-11-27-open-top-turret-seat-shield-design.md`. Read it
 first. Section numbers (§) below refer to it.
 
 ## Global Constraints

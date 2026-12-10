@@ -8,12 +8,12 @@
 
 **Tech Stack:** C# (`net10.0`, `Krafs.Rimworld.Ref`, `Lib.Harmony` 3.0), RimWorld 1.7, RimTestHarness (C# mod + Node runner), bash and Node (no npm packages) for dev scripts.
 
-**Spec:** `docs/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`. Read "Anti-goals", "Payload builds", "XML translation", "Stand-in defs", "Mechanic mapping" and "Standalone kernel components".
+**Spec:** `docs/archive/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`. Read "Anti-goals", "Payload builds", "XML translation", "Stand-in defs", "Mechanic mapping" and "Standalone kernel components".
 
 **Research (read the part your task names; do not re-derive it):**
-- `docs/superpowers/research/2026-12-04-phase2-csharp-ce-surface.md` — every CE type and member the C# uses, per file; file groups; Harmony targets. Called **R-CS** below.
-- `docs/superpowers/research/2026-12-04-phase2-xml-ce-vocabulary.md` — every CE class, field, parent and def the XML uses, with CE's XML for each parent. Called **R-XML**.
-- `docs/superpowers/research/2026-12-04-phase2-harness.md` — harness command server, telemetry, turret commands. Called **R-H**.
+- `docs/archive/superpowers/research/2026-12-04-phase2-csharp-ce-surface.md` — every CE type and member the C# uses, per file; file groups; Harmony targets. Called **R-CS** below.
+- `docs/archive/superpowers/research/2026-12-04-phase2-xml-ce-vocabulary.md` — every CE class, field, parent and def the XML uses, with CE's XML for each parent. Called **R-XML**.
+- `docs/archive/superpowers/research/2026-12-04-phase2-harness.md` — harness command server, telemetry, turret commands. Called **R-H**.
 
 **Paths:** `$RW` = the RimWorld install folder. `$AMC` = `$RW/Mods/AbsolutelyMoreCannonsCE`. `$RTH` = `$RW/Mods/RimTestHarness`. CE is the Workshop item `294100/2890901044`. Decompile with `~/.dotnet/tools/ilspycmd -t <Full.Type> <dll>`; the game assembly is `$RW/RimWorld.app/Contents/MacOS/Assembly-CSharp.dll`.
 
@@ -79,7 +79,7 @@ The CE-only code (R-CS 7.1 "Group C", 14 files today): `HarmonyPatches_TargetTra
 ### Task 0: Branches and reference docs
 
 **Files:**
-- Commit (AMC): `docs/superpowers/research/2026-12-04-phase2-*.md`, this plan.
+- Commit (AMC): `docs/archive/superpowers/research/2026-12-04-phase2-*.md`, this plan.
 - Create (harness): branch `feature/dual-mode-standalone` from `main`.
 
 - [ ] **Step 1:** In `$AMC`, confirm the branch is `feature/dual-mode-phase2` and the only untracked files are the three research files and this plan. Commit them: `docs: phase 2 plan and research inventories`.

@@ -8,13 +8,13 @@
 
 **Tech Stack:** C# (`net10.0`, `Krafs.Rimworld.Ref`, `Lib.Harmony` 3.0), RimWorld 1.7, RimTestHarness (C# mod + Node runner), bash and Node for dev scripts.
 
-**Spec:** `docs/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`. Read "Anti-goals", "Mechanic mapping" (the rows marked "Same": fire modes, mode swap, and the long row of AMC features), "Standalone kernel components" (Turret, Verbs, Fire modes), "Testing".
+**Spec:** `docs/archive/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`. Read "Anti-goals", "Mechanic mapping" (the rows marked "Same": fire modes, mode swap, and the long row of AMC features), "Standalone kernel components" (Turret, Verbs, Fire modes), "Testing".
 
 **Research (read the part your task names; do not re-derive it):**
-- `docs/superpowers/research/2026-12-05-phase4-shared-feature-inventory.md` — **R-FEAT**: per feature, the files, how it attaches, which kernel members it uses and their state, what a test can see; every by-name lookup in `Shared/` (section A); vanilla patches that newly reach kernel turrets (B); the kernel's flow and hook points (C).
-- `docs/superpowers/research/2026-12-05-phase4-ce-only-gameplay-port.md` — **R-PORT**: what each `BackendCE/` file does, which shared decision methods it calls, the kernel moment that corresponds, CE's fire and aim modes as observable behaviour, and a proposed cut.
-- `docs/superpowers/research/2026-12-05-phase4-test-tooling.md` — **R-TEST**: harness inventory, what proves each feature headless, proposed harness additions N1–N7, existing scripts and their helpers, what a live probe saw in Standalone mode.
-- Phase 3's plan, section "Outcome": `docs/superpowers/plans/2026-12-04-dual-mode-phase3-ammo-loop.md` (gate, retry rules, pinned numbers, differences from CE).
+- `docs/archive/superpowers/research/2026-12-05-phase4-shared-feature-inventory.md` — **R-FEAT**: per feature, the files, how it attaches, which kernel members it uses and their state, what a test can see; every by-name lookup in `Shared/` (section A); vanilla patches that newly reach kernel turrets (B); the kernel's flow and hook points (C).
+- `docs/archive/superpowers/research/2026-12-05-phase4-ce-only-gameplay-port.md` — **R-PORT**: what each `BackendCE/` file does, which shared decision methods it calls, the kernel moment that corresponds, CE's fire and aim modes as observable behaviour, and a proposed cut.
+- `docs/archive/superpowers/research/2026-12-05-phase4-test-tooling.md` — **R-TEST**: harness inventory, what proves each feature headless, proposed harness additions N1–N7, existing scripts and their helpers, what a live probe saw in Standalone mode.
+- Phase 3's plan, section "Outcome": `docs/archive/superpowers/plans/2026-12-04-dual-mode-phase3-ammo-loop.md` (gate, retry rules, pinned numbers, differences from CE).
 
 **Paths:** `$RW` = the RimWorld install folder. `$AMC` = `$RW/Mods/AbsolutelyMoreCannonsCE`. `$RTH` = `$RW/Mods/RimTestHarness`. CE is the Workshop item `294100/2890901044`. Decompile with `~/.dotnet/tools/ilspycmd -t <Full.Type> <dll>`; the game assembly is `$RW/RimWorld.app/Contents/MacOS/Assembly-CSharp.dll`.
 

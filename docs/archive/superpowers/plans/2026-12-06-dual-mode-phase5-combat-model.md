@@ -8,14 +8,14 @@
 
 **Tech Stack:** C# (`net10.0`, `Krafs.Rimworld.Ref`, `Lib.Harmony` 3.0), RimWorld 1.7 (game 1.7.5028), RimTestHarness (C# mod + Node runner), bash and Node for dev scripts.
 
-**Spec:** `docs/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`. Read "Anti-goals", "Mechanic mapping" (the rows marked Analogue), "Standalone kernel components" (Verbs, Projectiles, the accuracy model's three requirements), "Conversion constants", "Testing", "Phases" (5).
+**Spec:** `docs/archive/superpowers/specs/2026-12-04-dual-mode-ce-optional-design.md`. Read "Anti-goals", "Mechanic mapping" (the rows marked Analogue), "Standalone kernel components" (Verbs, Projectiles, the accuracy model's three requirements), "Conversion constants", "Testing", "Phases" (5).
 
 **Research (read the part your task names; do not re-derive it):**
-- `docs/superpowers/research/2026-12-06-phase5-amc-combat-inventory.md` — **R-INV**: the 56 turrets by kind, every phase 5 XML field with counts and examples (section 1), what the kernel does with each today and today's shot from trigger to impact (2), the shared code involved (3), what earlier phases promised (4), existing tests and pinned numbers (5).
-- `docs/superpowers/research/2026-12-06-phase5-ce-combat-behaviour.md` — **R-CE**: how each mechanic plays with CE and AMC, as rules, plain maths and worked examples with AMC numbers; section 0 lists ten findings to confirm in game; section 13 says what an analogue must keep and what it can drop.
-- `docs/superpowers/research/2026-12-06-phase5-vanilla-combat-hooks.md` — **R-VAN**: vanilla 1.7's shot pipeline, flight, impact, armour, explosions, turret top, mortars, `CompExplosive`, with the exact signatures, and the traps (section 12).
-- `docs/superpowers/research/2026-12-06-phase5-test-speed.md` — **R-SPEED**: where the gate's 45 minutes go, what was measured about saved maps, parallel games and flakiness, and the ranked options.
-- Phase 4's plan, section "Outcome": `docs/superpowers/plans/2026-12-05-dual-mode-phase4-shared-features.md` (gate, retry rules, pinned numbers, differences from CE, the three approved CE-mode changes).
+- `docs/archive/superpowers/research/2026-12-06-phase5-amc-combat-inventory.md` — **R-INV**: the 56 turrets by kind, every phase 5 XML field with counts and examples (section 1), what the kernel does with each today and today's shot from trigger to impact (2), the shared code involved (3), what earlier phases promised (4), existing tests and pinned numbers (5).
+- `docs/archive/superpowers/research/2026-12-06-phase5-ce-combat-behaviour.md` — **R-CE**: how each mechanic plays with CE and AMC, as rules, plain maths and worked examples with AMC numbers; section 0 lists ten findings to confirm in game; section 13 says what an analogue must keep and what it can drop.
+- `docs/archive/superpowers/research/2026-12-06-phase5-vanilla-combat-hooks.md` — **R-VAN**: vanilla 1.7's shot pipeline, flight, impact, armour, explosions, turret top, mortars, `CompExplosive`, with the exact signatures, and the traps (section 12).
+- `docs/archive/superpowers/research/2026-12-06-phase5-test-speed.md` — **R-SPEED**: where the gate's 45 minutes go, what was measured about saved maps, parallel games and flakiness, and the ranked options.
+- Phase 4's plan, section "Outcome": `docs/archive/superpowers/plans/2026-12-05-dual-mode-phase4-shared-features.md` (gate, retry rules, pinned numbers, differences from CE, the three approved CE-mode changes).
 
 **Paths:** `$RW` = the RimWorld install folder. `$AMC` = `$RW/Mods/AbsolutelyMoreCannonsCE`. `$RTH` = `$RW/Mods/RimTestHarness`. `$K` = `$AMC/Source/AbsolutelyMoreCannons/Standalone`, `$S` = `…/Shared`, `$B` = `…/BackendCE`. CE is the Workshop item `294100/2890901044`. Decompile with `~/.dotnet/tools/ilspycmd -t <Full.Type> <dll>`; the game assembly is `$RW/RimWorld.app/Contents/MacOS/Assembly-CSharp.dll`.
 

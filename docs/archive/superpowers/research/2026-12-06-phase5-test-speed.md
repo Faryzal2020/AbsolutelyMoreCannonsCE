@@ -354,7 +354,7 @@ From the per-case times: about 5-8 minutes. **The full gate** before a merge, as
 | CE steps 7, 8, 9 and the CE half of step 10 | about 17 | the CE payload (pinned by hash), `Common/Defs`, `Patches/`, the loader, the harness DLL and the CE-relevant scripts, CE's DLL, the game build | all of these unchanged since the last green CE run |
 
 The phase 4 plan already keeps the CE payload byte-identical outside two owner-approved tasks
-(`docs/superpowers/plans/2026-12-05-dual-mode-phase4-shared-features.md`, line 25); if phase 5 does the same and leaves
+(`docs/archive/superpowers/plans/2026-12-05-dual-mode-phase4-shared-features.md`, line 25); if phase 5 does the same and leaves
 `Common/Defs` alone, most phase 5 tasks would leave every CE input unchanged. **Risk:** an input outside the key (a
 Steam update of CE or of the game while offline mode is off; the memory notes record one game update mid-work), and
 fewer samples of the known-flaky CE cases, so a flake rate change goes unseen longer. A full run before the merge keeps

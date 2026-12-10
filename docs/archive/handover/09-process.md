@@ -4,7 +4,7 @@ This is what worked for phases 1 to 5. The owner chose it: a plan they review, t
 
 ## 1. Research
 
-Before a plan, write research documents into `docs/superpowers/research/` (one per subject, dated):
+Before a plan, write research documents into `docs/archive/superpowers/research/` (one per subject, dated):
 
 - What CE does, described in words from reading and decompiling. No CE code in the document.
 - What AMC has: an inventory of the defs, classes and XML fields the phase touches.
@@ -16,7 +16,7 @@ a game first, and when the research and the measurement disagree, the measuremen
 
 ## 2. The plan
 
-One file in `docs/superpowers/plans/`, named by date and phase. It holds:
+One file in `docs/archive/superpowers/plans/`, named by date and phase. It holds:
 
 - Goal, architecture, the spec it implements.
 - **Questions for the owner** at the top, each with a default answer in bold.
