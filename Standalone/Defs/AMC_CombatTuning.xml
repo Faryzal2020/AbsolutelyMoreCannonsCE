@@ -13,6 +13,9 @@
        bulletPlantDamageFactor  multiplier on an AMC round's Bullet hit on a plant: Combat Extended's plant factor for
                                vanilla's Bullet damage type (0.25; vanilla's is 1). Only AMC's own projectiles use it;
                                vanilla's Bullet def and every other gun are unchanged. Set it to 1 to undo it.
+       ammoFireDamageMultiplier  multiplier on a Flame hit's damage to an AMC ammo stack. Combat Extended's fire does
+                               more damage per hit than vanilla's; the kernel applies that to its own stacks only so
+                               they cook off at CE's rate. Set it to 1 for vanilla fire damage.
        explosionWallMultiplier  what vanilla's Wall multiplies an AMC explosion's damage by, in place of its own
                               damageMultipliers entry for the explosion's damage def (vanilla's Wall: Bomb 2, Thump 2).
                               Combat Extended removes those entries: 1. Only AMC's explosions use it; vanilla's Wall def
@@ -29,6 +32,7 @@
 		<speedIsCellsPerSecond>true</speedIsCellsPerSecond>
 		<bulletBuildingDamageFactor>0.25</bulletBuildingDamageFactor>
 		<bulletPlantDamageFactor>0.25</bulletPlantDamageFactor>
+		<ammoFireDamageMultiplier>1.9</ammoFireDamageMultiplier>
 		<explosionWallMultiplier>1</explosionWallMultiplier>
 	</AbsolutelyMoreCannons.Standalone.Combat.CombatTuningDef>
 

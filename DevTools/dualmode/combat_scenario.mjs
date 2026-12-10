@@ -5466,6 +5466,9 @@ async function ammoCookoff(h, { mode, name, need }) {
   }
   const good = (kind) => per.some((p) => p.kind === kind && p.flashTicks >= 2 && p.shrank);
   const meanFlashes = (kind) => round(mean(per.filter((p) => p.kind === kind).map((p) => p.flashes)), 2);
+  const fireIds = new Set(stacks.filter((st) => st.kind === 'fire').map((st) => st.id));
+  const flameHits = (await damageLog(h)).filter((d) => fireIds.has(d.victim) && d.def === 'Flame');
+  const flameTotal = round(flameHits.reduce((t, d) => t + d.amount, 0), 1);
   return {
     values: { fire: { flashesPerStack: meanFlashes('fire') }, blast: { flashesPerStack: meanFlashes('blast') } },
     checks: {
@@ -5474,7 +5477,15 @@ async function ammoCookoff(h, { mode, name, need }) {
       noProjectile: launches.length === 0,
       ...(mode === 'ce' ? {} : { listedForMerging: !!listed && listed.inList === true }),
     },
-    facts: { per, listed, mergeAttempts, shelf: shelf.error ?? shelf.id, launches: launches.length, launchDefs: [...new Set(launches.map(defOf))].slice(0, 5) },
+    facts: {
+      per,
+      listed,
+      mergeAttempts,
+      shelf: shelf.error ?? shelf.id,
+      launches: launches.length,
+      launchDefs: [...new Set(launches.map(defOf))].slice(0, 5),
+      fireDamage: { hits: flameHits.length, total: flameTotal, perStack: round(flameTotal / COOKOFF_STACKS, 1) },
+    },
   };
 }
 

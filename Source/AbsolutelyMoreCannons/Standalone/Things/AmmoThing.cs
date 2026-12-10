@@ -45,6 +45,17 @@ namespace AbsolutelyMoreCannons.Standalone
                 return;
             }
 
+            // Combat Extended's fire deals more damage per hit than vanilla's; apply that to AMC's own stacks so they cook
+            // off at CE's rate (TODO 136). This scales both the queued rounds and the stack's hit-point loss.
+            if (dinfo.Def == DamageDefOf.Flame)
+            {
+                float multiplier = CombatTuning.Current.ammoFireDamageMultiplier;
+                if (multiplier != 1f)
+                {
+                    dinfo.SetAmount(AmmoBurnRules.FireDamage(dinfo.Amount, multiplier));
+                }
+            }
+
             if (HitPoints - dinfo.Amount > 0f)
             {
                 var range = AmmoBurnRules.QueueFactorRange(def.smallVolume);

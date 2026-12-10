@@ -39,6 +39,12 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         public float bulletPlantDamageFactor = 0.25f;
 
         /// <summary>
+        /// Multiplier on a Flame hit's damage to an AMC ammo stack. Combat Extended patches vanilla's fire damage globally;
+        /// the kernel applies the extra fire damage to its own stacks only so they cook off at CE's rate (TODO 136).
+        /// </summary>
+        public float ammoFireDamageMultiplier = 1.9f;
+
+        /// <summary>
         /// What vanilla's Wall multiplies an AMC explosion's damage by, in place of its own <c>damageMultipliers</c> entry
         /// for the explosion's damage def (vanilla's Wall: Bomb 2, Thump 2). Combat Extended removes those entries, so 1;
         /// 2 gives vanilla's for Bomb.

@@ -17,6 +17,7 @@ internal static partial class Program
             True(t.speedIsCellsPerSecond, "speedIsCellsPerSecond");
             Near(t.bulletBuildingDamageFactor, 0.25f, 0f, "bulletBuildingDamageFactor");
             Near(t.bulletPlantDamageFactor, 0.25f, 0f, "bulletPlantDamageFactor");
+            Near(t.ammoFireDamageMultiplier, 1.9f, 0f, "ammoFireDamageMultiplier");
         });
 
         Test("penetration_round_trips", () =>

@@ -45,6 +45,10 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         /// <summary>The range the queue factor r is drawn from: 1-2 for small-volume ammo, else 0-1.</summary>
         public static (float min, float max) QueueFactorRange(bool smallVolume) => smallVolume ? (1f, 2f) : (0f, 1f);
 
+        /// <summary>A Flame hit's damage to an AMC stack, through the tuning's ammoFireDamageMultiplier (TODO 136).</summary>
+        public static float FireDamage(float amount, float multiplier)
+            => multiplier > 0f ? amount * multiplier : amount;
+
         /// <summary>
         /// True when one of <paramref name="queued"/> rounds goes off this tick, for a uniform <paramref name="roll"/> in
         /// [0, 1): roll &lt; queued / stackLimit.

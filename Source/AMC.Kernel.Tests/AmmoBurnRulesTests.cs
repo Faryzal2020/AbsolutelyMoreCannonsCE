@@ -72,6 +72,13 @@ internal static partial class Program
             Near(queued, 0, 0, "the queue is empty");
         });
 
+        Test("fire_damage_multiplier", () =>
+        {
+            Near(AmmoBurnRules.FireDamage(10f, 1.9f), 19f, 1e-4f, "1.9 x a 10-point fire hit");
+            Near(AmmoBurnRules.FireDamage(10f, 1f), 10f, 0f, "1 leaves it");
+            Near(AmmoBurnRules.FireDamage(10f, 0f), 10f, 0f, "no multiplier: unchanged");
+        });
+
         Test("detonation_chance_is_three_quarters_below_full_health", () =>
         {
             Near(AmmoBurnRules.DetonationChance(99, 100), 0.75f, 1e-6f, "just below full");
