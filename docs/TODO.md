@@ -6,7 +6,7 @@ Problems found during the dual-mode work that are not yet done or settled. Archi
 
 Pending: 78 items (2026-12-10 split; 7 implemented and 1 settled added to the archive).
 
-Implemented on `feature/todo-implementation` but still pending a dedicated in-game case: TODO 66, 116, 118, 119, 145b, 146.
+Implemented on `feature/todo-implementation` but still pending a dedicated in-game case: TODO 19, 37, 38, 47, 66, 116, 118, 119, 145b, 146.
 
 Each entry says what was seen, the evidence, and when. An item's number is permanent (scripts, plans and other
 items cite it as "TODO n"), so items keep their numbers and are grouped by subject. A new item takes the next free
