@@ -4,7 +4,9 @@ Problems found during the dual-mode work that are not yet done or settled. Archi
 [docs/archive/TODO-done.md](archive/TODO-done.md) (closed/fixed) and
 [docs/archive/TODO-settled.md](archive/TODO-settled.md) (owner-decided, kept, or documented as no action).
 
-Pending: 86 items (2026-12-10 split).
+Pending: 78 items (2026-12-10 split; 7 implemented and 1 settled added to the archive).
+
+Implemented on `feature/todo-implementation` but still pending a dedicated in-game case: TODO 66, 116, 118, 119, 145b, 146.
 
 Each entry says what was seen, the evidence, and when. An item's number is permanent (scripts, plans and other
 items cite it as "TODO n"), so items keep their numbers and are grouped by subject. A new item takes the next free
@@ -225,13 +227,6 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 - **Evidence:** these already resolve to null and their code paths are dead: the type `CombatExtended.TurretTop` (so `TryPatchCETurretTop` and `Postfix_TurretTopDraw` never apply), `Building_TurretGunCE.resetTargetTicks`, `CompAmmoUser.IsReloading`, `ProjectileCE.exactRotation`, a `shotHeight` field on the verb, and `IsOperational`/`CanSetTarget` on the CE turret classes. Leftovers from older CE versions, it seems.
 - **Idea:** delete them, or point them at the members today's CE has.
 
-### 24. Standalone: three stand-in stats would show on every item and pawn
-
-- **Seen:** 2026-12-04, whole-branch review of phase 2. Inferred from the def fields, not seen in a windowed game.
-- **Evidence:** the stand-in StatDefs `Bulk`, `AimingAccuracy` and `ReloadSpeed` (`Standalone/Defs/StandIns/Stats.xml`) have no hide flag (`showIfUndefined`, `alwaysHide`, `hideAtValue`), so in a Standalone game they would appear on every item and pawn of every mod. The design's mapping table says Bulk is "not shown".
-- **Idea:** hide them (for example `alwaysHide` on `Bulk`, `showIfUndefined false` where that fits), once the owner has looked at the info card in a windowed Standalone game.
-- **Update 2026-12-07 (phase 5 Task 10):** `AimingAccuracy` now has a meaning without CE on unmanned turrets: the kernel's accuracy model reads an unmanned turret's own value (Aimed Shot leaves max(0, 1 − aiming) / sights of the sway), and the stand-in now carries Combat Extended's post-process curve, so the value reads as with CE (the U-Flak 38's 0.90 shows 70 %). Where it shows: the info card of the six unmanned turrets that set it (`Unmanned/U20mmFlak38.xml`, `U20mmSPzMarder.xml`, `U40mmDCA40.xml`, `U57mmDeacon.xml`, `U127mmMark16.xml`, `U152mmMsta.xml`, 0.90-1.10 before the curve), and, since the stand-in still has no hide flag, every pawn's (as the curve's value at 1.0: 75 %), where nothing reads it (a gunner's aiming comes from his Shooting level). Hiding it on pawns, or on everything, is the owner's decision; nothing was changed for it.
-
 ### 33. Standalone: the dev "Hot reload Defs" action undoes AMC's ammo setup until a restart
 
 - **Seen:** 2026-12-05, phase 3 Task 7 review (code reading of `Verse.PlayDataLoader.HotReloadDefs`, not run).
@@ -256,13 +251,6 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 - **Seen:** 2026-12-05, phase 4 Task 5 review (recorded in Task 6).
 - **Evidence:** `Shared/CompTurretModeSwap.cs` marks the new turret as already spawned with `newTurret.GetType().GetField("everSpawned", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)`. `everSpawned` is a private field of the kernel turret (`Standalone/Things/Building_TurretGunCE.cs`), and `Type.GetField` does not return private fields of a base class, so for a turret whose class is a subclass of the kernel turret (for example the multi-verb turret) the lookup returns null, the `?.SetValue` does nothing, and the swap silently gives the free magazine again away from the home map. Latent today: all 13 turrets with an alternate def use the base class.
 - **Idea:** look the field up on the kernel turret's type (`typeof(Building_TurretGunCE)` in the Standalone build, inside the existing `Backend.IsCE` branch) or walk the base types; `swap-empty-away` on a subclass turret would catch it. Not fixed now.
-
-### 48. The high-RPM sub-tick spacing pushes extra shots along a mirrored heading, and is 0 for every AMC gun
-
-- **Seen:** 2026-12-05, phase 4 Task 8 (muzzle origin), CE reference run of `feature_scenario.mjs --case=high-rpm-spacing`.
-- **Evidence:** above 3600 RPM `Postfix_Verb_LaunchProjectileCE_TryCastShot` (`Shared/HarmonyPatches.cs`) fires the extra shots of a tick, the i-th of n with `pendingSubTickOffset = (n - 1 - i) x 60 x speed / RPM`, and `Postfix_ProjectileCE_Launch_V2` moves the projectile by that distance along `(sin r, cos r)`, r = `shotRotation`. Both Combat Extended (`BaseTrajectoryWorker.ShotRotation`: `-90 + atan2(dz, dx)`) and the kernel (`ProjectileCE.HeadingOf`) measure `shotRotation` counter-clockwise from north, where the heading is `(-sin r, cos r)`: the push is mirrored in x (backwards for a shot due east or west). Latent: only `Turret_30mmGAU8Avenger_Base` goes above 3600 RPM (3900), where a tick holds at most n = 2 shots and the extra shot (i = 1) gets `(2 - 1 - 1) x d = 0`; with CE the GAU-8's two shots of a tick leave from the same muzzle point (4 pairs per 50-round burst, gap 0.000), and the kernel now does the same (it calls the same postfix after its launch).
-- **Re-measured with the kernel's own flight (2026-12-07, phase 5 Task 9 (`feat: the kernel flies its own projectiles; line of fire judged from the muzzle`)):** the kernel's shot now flies along its own heading (`ProjectileCE.headingDeg`, clockwise from north, the turret top's rotation), and `shotRotation` is that heading in Combat Extended's convention (counter-clockwise: `-headingDeg`), which the shared push still reads as `(sin r, cos r)`: so the push is mirrored across the line of flight, and the pushed shot then flies parallel to its line, off it by the mirrored part. Without CE, `high-rpm-spacing`'s forced three-shot ticks (line of fire 1.975 degrees off north): the middle shot pushed by the rule's 2.785 cells, 2.778 along the line and 0.192 across it, the other two at the muzzle (gap 0); the GAU-8's same-tick pairs at 3900 RPM still leave 0 apart. Still latent at the def's RPM; not decided here.
-- **Idea:** decide what the spacing should be (the extra shots of a tick spread over the tick's flight, so i = 1 of 2 should be about half a tick ahead), use the heading the projectile flies, and change both modes together (a CE-mode change). `high-rpm-spacing` asserts today's rule (gap 0 at the def's 3900 RPM; and, with three shots forced into a tick, the middle one pushed 2.785 cells along `(sin r, cos r)`, measured with CE as 2.778 cells backwards on a westward line of fire); update it with the fix.
 
 ### 58. With CE a burst is redirected even with preserve ammo off; without CE it is not (untested)
 
@@ -350,12 +338,6 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 - **Evidence (code, not run):** `Shared/CompTurretModeSwap.cs` carries prioritize closest (`prioritizeClosestEnabled`) and preserve ammo (`preserveAmmo`) onto the replacement turret (lines 176-177, 256-269), and nothing else of the turret's toggles: the replacement starts with its def's fire mode and aim mode and its def's continuous-firing default. This is shared code from before phase 4, so CE mode does the same.
 - **Idea:** carry the three over as the two are; it changes the shared code, so the CE payload (needs the CE-invariance evidence of R-TEST section 5, or the owner's decision to change CE mode).
 
-### 84. The FCS aim-time bonus does not shorten Aimed Shot's aiming time (both modes)
-
-- **Seen:** 2026-12-06, phase 4 final review ("declined to judge", recorded here).
-- **Evidence (code, not run):** the shared postfix `HarmonyPatches_AccuracyControl.Postfix_TurretWarmupScale` scales the turret's `burstWarmupTicksLeft` only on the tick it is newly set from 0 or less to more than 3 (the warm-up's start). With CE, Aimed Shot's extra aiming time is CE's own and comes after that warm-up; without CE the kernel's aim (`Standalone/Modes/AimDelay.cs`, Task 13) likewise runs after it. So the FCS item's `aimTimeMultiplier` shortens the warm-up only, not the aim, in either mode; the modes match (the kernel follows CE mode's existing behaviour).
-- **Idea:** decide whether the FCS should shorten the aim too; doing it with CE changes the CE payload.
-
 ### 95. `modes_scenario burst-pacing` (Standalone): one attempt in which the unmanned Flak 38 never took its target
 
 - **Seen:** 2026-12-06, the gate run on `ecf6b8e`: attempt 1 launched nothing in 6000 ticks and the case passed on its one allowed no-launch retry.
@@ -425,14 +407,6 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 - **Not established:** why (CE's saved trajectory state for an arcing shell, or how the harness's launch set it up). Phase 4's save-load cases cover turrets, not shells in flight.
 - **Status (2026-12-08, `vanilla-wip`):** O4 deferred at low priority; documented as a CE-mode known issue in `docs/KNOWN_ISSUES.md`.
 
-### 113. Without CE, a pawn target is twice as wide for the kernel's flight as for Combat Extended's
-
-- **Seen:** 2026-12-07, phase 5 Task 10 (reading R-CE section 2 beside `FlightRules.TargetHalfWidth`).
-- **Evidence:** with CE a standing human's collision box is 0.5 cells wide (`GetCollisionBodyFactors` reads (0.5, 1) for a Drifter, measured in Task 10). The kernel's flight meets an intended pawn when its centre is within 0.5 × body size (at least 0.5) of the line: a band 1.0 wide for a human. Task 10 brought the pawn's height to CE's 1.0 (it was 1.5), which `ref-burst-pattern`'s shot 2 needs; the width was left: no accuracy case is at its edge (an aimed Flak 38's sideways error stays within 0.35 cells at 40), but a Snapshot burst or a Shooting-0 gunner hits a pawn more often without CE than with it.
-- **Idea:** halve the half width (0.25 × body size, as CE's box) when a case measures hit shares of a wider sideways spread, and say which cases move.
-- **Gate restructure (2026-12-07):** hit shares are parity now (`ref-burst-pattern`, `ref-guided`: `docs/parity/phase5-combat.md`); no gate case depends on the width. The idea above stays.
-- **Status (2026-12-08, `vanilla-wip`):** O13 left as-is unless play shows it; documented in `docs/KNOWN_ISSUES.md`.
-
 ### 115. Without CE, a hit on an unarmoured man deals and kills less than with CE, and fragments get through power armour by half
 
 - **Seen:** 2026-12-07, phase 5 Task 12, `combat_scenario.mjs --mode=standalone --case=ref-armour` after the kernel's penetration and damage went through the tuning constants (sharp mm x 0.05, blunt MPa x 0.01, damage x 1).
@@ -465,22 +439,6 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 - **Idea:** read the equipment's stat on launch and multiply before the conversion; check first whether any AMC gun sets it.
 - **Status (2026-12-08, `vanilla-wip`):** O13 left as-is; documented in `docs/KNOWN_ISSUES.md`.
 
-### 120. Without CE, a small shell's blast deals walls a cell or two away less than with CE (vanilla's falloff, the owner's choice)
-
-- **Seen:** 2026-12-07, phase 5 Task 13, `combat_scenario.mjs ref-explosion` without CE (10 shells per number), once the one named cause of a size difference was closed (Combat Extended removes vanilla's Wall `damageMultipliers`, Bomb x2: the tuning's `explosionWallMultiplier`, 1).
-- **Evidence:** Bomb damage per shell on a granite wall 1 / 2 / 3 / 5 cells from the burst, CE / without CE: 155 mm HE (radius 5.5, 549) 2196 / 1647 / 988 / 549 against 1878 / 1558 / 1238 / 599 (x0.85, 0.95, 1.25, 1.09: within +-30%); 76 mm HE (radius 2.5, 132) 528 / 396 / 238 / 0 against 358 / 190 / 105 / 0 (x0.68, 0.48, 0.44). The 76 mm's numbers are vanilla's falloff alone (question 6, the owner's choice: a straight line from the centre to 20% at the radius): 132 x (1 - 0.8 x d / 2.5) x 4 is 359 at 1 cell, 190 at 2, and 106 at 3 (the wall at 3 is one of the neighbouring cells both modes add, at the edge's 20%), where CE's curve keeps 100% to 1.5 cells and 50% at 2.5. The damage (132) and the building factor (Bomb x4) are the same in both modes; penetration does not act on walls. A shell of a larger radius stays close to CE's within it because a straight line over 5.5 cells and CE's curve meet near 2-5 cells.
-- **The same falloff, a radius-1 blast's neighbours:** `explosion-overhead-ap` (the overhead 127 mm APHE's comp blast, Bomb 1082, radius 1, bursting in a wall of a 3x3 block): its middle wall takes 4328 a shell in both modes, its four neighbours (1 cell away, the blast's edge) 3461 a shell together without CE against 17312 with CE (x0.2: vanilla's edge is 20%, CE's curve is 100% to 1.5 cells). Not compared (a fact of the case).
-- **Left:** the three 76 mm walls are pending without CE in `ref-explosion` (`FALLOFF_PENDING`: six band values, `bomb` and `all` at 1, 2 and 3 cells, left out of its band, and the three `bomb` values out of `explosionWalls30`; the reason in `facts.compare`). The owner may choose CE's curve later (the plan's question 6); then the entry and `FALLOFF_PENDING` go.
-- **Gate restructure (2026-12-07): the three 76 mm numbers moved to the parity report, no longer a gate matter.** `FALLOFF_PENDING`'s numbers are parity without CE (with their reason), with each `all` number (stray fragments); the other `bomb` numbers are deterministic and stay pass/fail (`nearCe`, and `explosionWalls30` without the three). The owner's choice of falloff (question 6) is unchanged.
-- **Status (2026-12-08, `vanilla-wip`):** O7 kept on vanilla falloff unless playtest feels wrong; documented in `docs/KNOWN_ISSUES.md`.
-
-### 126. Without CE an altitude-fuse shell over a thick roof bursts and throws its fragments from under the roof
-
-- **Seen:** 2026-12-07, phase 5 Task 15 review (by reading; no case covers it).
-- **Evidence:** `ProjectileCE.LandOverhead` lets an armed altitude fuse burst (`BurstsAtDestination`, `AirburstHere`) before vanilla's roof rule, so a shell coming down on a cell under a thick roof bursts `burstAltitude` cells up and its fragments fly from there, through the roof. Whether Combat Extended stops such a shell or its fragments at the roof is not checked.
-- **Idea:** a case with the indirect 76 mm airburst at the walls range's thick-roof room (as `indirect-roofs` does with the GCT) in both modes; then decide whether the roof rule comes first.
-- **Status (2026-12-08, `vanilla-wip`):** O13 left as-is; documented in `docs/KNOWN_ISSUES.md`.
-
 ### 129. Without CE, the guided round differs from CE's in small ways (phase 5 Task 16)
 
 - **Seen:** 2026-12-07, phase 5 Task 16, by reading `BackendCE/TrajectoryWorkers.cs` (`VLSTrajectoryWorker`, `TrajectoryWorkerUtility`) against the kernel's `Standalone/Things/GuidedFlight.cs`; no case shows a difference (`combat_scenario.mjs` ref-guided, guided-first-tick, guided-retarget, guided-indirect, guided-ground-cell pass in both modes).
@@ -498,19 +456,6 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 - **An ordinary rifle at a longer range (2026-12-08, phase 5 Task 20):** `shield-pawn-fire` now also fires the same seeded pawn with the vanilla assault rifle (`Gun_AssaultRifle`, taken up by the game's Equip job) from 28 cells north (inside the arc), 60 shots, parity only (`rifleNorth28.gunnerShare`, the share of the shots striking the gunner or his turret that struck him). With CE (recording run): 7 on the gunner, 14 on the turret, 39 missed both, 4 stopped by the shield: 0.333; CE again in the parity run: 8, 8, 44 missed, 2 stopped: 0.5; the gunner's hits at heights 0.86-1.05 (none below the shield's 0.85). Without CE (parity run): 6 on the gunner, 37 on the turret (19 of them shield stops), 17 elsewhere: 0.14. In the same parity run the sniper at 12 cells: with CE 60 of 60 on the gunner (heights 0.87-0.90), without CE 0.152 (18 shield stops). So against a rifle at that range CE's shield does stop a few rounds and most miss altogether; the gunner is still better protected from the front without CE, by less than against a sniper. Numbers in `docs/parity/phase5-combat.md`.
 - **Owner:** question O8 of the phase 5 plan's "Outcome".
 - **Status (2026-12-08, `vanilla-wip`):** O8 kept as-is for now in both modes; documented as a mode difference / known caveat in `docs/KNOWN_ISSUES.md`.
-
-### 136. Without CE a burning ammo stack cooks off about a third as fast as with CE
-
-- **Seen:** 2026-12-08, phase 5 Task 19 fix round 1, the parity run (`docs/parity/phase5-combat.md`, `ammo-cookoff`): 12
-  stacks of 150 `Ammo_30x173mmNATO_HE` set on fire, ShotFlash flecks a stack over 1500 ticks: CE 48.25 (reference) and
-  49.25 (this run), without CE 18.5. After a 90-point blast the modes are close (CE 68.67 / 65.92, without CE 86.25).
-- **Evidence:** both modes queue rounds by the same rule from each damaging hit (R-CE 12), so the difference lies in the
-  hits a burning item takes (how often and how hard the fire damages it). Not investigated (a statistic: parity, not a
-  failure; the owner's test standard).
-- **Idea:** compare the Flame hits on a burning item in both modes (`damage` events on the stack) before deciding
-  whether to match them.
-- **Final parity run (2026-12-08, phase 5 Task 20):** on fire CE 48.25 (reference) and 47.92 (this run), without CE 19.92; after the blast CE 68.67 / 62.33, without CE 84.17. Question O10 of the phase 5 plan's "Outcome".
-- **Root cause checked (2026-12-08, `vanilla-wip`):** `CombatExtended.dll` globally patches `RimWorld.Fire.DoFireDamage` (`Harmony_Fire_DoFireDamage`) and fire growth/ticking, so CE fires deal more damage per hit to burning items than vanilla `Fire`; because `AmmoThing` queues rounds in proportion to `damage / hitPoints`, burning stacks cook off slower in Standalone mode while blast-damaged stacks match. Documented in `docs/KNOWN_ISSUES.md`.
 
 ### 138. Without CE, the kernel's flight ignores a launch's hit flags
 
@@ -533,12 +478,6 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
   - the FCS branch of mid-burst tracking (`CanTrackMidBurst`) for indirect fire: the indirect turrets that take an FCS fire bursts of 1;
   - a downed gunner lying on an open-top turret's seat cell, a pawn walking through that cell (the gun shield's code leaves both out), and another mod's `Bullet` subclass that acts on the hit thing before `base.Impact` (it sees the gunner, not the turret the shield sends the shot to).
 - **Idea:** a unit test each for the first two; a case for the third and fourth if they ever matter in play.
-
-### 141. `explosionRadius` in an airburst's fragment specs does nothing in either mode
-
-- **Seen:** 2026-12-08, the phase 5 whole-branch review. Predates phase 5.
-- **Evidence:** `CompProperties_AirburstFragments`' fragment entries take an `explosionRadius` (`Shared/CompAirburstFragments.cs`: "> 0 = explode on impact"), which only the fragment class `ProjectileCE_AMCFragment` reads; no AMC def uses that class, so a radius set there has no effect with CE or without it.
-- **Idea:** the owner may want to know: either give the fragments that class where a radius is wanted, or remove the field from the specs that set it.
 
 ### 145. Without CE: a colonist on a cell ordered under direct fire is struck at full chance; a roof collapse sits outside the impact's safety net
 

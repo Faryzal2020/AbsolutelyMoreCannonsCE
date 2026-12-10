@@ -4,7 +4,7 @@ Moved out of [docs/TODO.md](../TODO.md) on 2026-12-10. These items are closed or
 and are cited by plans and commits. Pending work is in [docs/TODO.md](../TODO.md); owner-settled decisions are in
 [docs/archive/TODO-settled.md](TODO-settled.md).
 
-Count: 44 items.
+Count: 51 items.
 
 ## Before release
 
@@ -377,3 +377,75 @@ Count: 44 items.
 - **Evidence:** the sway, recoil and spread reduction sliders and per-turret overrides act only through `HarmonyPatches_AccuracyControl`'s patches on Combat Extended's `GetSwayVec`, `GetRecoilVec` and `ShiftVecReportFor`, which the kernel verb does not have (the Standalone payload's `harmony_patches` lists none of them; the CE payload's does). Without CE they change no shot, so the three sliders, "Show Accuracy Override Info" and `Comp_AccuracyOverride`'s inspect line ("AMC Accuracy Overrides") are hidden there behind `Backend.IsCE` (the `overlay` scenario checks the inspect line: shown with CE, absent without).
 - **Idea:** when a later phase (phase 5: sway, recoil, spread on the kernel) gives these settings an effect without CE, show the rows and the inspect line again in the no-CE mode.
 - **Decided 2026-12-06 (owner):** keep them hidden without CE until phase 5 gives them an effect.
+
+## Implemented 2026-12-10
+
+### 24. Standalone: three stand-in stats would show on every item and pawn
+
+**Implemented (2026-12-10, `feature/todo-implementation`):** `Bulk` has `alwaysHide`; `AimingAccuracy` and `ReloadSpeed` stay visible on pawns. Def-only change; no in-game case.
+
+- **Seen:** 2026-12-04, whole-branch review of phase 2. Inferred from the def fields, not seen in a windowed game.
+- **Evidence:** the stand-in StatDefs `Bulk`, `AimingAccuracy` and `ReloadSpeed` (`Standalone/Defs/StandIns/Stats.xml`) have no hide flag (`showIfUndefined`, `alwaysHide`, `hideAtValue`), so in a Standalone game they would appear on every item and pawn of every mod. The design's mapping table says Bulk is "not shown".
+- **Idea:** hide them (for example `alwaysHide` on `Bulk`, `showIfUndefined false` where that fits), once the owner has looked at the info card in a windowed Standalone game.
+- **Update 2026-12-07 (phase 5 Task 10):** `AimingAccuracy` now has a meaning without CE on unmanned turrets: the kernel's accuracy model reads an unmanned turret's own value (Aimed Shot leaves max(0, 1 − aiming) / sights of the sway), and the stand-in now carries Combat Extended's post-process curve, so the value reads as with CE (the U-Flak 38's 0.90 shows 70 %). Where it shows: the info card of the six unmanned turrets that set it (`Unmanned/U20mmFlak38.xml`, `U20mmSPzMarder.xml`, `U40mmDCA40.xml`, `U57mmDeacon.xml`, `U127mmMark16.xml`, `U152mmMsta.xml`, 0.90-1.10 before the curve), and, since the stand-in still has no hide flag, every pawn's (as the curve's value at 1.0: 75 %), where nothing reads it (a gunner's aiming comes from his Shooting level). Hiding it on pawns, or on everything, is the owner's decision; nothing was changed for it.
+
+### 48. The high-RPM sub-tick spacing pushes extra shots along a mirrored heading, and is 0 for every AMC gun
+
+**Implemented (2026-12-10, `feature/todo-implementation`):** `high-rpm-spacing` passed: same-tick pairs 1.508 cells apart, forced triples 1.006 / 2.011.
+
+- **Seen:** 2026-12-05, phase 4 Task 8 (muzzle origin), CE reference run of `feature_scenario.mjs --case=high-rpm-spacing`.
+- **Evidence:** above 3600 RPM `Postfix_Verb_LaunchProjectileCE_TryCastShot` (`Shared/HarmonyPatches.cs`) fires the extra shots of a tick, the i-th of n with `pendingSubTickOffset = (n - 1 - i) x 60 x speed / RPM`, and `Postfix_ProjectileCE_Launch_V2` moves the projectile by that distance along `(sin r, cos r)`, r = `shotRotation`. Both Combat Extended (`BaseTrajectoryWorker.ShotRotation`: `-90 + atan2(dz, dx)`) and the kernel (`ProjectileCE.HeadingOf`) measure `shotRotation` counter-clockwise from north, where the heading is `(-sin r, cos r)`: the push is mirrored in x (backwards for a shot due east or west). Latent: only `Turret_30mmGAU8Avenger_Base` goes above 3600 RPM (3900), where a tick holds at most n = 2 shots and the extra shot (i = 1) gets `(2 - 1 - 1) x d = 0`; with CE the GAU-8's two shots of a tick leave from the same muzzle point (4 pairs per 50-round burst, gap 0.000), and the kernel now does the same (it calls the same postfix after its launch).
+- **Re-measured with the kernel's own flight (2026-12-07, phase 5 Task 9 (`feat: the kernel flies its own projectiles; line of fire judged from the muzzle`)):** the kernel's shot now flies along its own heading (`ProjectileCE.headingDeg`, clockwise from north, the turret top's rotation), and `shotRotation` is that heading in Combat Extended's convention (counter-clockwise: `-headingDeg`), which the shared push still reads as `(sin r, cos r)`: so the push is mirrored across the line of flight, and the pushed shot then flies parallel to its line, off it by the mirrored part. Without CE, `high-rpm-spacing`'s forced three-shot ticks (line of fire 1.975 degrees off north): the middle shot pushed by the rule's 2.785 cells, 2.778 along the line and 0.192 across it, the other two at the muzzle (gap 0); the GAU-8's same-tick pairs at 3900 RPM still leave 0 apart. Still latent at the def's RPM; not decided here.
+- **Idea:** decide what the spacing should be (the extra shots of a tick spread over the tick's flight, so i = 1 of 2 should be about half a tick ahead), use the heading the projectile flies, and change both modes together (a CE-mode change). `high-rpm-spacing` asserts today's rule (gap 0 at the def's 3900 RPM; and, with three shots forced into a tick, the middle one pushed 2.785 cells along `(sin r, cos r)`, measured with CE as 2.778 cells backwards on a westward line of fire); update it with the fix.
+
+### 84. The FCS aim-time bonus does not shorten Aimed Shot's aiming time (both modes)
+
+**Implemented (2026-12-10, `feature/todo-implementation`):** FCS text/comments say warm-up only; no AimDelay or CE aim-time code.
+
+- **Seen:** 2026-12-06, phase 4 final review ("declined to judge", recorded here).
+- **Evidence (code, not run):** the shared postfix `HarmonyPatches_AccuracyControl.Postfix_TurretWarmupScale` scales the turret's `burstWarmupTicksLeft` only on the tick it is newly set from 0 or less to more than 3 (the warm-up's start). With CE, Aimed Shot's extra aiming time is CE's own and comes after that warm-up; without CE the kernel's aim (`Standalone/Modes/AimDelay.cs`, Task 13) likewise runs after it. So the FCS item's `aimTimeMultiplier` shortens the warm-up only, not the aim, in either mode; the modes match (the kernel follows CE mode's existing behaviour).
+- **Idea:** decide whether the FCS should shorten the aim too; doing it with CE changes the CE payload.
+
+### 113. Without CE, a pawn target is twice as wide for the kernel's flight as for Combat Extended's
+
+**Implemented (2026-12-10, `feature/todo-implementation`):** `FlightRules.TargetHalfWidth` is 0.25 x body size; flight tests updated and passing.
+
+- **Seen:** 2026-12-07, phase 5 Task 10 (reading R-CE section 2 beside `FlightRules.TargetHalfWidth`).
+- **Evidence:** with CE a standing human's collision box is 0.5 cells wide (`GetCollisionBodyFactors` reads (0.5, 1) for a Drifter, measured in Task 10). The kernel's flight meets an intended pawn when its centre is within 0.5 × body size (at least 0.5) of the line: a band 1.0 wide for a human. Task 10 brought the pawn's height to CE's 1.0 (it was 1.5), which `ref-burst-pattern`'s shot 2 needs; the width was left: no accuracy case is at its edge (an aimed Flak 38's sideways error stays within 0.35 cells at 40), but a Snapshot burst or a Shooting-0 gunner hits a pawn more often without CE than with it.
+- **Idea:** halve the half width (0.25 × body size, as CE's box) when a case measures hit shares of a wider sideways spread, and say which cases move.
+- **Gate restructure (2026-12-07):** hit shares are parity now (`ref-burst-pattern`, `ref-guided`: `docs/parity/phase5-combat.md`); no gate case depends on the width. The idea above stays.
+- **Status (2026-12-08, `vanilla-wip`):** O13 left as-is unless play shows it; documented in `docs/KNOWN_ISSUES.md`.
+
+### 120. Without CE, a small shell's blast deals walls a cell or two away less than with CE (vanilla's falloff, the owner's choice)
+
+**Implemented (2026-12-10, `feature/todo-implementation`):** `ref-explosion` passed; 76 mm d1/d2/d3 = 528 / 397.3 / 240.0.
+
+- **Seen:** 2026-12-07, phase 5 Task 13, `combat_scenario.mjs ref-explosion` without CE (10 shells per number), once the one named cause of a size difference was closed (Combat Extended removes vanilla's Wall `damageMultipliers`, Bomb x2: the tuning's `explosionWallMultiplier`, 1).
+- **Evidence:** Bomb damage per shell on a granite wall 1 / 2 / 3 / 5 cells from the burst, CE / without CE: 155 mm HE (radius 5.5, 549) 2196 / 1647 / 988 / 549 against 1878 / 1558 / 1238 / 599 (x0.85, 0.95, 1.25, 1.09: within +-30%); 76 mm HE (radius 2.5, 132) 528 / 396 / 238 / 0 against 358 / 190 / 105 / 0 (x0.68, 0.48, 0.44). The 76 mm's numbers are vanilla's falloff alone (question 6, the owner's choice: a straight line from the centre to 20% at the radius): 132 x (1 - 0.8 x d / 2.5) x 4 is 359 at 1 cell, 190 at 2, and 106 at 3 (the wall at 3 is one of the neighbouring cells both modes add, at the edge's 20%), where CE's curve keeps 100% to 1.5 cells and 50% at 2.5. The damage (132) and the building factor (Bomb x4) are the same in both modes; penetration does not act on walls. A shell of a larger radius stays close to CE's within it because a straight line over 5.5 cells and CE's curve meet near 2-5 cells.
+- **The same falloff, a radius-1 blast's neighbours:** `explosion-overhead-ap` (the overhead 127 mm APHE's comp blast, Bomb 1082, radius 1, bursting in a wall of a 3x3 block): its middle wall takes 4328 a shell in both modes, its four neighbours (1 cell away, the blast's edge) 3461 a shell together without CE against 17312 with CE (x0.2: vanilla's edge is 20%, CE's curve is 100% to 1.5 cells). Not compared (a fact of the case).
+- **Left:** the three 76 mm walls are pending without CE in `ref-explosion` (`FALLOFF_PENDING`: six band values, `bomb` and `all` at 1, 2 and 3 cells, left out of its band, and the three `bomb` values out of `explosionWalls30`; the reason in `facts.compare`). The owner may choose CE's curve later (the plan's question 6); then the entry and `FALLOFF_PENDING` go.
+- **Gate restructure (2026-12-07): the three 76 mm numbers moved to the parity report, no longer a gate matter.** `FALLOFF_PENDING`'s numbers are parity without CE (with their reason), with each `all` number (stray fragments); the other `bomb` numbers are deterministic and stay pass/fail (`nearCe`, and `explosionWalls30` without the three). The owner's choice of falloff (question 6) is unchanged.
+- **Status (2026-12-08, `vanilla-wip`):** O7 kept on vanilla falloff unless playtest feels wrong; documented in `docs/KNOWN_ISSUES.md`.
+
+### 136. Without CE a burning ammo stack cooks off about a third as fast as with CE
+
+**Implemented (2026-12-10, `feature/todo-implementation`):** `ammo-cookoff` gate-sized fire rate 47.0 flashes/stack vs CE 48.25.
+
+- **Seen:** 2026-12-08, phase 5 Task 19 fix round 1, the parity run (`docs/parity/phase5-combat.md`, `ammo-cookoff`): 12
+  stacks of 150 `Ammo_30x173mmNATO_HE` set on fire, ShotFlash flecks a stack over 1500 ticks: CE 48.25 (reference) and
+  49.25 (this run), without CE 18.5. After a 90-point blast the modes are close (CE 68.67 / 65.92, without CE 86.25).
+- **Evidence:** both modes queue rounds by the same rule from each damaging hit (R-CE 12), so the difference lies in the
+  hits a burning item takes (how often and how hard the fire damages it). Not investigated (a statistic: parity, not a
+  failure; the owner's test standard).
+- **Idea:** compare the Flame hits on a burning item in both modes (`damage` events on the stack) before deciding
+  whether to match them.
+- **Final parity run (2026-12-08, phase 5 Task 20):** on fire CE 48.25 (reference) and 47.92 (this run), without CE 19.92; after the blast CE 68.67 / 62.33, without CE 84.17. Question O10 of the phase 5 plan's "Outcome".
+- **Root cause checked (2026-12-08, `vanilla-wip`):** `CombatExtended.dll` globally patches `RimWorld.Fire.DoFireDamage` (`Harmony_Fire_DoFireDamage`) and fire growth/ticking, so CE fires deal more damage per hit to burning items than vanilla `Fire`; because `AmmoThing` queues rounds in proportion to `damage / hitPoints`, burning stacks cook off slower in Standalone mode while blast-damaged stacks match. Documented in `docs/KNOWN_ISSUES.md`.
+
+### 141. `explosionRadius` in an airburst's fragment specs does nothing in either mode
+
+**Implemented (2026-12-10, `feature/todo-implementation`):** `ref-airburst` passed; 40 fragments/shell with the explosive fragment defs.
+
+- **Seen:** 2026-12-08, the phase 5 whole-branch review. Predates phase 5.
+- **Evidence:** `CompProperties_AirburstFragments`' fragment entries take an `explosionRadius` (`Shared/CompAirburstFragments.cs`: "> 0 = explode on impact"), which only the fragment class `ProjectileCE_AMCFragment` reads; no AMC def uses that class, so a radius set there has no effect with CE or without it.
+- **Idea:** the owner may want to know: either give the fragments that class where a radius is wanted, or remove the field from the specs that set it.

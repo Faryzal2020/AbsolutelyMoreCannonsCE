@@ -4,7 +4,7 @@ Moved out of [docs/TODO.md](../TODO.md) on 2026-12-10. These items are settled b
 conclusion, or a documented "no action"; they are not implementation work. Pending work is in
 [docs/TODO.md](../TODO.md); completed work is in [docs/archive/TODO-done.md](TODO-done.md).
 
-Count: 15 items.
+Count: 16 items.
 
 ## Before release
 
@@ -144,3 +144,14 @@ Count: 15 items.
 - **Seen:** 2026-12-06, phase 4 final review ("declined to judge", recorded here).
 - **Evidence (code, not run):** phase 4 Task 6 (the owner's decision A) removed the FCS range bonus, and with it the field `rangeMultiplier` of `FCSPropertiesDefExtension`, in both payloads. AMC's own `Items_FCS.xml` no longer sets it; another mod's patch that still does makes the game log an XML error for an unknown field at load (with CE as without). It follows from the owner's decision; no such mod is known.
 - **Idea:** if one turns up, keep a dead `rangeMultiplier` field that is read by nothing (changes the CE payload), or tell its author.
+
+## Settled 2026-12-10
+
+### 126. Without CE an altitude-fuse shell over a thick roof bursts and throws its fragments from under the roof
+
+**Settled (2026-12-10):** CE's `ProjectileCE_Bursting` and AMC's CE-mode `ProjectileCE_Airburst` burst in mid-air before any roof check; no mode difference and no code change.
+
+- **Seen:** 2026-12-07, phase 5 Task 15 review (by reading; no case covers it).
+- **Evidence:** `ProjectileCE.LandOverhead` lets an armed altitude fuse burst (`BurstsAtDestination`, `AirburstHere`) before vanilla's roof rule, so a shell coming down on a cell under a thick roof bursts `burstAltitude` cells up and its fragments fly from there, through the roof. Whether Combat Extended stops such a shell or its fragments at the roof is not checked.
+- **Idea:** a case with the indirect 76 mm airburst at the walls range's thick-roof room (as `indirect-roofs` does with the GCT) in both modes; then decide whether the roof rule comes first.
+- **Status (2026-12-08, `vanilla-wip`):** O13 left as-is; documented in `docs/KNOWN_ISSUES.md`.
