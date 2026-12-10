@@ -5,13 +5,18 @@ Notes:
 Mode:
 # NON-CE / Standalone
 ## Not implemented
-- Currently overall damage in standalone mode is too weak, an AP 20mm round to a flesh should destroy the part that got hit, not bruise, not crack. an HE should destroy the part and damage the part around it. HE shell cannot hit body parts that are armored but depends on the caliber of the shell and the thickness of the armor, it should at least bruise the flesh behind the armor.
-- Turrets sometimes cannot acquire or shoot target that are behind cover that's actively shooting back at the turret, even with suppression mode on.
-- Turrets with 'careful aim' mode on often only aims/warmup repeatedly without shooting at the target
-- Firing mode selection (full burst, short burst, single shot) doesn't do anything if the turret has multiple burst number selection.
-- Turret that got hit with cookoff chance (when the chance hits) should not instantly explodes, but instead starts with the 'sssss' effect (the effect that battery does when short-circuited in rain before explodes idk what its called).
+- None of the original five user-testing items remains unimplemented; their fixes are recorded below.
 
 ## Implemented/Fixed by agent
+- **Damage and armour model (`TODO 115`, Item 1):** `ArmorRules` and an AMC-only `ArmorUtility.GetPostArmorDamage` resolver now give proportional sharp loss through each armour layer, CE's partial-penetration blunt hit, behind-armour trauma for stopped hits, overkill carried to the parent part, and a direct-HE blast spread over the struck part's parent and neighbours. `Bomb_Secondary` spreads the same way. Verified by `ref-armour`, `damage-secondary`, `damage-armour-rule` and `he-direct-spread`; full Phase 6 gate green.
+- **Turrets behind cover (`TODO`, Item 2):** `CompProperties_TurretViewTransfer` is now on `AMCTurretBase` and `AMCArtilleryBase` (20 per-def copies removed); a per-map `MapComponent_TurretViewTransfer` replaces the building walk, `CompTurretPrioritizeClosest` asks the verb for line-of-sight, and the kernel's muzzle check tries the target's shootable/lean cells. `view-transfer` and `muzzle-edge` pass in both modes.
+- **Careful aim stopping and restarting (`TODO`, Item 3):** aim memory resumes an interrupted aim on the same target within 300 ticks, a muzzle line blocked for 60 ticks puts the target on a 180-tick short ignore list, and CE turret tracking now feeds the target's angular speed into traverse and widens its alignment tolerance. `aim-interrupts`, `first-shot-timing` and `ref-traverse` pass.
+- **Fire-mode selection (`TODO`, Item 4):** the opt-in autocannons and rotary guns now offer Burst fire / Full auto / Single shot without CE. Burst fire is the old full burst, Full auto fires until the target is lost and grows its spread, and Single shot fires one round. The old short-burst mode is retired and the barrel's Burst: N applies only in a burst mode. `full-auto`, `mode-table`, `mode-commands`, `burst-size` and `modes-save-load` pass.
+- **Cook-off wick (`TODO`, Item 5):** a successful cook-off now starts a 90–180-tick burning wick (`sssss` sound, burning-wick overlay, danger notice) instead of exploding at once. The turret cannot fire or reload during it, lethal hits are clamped to leave 1 HP so the wick can play out, another hit destroys and detonates it at once, and the wick survives save/load. `cook-off` passes in both modes.
+- **Spray discipline save/load (`TODO 62`):** the ignore list (target ids, mark/expiry ticks, fail counts, health, ammo, label) and the health window now survive a load. `spray-save-load` checks the list is kept in both modes.
+- **Mode swap carries player choices (`TODO 83`):** fire mode, aim mode, Continuous Firing and Prioritize Closest are carried onto the replacement turret; `swap-carry` passes in both modes (the modes are checked wherever the replacement's gun offers them).
+- **Explosion mark across save/load (`TODO 139`):** the live AMC explosion ids are saved by `MapComponent_AMCExplosions`, so a blast saved mid-spread keeps AMC's Wall/building factors after the load. Code-level fix; no dedicated mid-blast save case yet.
+
 - **World-tile shelling firing effects (`2A3 Kondensator` & indirect turrets):** Routed cross-map world shots (`HasWorldTarget`) through `Verb_LaunchProjectileCE.TryCastShot` (`Standalone/Verbs/Verb_LaunchProjectileCE.cs` & `Verb_ShootMortarCE.cs`) so `CompTurretSmoker` muzzle/heat/shockwave smoke and `CompTurretBarrel` recoil/flash/audio trigger identically to map shots.
 - **Nuclear explosion (`406mm W23`) `120%` grass clear & tree-to-stump conversion (`MapComponent_NuclearDetonationManager.cs`, Shared):** Sweeps `120%` of `explosionRadius` (`60` tiles for W23) ignoring wall LOS shadows (only thick mountain roofs shield), vaporizes all grass/non-tree plants within `60` tiles (including behind 1/2/3-layer steel wall pillars), and converts trees within `60` tiles into `BurnedTree` stumps protected from native blast & Zone 2 overpressure destruction.
 - **"Set Forced Target" circular explosion outline & minimum-range circle (`Verb_LaunchProjectileCE.DrawHighlight`):** Draws a pure O(1) geometric circle (`GenDraw.DrawCircleOutline`) for the projectile explosion radius (eliminating vanilla's per-frame tile-edge & LOS scan lag) and draws the weapon's `<minRange>` circle (supports large radii such as `406mm2A3`'s `minRange = 100`).
@@ -41,6 +46,9 @@ Mode:
 # CE
 ## Not implemented
 ## Implemented/Fixed by agent
+- **Shared plan Items 2–5 (CE mode):** all turrets now carry the view-transfer comp with the per-map lookup and lean-cell target checks; CE tracking feeds the target's angular speed into its traverse; a successful cook-off uses the same burning wick; and the barrel's Burst: N applies in CE Auto/Burst but not Single. Full auto itself stays Standalone-only.
+- **Spray discipline save/load (`TODO 62`, CE too):** the ignore list and health window are saved in the shared comp; `spray-save-load` passes in CE mode.
+- **Mode swap carries player choices (`TODO 83`, CE too):** fire mode, aim mode, Continuous Firing and Prioritize Closest are carried by `CompTurretModeSwap`; `swap-carry` passes in CE mode.
 - **World-tile shelling firing effects (`HarmonyPatches.cs`):** Patched `CombatExtended.Verb_ShootMortarCE.TryCastGlobalShot` so `CompTurretSmoker` and `CompTurretBarrel` recoil/flash/audio also trigger when firing artillery at world targets in CE mode.
 - **Nuclear explosion (`406mm W23`) `120%` grass clear, `BurnedTree` stumps & explosion performance (`MapComponent_NuclearDetonationManager.cs`, `Common/Defs/Ammo/406mm2A3.xml`):** Shared ring-bucketed `120%` (`60`-tile) non-tree plant clear (ignoring wall LOS shadows behind multi-layer walls), `BurnedTree` stump conversion, Zone 3 thermal ignition subsampling, and capped per-cell ash/fleck spawning (`doExplosionVFX = false`, `postExplosionSpawnChance = 0.05` while preserving `AMC_NukeEffect`) active in both CE and Standalone.
 - **Shared XML extension schema (`TurretCIWSExtension.cs`, `20mmM61Vulcan.xml`, `30mmMGAU8Avenger.xml`):** Defined `TurretCIWSExtension` in `Shared/` with `ciwsSlewSpeedMultiplier = 1.0`, `minCiwsSlewDegPerTick = 0`, and `maxEngageAngleDelta = 3` so rotary cannon XML tuning loads cleanly in both modes.
@@ -54,6 +62,7 @@ Mode:
 
 
 # Error messages
+- [Error_1] **Fixed** by the `Prefix_PlaceWorker_ShowTurretRadius_AllowsPlacing` change above; the stack below is the original report.
 - [Error_1] Exception in UIRootUpdate: System.NullReferenceException: Object reference not set to an instance of an object.
 [Ref 6E0CD285]
    at RimWorld.PlaceWorker_ShowTurretRadius.AllowsPlacing(BuildableDef checkingDef, IntVec3 loc, Rot4 rot, Map map, Thing thingToIgnore, Thing thing) in Assembly-CSharp.dll:token 0x600d0dc+0x74
