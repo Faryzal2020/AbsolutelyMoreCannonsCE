@@ -381,6 +381,10 @@ own trigger with a synthetic impact only for kernel hits; do not spawn a fake `R
 the difference and leave the code alone. CE impact: none.
 **Owner Decision:** yes.
 
+**Implementation note (2026-12-10, narrowed):** Standalone kernel rounds only; the owner says this is not important
+enough to risk a fragile CE-side change. Attempt the clean vanilla-trigger adapter; if the typed `BulletImpactData`
+cannot be supplied safely without spawning a fake `RimWorld.Bullet`, stop and report instead of shipping a hack.
+
 ### TODO 109 — off-screen landing tick [code]
 
 Add a walk-ahead in `KernelUpdateRateTicks`/`FlightRules` for the next cell holding a candidate, so a shot that
@@ -411,6 +415,11 @@ Decide: remove the field from the specs that set it, or give those fragments `Pr
 radius acts. If the field stays unused, a def with a radius is misleading. CE impact: [defs].
 **Owner Decision:** Originally this was meant to give explosive payload to 'fragments' so that it is possible to create munition-dispenser kind of projectiles. So yes it is required to make the fragments optionally have explosive power.
 
+**Implementation note (2026-12-10, confirmed):** both CE and Standalone. Add explosive fragment `ThingDef`s whose
+`thingClass` is `ProjectileCE_AMCFragment`; use them in the existing 76 mm OtomelaraC and 152 mm 2A65 airburst specs
+where `explosionRadius > 0`. Keep the radius optional per fragment spec; a spec with a zero radius keeps the ordinary
+fragment def.
+
 ### TODO 145 — forced ground cell and roof-collapse guard [owner, code]
 
 (a) The colonist on the ordered cell is expected; no code unless the owner wants friendly-fire protection on the
@@ -418,6 +427,7 @@ target cell. (b) The current destroy guard is `ProjectileKernelBase.Impact`'s `t
 thin-roof collapse runs before `ImpactThroughVanilla`, so it is outside that guard. Wrap the roof-collapse and the
 impact in a local `try/finally` that destroys the shell if the collapse or impact throws. Add a fault-injection test
 if the harness can make `RoofCollapserImmediate.DropRoofInCells` throw. CE impact: none.
+**Owner Decision:** (a) The colonist on the ordered cell is expected.
 
 ### TODO 146 — orphaned-round grammar error [code]
 
@@ -431,6 +441,12 @@ Decide the intended spacing before changing it: the extra shots of a tick should
 and use the projectile's actual heading. The change is in `Shared/HarmonyPatches.cs`, so it is [CE] and needs the
 owner's approval; update `feature_scenario.mjs high-rpm-spacing` with the fix. Latent today: the GAU-8's two-shot
 ticks have zero offset.
+**Owner Decision:** spacing offset = how much distance passed between each projectile shot in two ticks then divided by two.
+
+**Implementation note (2026-12-10, confirmed):** for `n` shots in one tick and speed `S` cells/tick, shot `i` gets
+offset `(n − 1 − i) × S / n`. At the current top rate (3900 RPM, 2 shots in a tick) only the second shot is offset,
+by `S / 2`; 3-shot ticks only arise with a double gatling barrel. Use the projectile's actual heading as the plan
+already says.
 
 ## B. Turret, reload, ammo and policy
 
@@ -461,6 +477,9 @@ Do it with TODO 21/15 in one Shared change; re-pin the CE payload; run the CE sm
 Hide `Bulk` (`alwaysHide`), and decide whether `AimingAccuracy` and `ReloadSpeed` should show on pawns or only on
 AMC turrets. The owner should look at an info card in a windowed Standalone game first. [defs], no CE DLL change.
 **Owner Decision:** Yes make it show on pawns for now.
+
+**Implementation note (2026-12-10):** keep `Bulk` hidden (`alwaysHide`); leave `AimingAccuracy` and `ReloadSpeed`
+visible on pawns. No CE DLL change.
 
 ### TODO 33 — Hot reload Defs undoes AMC setup [code]
 
@@ -544,11 +563,15 @@ already are. The comps differ between the kernel (`Standalone/Comps/CompFireMode
 own type), so read/write them through the existing by-name/reflection helpers or a source-side abstraction. Shared
 change; re-pin the CE payload; add a swap case.
 
-### TODO 84 — FCS aim-time bonus does not shorten Aimed Shot [owner, code, CE]
+### TODO 84 - FCS aim-time bonus does not shorten Aimed Shot [docs]
 
-Decide whether the FCS should shorten the aim as well as the warm-up. If yes, apply the multiplier in the kernel's
-aim start and in CE mode (Shared/CE change). If no, document that the bonus is warm-up only.
-**Owner Decision:** Yes make the FCS shorten the aim time as well.
+The FCS bonus is **warm-up only**. `FCSPropertiesDefExtension.aimTimeMultiplier` scales the turret's `warmupTime`
+through `Postfix_TurretWarmupScale`; it is not related to the kernel's `AimDelay` or to CE's separate Aimed Shot aim
+time. Do not change either. This is a naming/description issue: make the field comment, the inspect line and
+`docs/fcs_system.md` say "warm-up" rather than implying the whole aim. No AimDelay or CE aim-time code change.
+
+**Owner Decision (2026-12-10, final):** warm-up only. No code change for `AimDelay`; treat TODO 84 as naming/doc
+only.
 
 ## C. Tests, gates and flaky checks
 
