@@ -107,6 +107,8 @@ Proposed opt-in for Full auto: the autocannons (Flak 38 manned/unmanned, Marder 
 
 ## Item 1 — Standalone damage is too weak, and should grow with caliber
 
+**Implemented (2026-12-10, `feature/todo-implementation`):** `ArmorRules`, `ArmorResolver`, the marker in `ProjectileCE` and `KernelExplosions`, overkill, the direct-HE `Bomb_Secondary` spread, tuning and tests; `run_phase6.mjs` green. The detail below is the design as built.
+
 **Goal:** a CE-like armour model for AMC's own hits only, so damage grows with penetration and damage (20 mm is the floor, bigger guns do more), without changing vanilla's defs or other mods' weapons.
 
 ### 1a. AMC armour resolver [gated]

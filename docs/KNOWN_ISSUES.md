@@ -23,7 +23,6 @@ Need to separate between things that are from CE (can't be fixed), is fine, or c
 
 These reflect vanilla RimWorld rules or deferred minor details in AMC's Standalone kernel (without Combat Extended).
 
-- **Lower per-hit damage to unarmoured pawns & fragments against power armour (O6 / TODO 115).** Vanilla RimWorld caps a single hit's damage at the struck body part's health (no overflow into parent parts) and uses vanilla's three-outcome armour roll (deflected / halved / full) instead of CE's proportional armour reduction. As a result, high-damage AP rounds deal less total damage per hit to unarmoured pawns (`0.62–0.85×` CE's), and small fragments that CE's power armour stops completely can sometimes slip through or deal half damage. **Potential Solution:** Create our own damage model that is not trying to mimic CE as performance baseline, but balancing against different kind of enemies; humans (armored and not, and shielded), animals, mechanoids, insectoids, etc, while being compatible with modded armors such as mecha suit and vehicles (mod testing will be separate, note in to do list.)
 - **Open-top gun shield protection vs. pawn fire (O8 / TODO 133).** Without CE, incoming shots roll uniformly across the seated gunner's vertical box rather than aiming above cover. From inside the front shield arc, the Flak 38's shield stops roughly 75% of arriving shots, making open-top gunners notably better protected against frontal rifle/sniper fire than in CE mode. *(Note: outside the shield arc, hull cover is now symmetric from all sides after the O9 / TODO 132 fix.)*
 - **Whole-stack blasts after fire (O10 / TODO 136).** The fire cook-off rate now matches CE (see Recently Resolved), but the second half of O10 is not separately re-measured: with CE, fragments thrown by detonating shells in a stack often strike nearby standing stacks and trigger whole-stack explosions; in Standalone mode, standing stacks may still cook off round-by-round unless directly destroyed. **User note:** watch this in play; no dedicated case yet.
 - **Target selection when Prioritize Closest is off (O11 / TODO 96).** When Prioritize Closest is turned off, Standalone turrets use vanilla's target finder, which ignores which way the barrel is currently pointing, whereas CE's native finder prefers targets it is already facing. **User note:** This is completely fine.
@@ -48,9 +47,10 @@ These reflect vanilla RimWorld rules or deferred minor details in AMC's Standalo
 
 ---
 
-## Recently Resolved (2026-12-08, `vanilla-wip`)
+## Recently Resolved (2026-12-10, `feature/todo-implementation`)
 
 For reference, these items from Phase 5 open questions were fixed:
+- **O6 (TODO 115):** Standalone AMC hits now use the kernel's CE-like damage model: proportional sharp loss through each armour layer with `P - A`, CE's blunt hit on partial penetration, behind-armour trauma when a hit is stopped, overkill carried to the parent part, and a direct HE blast spread across the struck part's parent and neighbours (with `Bomb_Secondary` treated the same way). Vanilla defs and other mods' weapons are untouched.
 - **O1 (TODO 99):** Traverse state in `TurretTrackingUtility` now tracks `Current.Game` and `WeakReference<Building_TurretGunCE>` identity in both modes (no inherited heading across saves/sessions or reused thing IDs).
 - **O2a (TODO 106):** CE Spray Discipline no longer writes the verb's old target back into the turret when Continuous Firing is off or a forced target is active.
 - **O2b (TODO 122):** Clearing a forced ground-cell order now drops the cell in `CompTurretPrioritizeClosest` in both modes so turrets stop shelling it.

@@ -4,7 +4,7 @@ Moved out of [docs/TODO.md](../TODO.md) on 2026-12-10. These items are closed or
 and are cited by plans and commits. Pending work is in [docs/TODO.md](../TODO.md); owner-settled decisions are in
 [docs/archive/TODO-settled.md](TODO-settled.md).
 
-Count: 51 items.
+Count: 52 items.
 
 ## Before release
 
@@ -379,6 +379,15 @@ Count: 51 items.
 - **Decided 2026-12-06 (owner):** keep them hidden without CE until phase 5 gives them an effect.
 
 ## Implemented 2026-12-10
+
+### 115. Without CE, a hit on an unarmoured man deals and kills less than with CE, and fragments get through power armour by half
+
+**Implemented (2026-12-10, `feature/todo-implementation`):** `ArmorRules` (pure proportional loss, behind-armour trauma, CE's sharp partial-penetration blunt hit, overkill carry and the 50 / 25 % blast spread) with a `[ThreadStatic]` marker and an `ArmorUtility.GetPostArmorDamage` prefix gated to AMC hits; `ProjectileCE` marks its primary, secondary and explosion hits; direct HE spreads into the struck part's parent and neighbours and the area explosion skips that pawn; `Bomb_Secondary` spreads the same way; `pawnHitDamageScale` 1.25, `behindArmorTraumaFactor` 0.25, `overkillCarryShare` 0.75, `heNeighbourFalloff` 0.5. Unit tests per branch; `ref-armour`, `damage-secondary`, `damage-armour-rule` and the new non-gated `he-direct-spread` pass; full `run_phase6.mjs` gate green.
+
+- **Seen:** 2026-12-07, phase 5 Task 12, `combat_scenario.mjs --mode=standalone --case=ref-armour` after the kernel's penetration and damage went through the tuning constants (sharp mm x 0.05, blunt MPa x 0.01, damage x 1).
+- **Evidence:** the brief's `damageArmourDefeating70` and `damageArmourStopped50` held; `damageArmourUnarmoured20` and ref-armour's band did not. Unarmoured mean damage per hit, CE / without CE: Fragment_Small 22.4 / 13.7, Fragment_Large 61.5 / 47.9, Airburst_Fragment_Large 119.8 / 95.8, 20x102 Vulcan AP 56.1 / 44.6, 30x165 APDS 59.9 / 43.7, 40x365 AP 57.4 / 41.0, 57 mm APDS 60.1 / 40.7, 88 mm APHE 91.2 / 40.5, 105 mm APFSDS 58.2 / 41.5. Vanilla's injury code caps a hit at the part's health and its armour has three outcomes (deflected, halved, full) where CE loses damage in proportion; fragments CE stopped got through power armour.
+- **Gate restructure (2026-12-07):** `ref-armour` runs in both modes with `everyRoundDamages`, `damageArmourDefeating` and `damageArmourStopped50`; its numbers against CE's are parity (`docs/parity/phase5-combat.md`), not a failing case.
+- **Owner decision:** build the kernel's own damage rule (the plan's Item 1), with `pawnHitDamageScale` raised to 1.25 as a starting value.
 
 ### 24. Standalone: three stand-in stats would show on every item and pawn
 
