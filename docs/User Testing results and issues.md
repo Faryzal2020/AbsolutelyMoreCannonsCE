@@ -5,7 +5,7 @@ Notes:
 Mode:
 # NON-CE / Standalone
 ## Not implemented
-- None of the original five user-testing items remains unimplemented; their fixes are recorded below.
+- 
 
 ## Implemented/Fixed by agent
 - **Damage and armour model (`TODO 115`, Item 1):** `ArmorRules` and an AMC-only `ArmorUtility.GetPostArmorDamage` resolver now give proportional sharp loss through each armour layer, CE's partial-penetration blunt hit, behind-armour trauma for stopped hits, overkill carried to the parent part, and a direct-HE blast spread over the struck part's parent and neighbours. `Bomb_Secondary` spreads the same way. Verified by `ref-armour`, `damage-secondary`, `damage-armour-rule` and `he-direct-spread`; full Phase 6 gate green.

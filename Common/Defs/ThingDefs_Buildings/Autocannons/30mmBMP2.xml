@@ -232,6 +232,8 @@
 			<li Class="CombatExtended.GunDrawExtension">
 				<CasingOffset>0,1.5</CasingOffset>
 				<CasingAngleOffset>270</CasingAngleOffset>
+				<AdvancedCasingVariables>true</AdvancedCasingVariables>
+				<CasingRotationRandomRange>0</CasingRotationRandomRange>
 			</li>
 		</modExtensions>
 	</ThingDef>

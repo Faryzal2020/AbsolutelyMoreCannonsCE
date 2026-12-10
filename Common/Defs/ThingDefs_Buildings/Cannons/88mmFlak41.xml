@@ -214,8 +214,8 @@
 		</comps>
 		<modExtensions>
 			<li Class="CombatExtended.GunDrawExtension">
-				<CasingOffset>0,-0.5</CasingOffset>
-				<CasingAngleOffset>0</CasingAngleOffset>
+				<CasingOffset>0,-1</CasingOffset>
+				<CasingAngleOffset>90</CasingAngleOffset>
 			</li>
 			<li Class="AbsolutelyMoreCannons.TurretClampingExtension">
 				<maxVerticalDeviation>2</maxVerticalDeviation>

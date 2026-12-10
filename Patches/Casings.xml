@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <!--
+    Combat Extended's casing flecks inherit an acceleration of (0,0,-5). In a fleck's world position, z is
+    the map's north-south axis, not height, so this is a constant southward push, not gravity. It overpowers
+    the ejection angle (and Combat Extended's AimAngle), so every casing appears to fly south. Remove it in
+    CE mode too; AMC's Standalone stand-in (AMC_StandIn_CasingFleckBase) is already zero in its own XML.
+    With acceleration gone, the FleckThrown velocity set from CasingAngleOffset decides the visible
+    direction by itself.
+  -->
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/FleckDef[@Name="CE_CasingFleckBase" or @Name="AMC_StandIn_CasingFleckBase"]/acceleration</xpath>
+    <value>
+      <acceleration>(0,0,0)</acceleration>
+    </value>
+  </Operation>
+</Patch>

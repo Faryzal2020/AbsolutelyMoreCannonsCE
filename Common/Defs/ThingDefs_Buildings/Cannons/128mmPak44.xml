@@ -30,7 +30,7 @@
 		</costList>
 		<building>
 			<turretGunDef>Turret_128mmPak44_Weapon</turretGunDef>
-      		<turretTopDrawSize>14</turretTopDrawSize>
+      		<turretTopDrawSize>16</turretTopDrawSize>
 			<turretBurstCooldownTime>15</turretBurstCooldownTime>
 		</building>
 		<comps>
@@ -132,7 +132,7 @@
 				<drawSize>(3,3)</drawSize>
 			</underBarrelGraphic>
 			<barrelOffset>(0,0,0.0)</barrelOffset>
-			<barrelDrawSize>14.0</barrelDrawSize>
+			<barrelDrawSize>16.0</barrelDrawSize>
 			<drawOnTop>false</drawOnTop>
 			<barrelAmount>1</barrelAmount>
 			<recoilAnimation>
@@ -213,7 +213,9 @@
 		<modExtensions>
 			<li Class="CombatExtended.GunDrawExtension">
 				<CasingOffset>0,-0.5</CasingOffset>
-				<CasingAngleOffset>0</CasingAngleOffset>
+				<CasingAngleOffset>90</CasingAngleOffset>
+				<AdvancedCasingVariables>true</AdvancedCasingVariables>
+				<CasingRotationRandomRange>0</CasingRotationRandomRange>
 			</li>
 			<li Class="AbsolutelyMoreCannons.TurretClampingExtension">
 				<maxVerticalDeviation>2</maxVerticalDeviation>

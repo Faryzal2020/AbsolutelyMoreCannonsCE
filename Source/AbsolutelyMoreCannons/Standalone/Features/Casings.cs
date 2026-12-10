@@ -8,8 +8,9 @@ namespace AbsolutelyMoreCannons.Standalone
     /// Spent casings without Combat Extended (phase 5 Task 18; R-CE 10, as Combat Extended with AMC plays them). After every
     /// shot of a kernel verb whose projectile has <c>dropsCasings</c>, <see cref="Throw"/> throws one fleck of the
     /// projectile's <c>casingMoteDefname</c> from the turret's centre moved by the gun's
-    /// <see cref="GunDrawExtension.CasingOffset"/> turned with the top's rotation, sideways from the barrel (90 degrees
-    /// clockwise, plus <see cref="GunDrawExtension.CasingAngleOffset"/>, plus or minus 20), only on the map the player
+    /// <see cref="GunDrawExtension.CasingOffset"/> turned with the aim bearing (the direction to the shot's target,
+    /// Combat Extended's <c>AimAngle</c>), sideways from the barrel (90 degrees clockwise, plus
+    /// <see cref="GunDrawExtension.CasingAngleOffset"/>, plus or minus 20), only on the map the player
     /// looks at; and with chance <see cref="FilthChance"/> leaves one filth of its <c>casingFilthDefname</c> on a walkable
     /// cell beside the turret. A gun whose extension sets <see cref="GunDrawExtension.AdvancedCasingVariables"/> draws its
     /// angle, speed, flight time, spawn jitter and spin from its own ranges. The fleck's random numbers are drawn on a
@@ -28,11 +29,11 @@ namespace AbsolutelyMoreCannons.Standalone
         private const int MissingFilthKey = 6620502;
 
         /// <summary>
-        /// The casing of one shot of <paramref name="verb"/>, which launched <paramref name="projectileDef"/> with the
-        /// turret top at <paramref name="topRotation"/> (degrees clockwise from north). Nothing when the projectile does
-        /// not drop casings or the caster is not spawned.
+        /// The casing of one shot of <paramref name="verb"/>, which launched <paramref name="projectileDef"/> along
+        /// <paramref name="casingHeading"/> (degrees clockwise from north: the aim bearing, or the projectile's heading
+        /// for a world shot). Nothing when the projectile does not drop casings or the caster is not spawned.
         /// </summary>
-        public static void Throw(Verb_LaunchProjectileCE verb, ThingDef projectileDef, float topRotation)
+        public static void Throw(Verb_LaunchProjectileCE verb, ThingDef projectileDef, float casingHeading)
         {
             if (!(projectileDef?.projectile is ProjectilePropertiesCE props) || !props.dropsCasings)
             {
@@ -48,11 +49,11 @@ namespace AbsolutelyMoreCannons.Standalone
 
             GunDrawExtension ext = verb.EquipmentSource?.def?.GetModExtension<GunDrawExtension>();
             float recoil = (verb.verbProps as VerbPropertiesCE)?.recoilAmount ?? 0f;
-            ThrowFleck(props, caster.DrawPos, map, topRotation, recoil, ext);
+            ThrowFleck(props, caster.DrawPos, map, casingHeading, recoil, ext);
             DropFilth(props, caster, map);
         }
 
-        private static void ThrowFleck(ProjectilePropertiesCE props, Vector3 centre, Map map, float topRotation, float recoil, GunDrawExtension ext)
+        private static void ThrowFleck(ProjectilePropertiesCE props, Vector3 centre, Map map, float casingHeading, float recoil, GunDrawExtension ext)
         {
             if (string.IsNullOrEmpty(props.casingMoteDefname))
             {
@@ -80,8 +81,8 @@ namespace AbsolutelyMoreCannons.Standalone
             try
             {
                 Vector3 at = centre;
-                float angle = topRotation + 90f + Rand.Range(-20f, 20f);
-                float rotation = topRotation + 90f + Rand.Range(-3f, 4f);
+                float angle = casingHeading + 90f + Rand.Range(-20f, 20f);
+                float rotation = casingHeading + 90f + Rand.Range(-3f, 4f);
                 float speed = Rand.Range(1.5f, 2f) * recoil;
                 float airTime = Rand.Range(1f, 1.5f) / speed;
                 if (airTime > 1.5f)
@@ -98,7 +99,7 @@ namespace AbsolutelyMoreCannons.Standalone
                         offset += new Vector3(Rand.Range(-jitter.x, jitter.x), 0f, Rand.Range(-jitter.y, jitter.y));
                     }
 
-                    at += offset.RotatedBy(topRotation);
+                    at += offset.RotatedBy(casingHeading);
                     angle += ext.CasingAngleOffset;
                     if (ext.AdvancedCasingVariables)
                     {

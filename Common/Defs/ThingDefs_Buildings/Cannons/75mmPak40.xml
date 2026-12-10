@@ -10,7 +10,7 @@
 		<constructionSkillPrerequisite>3</constructionSkillPrerequisite>
 		<graphicData>
 			<texPath>Things/Building/M75mmPak40</texPath>
-			<drawSize>(11,11)</drawSize>
+			<drawSize>(10,10)</drawSize>
 			<shadowData>
 				<volume>(0.27,0.25,0.4)</volume>
 				<offset>(0,0,-0.1)</offset>
@@ -29,7 +29,7 @@
 		</costList>
 		<building>
 			<turretGunDef>Turret_75mmPak40_Weapon</turretGunDef>
-       		<turretTopDrawSize>12</turretTopDrawSize>
+       		<turretTopDrawSize>11</turretTopDrawSize>
 			<turretBurstCooldownTime>5</turretBurstCooldownTime>
 		</building>
 		<comps>
@@ -97,7 +97,7 @@
 			<li>PlaceWorker_TurretTop</li>
 			<li>PlaceWorker_ShowTurretRadius</li>
 		</placeWorkers>
-    	<size>3,3</size>
+    	<size>2,2</size>
 		<terrainAffordanceNeeded>Heavy</terrainAffordanceNeeded>
 		<researchPrerequisites>
 			<li>Research_75mmPak40</li>
@@ -134,7 +134,7 @@
 				<drawSize>(3,3)</drawSize>
 			</underBarrelGraphic>
 			<barrelOffset>(0,0,0.0)</barrelOffset>
-			<barrelDrawSize>12.0</barrelDrawSize>
+			<barrelDrawSize>11.0</barrelDrawSize>
 			<drawOnTop>false</drawOnTop>
 			<barrelAmount>1</barrelAmount>
 			<recoilAnimation>
@@ -214,8 +214,10 @@
 		</comps>
 		<modExtensions>
 			<li Class="CombatExtended.GunDrawExtension">
-				<CasingOffset>0,-0.5</CasingOffset>
-				<CasingAngleOffset>0</CasingAngleOffset>
+				<CasingOffset>0,-1.5</CasingOffset>
+				<CasingAngleOffset>90</CasingAngleOffset>
+				<AdvancedCasingVariables>true</AdvancedCasingVariables>
+				<CasingRotationRandomRange>0</CasingRotationRandomRange>
 			</li>
 			<li Class="AbsolutelyMoreCannons.TurretClampingExtension">
 				<maxVerticalDeviation>2</maxVerticalDeviation>

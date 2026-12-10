@@ -286,6 +286,15 @@ namespace AbsolutelyMoreCannons.Standalone
             return (target.CenterVector3 - caster.TrueCenter()).AngleFlat();
         }
 
+        // Bearing of the aim from the caster's draw position, the heading Combat Extended throws a casing along: the
+        // direction to the shot's target, not the turret top's current traverse (AimAngle in Verb_ShootCE). A casing
+        // therefore follows where the turret is aiming even while the top is still catching up.
+        private float CasingAimBearing(LocalTargetInfo target)
+        {
+            Vector3 flat = (target.CenterVector3 - caster.DrawPos).Yto0();
+            return flat.sqrMagnitude > 0.001f ? flat.AngleFlat() : 0f;
+        }
+
         /// <summary>
         /// The next shot's barrel: counts the shot (<see cref="multiBarrelIndex"/>) and returns where it leaves relative
         /// to the caster's centre, in map x and z. Zero by itself; AMC's shared postfix adds the barrel tip
@@ -376,7 +385,8 @@ namespace AbsolutelyMoreCannons.Standalone
         /// called here once (the kernel does not launch through that overload). A shot whose barrel tip lies off the
         /// map is spent and removed at once, as with Combat Extended. The launcher is the gunner of a manned turret (the
         /// turret then counts as the weapon), else the caster, as vanilla. A fired shot throws its casing
-        /// (<see cref="Casings.Throw"/>, along the top's rotation). AMC's after-shot steps run after a shot that was
+        /// (<see cref="Casings.Throw"/>, along the aim bearing, as Combat Extended's <c>AimAngle</c>; a world shot along
+        /// the projectile's heading). AMC's after-shot steps run after a shot that was
         /// fired (<see cref="ShotHooks.AfterShot"/>).
         /// </summary>
         protected override bool TryCastShot()
@@ -489,7 +499,7 @@ namespace AbsolutelyMoreCannons.Standalone
 
             float casingHeading = isWorldShot && projectile != null
                 ? projectile.HeadingDeg
-                : ShotHeading(origin, aim);
+                : CasingAimBearing(currentTarget);
             try
             {
                 Casings.Throw(this, projectileDef, casingHeading);

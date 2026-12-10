@@ -18,7 +18,11 @@
 
 	<FleckDef ParentName="FleckBase" Name="AMC_StandIn_CasingFleckBase" Abstract="True">
 		<fleckSystemClass>FleckSystemThrown</fleckSystemClass>
-		<acceleration>(0,0,-5)</acceleration>
+		<!-- Combat Extended uses (0,0,-5) here; in fleck space z is the map's north-south axis, so that is a
+		     constant southward push, not gravity, and every casing ends up south of the turret. Zero, so the
+		     velocity from CasingOffset/CasingAngleOffset decides the visible direction. -->
+		<acceleration>(0,0,0)</acceleration>
+		<rotateTowardsMoveDirection>true</rotateTowardsMoveDirection>
 	</FleckDef>
 
 	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">

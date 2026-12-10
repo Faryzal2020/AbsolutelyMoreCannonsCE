@@ -225,7 +225,7 @@
 				<hasStandardCommand>true</hasStandardCommand>
 				<defaultProjectile>Bullet_30x173mmNATO_AP</defaultProjectile>
 				<warmupTime>0.3</warmupTime>
-        		<minRange>3</minRange>
+        		<minRange>5</minRange>
 				<range>110</range>
 				<!--<soundCast>AMC_Vulcan_Shot</soundCast> Replaced with AMC_Vulcan_BurstLoop -->
 				<soundCastTail>GunTail_Heavy</soundCastTail>
@@ -315,7 +315,7 @@
 			</li>
 			<li Class="CombatExtended.GunDrawExtension">
 				<CasingOffset>0.5,1</CasingOffset>
-				<CasingAngleOffset>90</CasingAngleOffset>
+				<CasingAngleOffset>270</CasingAngleOffset>
 			</li>
 			<li Class="AbsolutelyMoreCannons.TurretClampingExtension">
 				<maxVerticalDeviation>2</maxVerticalDeviation>
