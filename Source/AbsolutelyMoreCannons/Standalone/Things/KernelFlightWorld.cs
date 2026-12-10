@@ -36,6 +36,9 @@ namespace AbsolutelyMoreCannons.Standalone
         private Thing shieldTurret;
         private bool standingOnCell;
 
+        /// <summary>The interceptor that stopped the last step, or null (TODO 118).</summary>
+        public CompProjectileInterceptor LastInterceptor { get; private set; }
+
         /// <summary>
         /// Sets the world up for a step of <paramref name="p"/>'s flight. <paramref name="launcher"/>,
         /// <paramref name="turret"/> and <paramref name="gunner"/> are never hit (null: none); a <paramref name="fragment"/>
@@ -52,6 +55,7 @@ namespace AbsolutelyMoreCannons.Standalone
             ownTurret = turret;
             ownGunner = gunner;
             preventFriendlyFire = preventFriendly;
+            LastInterceptor = null;
             seen.Clear();
             target = intended;
             standingOnCell = false;
@@ -78,6 +82,7 @@ namespace AbsolutelyMoreCannons.Standalone
             ownGunner = null;
             shieldTurret = null;
             standingOnCell = false;
+            LastInterceptor = null;
             seen.Clear();
         }
 
@@ -221,6 +226,7 @@ namespace AbsolutelyMoreCannons.Standalone
                     CompProjectileInterceptor comp = shields[i].TryGetComp<CompProjectileInterceptor>();
                     if (comp != null && comp.CheckIntercept(projectile, a, b))
                     {
+                        LastInterceptor = comp;
                         return true;
                     }
                 }

@@ -24,7 +24,8 @@ namespace AbsolutelyMoreCannons
         public float spreadMultiplier = 1.0f;
 
         /// <summary>
-        /// Aim time multiplier (1.0 = normal, 0.8 = 20% faster aim/warmup)
+        /// Warm-up time multiplier (1.0 = normal, 0.8 = 20% shorter warm-up). This is the turret's warm-up only; it does
+        /// not change the kernel's AimDelay or Combat Extended's separate Aimed Shot aim time.
         /// </summary>
         public float aimTimeMultiplier = 1.0f;
 

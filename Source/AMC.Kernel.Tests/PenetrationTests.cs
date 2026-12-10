@@ -1,3 +1,4 @@
+using AbsolutelyMoreCannons;
 using AbsolutelyMoreCannons.Standalone.Combat;
 
 // Penetration: CE's units (mm RHA, MPa) to vanilla's armour penetration and back, through the tuning's constants.
@@ -14,6 +15,8 @@ internal static partial class Program
             Near(t.damageScale, 1f, 0f, "damageScale");
             Near(t.spreadScale, 1f, 0f, "spreadScale");
             True(t.speedIsCellsPerSecond, "speedIsCellsPerSecond");
+            Near(t.bulletBuildingDamageFactor, 0.25f, 0f, "bulletBuildingDamageFactor");
+            Near(t.bulletPlantDamageFactor, 0.25f, 0f, "bulletPlantDamageFactor");
         });
 
         Test("penetration_round_trips", () =>
@@ -58,6 +61,16 @@ internal static partial class Program
             Near(Penetration.ScaleDamage(0f), 0f, 0f, "a harmless round stays harmless");
         });
 
+        Test("high_rpm_extra_shot_spacing", () =>
+        {
+            // Two shots in a tick: the extra shot sits half a tick ahead; three: a third and two thirds.
+            Near(HighRpmSpacing.ExtraShotOffset(2, 1, 60f), 30f, 0f, "2 shots, extra 1");
+            Near(HighRpmSpacing.ExtraShotOffset(3, 1, 60f), 20f, 0f, "3 shots, extra 1");
+            Near(HighRpmSpacing.ExtraShotOffset(3, 2, 60f), 40f, 0f, "3 shots, extra 2");
+            Near(HighRpmSpacing.ExtraShotOffset(1, 0, 60f), 0f, 0f, "one shot");
+            Near(HighRpmSpacing.ExtraShotOffset(2, 0, 60f), 0f, 0f, "the first shot stays at the muzzle");
+        });
+
         Test("bullet_building_factor", () =>
         {
             // CE's Bullet damage type deals a quarter to buildings (vanilla's: 1); the kernel applies the tuning's factor
@@ -66,6 +79,38 @@ internal static partial class Program
             Near(Penetration.BuildingFactor(true, true), 0.25f, 0f, "Bullet on a building");
             Near(Penetration.BuildingFactor(true, false), 1f, 0f, "Bullet on a pawn");
             Near(Penetration.BuildingFactor(false, true), 1f, 0f, "another damage type on a building");
+        });
+
+        Test("bullet_plant_factor", () =>
+        {
+            // CE's Bullet damage type deals a quarter to plants too; the factor applies to a Bullet hit on a plant only.
+            Near(Penetration.PlantFactor(true, true), 0.25f, 0f, "Bullet on a plant");
+            Near(Penetration.PlantFactor(true, false), 1f, 0f, "Bullet on a pawn");
+            Near(Penetration.PlantFactor(false, true), 1f, 0f, "another damage type on a plant");
+        });
+
+        Test("explosion_falloff_matches_ce", () =>
+        {
+            // CE's absolute-distance curve: 1.0 to 1.5 cells, 0.5 at 2.5, 0.25 at 5, 0.10 at 8, 0.05 from 12.
+            Near(ExplosionFalloff.CeFactor(0f), 1f, 0f, "CE at 0");
+            Near(ExplosionFalloff.CeFactor(1.5f), 1f, 0f, "CE at 1.5");
+            Near(ExplosionFalloff.CeFactor(2.5f), 0.5f, 0f, "CE at 2.5");
+            Near(ExplosionFalloff.CeFactor(3f), 0.45f, 0f, "CE at 3");
+            Near(ExplosionFalloff.CeFactor(5f), 0.25f, 0f, "CE at 5");
+            Near(ExplosionFalloff.CeFactor(8f), 0.10f, 1e-6f, "CE at 8");
+            Near(ExplosionFalloff.CeFactor(12f), 0.05f, 0f, "CE at 12");
+            Near(ExplosionFalloff.CeFactor(20f), 0.05f, 0f, "CE beyond 12");
+
+            // Vanilla's straight line to 0.2 at the radius, and 0.2 beyond it.
+            Near(ExplosionFalloff.VanillaFactor(0f, 2.5f), 1f, 0f, "vanilla at 0");
+            Near(ExplosionFalloff.VanillaFactor(2.5f, 2.5f), 0.2f, 0f, "vanilla at the radius");
+            Near(ExplosionFalloff.VanillaFactor(3f, 2.5f), 0.2f, 0f, "vanilla beyond the radius");
+
+            // The 76 mm HE's three wall numbers and the radius-1 filler's neighbour factor.
+            Near(ExplosionFalloff.Ratio(1f, 2.5f), 528f / 358.4f, 0.01f, "76 mm at 1 cell");
+            Near(ExplosionFalloff.Ratio(2f, 2.5f), 396f / 190.4f, 0.01f, "76 mm at 2 cells");
+            Near(ExplosionFalloff.Ratio(3f, 2.5f), 238f / 105.6f, 0.01f, "76 mm at 3 cells");
+            Near(ExplosionFalloff.Ratio(1f, 1f), 5f, 0f, "radius-1 filler neighbour");
         });
 
         Test("explosion_penetration", () =>

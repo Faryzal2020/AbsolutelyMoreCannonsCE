@@ -191,7 +191,7 @@ namespace AbsolutelyMoreCannons
                 result += $"\n  Recoil: {(1f - stats.recoilMultiplier) * 100f:F0}% reduction";
                 if (stats.aimTimeMultiplier != 1.0f)
                 {
-                    result += $"\n  Aim Time: {(1f - stats.aimTimeMultiplier) * 100f:F0}% faster";
+                    result += $"\n  Warm-up: {(1f - stats.aimTimeMultiplier) * 100f:F0}% shorter";
                 }
                 if (stats.cooldownMultiplier != 1.0f)
                 {

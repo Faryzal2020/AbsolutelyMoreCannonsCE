@@ -49,6 +49,13 @@ namespace AbsolutelyMoreCannons.Standalone
         // The top's rotation as saved (NaN: none saved), put back when the turret spawns after a load.
         private float savedTopRotation = float.NaN;
 
+        // The verb's burst recoil as saved (TODO 66): the recoil since the last aim, which a repeated aim adds to its turn.
+        private int savedRecoilLastShotIndex;
+        private int savedRecoilLastShotTick;
+        private float savedRecoilPrevLateral;
+        private float savedRecoilPrevVertical;
+        private float savedRecoilVerticalSinceAim;
+
         // Cross-map shelling target (saved): when valid, the turret fires along the world bearing to map edge.
         private static readonly FieldInfo BaseForcedTargetField = AccessTools.Field(typeof(Building_Turret), "forcedTarget");
         private GlobalTargetInfo worldTarget = GlobalTargetInfo.Invalid;
@@ -370,19 +377,55 @@ namespace AbsolutelyMoreCannons.Standalone
             if (Scribe.mode == LoadSaveMode.Saving)
             {
                 savedTopRotation = top?.CurRotation ?? float.NaN;
+                CaptureBurstRecoil();
             }
 
             Scribe_Values.Look(ref savedTopRotation, "topRotation", float.NaN);
+            Scribe_Values.Look(ref savedRecoilLastShotIndex, "amcRecoilLastShotIndex", 0);
+            Scribe_Values.Look(ref savedRecoilLastShotTick, "amcRecoilLastShotTick", 0);
+            Scribe_Values.Look(ref savedRecoilPrevLateral, "amcRecoilPrevLateral", 0f);
+            Scribe_Values.Look(ref savedRecoilPrevVertical, "amcRecoilPrevVertical", 0f);
+            Scribe_Values.Look(ref savedRecoilVerticalSinceAim, "amcRecoilVerticalSinceAim", 0f);
             Scribe_TargetInfo.Look(ref worldTarget, "amcWorldTarget");
             Scribe_Values.Look(ref worldTargetCell, "amcWorldTargetCell", IntVec3.Invalid);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 LinkGun();
+                RestoreBurstRecoil();
                 if (worldTarget.IsValid && worldTarget.HasWorldObject && worldTarget.WorldObject.Destroyed)
                 {
                     worldTarget = GlobalTargetInfo.Invalid;
                     worldTargetCell = IntVec3.Invalid;
                 }
+            }
+        }
+
+        // The burst recoil lives on the verb (ShotAccuracy.BurstRecoil); save it on the turret (TODO 66).
+        private void CaptureBurstRecoil()
+        {
+            if (AttackVerb is Verb_LaunchProjectileCE verb)
+            {
+                ShotAccuracy.BurstRecoil recoil = verb.BurstRecoilState;
+                savedRecoilLastShotIndex = recoil.lastShotIndex;
+                savedRecoilLastShotTick = recoil.lastShotTick;
+                savedRecoilPrevLateral = recoil.prevLateral;
+                savedRecoilPrevVertical = recoil.prevVertical;
+                savedRecoilVerticalSinceAim = recoil.verticalSinceAim;
+            }
+        }
+
+        private void RestoreBurstRecoil()
+        {
+            if (AttackVerb is Verb_LaunchProjectileCE verb)
+            {
+                verb.BurstRecoilState = new ShotAccuracy.BurstRecoil
+                {
+                    lastShotIndex = savedRecoilLastShotIndex,
+                    lastShotTick = savedRecoilLastShotTick,
+                    prevLateral = savedRecoilPrevLateral,
+                    prevVertical = savedRecoilPrevVertical,
+                    verticalSinceAim = savedRecoilVerticalSinceAim,
+                };
             }
         }
 

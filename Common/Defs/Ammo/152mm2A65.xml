@@ -156,7 +156,7 @@
 			<li Class="AbsolutelyMoreCannons.CompProperties_AirburstFragments">
 				<fragments>
 					<li>
-						<thingDef>Airburst_Fragment</thingDef>
+						<thingDef>Airburst_Fragment_Explosive</thingDef>
 						<count>40</count>
 						<explosionRadius>1</explosionRadius>
 					</li>

@@ -456,8 +456,8 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             return c * ramp;
         }
 
-        /// <summary>A pawn target's half width across the line: 0.5 × body size, clamped 0.5-2.</summary>
-        public static float TargetHalfWidth(float bodySize) => 0.5f * Math.Clamp(bodySize, 0.5f, 2f);
+        /// <summary>A pawn target's half width across the line: 0.25 × body size, clamped 0.5-2 (Combat Extended's box).</summary>
+        public static float TargetHalfWidth(float bodySize) => 0.25f * Math.Clamp(bodySize, 0.5f, 2f);
 
         /// <summary>Ticks from <paramref name="travelled"/> until <paramref name="distance"/> is reached: at least 1.</summary>
         public static int TicksToReach(float travelled, float distance, float speed)

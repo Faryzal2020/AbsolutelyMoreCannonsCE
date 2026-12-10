@@ -79,6 +79,14 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         public static float BuildingFactor(bool bulletDamage, bool building)
             => bulletDamage && building ? CombatTuning.Current.bulletBuildingDamageFactor : 1f;
 
+        /// <summary>
+        /// The extra factor on a hit's damage for a plant: the tuning's <c>bulletPlantDamageFactor</c> for a hit of
+        /// vanilla's Bullet damage type on a plant (Combat Extended's plant factor for that type; vanilla's own factor,
+        /// 1, still applies on top), 1 for anything else.
+        /// </summary>
+        public static float PlantFactor(bool bulletDamage, bool plant)
+            => bulletDamage && plant ? CombatTuning.Current.bulletPlantDamageFactor : 1f;
+
         /// <summary>A damage amount in CE's numbers times the tuning's <c>damageScale</c>.</summary>
         public static float ScaleDamage(float amount) => amount * CombatTuning.Current.damageScale;
     }

@@ -69,6 +69,63 @@
 	</ThingDef>
 
 	<ThingDef ParentName="BaseFragment">
+		<defName>Airburst_Fragment_Explosive</defName>
+		<label>explosive airburst fragments</label>
+		<thingClass>AbsolutelyMoreCannons.ProjectileCE_AMCFragment</thingClass>
+		<graphicData>
+			<texPath>Things/Projectile/Fragments/Airburst_Fragment</texPath>
+			<graphicClass>Graphic_Single</graphicClass>
+		</graphicData>
+		<projectile Class="AbsolutelyMoreCannons.ProjectilePropertiesCE">
+			<damageDef>Airburst_Fragment_DamageDef</damageDef>
+			<damageAmountBase>40</damageAmountBase>
+			<damageRadius>2</damageRadius>
+			<speed>160</speed>
+			<armorPenetrationSharp>10.5</armorPenetrationSharp>
+			<armorPenetrationBlunt>40.5</armorPenetrationBlunt>
+			<tickToTruePos>0</tickToTruePos>
+			<ballisticCoefficient>0.95~1.42</ballisticCoefficient>
+			<gravityFactor>5</gravityFactor>
+			<mass>65~75</mass>
+			<diameter>10~12</diameter>
+		</projectile>
+		<comps>
+			<li Class="AbsolutelyMoreCannons.CompProperties_ProjectileTracer">
+				<delay>2</delay>
+				<length>3.0</length>
+				<lineWidth>0.03</lineWidth>
+				<opacity>0.6</opacity>
+				<color>#FFCC00</color>
+			</li>
+			<li Class="AbsolutelyMoreCannons.CompProperties_ScatteredSparks">
+				<fleckDef>Fleck_SparkThrownFast</fleckDef>
+				<count>5~12</count>
+				<speed>6.0~12.0</speed>
+				<scale>0.2~0.4</scale>
+				<airTime>0.15~0.3</airTime>
+				<spreadAngle>45</spreadAngle>
+				<reverseDirection>true</reverseDirection>
+				<chance>1.0</chance>
+			</li>
+		</comps>
+		<modExtensions>
+			<li Class="ProjectileImpactFX.EffectProjectileExtension">
+				<explosionFleckDef>BlastFlame</explosionFleckDef>
+				<explosionFleckSize>0.8</explosionFleckSize>
+				<ImpactGlowFleckDef>ExplosionFlash</ImpactGlowFleckDef>
+				<ImpactGlowFleckSize>2</ImpactGlowFleckSize>
+				<ImpactFleckDef>DustPuffThick</ImpactFleckDef>
+				<ImpactFleckSize>2</ImpactFleckSize>
+				<CreateTerrainEffects>true</CreateTerrainEffects>
+			</li>
+			<li Class="ProjectileImpactFX.EffectProjectileExtension">
+				<explosionFleckDef>Fleck_SparkThrownFast</explosionFleckDef>
+				<explosionFleckSize>3</explosionFleckSize>
+			</li>
+		</modExtensions>
+	</ThingDef>
+
+	<ThingDef ParentName="BaseFragment">
 		<defName>Airburst_Fragment_Large</defName>
 		<label>large airburst fragments</label>
 		<graphicData>
@@ -96,6 +153,53 @@
 				<lineWidth>0.03</lineWidth>
 				<opacity>0.6</opacity>        <!-- 60% opacity -->
 				<color>#FFCC00</color>        <!-- Bright Golden Yellow via Hex -->
+			</li>
+		</comps>
+		<modExtensions>
+			<li Class="ProjectileImpactFX.EffectProjectileExtension">
+				<explosionFleckDef>BlastFlame</explosionFleckDef>
+				<explosionFleckSize>0.8</explosionFleckSize>
+				<ImpactGlowFleckDef>ExplosionFlash</ImpactGlowFleckDef>
+				<ImpactGlowFleckSize>3</ImpactGlowFleckSize>
+				<ImpactFleckDef>DustPuffThick</ImpactFleckDef>
+				<ImpactFleckSize>4</ImpactFleckSize>
+				<CreateTerrainEffects>true</CreateTerrainEffects>
+			</li>
+			<li Class="ProjectileImpactFX.EffectProjectileExtension">
+				<explosionFleckDef>Fleck_SparkThrownFast</explosionFleckDef>
+				<explosionFleckSize>4</explosionFleckSize>
+			</li>
+		</modExtensions>
+	</ThingDef>
+	<ThingDef ParentName="BaseFragment">
+		<defName>Airburst_Fragment_Large_Explosive</defName>
+		<label>large explosive airburst fragments</label>
+		<thingClass>AbsolutelyMoreCannons.ProjectileCE_AMCFragment</thingClass>
+		<graphicData>
+			<texPath>Things/Projectile/Fragments/Airburst_Fragment</texPath>
+			<graphicClass>Graphic_Single</graphicClass>
+		</graphicData>
+		<projectile Class="AbsolutelyMoreCannons.ProjectilePropertiesCE">
+			<damageDef>Fragment</damageDef>
+			<damageAmountBase>85</damageAmountBase>
+			<damageRadius>4</damageRadius>
+			<explosionRadius>0</explosionRadius>
+			<speed>160</speed>
+			<armorPenetrationSharp>20.5</armorPenetrationSharp>
+			<armorPenetrationBlunt>80.5</armorPenetrationBlunt>
+			<tickToTruePos>0</tickToTruePos>
+			<ballisticCoefficient>0.95~1.42</ballisticCoefficient>
+			<gravityFactor>5</gravityFactor>
+			<mass>65~75</mass>
+			<diameter>10~12</diameter>
+		</projectile>
+		<comps>
+			<li Class="AbsolutelyMoreCannons.CompProperties_ProjectileTracer">
+				<delay>2</delay>
+				<length>4.0</length>
+				<lineWidth>0.03</lineWidth>
+				<opacity>0.6</opacity>
+				<color>#FFCC00</color>
 			</li>
 		</comps>
 		<modExtensions>

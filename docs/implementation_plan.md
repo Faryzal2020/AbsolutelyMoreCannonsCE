@@ -443,10 +443,10 @@ owner's approval; update `feature_scenario.mjs high-rpm-spacing` with the fix. L
 ticks have zero offset.
 **Owner Decision:** spacing offset = how much distance passed between each projectile shot in two ticks then divided by two.
 
-**Implementation note (2026-12-10, confirmed):** for `n` shots in one tick and speed `S` cells/tick, shot `i` gets
-offset `(n − 1 − i) × S / n`. At the current top rate (3900 RPM, 2 shots in a tick) only the second shot is offset,
-by `S / 2`; 3-shot ticks only arise with a double gatling barrel. Use the projectile's actual heading as the plan
-already says.
+**Implementation note (2026-12-10, confirmed):** for `n` shots in one tick and speed `S` cells/tick, the extra shot
+`i` (i = 1 … n − 1) is placed `i × S / n` ahead of the muzzle: at the current top rate (3900 RPM, 2 shots in a tick)
+the second shot is `S / 2` ahead; 3-shot ticks put the second at `S / 3` and the third at `2S / 3`. Three-shot ticks
+only arise with a double gatling barrel. Use the projectile's actual heading as the plan already says.
 
 ## B. Turret, reload, ammo and policy
 

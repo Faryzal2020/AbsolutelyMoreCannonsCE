@@ -219,7 +219,7 @@ namespace AbsolutelyMoreCannons
                                     lastWarmupTicks[thingID] = scaledWarmup;
 
                                     string fcsLabel = fcsComp.LoadedFCSItem?.def?.label ?? "Unknown FCS";
-                                    AMCLogger.LogFCS($"TURRET AIMING & TARGET ACQUIRED | Turret: {turret.LabelCap} at ({turret.Position.x},{turret.Position.z}) | FCS Installed: '{fcsLabel}' | Base Aim Time: {currentWarmup} ticks ({(currentWarmup / 60f):F2}s) -> FCS Aim Time: {scaledWarmup} ticks ({(scaledWarmup / 60f):F2}s) [aimTimeMultiplier: {aimMult:F2}]");
+                                    AMCLogger.LogFCS($"TURRET AIMING & TARGET ACQUIRED | Turret: {turret.LabelCap} at ({turret.Position.x},{turret.Position.z}) | FCS Installed: '{fcsLabel}' | Base Warm-up: {currentWarmup} ticks ({(currentWarmup / 60f):F2}s) -> FCS Warm-up: {scaledWarmup} ticks ({(scaledWarmup / 60f):F2}s) [aimTimeMultiplier: {aimMult:F2}]");
                                     return;
                                 }
 

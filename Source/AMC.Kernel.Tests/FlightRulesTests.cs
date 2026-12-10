@@ -143,7 +143,7 @@ internal static partial class Program
         Test("intended_target_hit_needs_line_and_height", () =>
         {
             var w = new FakeFlightWorld();
-            // A human (half width 0.5, height 1.5) 20 cells north of the muzzle.
+            // A human (half width 0.25, height 1.5) 20 cells north of the muzzle.
             w.target = PawnTarget(5, 50.5f, 70.5f);
             Flight f = NorthFlight(50.5f, 50.5f, 20f);
             FlightResult r = Fly(ref f, w, 1);
@@ -151,13 +151,13 @@ internal static partial class Program
             Eq(r.handle, 5, "the target");
             Near(f.travelled, 20f, 0.01f, "met where its centre is along the line");
 
-            // 0.4 cells to the side: still within its half width; 0.6: beside it.
-            w.target = PawnTarget(5, 50.9f, 70.5f);
+            // 0.2 cells to the side: still within its half width; 0.3: beside it.
+            w.target = PawnTarget(5, 50.7f, 70.5f);
             f = NorthFlight(50.5f, 50.5f, 20f);
-            Eq(Fly(ref f, w, 1).end.ToString(), "Target", "0.4 cells aside");
-            w.target = PawnTarget(5, 51.1f, 70.5f);
+            Eq(Fly(ref f, w, 1).end.ToString(), "Target", "0.2 cells aside");
+            w.target = PawnTarget(5, 50.8f, 70.5f);
             f = NorthFlight(50.5f, 50.5f, 20f);
-            Eq(Fly(ref f, w, 1).end.ToString(), "Ground", "0.6 cells aside: flies on to the ground");
+            Eq(Fly(ref f, w, 1).end.ToString(), "Ground", "0.3 cells aside: flies on to the ground");
 
             // Height: within half the target's height above or below the aim point.
             w.target = PawnTarget(5, 50.5f, 70.5f);
@@ -168,10 +168,10 @@ internal static partial class Program
             f = NorthFlight(50.5f, 50.5f, 20f, vertical: 0.8f);
             Eq(Fly(ref f, w, 1).end.ToString(), "Ground", "0.8 above: over it");
 
-            // A body of size 3 is clamped to half width 1, a body of 0.2 to 0.25.
-            Near(FlightRules.TargetHalfWidth(3f), 1f, 1e-6f, "half width of body size 3");
-            Near(FlightRules.TargetHalfWidth(0.2f), 0.25f, 1e-6f, "half width of body size 0.2");
-            Near(FlightRules.TargetHalfWidth(1f), 0.5f, 1e-6f, "half width of body size 1");
+            // A body of size 3 is clamped to half width 0.5, a body of 0.2 to 0.125.
+            Near(FlightRules.TargetHalfWidth(3f), 0.5f, 1e-6f, "half width of body size 3");
+            Near(FlightRules.TargetHalfWidth(0.2f), 0.125f, 1e-6f, "half width of body size 0.2");
+            Near(FlightRules.TargetHalfWidth(1f), 0.25f, 1e-6f, "half width of body size 1");
 
             // A lying pawn (height 0.45): a shot 0.3 above the aim point passes over it.
             w.target = PawnTarget(5, 50.5f, 70.5f, height: 0.45f);

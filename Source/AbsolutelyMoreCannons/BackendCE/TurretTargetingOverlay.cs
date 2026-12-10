@@ -1208,7 +1208,7 @@ namespace AbsolutelyMoreCannons
 
             var fcsComp = turret.TryGetComp<CompTurretFCS>();
             string fcsStr = fcsComp != null
-                ? (fcsComp.HasFCS ? $"{fcsComp.LoadedFCSItem.LabelCap} (Aim x{fcsComp.ActiveStats?.aimTimeMultiplier ?? 1f:F2})" : "Empty")
+                ? (fcsComp.HasFCS ? $"{fcsComp.LoadedFCSItem.LabelCap} (Warm-up x{fcsComp.ActiveStats?.aimTimeMultiplier ?? 1f:F2})" : "Empty")
                 : "N/A";
 
             var barrelComp = turret.TryGetComp<CompTurretBarrel>();

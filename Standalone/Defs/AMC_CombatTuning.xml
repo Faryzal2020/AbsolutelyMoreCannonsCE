@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <!-- Standalone mode only. The conversion constants of AMC's combat model without Combat Extended: AMC's XML keeps Combat
      Extended's units (armour penetration in mm RHA and MPa, speed in cells per second), and these turn them into
      vanilla's. Starting values (phase 5 plan, question 5), to be tuned by playtest:
@@ -10,6 +10,9 @@
        bulletBuildingDamageFactor  multiplier on an AMC round's Bullet hit on a building: Combat Extended's building
                               factor for vanilla's Bullet damage type (0.25; vanilla's is 1). Only AMC's own projectiles
                               use it; vanilla's Bullet def and every other gun are unchanged. Set it to 1 to undo it.
+       bulletPlantDamageFactor  multiplier on an AMC round's Bullet hit on a plant: Combat Extended's plant factor for
+                               vanilla's Bullet damage type (0.25; vanilla's is 1). Only AMC's own projectiles use it;
+                               vanilla's Bullet def and every other gun are unchanged. Set it to 1 to undo it.
        explosionWallMultiplier  what vanilla's Wall multiplies an AMC explosion's damage by, in place of its own
                               damageMultipliers entry for the explosion's damage def (vanilla's Wall: Bomb 2, Thump 2).
                               Combat Extended removes those entries: 1. Only AMC's explosions use it; vanilla's Wall def
@@ -25,6 +28,7 @@
 		<spreadScale>1</spreadScale>
 		<speedIsCellsPerSecond>true</speedIsCellsPerSecond>
 		<bulletBuildingDamageFactor>0.25</bulletBuildingDamageFactor>
+		<bulletPlantDamageFactor>0.25</bulletPlantDamageFactor>
 		<explosionWallMultiplier>1</explosionWallMultiplier>
 	</AbsolutelyMoreCannons.Standalone.Combat.CombatTuningDef>
 

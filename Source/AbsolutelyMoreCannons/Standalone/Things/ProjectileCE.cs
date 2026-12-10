@@ -89,6 +89,11 @@ namespace AbsolutelyMoreCannons.Standalone
         // launcher destroyed in flight changes nothing.
         private Faction launchFaction;
 
+        // The gun's armour-penetration multiplier stat (TODO 119); no AMC gun sets it today, but a def may.
+        private static StatDef armorPenetrationMultiplierStat;
+        private static StatDef ArmorPenetrationMultiplierStat
+            => armorPenetrationMultiplierStat ??= DefDatabase<StatDef>.GetNamedSilentFail("RangedWeapon_ArmorPenetrationMultiplier");
+
         /// <summary>
         /// A fragment of a burst (phase 5 Task 14, <see cref="LaunchFragment"/>): its flight's chances apply in full beyond
         /// 1 cell from where it was thrown (<see cref="Flight.fragment"/>), it hits pawns friendly to its launcher as any
@@ -248,7 +253,14 @@ namespace AbsolutelyMoreCannons.Standalone
             get
             {
                 var props = def.projectile as ProjectilePropertiesCE;
-                return Penetration.HitToVanilla(ArmourKindOf(DamageDef), props?.armorPenetrationSharp ?? 0f, props?.armorPenetrationBlunt ?? 0f, ArmorPenetration);
+                float penetration = Penetration.HitToVanilla(ArmourKindOf(DamageDef), props?.armorPenetrationSharp ?? 0f, props?.armorPenetrationBlunt ?? 0f, ArmorPenetration);
+                StatDef stat = ArmorPenetrationMultiplierStat;
+                if (equipmentDef != null && stat != null)
+                {
+                    penetration *= equipmentDef.GetStatValueAbstract(stat);
+                }
+
+                return penetration;
             }
         }
 
@@ -878,6 +890,7 @@ namespace AbsolutelyMoreCannons.Standalone
             FlightResult r;
             Thing hit;
             float fuse;
+            CompProjectileInterceptor interceptor = null;
             try
             {
                 Flight f = CurrentFlight();
@@ -889,6 +902,7 @@ namespace AbsolutelyMoreCannons.Standalone
                 }
 
                 r = FlightRules.Advance(ref f, world, delta, FlightScratch);
+                interceptor = world.LastInterceptor;
                 Store(f);
                 hit = r.end == FlightEnd.Thing || r.end == FlightEnd.Target ? world.Resolve(r.handle) : null;
             }
@@ -912,6 +926,7 @@ namespace AbsolutelyMoreCannons.Standalone
                     break;
                 case FlightEnd.Intercepted:
                     MoveTo(null, false);
+                    ApplySecondaryToInterceptor(interceptor);
                     ImpactThroughVanilla(null, true);
                     break;
                 case FlightEnd.Ground:
@@ -1013,9 +1028,11 @@ namespace AbsolutelyMoreCannons.Standalone
             world.Begin(this, intendedTarget.Thing, IntVec3.Invalid, base.launcher, null, null, preventFriendlyFire);
             float perTick = (destination - origin).Yto0().magnitude / Mathf.Max(1, overheadTicks);
             bool intercepted;
+            CompProjectileInterceptor interceptor = null;
             try
             {
                 intercepted = world.Intercepted(before.x, before.z, after.x, after.z, perTick);
+                interceptor = world.LastInterceptor;
             }
             finally
             {
@@ -1025,6 +1042,7 @@ namespace AbsolutelyMoreCannons.Standalone
             if (intercepted)
             {
                 Position = after.ToIntVec3();
+                ApplySecondaryToInterceptor(interceptor);
                 ImpactThroughVanilla(null, true);
                 return;
             }
@@ -1088,7 +1106,21 @@ namespace AbsolutelyMoreCannons.Standalone
                 Building edifice = Position.GetEdifice(map);
                 if (edifice == null || edifice.def.Fillage != FillCategory.Full)
                 {
-                    RoofCollapserImmediate.DropRoofInCells(Position, map);
+                    // The collapse is the game's own code; a throw there must not leave the shell at its landing cell to
+                    // land again every tick (the impact's own guard starts only in ImpactThroughVanilla below).
+                    try
+                    {
+                        RoofCollapserImmediate.DropRoofInCells(Position, map);
+                    }
+                    catch (System.Exception)
+                    {
+                        if (!Destroyed)
+                        {
+                            Destroy();
+                        }
+
+                        throw;
+                    }
                 }
 
                 if (Destroyed)
@@ -1199,9 +1231,10 @@ namespace AbsolutelyMoreCannons.Standalone
 
             // A battle log entry for a hit on a pawn or a turret, and for any other hit or a miss only when the projectile
             // logs misses (a fragment does not: LaunchFragment). Vanilla's BattleLog.Add starts a whole new Battle, kept for
-            // 7 game days, for an entry that concerns no pawn: a shell's 40-odd fragments would each make one.
+            // 7 game days, for an entry that concerns no pawn: a shell's 40-odd fragments would each make one. No entry when
+            // the launcher is gone: its reference loads as null, and the game's grammar cannot resolve the entry (TODO 146).
             BattleLogEntry_RangedImpact entry = null;
-            if (logMisses || hitThing is Pawn || hitThing is Building_Turret)
+            if (launcher != null && (logMisses || hitThing is Pawn || hitThing is Building_Turret))
             {
                 entry = new BattleLogEntry_RangedImpact(launcher, hitThing, intendedTargetThing, equipmentDef, def, targetCoverDef);
                 Find.BattleLog.Add(entry);
@@ -1218,8 +1251,19 @@ namespace AbsolutelyMoreCannons.Standalone
                     dinfo.SetAmount(dinfo.Amount * factor);
                 }
 
+                // Combat Extended gives vanilla's Bullet damage type a plant factor too (0.25); the kernel's own hits do
+                // the same through the tuning, leaving vanilla's def and every other gun untouched.
+                float plantFactor = Penetration.PlantFactor(dinfo.Def == DamageDefOf.Bullet, hitThing is Plant);
+                if (plantFactor != 1f)
+                {
+                    dinfo.SetAmount(dinfo.Amount * plantFactor);
+                }
+
                 result = hitThing.TakeDamage(dinfo);
-                result.AssociateWithLog(entry);
+                if (entry != null)
+                {
+                    result.AssociateWithLog(entry);
+                }
                 if (hitThing is Pawn pawn && pawn.stances?.stagger != null && pawn.RaceProps != null
                     && (pawn.RaceProps.bulletStaggerIgnoreBodySize || pawn.BodySize <= stoppingPower + 0.001f))
                 {
@@ -1279,6 +1323,31 @@ namespace AbsolutelyMoreCannons.Standalone
                 return;
             }
 
+            ApplySecondaryDamageTo(hitThing, primary.LastHitPart);
+        }
+
+        /// <summary>
+        /// A round stopped by an interceptor shield gives the shield its secondary damage too, as Combat Extended's
+        /// CheckIntercept does (TODO 118). The primary hit is the shield damage CheckIntercept already applied.
+        /// </summary>
+        protected void ApplySecondaryToInterceptor(CompProjectileInterceptor interceptor)
+        {
+            if (interceptor?.parent == null || interceptor.parent.Destroyed)
+            {
+                return;
+            }
+
+            ApplySecondaryDamageTo(interceptor.parent, null);
+        }
+
+        private void ApplySecondaryDamageTo(Thing hitThing, BodyPartRecord primaryPart)
+        {
+            var entries = (def.projectile as ProjectilePropertiesCE)?.secondaryDamage;
+            if (hitThing == null || hitThing.Destroyed || entries == null || entries.Count == 0)
+            {
+                return;
+            }
+
             DamageInfo hit = DamageInfo;
             foreach (SecondaryDamage sec in entries)
             {
@@ -1294,7 +1363,7 @@ namespace AbsolutelyMoreCannons.Standalone
                 }
 
                 float pen = Penetration.SecondaryToVanilla(sec.def.isExplosive, ArmourKindOf(sec.def) == ArmourKind.Sharp, sec.amount, hit.ArmorPenetrationInt);
-                var dinfo = new DamageInfo(sec.def, amount, pen, hit.Angle, hit.Instigator, hitThing is Pawn ? primary.LastHitPart : null,
+                var dinfo = new DamageInfo(sec.def, amount, pen, hit.Angle, hit.Instigator, primaryPart,
                     hit.Weapon, DamageInfo.SourceCategory.ThingOrUnknown, null, hit.InstigatorGuilty);
                 hitThing.TakeDamage(dinfo);
             }

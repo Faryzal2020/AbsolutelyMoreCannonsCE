@@ -52,7 +52,7 @@ Without a loaded FCS module, an unmanned turret is classified as **inoperable** 
   * `swayMultiplier` (float, default `1.0f`): Scales continuous weapon sway/wobble.
   * `recoilMultiplier` (float, default `1.0f`): Scales per-shot burst kickback.
   * `spreadMultiplier` (float, default `1.0f`): Scales mechanical projectile dispersion cone (`0.15` = 85% spread reduction).
-  * `aimTimeMultiplier` (float, default `1.0f`): Scales turret lock-on warmup duration (`0.15` = 85% faster aim).
+  * `aimTimeMultiplier` (float, default `1.0f`): Scales turret lock-on warm-up duration (`0.15` = 85% shorter warm-up). It does not scale the separate Aimed Shot aim time.
   * `cooldownMultiplier` (float, default `1.0f`): Scales the pause between bursts (`0.75` = 25% shorter). Basic `1.00`, Advanced `0.90`, Spacer `0.75`. (It replaced `rangeMultiplier`, a range bonus that Combat Extended turrets never had, on 2026-12-05.)
 
 ---
@@ -82,7 +82,7 @@ Without a loaded FCS module, an unmanned turret is classified as **inoperable** 
 
 FCS stat alterations hook dynamically into RimWorld and Combat Extended (CE) core loops inside `HarmonyPatches_AccuracyControl.cs`.
 
-### 1. Aim Time Reduction (`Postfix_TurretWarmupScale`)
+### 1. Warm-up Reduction (`Postfix_TurretWarmupScale`)
 * **Targets**: `Building_TurretGun.Tick` and `CombatExtended.Building_TurretGunCE.Tick`.
 * **Mechanism**:
   * CE turrets inherit directly from `Building_Turret` (not `Building_TurretGun`).
@@ -128,7 +128,7 @@ FCS stat alterations hook dynamically into RimWorld and Combat Extended (CE) cor
     Sway: 85% reduction
     Spread: 85% reduction
     Recoil: 85% reduction
-    Aim Time: 85% faster
+    Warm-up: 85% shorter
     Burst cooldown: -25%
   ```
 

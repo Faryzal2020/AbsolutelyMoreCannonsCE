@@ -1377,7 +1377,6 @@ namespace AbsolutelyMoreCannons
                         int shotsToFire = barrelComp.ConsumeShotsForCurrentTick();
                         if (shotsToFire > 1)
                         {
-                            float rpm = barrelComp.GetMaxRPM();
                             float speed = 100f; // Default fallback
                             var shotSpeedProp = AccessTools.Property(__instance.GetType(), "ShotSpeed");
                             if (shotSpeedProp != null)
@@ -1385,7 +1384,9 @@ namespace AbsolutelyMoreCannons
                                 try { speed = Convert.ToSingle(shotSpeedProp.GetValue(__instance)); } catch { }
                             }
 
-                            float deltaD = (60f * speed) / rpm;
+                            // CE's speed is cells per second; one tick is 1/60 s. The extra shots of a tick are spread
+                            // over that tick's flight: shot i of n starts (n - 1 - i) x speedPerTick / n ahead (TODO 48).
+                            float speedPerTick = speed / 60f;
                             isHighRPMSpawning = true;
                             try
                             {
@@ -1394,7 +1395,7 @@ namespace AbsolutelyMoreCannons
                                 {
                                     for (int i = 1; i < shotsToFire; i++)
                                     {
-                                        pendingSubTickOffset = (shotsToFire - 1 - i) * deltaD;
+                                        pendingSubTickOffset = HighRpmSpacing.ExtraShotOffset(shotsToFire, i, speedPerTick);
                                         tryCastShotMethod.Invoke(__instance, null);
                                     }
                                 }
@@ -2151,8 +2152,10 @@ namespace AbsolutelyMoreCannons
              {
                  if (pendingSubTickOffset != 0f && __instance != null)
                  {
+                     // shotRotation is Combat Extended's counter-clockwise angle from north; the flight heading is
+                     // (-sin r, cos r) (TODO 48).
                      float rotRad = shotRotation * Mathf.Deg2Rad;
-                     Vector3 dir = new Vector3(Mathf.Sin(rotRad), 0f, Mathf.Cos(rotRad));
+                     Vector3 dir = new Vector3(-Mathf.Sin(rotRad), 0f, Mathf.Cos(rotRad));
                      var exactPosProp = AccessTools.Property(__instance.GetType(), "ExactPosition");
                      if (exactPosProp != null)
                      {

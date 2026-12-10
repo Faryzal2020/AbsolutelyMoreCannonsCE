@@ -18,6 +18,7 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         public float spreadScale = 1f;
         public bool speedIsCellsPerSecond = true;
         public float bulletBuildingDamageFactor = 0.25f;
+        public float bulletPlantDamageFactor = 0.25f;
         public float explosionWallMultiplier = 1f;
 
         // Built on first use; a play data reload makes a new def, so a new one.
@@ -31,6 +32,7 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             spreadScale = spreadScale,
             speedIsCellsPerSecond = speedIsCellsPerSecond,
             bulletBuildingDamageFactor = bulletBuildingDamageFactor,
+            bulletPlantDamageFactor = bulletPlantDamageFactor,
             explosionWallMultiplier = explosionWallMultiplier,
         };
 

@@ -33,6 +33,12 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         public float bulletBuildingDamageFactor = 0.25f;
 
         /// <summary>
+        /// Multiplier on a kernel projectile's Bullet hit on a plant: Combat Extended's plant factor for vanilla's
+        /// Bullet damage type (0.25; vanilla's own is 1, and vanilla's def is left as it is). 1 turns it off.
+        /// </summary>
+        public float bulletPlantDamageFactor = 0.25f;
+
+        /// <summary>
         /// What vanilla's Wall multiplies an AMC explosion's damage by, in place of its own <c>damageMultipliers</c> entry
         /// for the explosion's damage def (vanilla's Wall: Bomb 2, Thump 2). Combat Extended removes those entries, so 1;
         /// 2 gives vanilla's for Bomb.

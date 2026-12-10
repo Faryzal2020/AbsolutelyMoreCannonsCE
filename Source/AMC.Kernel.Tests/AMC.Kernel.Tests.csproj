@@ -19,6 +19,7 @@
     <Compile Include="../AbsolutelyMoreCannons/Standalone/Combat/*.cs" LinkBase="Combat" />
     <!-- The open-top geometry (pure, shared by both payloads) that the gun shield's rules build on (Task 17). -->
     <Compile Include="../AbsolutelyMoreCannons/Shared/OpenTopGeometry.cs" Link="OpenTopGeometry.cs" />
+    <Compile Include="../AbsolutelyMoreCannons/Shared/HighRpmSpacing.cs" Link="HighRpmSpacing.cs" />
     <Compile Include="AccuracyModelTests.cs" />
     <Compile Include="MountedRecoilTests.cs" />
     <Compile Include="GunnerSkillTests.cs" />

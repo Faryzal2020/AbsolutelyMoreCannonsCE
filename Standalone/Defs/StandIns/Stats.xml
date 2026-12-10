@@ -20,6 +20,7 @@
 		<minValue>0.001</minValue>
 		<toStringStyle>FloatTwo</toStringStyle>
 		<displayPriorityInCategory>10</displayPriorityInCategory>
+		<alwaysHide>true</alwaysHide>
 	</StatDef>
 
 	<StatDef>

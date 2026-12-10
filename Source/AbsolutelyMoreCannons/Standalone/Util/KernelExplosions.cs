@@ -69,12 +69,20 @@ namespace AbsolutelyMoreCannons.Standalone
             }
         }
 
-        public static void Postfix(Explosion __instance, ref int __result)
+        public static void Postfix(Explosion __instance, IntVec3 c, ref int __result)
         {
             Thing thing = damagingThing;
             if (__result <= 0 || thing == null || damaging != __instance || !IsKernel(__instance))
             {
                 return;
+            }
+
+            // Combat Extended's falloff is by absolute distance in cells (ExplosionFalloff); vanilla's result already
+            // carries vanilla's straight-line falloff, so scale it to CE's curve before the thing factors below.
+            float ratio = ExplosionFalloff.Ratio(__instance.Position.DistanceTo(c), __instance.radius);
+            if (ratio != 1f)
+            {
+                __result = UnityEngine.Mathf.Max(1, GenMath.RoundRandom(__result * ratio));
             }
 
             DamageDef damType = __instance.damType;

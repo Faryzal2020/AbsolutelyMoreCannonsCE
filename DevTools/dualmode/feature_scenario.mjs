@@ -189,15 +189,14 @@
 //                  shot in some ticks) and burst size 50, ordered onto the ground cell of a removed hostile, preserve
 //                  ammo and spray discipline off for the burst (put back and checked): same-tick pairs occur, never
 //                  more than 2 shots a tick, every shot leaves from the barrel tip (5.5 +- 0.1 along, 0 +- 0.1
-//                  across), the two shots of a tick leave 0 +- 0.1 apart (the shared rule's pending distance for the
-//                  last of n shots is 0, and n is at most 2 here: Combat Extended does the same), each is its own
-//                  projectile, ends after its launch tick and not on the other shot. Then, still at 3900 RPM, three
+//                  across), the two shots of a tick leave speed/120 apart (the shared rule's i x speedPerTick / n
+//                  for the extra shot i = 1 of n = 2), each is its own projectile, ends after its launch tick and not
+//                  on the other shot. Then, still at 3900 RPM, three
 //                  shots are forced into single ticks (CompTurretBarrel.shotAccumulator set to 1.95 before each tick,
 //                  as above 7200 RPM): in 3 such ticks, read where each projectile stands right after the tick (no
-//                  flight step yet), the middle shot is pushed by the shared rule's d = 60 x speed / RPM (2.785 for
-//                  the 181-speed shell) along (sin r, cos r), r its shotRotation, within 0.1 cell (with CE: 0.001),
-//                  the other two stay at the muzzle (0 +- 0.1), never more than 3 a tick, each ends after its tick.
-//                  The push points backwards along a west/east line of fire with CE too (docs/TODO.md 48).
+//                  flight step yet), the second shot is pushed by speedPerTick / 3 and the third by 2 x speedPerTick / 3
+//                  along (-sin r, cos r), r its shotRotation, within 0.1 cell (with CE: 0.001),
+//                  the first stays at the muzzle (0 +- 0.1), never more than 3 a tick, each ends after its tick.
 //   muzzle-edge    (a) At each of the four map edges, each on a newly loaded flat range: the range itself is the middle
 //                  200x200 of its 250x250 map, so the case changes the range for itself: clear_area lays Concrete on a
 //                  13 x 7 patch at the middle of that map edge (no roof, thing or fog left on it; R-SPEED 2a thought a
@@ -2270,9 +2269,22 @@ async function highRpmSpacing({ port, mode }) {
   let launches = [];
   let forced = null;
   const ends = [];
+  const positions = new Map();
   const g = await atGroundCell(h, s, [{ root, path: 'selectedRPMIndex', value: rpms.length - 1 }, { root, path: 'selectedBurstCountIndex', value: burstIndex }], async (c) => {
     rpm = await read(h, root, 'GetMaxRPM()');
-    const burst = await oneBurst(h, s, async () => {});
+    const burst = await oneBurst(h, s, async () => {
+      // The launch event records the muzzle before the shared sub-tick push; read the projectile's own ExactPosition
+      // after the launch tick, the same way forcedTriples does (TODO 48).
+      for (const e of await gunShotsAt(h, s, c)) {
+        if (positions.has(e.id)) continue;
+        try {
+          const p = vec(await read(h, `thing:${e.id}`, 'ExactPosition'));
+          positions.set(e.id, { x: p.x, z: p.z });
+        } catch {
+          // The shot already ended; the forced-triple measurement still covers the rule.
+        }
+      }
+    });
     burst.launches = (await gunShotsAt(h, s, c)).length;
     if (burst.launches > 0) {
       await h.tick(120);
@@ -2290,7 +2302,8 @@ async function highRpmSpacing({ port, mode }) {
   await h.call('telemetry_stop').catch(() => {});
   const shot = (e) => {
     const end = ends.filter((x) => x.id === e.id).sort((x, y) => x.tick - y.tick)[0] ?? null;
-    return { id: e.id, x: round3(e.x), z: round3(e.z), ...muzzleSplit(e, centre), endTick: end?.tick ?? null, endType: end?.type ?? null, hit: end?.other_id ?? null };
+    const p = positions.get(e.id);
+    return { id: e.id, x: round3(p?.x ?? e.x), z: round3(p?.z ?? e.z), speed: Number(/speed=([\d.]+)/.exec(e.detail || '')?.[1]), ...muzzleSplit(e, centre), endTick: end?.tick ?? null, endType: end?.type ?? null, hit: end?.other_id ?? null };
   };
   const byTick = new Map();
   for (const e of launches.sort((x, y) => x.seq - y.seq)) byTick.set(e.tick, [...(byTick.get(e.tick) ?? []), e]);
@@ -2306,21 +2319,24 @@ async function highRpmSpacing({ port, mode }) {
     sameTickShots: groups.length >= 1,
     atMostTwoPerTick: groups.every((g) => g.shots.length === 2),
     fromBarrelTip: all.every((x) => Math.abs(x.along - props.offset) <= MUZZLE_TOLERANCE && Math.abs(x.lateral) <= MUZZLE_TOLERANCE),
-    sameTickGapIsRule: groups.every((g) => gap(g) <= MUZZLE_TOLERANCE),
+    sameTickGapIsRule: groups.every((g) => {
+      const speed = g.shots[0].speed;
+      return Number.isFinite(speed) && Math.abs(gap(g) - speed / 120) <= MUZZLE_TOLERANCE;
+    }),
     distinctProjectiles: groups.every((g) => new Set(g.shots.map((x) => x.id)).size === g.shots.length),
     eachFlies: pairShots.every((x) => x.endTick !== null && x.endTick > x.launchTick),
     notOnEachOther: pairShots.every((x) => !grouped.has(x.hit)),
     restored,
     noErrors: errors.length === 0,
   };
-  // The forced n = 3 step: the middle shot of a tick is pushed by d = 60 x speed / RPM along (sin r, cos r), r its
-  // shotRotation (the shared rule as Combat Extended runs it), the other two stay at the muzzle.
+  // The forced n = 3 step: shot 2 is pushed by speedPerTick / 3 and shot 3 by 2 x speedPerTick / 3 along
+  // (-sin r, cos r), r its shotRotation (the shared rule as Combat Extended runs it); the first stays at the muzzle.
   const triples = (forced?.groups ?? []).filter((x) => x.shots.length === 3).map((x) => forcedTriple(x, centre, cell, rpm));
   Object.assign(facts, { forcedTickSizes: forced?.sizes ?? null, forcedTriples: triples.slice(0, 6) });
   checks.forcedThreeShotTicks = triples.length >= FORCED_TRIPLES;
   checks.forcedNeverMoreThanThree = (forced?.groups ?? []).every((x) => x.shots.length <= 3);
   checks.forcedMiddlePushedByRule = triples.length > 0 && triples.every((x) => x.middleError <= MUZZLE_TOLERANCE && x.middleGap > MUZZLE_TOLERANCE);
-  checks.forcedOthersAtMuzzle = triples.length > 0 && triples.every((x) => x.lastGap <= MUZZLE_TOLERANCE);
+  checks.forcedLastPushedByRule = triples.length > 0 && triples.every((x) => Math.abs(x.lastGap - x.lastRuleDistance) <= MUZZLE_TOLERANCE);
   checks.forcedEachFlies = (forced?.groups ?? []).every((x) => x.shots.every((y) => y.endTick !== null && y.endTick > x.tick));
   return caseResult('high-rpm-spacing', s.backend, checks, facts, errors, { launches: b.launches });
 }
@@ -2375,9 +2391,9 @@ async function forcedTriples(h, s, root, cell) {
 // along/across the line of fire (centre to the cell's centre); c's distance from a.
 function forcedTriple(g, centre, cell, rpm) {
   const [a, b, c] = g.shots;
-  const d = (60 * b.speed) / rpm;
+  const d = (b.speed / 60) / 3;
   const r = (b.shotRotation * Math.PI) / 180;
-  const rule = { x: d * Math.sin(r), z: d * Math.cos(r) };
+  const rule = { x: -d * Math.sin(r), z: d * Math.cos(r) };
   const disp = { x: b.x - a.x, z: b.z - a.z };
   const aim = { x: cell.x + 0.5 - centre.x, z: cell.z + 0.5 - centre.z };
   const len = Math.hypot(aim.x, aim.z);
@@ -2385,6 +2401,7 @@ function forcedTriple(g, centre, cell, rpm) {
   return {
     tick: g.tick,
     ruleDistance: round3(d),
+    lastRuleDistance: round3(2 * d),
     middleGap: round3(Math.hypot(disp.x, disp.z)),
     middleAlong: round3(disp.x * u.x + disp.z * u.z),
     middleAcross: round3(disp.x * u.z - disp.z * u.x),
