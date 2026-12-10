@@ -341,21 +341,8 @@ namespace AbsolutelyMoreCannons
             if (!targetCell.InBounds(turret.Map))
                 return false;
 
-            bool requiresLoS = (verb.verbProps?.requireLineOfSight ?? true) && !verb.ProjectileFliesOverhead();
-            if (requiresLoS)
-            {
-                Map map = turret.Map;
-                CellRect turretRect = turret.OccupiedRect();
-                foreach (IntVec3 cell in GenSight.PointsOnLineOfSight(turret.Position, targetCell))
-                {
-                    if (cell == turret.Position || cell == targetCell || turretRect.Contains(cell))
-                        continue;
-
-                    if (!cell.CanBeSeenOverFast(map))
-                        return false;
-                }
-            }
-
+            // The verb's own check already walks the turret's footprint and the target's shootable (leaning) cells;
+            // the old extra line walk only looked at the target's centre and missed a pawn leaning out from cover.
             return verb.CanHitTarget(target);
         }
 

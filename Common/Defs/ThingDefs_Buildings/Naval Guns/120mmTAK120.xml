@@ -55,10 +55,6 @@
 				<gizmoDesc>Change this turret into indirect fire mode (artillery arc)\nRequires 25+ cell range, fires over obstacles</gizmoDesc>
 				<gizmoIcon>UI/Buttons/ArtyMode</gizmoIcon>
 			</li>
-			<li Class="AbsolutelyMoreCannons.CompProperties_TurretViewTransfer">
-				<transferViewOrigin>true</transferViewOrigin>
-				<ignoreSelfOcclusion>true</ignoreSelfOcclusion>
-			</li>
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretSmoker">
 				<!-- Muzzle Smoke -->
 				<muzzleEnabled>true</muzzleEnabled>
@@ -337,10 +333,6 @@
 				<shockwaveFadeOutSpeed>0.5</shockwaveFadeOutSpeed> <!-- fade out speed multiplier (1.0 = default) -->
 				<shockwaveGradientDensity>false</shockwaveGradientDensity> <!-- gradient density (1.0 = 100% at center, 0.1 = 10% at edge) -->
 				<shockwaveGradientParticleSize>true</shockwaveGradientParticleSize> <!-- gradient particle size (1.0 = 100% at center, 0.1 = 10% at edge) -->
-			</li>
-			<li Class="AbsolutelyMoreCannons.CompProperties_TurretViewTransfer">
-				<transferViewOrigin>true</transferViewOrigin>
-				<ignoreSelfOcclusion>true</ignoreSelfOcclusion>
 			</li>
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretAmmoCookOff">
 				<maxExplosiveRadius>8.5</maxExplosiveRadius>

@@ -66,6 +66,7 @@
     </damageMultipliers>
     <comps>
       <li Class="CompProperties_Forbiddable"/>
+      <li Class="AbsolutelyMoreCannons.CompProperties_TurretViewTransfer"/>
       <li Class="AbsolutelyMoreCannons.CompProperties_TurretPrioritizeClosest">
         <defaultPrioritizeClosest>true</defaultPrioritizeClosest>
         <commitmentSeconds>4.0</commitmentSeconds>
@@ -166,6 +167,7 @@
       <li Class="CompProperties_Mannable">
         <manWorkType>Violent</manWorkType>
       </li>
+      <li Class="AbsolutelyMoreCannons.CompProperties_TurretViewTransfer"/>
       <li Class="AbsolutelyMoreCannons.CompProperties_TurretPrioritizeClosest">
         <defaultPrioritizeClosest>true</defaultPrioritizeClosest>
         <commitmentSeconds>4.0</commitmentSeconds>

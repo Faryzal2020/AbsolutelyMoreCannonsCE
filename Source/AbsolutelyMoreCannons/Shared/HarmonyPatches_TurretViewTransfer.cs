@@ -257,25 +257,18 @@ namespace AbsolutelyMoreCannons
         {
             if (map == null || !cell.InBounds(map)) return null;
 
-            // 1. Direct edifice check (if cell is inside turret occupied footprint)
+            // 1. Per-map lookup (footprint and interaction cells), filled by the comps on spawn.
+            Building indexed = map.GetComponent<MapComponent_TurretViewTransfer>()?.TurretAt(cell);
+            if (indexed != null)
+            {
+                return indexed;
+            }
+
+            // 2. Direct edifice check (a turret not registered yet, for example while it is spawning).
             Building edifice = cell.GetEdifice(map) as Building;
             if (edifice != null && edifice.GetComp<CompTurretViewTransfer>() != null)
             {
                 return edifice;
-            }
-
-            // 2. Check all artificial buildings to see if cell is inside occupied rect or interaction cell
-            List<Thing> buildings = map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingArtificial);
-            for (int i = 0; i < buildings.Count; i++)
-            {
-                Building b = buildings[i] as Building;
-                if (b != null && b.GetComp<CompTurretViewTransfer>() != null)
-                {
-                    if (b.OccupiedRect().Contains(cell) || (b.def.hasInteractionCell && b.InteractionCell == cell))
-                    {
-                        return b;
-                    }
-                }
             }
 
             // 3. Check if a pawn is standing at cell manning a turret

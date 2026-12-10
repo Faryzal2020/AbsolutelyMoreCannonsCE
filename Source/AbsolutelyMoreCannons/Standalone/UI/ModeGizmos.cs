@@ -69,6 +69,8 @@ namespace AbsolutelyMoreCannons.Standalone
                     return ModeIcons.Burst;
                 case FireMode.SingleFire:
                     return ModeIcons.Single;
+                case FireMode.FullAuto:
+                    return ModeIcons.FullAuto;
                 default:
                     return ModeIcons.Auto;
             }
@@ -98,6 +100,7 @@ namespace AbsolutelyMoreCannons.Standalone
         public static readonly Texture2D Auto = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_FireMode_Auto") ?? AMCTextures.Missing;
         public static readonly Texture2D Burst = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_FireMode_Burst") ?? AMCTextures.Missing;
         public static readonly Texture2D Single = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_FireMode_Single") ?? AMCTextures.Missing;
+        public static readonly Texture2D FullAuto = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_FireMode_FullAuto") ?? AMCTextures.Missing;
         public static readonly Texture2D Aimed = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_AimMode_Aimed") ?? AMCTextures.Missing;
         public static readonly Texture2D Snapshot = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_AimMode_Snapshot") ?? AMCTextures.Missing;
         public static readonly Texture2D Suppress = ContentFinder<Texture2D>.Get("UI/Buttons/AMC_AimMode_Suppress") ?? AMCTextures.Missing;

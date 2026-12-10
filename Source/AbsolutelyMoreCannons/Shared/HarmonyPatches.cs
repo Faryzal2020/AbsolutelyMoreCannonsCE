@@ -1818,7 +1818,14 @@ namespace AbsolutelyMoreCannons
                      int burstOverride = barrelComp.GetCurrentBurstCount();
                      if (burstOverride > 0)
                      {
-                         __result = burstOverride;
+                         // The Burst: N command decides the burst only in Burst fire (CE: short burst), never Single or Full auto.
+                         object comp = __instance.GetType().GetProperty("CompFireModes")?.GetValue(__instance, null);
+                         string mode = comp?.GetType().GetProperty("CurrentFireMode")?.GetValue(comp, null)?.ToString();
+                         bool burstMode = mode == null || (Backend.IsCE ? mode == "BurstFire" : mode == "AutoFire");
+                         if (burstMode)
+                         {
+                             __result = burstOverride;
+                         }
                      }
                  }
              }

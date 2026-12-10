@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using AbsolutelyMoreCannons.Standalone.Combat;
 using RimWorld;
@@ -44,6 +45,13 @@ namespace AbsolutelyMoreCannons.Standalone
         private bool hasFired;
         private float lastShotBearing;
         private int shotsTriedThisBurst;
+        private int fullAutoShots;
+        private int fullAutoLastShotTick = -10000;
+        private int aimStartedTick;
+        private int aimAppliedTicks;
+        private LocalTargetInfo lastAimTarget = LocalTargetInfo.Invalid;
+        private int lastAimTick = -10000;
+        private int lastAimTicksLeft;
 
         // The burst's recoil state (ShotAccuracy): not saved, as Combat Extended keeps its own in memory only.
         private ShotAccuracy.BurstRecoil burstRecoil;
@@ -73,6 +81,38 @@ namespace AbsolutelyMoreCannons.Standalone
 
         /// <summary>Shots fired so far in the current burst (0 before its first shot).</summary>
         internal int ShotsFiredThisBurst => numShotsFired;
+
+        /// <summary>Consecutive full-auto shots since the trigger was last off long enough to settle.</summary>
+        internal int FullAutoShots => fullAutoShots;
+
+        /// <summary>
+        /// Full auto's spread multiplier for the next shot: 1 + perShot x consecutive shots, capped at max, with the
+        /// count reset when the trigger has been off for <paramref name="settleTicks"/> or more.
+        /// </summary>
+        internal float FullAutoSpreadMultiplier(int settleTicks, float perShot, float max)
+        {
+            int now = Find.TickManager?.TicksGame ?? 0;
+            if (now - fullAutoLastShotTick > Mathf.Max(0, settleTicks))
+            {
+                fullAutoShots = 0;
+            }
+
+            return FireModeRules.FullAutoSpreadMultiplier(fullAutoShots, perShot, max);
+        }
+
+        /// <summary>Counts a full-auto shot (called after it was fired).</summary>
+        internal void CountFullAutoShot()
+        {
+            fullAutoShots++;
+            fullAutoLastShotTick = Find.TickManager?.TicksGame ?? 0;
+        }
+
+        /// <summary>Drops full auto's consecutive-shot count (a mode change or a reset).</summary>
+        internal void ResetFullAuto()
+        {
+            fullAutoShots = 0;
+            fullAutoLastShotTick = -10000;
+        }
 
         /// <summary>The kernel turret that fires this verb, or null (a gun not mounted on one).</summary>
         internal Building_TurretGunCE Turret => caster as Building_TurretGunCE;
@@ -204,6 +244,14 @@ namespace AbsolutelyMoreCannons.Standalone
                 ticks = AimDelay.Repeated(ticks, Mathf.DeltaAngle(lastShotBearing, BearingTo(currentTarget)), shotsTriedThisBurst, recoilSinceReckoning);
             }
 
+            // A target the turret aimed at recently and that ducked out of sight resumes with the aim it had left (within
+            // 300 ticks), instead of starting the whole aim again (the plan's Item 3).
+            int now = Find.TickManager?.TicksGame ?? 0;
+            if (currentTarget == lastAimTarget && now - lastAimTick <= 300 && lastAimTicksLeft > 0)
+            {
+                ticks = Mathf.Min(ticks, lastAimTicksLeft);
+            }
+
             if (ticks <= 0)
             {
                 return false;
@@ -212,12 +260,22 @@ namespace AbsolutelyMoreCannons.Standalone
             turret.burstWarmupTicksLeft = Mathf.Max(0, turret.burstWarmupTicksLeft) + ticks;
             isAiming = true;
             aimTarget = currentTarget;
+            aimStartedTick = now;
+            aimAppliedTicks = ticks;
             return true;
         }
 
         /// <summary>Drops the aim (its turret's warm-up was ended: the target was lost, fire was held, the turret stopped).</summary>
         internal void CancelAiming()
         {
+            if (isAiming && aimTarget.IsValid)
+            {
+                int now = Find.TickManager?.TicksGame ?? 0;
+                lastAimTarget = aimTarget;
+                lastAimTick = now;
+                lastAimTicksLeft = Mathf.Max(0, aimAppliedTicks - (now - aimStartedTick));
+            }
+
             isAiming = false;
             aimTarget = LocalTargetInfo.Invalid;
         }
@@ -356,11 +414,17 @@ namespace AbsolutelyMoreCannons.Standalone
             origin.x += muzzle.x;
             origin.z += muzzle.y;
             bool overhead = projectileDef.projectile.flyOverhead;
-            if (!isWorldShot && !overhead && verbProps.requireLineOfSight && MuzzleBlocked(origin))
+            LocalTargetInfo muzzleTarget = currentTarget;
+            if (!isWorldShot && !overhead && verbProps.requireLineOfSight)
             {
-                // Refused before any round is taken: the barrel count goes back with it.
-                multiBarrelIndex--;
-                return false;
+                muzzleTarget = VisibleMuzzleTarget(origin);
+                if (MuzzleBlocked(origin, muzzleTarget))
+                {
+                    // Refused before any round is taken: the barrel count goes back with it.
+                    (caster as Building_TurretGunCE)?.NoteMuzzleBlocked(currentTarget.Thing);
+                    multiBarrelIndex--;
+                    return false;
+                }
             }
 
             CompAmmoUser ammo = CompAmmo;
@@ -380,7 +444,7 @@ namespace AbsolutelyMoreCannons.Standalone
                 equipment = caster;
             }
 
-            Vector3 aim = currentTarget.HasThing ? currentTarget.Thing.DrawPos : currentTarget.Cell.ToVector3Shifted();
+            Vector3 aim = muzzleTarget.HasThing ? muzzleTarget.Thing.DrawPos : muzzleTarget.Cell.ToVector3Shifted();
             float distance = (aim - origin).Yto0().magnitude;
             Thing spawned = GenSpawn.Spawn(projectileDef, caster.Position, caster.Map);
             var projectile = spawned as ProjectileCE;
@@ -396,14 +460,14 @@ namespace AbsolutelyMoreCannons.Standalone
             else if (projectile != null)
             {
                 ShotDeviation deviation = ShotAccuracy.For(this, numShotsFired);
-                float vertical = AccuracyModel.VerticalAtTarget(distance, deviation.verticalDeg, ShotAccuracy.AimOffset(currentTarget, projectileDef, caster.Map));
+                float vertical = AccuracyModel.VerticalAtTarget(distance, deviation.verticalDeg, ShotAccuracy.AimOffset(muzzleTarget, projectileDef, caster.Map));
                 projectile.LaunchKernel(launcher, origin, ShotHeading(origin, aim) + deviation.lateralDeg, CombatMath.CellsPerTick(projectileDef.projectile.speed),
-                    currentTarget, distance, vertical, -1f, equipment, preventFriendlyFire);
+                    muzzleTarget, distance, vertical, -1f, equipment, preventFriendlyFire);
             }
             else
             {
                 // A projectile def of a vanilla class (no AMC def has one): vanilla's flight at the target.
-                ((Projectile)spawned).Launch(launcher, origin, currentTarget, currentTarget, ProjectileHitFlags.All, preventFriendlyFire, equipment);
+                ((Projectile)spawned).Launch(launcher, origin, muzzleTarget, muzzleTarget, ProjectileHitFlags.All, preventFriendlyFire, equipment);
             }
 
             if (spawned.Destroyed)
@@ -437,7 +501,7 @@ namespace AbsolutelyMoreCannons.Standalone
 
             numShotsFired++;
             hasFired = true;
-            lastShotBearing = isWorldShot ? casingHeading : BearingTo(currentTarget);
+            lastShotBearing = isWorldShot ? casingHeading : BearingTo(muzzleTarget);
             if (gunner != null && !HasAmmoForShot)
             {
                 // A manned gun whose magazine cannot fire another shot starts afresh, as with Combat Extended: its next
@@ -517,13 +581,21 @@ namespace AbsolutelyMoreCannons.Standalone
         /// <c>GenSight.LineOfSight(..., skipFirstCell: false)</c> rule of what blocks sight: a full-fill thing that is
         /// not an open door). The caster's own cells, the target's cells and cells off the map are not judged.
         /// </summary>
-        public bool MuzzleBlocked(Vector3 tip)
+        public bool MuzzleBlocked(Vector3 tip) => MuzzleBlocked(tip, currentTarget);
+
+        /// <summary>
+        /// True when a wall stands on the line of sight from the barrel tip's cell to <paramref name="target"/>'s cell
+        /// within <see cref="MuzzleCheckCells"/> of the tip, the tip's own cell included (vanilla's
+        /// <c>GenSight.LineOfSight(..., skipFirstCell: false)</c> rule of what blocks sight: a full-fill thing that is
+        /// not an open door). The caster's own cells, the target's cells and cells off the map are not judged.
+        /// </summary>
+        public bool MuzzleBlocked(Vector3 tip, LocalTargetInfo target)
         {
             Map map = caster.Map;
             IntVec3 tipCell = tip.ToIntVec3();
-            IntVec3 targetCell = currentTarget.Cell;
+            IntVec3 targetCell = target.Cell;
             CellRect own = caster.OccupiedRect();
-            CellRect targetRect = currentTarget.HasThing ? currentTarget.Thing.OccupiedRect() : CellRect.SingleCell(targetCell);
+            CellRect targetRect = target.HasThing ? target.Thing.OccupiedRect() : CellRect.SingleCell(targetCell);
             float limitSq = MuzzleCheckCells * MuzzleCheckCells;
             foreach (IntVec3 c in GenSight.PointsOnLineOfSight(tipCell, targetCell))
             {
@@ -546,12 +618,39 @@ namespace AbsolutelyMoreCannons.Standalone
             return false;
         }
 
+        /// <summary>
+        /// A pawn leaning out from cover has a blocked centre but one or more shootable cells beside it. When the line to
+        /// the pawn's own cell is blocked, this returns the first of those cells whose line from the muzzle is clear, so
+        /// the shot is aimed at the part of him that can be seen (the plan's Item 2); otherwise it returns the target.
+        /// </summary>
+        private LocalTargetInfo VisibleMuzzleTarget(Vector3 tip)
+        {
+            if (!currentTarget.HasThing || !MuzzleBlocked(tip, currentTarget))
+            {
+                return currentTarget;
+            }
+
+            var cells = new List<IntVec3>();
+            ShootLeanUtility.CalcShootableCellsOf(cells, currentTarget.Thing, tip.ToIntVec3());
+            for (int i = 0; i < cells.Count; i++)
+            {
+                var cell = new LocalTargetInfo(cells[i]);
+                if (!MuzzleBlocked(tip, cell))
+                {
+                    return cell;
+                }
+            }
+
+            return currentTarget;
+        }
+
         public override void Reset()
         {
             base.Reset();
             numShotsFired = 0;
             hasFired = false;
             burstRecoil.verticalSinceAim = 0f;
+            ResetFullAuto();
             CancelAiming();
         }
 

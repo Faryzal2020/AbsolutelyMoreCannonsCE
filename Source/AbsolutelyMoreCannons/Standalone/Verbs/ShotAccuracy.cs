@@ -103,6 +103,17 @@ namespace AbsolutelyMoreCannons.Standalone
             i.recoilScale = AccuracyScales.ScaleFor(settings?.recoilReductionPercent ?? 0f, over != null ? over.recoilReduction * 100f : (float?)null, fcs?.recoilMultiplier ?? 1f);
             i.spreadScale = AccuracyScales.ScaleFor(settings?.spreadReductionPercent ?? 0f, over != null ? over.spreadReduction * 100f : (float?)null, fcs?.spreadMultiplier ?? 1f);
 
+            TurretFireModesExtension fullAuto = gun?.def?.GetModExtension<TurretFireModesExtension>();
+            CompFireModes modes = gun?.TryGetComp<CompFireModes>();
+            bool sprayControls = turret is Building_TurretGunCE kernel
+                && kernel.TryGetComp<CompTurretSprayDiscipline>()?.sprayDisciplineEnabled == true
+                && !FeatureGate.Suppressing(kernel);
+            if (fullAuto != null && modes?.CurrentFireMode == FireMode.FullAuto && !sprayControls)
+            {
+                i.fullAutoSpreadMultiplier = verb.FullAutoSpreadMultiplier(fullAuto.fullAutoSettleTicks,
+                    fullAuto.fullAutoSpreadPerShot, fullAuto.fullAutoMaxSpreadMultiplier);
+            }
+
             Clamp(caster, out i.maxRotationDeviation, out i.maxVerticalDeviation);
             return i;
         }

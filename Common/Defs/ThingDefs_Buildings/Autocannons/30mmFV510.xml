@@ -224,6 +224,9 @@
       </li>
 		</comps>
 		<modExtensions>
+			<li Class="AbsolutelyMoreCannons.TurretFireModesExtension">
+				<allowFullAuto>true</allowFullAuto>
+			</li>
 			<li Class="CombatExtended.GunDrawExtension">
 				<CasingOffset>0,1.5</CasingOffset>
 				<CasingAngleOffset>180</CasingAngleOffset>

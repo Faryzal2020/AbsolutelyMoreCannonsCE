@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace AbsolutelyMoreCannons.Standalone
 {
     /// <summary>
@@ -12,8 +14,9 @@ namespace AbsolutelyMoreCannons.Standalone
         public virtual CompFireModes CompFireModes => EquipmentSource?.GetComp<CompFireModes>();
 
         /// <summary>
-        /// Shots in one burst in a fire mode: the verb's burst for automatic fire, the gun's aimed-burst count (or the
-        /// verb's burst when it has none) for burst fire, one for single fire.
+        /// Shots in one burst in a fire mode: Burst fire uses the verb's burst (the barrel's Burst: N postfix may shorten
+        /// it), Full auto runs out the magazine (its glue step ends the burst when the target is no longer valid), Single
+        /// shot one. The old short-burst mode is kept only so old saves can load; it behaves as Burst fire.
         /// </summary>
         public virtual int ShotsPerBurstFor(FireMode mode)
         {
@@ -21,9 +24,10 @@ namespace AbsolutelyMoreCannons.Standalone
             {
                 case FireMode.SingleFire:
                     return 1;
+                case FireMode.FullAuto:
+                    return Mathf.Max(1, CompAmmo?.CurMagCount ?? BurstShotCount);
                 case FireMode.BurstFire:
-                    int aimed = (CompFireModes?.props as CompProperties_FireModes)?.aimedBurstShotCount ?? -1;
-                    return aimed > 0 ? aimed : BurstShotCount;
+                case FireMode.AutoFire:
                 default:
                     return BurstShotCount;
             }

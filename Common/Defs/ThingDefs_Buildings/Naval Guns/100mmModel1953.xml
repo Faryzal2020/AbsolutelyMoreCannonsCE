@@ -54,10 +54,6 @@
 				<gizmoDesc>Change this turret into indirect fire mode (artillery arc)\nRequires 25+ cell range, fires over obstacles</gizmoDesc>
 				<gizmoIcon>UI/Buttons/ArtyMode</gizmoIcon>
 			</li>
-			<li Class="AbsolutelyMoreCannons.CompProperties_TurretViewTransfer">
-				<transferViewOrigin>true</transferViewOrigin>
-				<ignoreSelfOcclusion>true</ignoreSelfOcclusion>
-			</li>
 			<!-- Smoke Effects -->
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretSmoker">
 				<!-- Muzzle Smoke -->
@@ -288,10 +284,6 @@
 				<gizmoLabel>Switch to Direct Fire</gizmoLabel>
 				<gizmoDesc>Change this turret into direct fire mode (flat trajectory)\nRequires line of sight, higher accuracy</gizmoDesc>
 				<gizmoIcon>UI/Buttons/DirectMode</gizmoIcon>
-			</li>
-			<li Class="AbsolutelyMoreCannons.CompProperties_TurretViewTransfer">
-				<transferViewOrigin>true</transferViewOrigin>
-				<ignoreSelfOcclusion>true</ignoreSelfOcclusion>
 			</li>
 			<!-- Smoke Effects -->
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretSmoker">

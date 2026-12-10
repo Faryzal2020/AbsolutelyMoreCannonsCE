@@ -15,7 +15,8 @@ namespace AbsolutelyMoreCannons.Standalone
     {
         AutoFire,
         BurstFire,
-        SingleFire
+        SingleFire,
+        FullAuto
     }
 
     /// <summary>How a gun's recoil moves its aim between shots.</summary>

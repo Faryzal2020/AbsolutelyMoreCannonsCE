@@ -32,5 +32,24 @@ namespace AbsolutelyMoreCannons
     public class CompTurretViewTransfer : ThingComp
     {
         public CompProperties_TurretViewTransfer Props => (CompProperties_TurretViewTransfer)props;
+
+        public override void PostSpawnSetup(bool respawningAfterLoad)
+        {
+            base.PostSpawnSetup(respawningAfterLoad);
+            if (parent is Building building && building.Spawned)
+            {
+                building.Map.GetComponent<MapComponent_TurretViewTransfer>()?.Register(building);
+            }
+        }
+
+        public override void PostDeSpawn(Map map, DestroyMode mode)
+        {
+            if (parent is Building building)
+            {
+                map.GetComponent<MapComponent_TurretViewTransfer>()?.Unregister(building);
+            }
+
+            base.PostDeSpawn(map, mode);
+        }
     }
 }

@@ -23,6 +23,8 @@ namespace AbsolutelyMoreCannons.Standalone
         private const int PreserveBeforeKey = 6620402;
         private const int PrioritizeAfterKey = 6620403;
         private const int SprayAfterKey = 6620404;
+        private const int FullAutoBeforeKey = 6620405;
+        private const int FullAutoAfterKey = 6620406;
 
         /// <summary>
         /// Before a shot: false aborts it before any round is taken (the verb's <c>TryCastShot</c> then returns false,
@@ -38,6 +40,21 @@ namespace AbsolutelyMoreCannons.Standalone
             catch (Exception ex)
             {
                 StepFailed("continuous firing, before the shot", ex, SprayBeforeKey);
+                go = true;
+            }
+
+            if (!go)
+            {
+                return false;
+            }
+
+            try
+            {
+                go = FullAutoGlue.BeforeShot(verb);
+            }
+            catch (Exception ex)
+            {
+                StepFailed("full auto, before the shot", ex, FullAutoBeforeKey);
                 go = true;
             }
 
@@ -67,6 +84,15 @@ namespace AbsolutelyMoreCannons.Standalone
             catch (Exception ex)
             {
                 StepFailed("prioritize closest, after the shot", ex, PrioritizeAfterKey);
+            }
+
+            try
+            {
+                FullAutoGlue.AfterShot(verb);
+            }
+            catch (Exception ex)
+            {
+                StepFailed("full auto, after the shot", ex, FullAutoAfterKey);
             }
 
             try

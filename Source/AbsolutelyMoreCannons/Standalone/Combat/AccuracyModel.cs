@@ -44,6 +44,8 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
         public float swayScale;
         public float recoilScale;
         public float spreadScale;
+        /// <summary>Full auto's spread multiplier (1 = none; grows with consecutive shots, capped by the gun).</summary>
+        public float fullAutoSpreadMultiplier;
         /// <summary>AMC's clamp on sway + recoil (TurretClampingExtension), degrees; +∞ is none.</summary>
         public float maxRotationDeviation;
         public float maxVerticalDeviation;
@@ -63,6 +65,7 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             swayScale = 1f;
             recoilScale = 1f;
             spreadScale = 1f;
+            fullAutoSpreadMultiplier = 1f;
             maxRotationDeviation = float.PositiveInfinity;
             maxVerticalDeviation = float.PositiveInfinity;
         }
@@ -105,9 +108,10 @@ namespace AbsolutelyMoreCannons.Standalone.Combat
             return a * Math.Max(0f, i.swayScale);
         }
 
-        /// <summary>This shot's spread disc radius in degrees, after its scales.</summary>
+        /// <summary>This shot's spread disc radius in degrees, after its scales and Full auto's growth.</summary>
         public static float EffectiveSpread(in AccuracyInputs i)
-            => Math.Max(0f, i.shotSpread) * Math.Max(0f, i.spreadScale) * Math.Max(0f, CombatTuning.Current.spreadScale);
+            => Math.Max(0f, i.shotSpread) * Math.Max(0f, i.spreadScale) * Math.Max(0f, i.fullAutoSpreadMultiplier)
+                * Math.Max(0f, CombatTuning.Current.spreadScale);
 
         /// <summary>
         /// The deviation of one shot. (<paramref name="discX"/>, <paramref name="discY"/>) is a point of the unit disc

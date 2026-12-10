@@ -224,12 +224,20 @@ internal static partial class Program
 
         Test("available_fire_modes", () =>
         {
-            Seq(Names(FireModeRules.AvailableFireModes(8, 2, false)), new[] { "AutoFire", "BurstFire", "SingleFire" }, "AvailableFireModes(8, 2, false)");
-            Seq(Names(FireModeRules.AvailableFireModes(15, 4, true)), new[] { "AutoFire", "BurstFire" }, "AvailableFireModes(15, 4, true)");
+            Seq(Names(FireModeRules.AvailableFireModes(8, 2, false)), new[] { "AutoFire", "SingleFire" }, "AvailableFireModes(8, 2, false)");
+            Seq(Names(FireModeRules.AvailableFireModes(15, 4, true)), new[] { "AutoFire" }, "AvailableFireModes(15, 4, true)");
             Seq(Names(FireModeRules.AvailableFireModes(1, 0, false)), new[] { "SingleFire" }, "AvailableFireModes(1, 0, false)");
             Seq(Names(FireModeRules.AvailableFireModes(3, 1, false)), new[] { "AutoFire", "SingleFire" }, "AvailableFireModes(3, 1, false)");
-            // The aimed burst is not below the verb's burst: no Burst mode.
-            Seq(Names(FireModeRules.AvailableFireModes(1, 4, true)), new[] { "AutoFire" }, "AvailableFireModes(1, 4, true)");
+            // One-round guns with neither full auto nor single shot offer no mode command at all.
+            Seq(Names(FireModeRules.AvailableFireModes(1, 4, true)), new string[0], "AvailableFireModes(1, 4, true)");
+            // Full auto is opt-in and sits between Burst fire and Single shot; a selectable burst count alone offers Burst fire.
+            Seq(Names(FireModeRules.AvailableFireModes(8, 2, false, true)), new[] { "AutoFire", "FullAuto", "SingleFire" }, "AvailableFireModes(8, 2, false, fullAuto)");
+            Seq(Names(FireModeRules.AvailableFireModes(1, 0, false, true)), new[] { "FullAuto", "SingleFire" }, "AvailableFireModes(1, 0, false, fullAuto)");
+            Seq(Names(FireModeRules.AvailableFireModes(1, 0, false, false, true, true)), new[] { "AutoFire", "SingleFire" }, "AvailableFireModes(selectable burst)");
+            Seq(Names(FireModeRules.AvailableFireModes(8, 2, false, false, false)), new[] { "AutoFire" }, "AvailableFireModes(no single)");
+            Near(FireModeRules.FullAutoSpreadMultiplier(0, 0.15f, 3f), 1f, 0f, "full auto spread at 0 shots");
+            Near(FireModeRules.FullAutoSpreadMultiplier(4, 0.15f, 3f), 1.6f, 1e-5f, "full auto spread at 4 shots");
+            Near(FireModeRules.FullAutoSpreadMultiplier(100, 0.15f, 3f), 3f, 0f, "full auto spread cap");
         });
 
         Test("available_aim_modes", () =>

@@ -68,6 +68,12 @@ namespace AbsolutelyMoreCannons
         /// </summary>
         public bool destroyTurretOnCookOff = true;
 
+        /// <summary>
+        /// Ticks the burning wick lasts before the magazine explodes (default 90-180: 1.5-3 seconds). The size and damage
+        /// are captured when the wick starts (the plan's Item 5).
+        /// </summary>
+        public IntRange cookOffWickTicks = new IntRange(90, 180);
+
         // === Trigger Probability & Damage Filtering Settings ===
 
         /// <summary>

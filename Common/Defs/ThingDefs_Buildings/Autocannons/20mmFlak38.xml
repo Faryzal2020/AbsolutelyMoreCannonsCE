@@ -79,10 +79,6 @@
 				<!-- Shockwave Smoke -->
 				<shockwaveEnabled>false</shockwaveEnabled>
 			</li>
-			<li Class="AbsolutelyMoreCannons.CompProperties_TurretViewTransfer">
-				<transferViewOrigin>true</transferViewOrigin>
-				<ignoreSelfOcclusion>true</ignoreSelfOcclusion>
-			</li>
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretAmmoCookOff">
 				<maxExplosiveRadius>3.5</maxExplosiveRadius>
 				<maxDamage>90</maxDamage>
@@ -224,6 +220,9 @@
 			</li>
 		</comps>
 		<modExtensions>
+			<li Class="AbsolutelyMoreCannons.TurretFireModesExtension">
+				<allowFullAuto>true</allowFullAuto>
+			</li>
 			<li Class="CombatExtended.GunDrawExtension">
 				<CasingOffset>0,-0.5</CasingOffset>
 				<CasingAngleOffset>0</CasingAngleOffset>

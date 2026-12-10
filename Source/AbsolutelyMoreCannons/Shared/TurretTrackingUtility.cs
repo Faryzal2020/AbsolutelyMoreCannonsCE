@@ -34,6 +34,9 @@ namespace AbsolutelyMoreCannons
             public float HeadWeight;
             public int LastTickUpdated;
             public bool Initialized;
+            public IntVec3 LastTargetCell;
+            public int LastTargetTick;
+            public float TargetAngularSpeed;
         }
 
         private static Game lastGame;
@@ -95,6 +98,10 @@ namespace AbsolutelyMoreCannons
             }
             return float.NaN;
         }
+
+        /// <summary>Bearing in degrees from <paramref name="from"/> to <paramref name="to"/> (0 north, 90 east).</summary>
+        private static float Bearing(IntVec3 from, IntVec3 to)
+            => Mathf.Atan2(to.x - from.x, to.z - from.z) * Mathf.Rad2Deg;
 
         public static bool CanTrackMidBurst(Thing caster)
         {
@@ -296,6 +303,28 @@ namespace AbsolutelyMoreCannons
             bool isBursting = verb != null && verb.state == VerbState.Bursting;
             bool canRotateThisTick = isActiveAndManned && (!isBursting || CanTrackMidBurst(turret));
 
+            // The target's own angular speed (degrees/tick around the turret), from its cell last tick to this one. A
+            // moving target needs the turret's traverse to lead it; a straight line would otherwise brake short.
+            bool hasTarget = turret.CurrentTarget != null && turret.CurrentTarget.IsValid;
+            if (hasTarget)
+            {
+                IntVec3 cell = turret.CurrentTarget.Thing != null ? turret.CurrentTarget.Thing.Position : turret.CurrentTarget.Cell;
+                if (state.LastTargetCell.IsValid && nowTick > state.LastTargetTick)
+                {
+                    float before = Bearing(turret.Position, state.LastTargetCell);
+                    float after = Bearing(turret.Position, cell);
+                    state.TargetAngularSpeed = Mathf.DeltaAngle(before, after) / (nowTick - state.LastTargetTick);
+                }
+
+                state.LastTargetCell = cell;
+                state.LastTargetTick = nowTick;
+            }
+            else
+            {
+                state.LastTargetCell = IntVec3.Invalid;
+                state.TargetAngularSpeed = 0f;
+            }
+
             float startRot = state.AuthoritativeRot;
             // Sync if external code (like CompDelayedRotation mode swap) explicitly reset NonSnapTurretRot
             if (nowTick - state.LastTickUpdated > 5)
@@ -316,7 +345,8 @@ namespace AbsolutelyMoreCannons
 
                 bool hasActiveTarget = turret.CurrentTarget != null && turret.CurrentTarget.IsValid;
                 float deltaAngle = hasActiveTarget ? turret.DeltaAngle : 0f;
-                newRot = ComputeSteppedRotationAndVelocity(startRot, state.CurrentAngularVelocity, hasActiveTarget, deltaAngle, maxSpeed, accel, out newVel);
+                float traverseSpeed = maxSpeed + Mathf.Abs(state.TargetAngularSpeed);
+                newRot = ComputeSteppedRotationAndVelocity(startRot, state.CurrentAngularVelocity, hasActiveTarget, deltaAngle, traverseSpeed, accel, out newVel);
             }
             else
             {
@@ -370,7 +400,7 @@ namespace AbsolutelyMoreCannons
             if (turret.CurrentTarget != null && turret.CurrentTarget.IsValid && turret.burstWarmupTicksLeft == 1)
             {
                 float remainingAngle = Mathf.Abs(turret.DeltaAngle);
-                float alignTolerance = Mathf.Min(state.MaxSpeed, Mathf.Max(0.25f, state.AccelPerTickSq * 3f));
+                float alignTolerance = Mathf.Max(0.25f, 2f * Mathf.Abs(state.TargetAngularSpeed));
                 if (remainingAngle > alignTolerance)
                 {
                     turret.burstWarmupTicksLeft = 2;

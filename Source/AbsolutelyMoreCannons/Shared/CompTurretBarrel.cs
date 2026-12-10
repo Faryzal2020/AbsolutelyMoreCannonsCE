@@ -203,8 +203,8 @@ namespace AbsolutelyMoreCannons
                 };
             }
 
-            // Burst Count Gizmo
-            if (Extension.selectableBurstCounts != null && Extension.selectableBurstCounts.Count > 1)
+            // Burst Count Gizmo: only in Burst fire (the plan's Item 4; CE's short burst is its BurstFire, the kernel's is AutoFire).
+            if (Extension.selectableBurstCounts != null && Extension.selectableBurstCounts.Count > 1 && BurstFireMode())
             {
                 var sprayComp = parent?.TryGetComp<CompTurretSprayDiscipline>();
                 bool lockedByContinuousFiring = sprayComp != null && sprayComp.sprayDisciplineEnabled;
@@ -231,6 +231,19 @@ namespace AbsolutelyMoreCannons
             }
         }
 
+
+        /// <summary>True when the turret's gun is in the backend's burst fire mode: CE's BurstFire, the kernel's AutoFire.</summary>
+        private bool BurstFireMode()
+        {
+            object comp = parent?.GetType().GetProperty("CompFireModes")?.GetValue(parent, null);
+            if (comp == null)
+            {
+                return true;
+            }
+
+            string mode = comp.GetType().GetProperty("CurrentFireMode")?.GetValue(comp, null)?.ToString();
+            return Backend.IsCE ? mode == "BurstFire" : mode == "AutoFire";
+        }
 
         /// <summary>
         /// Checks if Combat Extended is loaded and this is a CE turret.

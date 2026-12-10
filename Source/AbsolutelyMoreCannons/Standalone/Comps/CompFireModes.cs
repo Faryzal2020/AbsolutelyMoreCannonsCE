@@ -114,7 +114,16 @@ namespace AbsolutelyMoreCannons.Standalone
 
             VerbProperties verb = parent?.def?.Verbs?.FirstOrDefault(v => v.isPrimary) ?? parent?.def?.Verbs?.FirstOrDefault();
             CompProperties_FireModes p = Props;
-            availableFireModes = FireModeRules.AvailableFireModes(verb?.burstShotCount ?? 1, p?.aimedBurstShotCount ?? -1, p?.noSingleShot ?? false);
+            TurretFireModesExtension gunModes = parent?.def?.GetModExtension<TurretFireModesExtension>();
+            // Saves from the old auto/short-burst/one-round set: the short burst is gone, its name now means Burst fire.
+            if (currentFireMode == FireMode.BurstFire)
+            {
+                currentFireMode = FireMode.AutoFire;
+            }
+
+            availableFireModes = FireModeRules.AvailableFireModes(verb?.burstShotCount ?? 1, p?.aimedBurstShotCount ?? -1,
+                p?.noSingleShot ?? false, gunModes?.allowFullAuto ?? false, gunModes?.allowSingleShot ?? true,
+                selectableBurst: gunModes?.allowFullAuto ?? false);
             availableAimModes = FireModeRules.AvailableAimModes(p?.noSnapshot ?? false);
             // One mode the gun does not offer resets both on purpose: Combat Extended does the same (modes-save-load).
             if (newComp || !availableFireModes.Contains(currentFireMode) || !availableAimModes.Contains(currentAimMode))

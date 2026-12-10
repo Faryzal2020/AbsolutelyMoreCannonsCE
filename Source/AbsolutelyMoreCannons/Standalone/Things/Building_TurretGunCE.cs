@@ -56,6 +56,12 @@ namespace AbsolutelyMoreCannons.Standalone
         private float savedRecoilPrevVertical;
         private float savedRecoilVerticalSinceAim;
 
+        // The short ignore list of a target whose muzzle line stayed blocked for a while (the plan's Item 3).
+        private int muzzleBlockedId = -1;
+        private int muzzleBlockedSince;
+        private int muzzleIgnoredId = -1;
+        private int muzzleIgnoreUntil;
+
         // Cross-map shelling target (saved): when valid, the turret fires along the world bearing to map edge.
         private static readonly FieldInfo BaseForcedTargetField = AccessTools.Field(typeof(Building_Turret), "forcedTarget");
         private GlobalTargetInfo worldTarget = GlobalTargetInfo.Invalid;
@@ -290,6 +296,38 @@ namespace AbsolutelyMoreCannons.Standalone
 
         private const int PrioritizeSearchKey = 6620405;
         private const int SpraySearchKey = 6620406;
+
+        /// <summary>
+        /// Records a refused shot whose muzzle line was blocked. The same target stays the turret's choice while the
+        /// block lasts less than 60 ticks (the turret keeps trying); after that it is put on a 180-tick ignore list so the
+        /// search takes another target (the plan's Item 3).
+        /// </summary>
+        internal void NoteMuzzleBlocked(Thing target)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            int now = Find.TickManager?.TicksGame ?? 0;
+            if (target.thingIDNumber != muzzleBlockedId)
+            {
+                muzzleBlockedId = target.thingIDNumber;
+                muzzleBlockedSince = now;
+                return;
+            }
+
+            if (now - muzzleBlockedSince >= 60)
+            {
+                muzzleIgnoredId = target.thingIDNumber;
+                muzzleIgnoreUntil = now + 180;
+            }
+        }
+
+        /// <summary>True while <paramref name="target"/> is on the short muzzle-block ignore list.</summary>
+        internal bool MuzzleIgnored(Thing target)
+            => target != null && target.thingIDNumber == muzzleIgnoredId
+                && (Find.TickManager?.TicksGame ?? 0) < muzzleIgnoreUntil;
 
         // Continuous firing's ignore list as a filter of the kernel's search; an exception in it counts as not ignored.
         private bool IgnoredBySpray(Thing thing)

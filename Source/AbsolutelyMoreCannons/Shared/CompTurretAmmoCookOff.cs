@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using RimWorld;
 using UnityEngine;
 using Verse;
+using Verse.Sound;
 
 namespace AbsolutelyMoreCannons
 {
@@ -16,6 +17,18 @@ namespace AbsolutelyMoreCannons
 
         private bool cookedOff;
 
+        // The wick started by a successful roll. The explosion's size is captured when it starts.
+        private int wickTicksLeft;
+        private IntVec3 wickPosition = IntVec3.Invalid;
+        private Thing wickInstigator;
+        private ThingDef wickAmmoDef;
+        private int wickCurMag;
+        private int wickMagSize;
+        private string wickCause;
+        private bool wickDestroyTurret;
+        private Sustainer wickSustainer;
+        private OverlayHandle? overlayBurningWick;
+
         // Pre-damage snapshot so lethal hits that destroy the turret mid-TakeDamage preserve map, position, and ammo count
         private Map cachedMap;
         private IntVec3 cachedPosition = IntVec3.Invalid;
@@ -26,10 +39,28 @@ namespace AbsolutelyMoreCannons
 
         public CompProperties_TurretAmmoCookOff Props => (CompProperties_TurretAmmoCookOff)props;
 
+        public bool WickActive => wickTicksLeft > 0;
+
         public override void PostExposeData()
         {
             base.PostExposeData();
             Scribe_Values.Look(ref cookedOff, "amcCookedOff", false);
+            Scribe_Values.Look(ref wickTicksLeft, "amcCookOffWickTicksLeft", 0);
+            Scribe_Values.Look(ref wickPosition, "amcCookOffWickPosition", IntVec3.Invalid);
+            Scribe_Defs.Look(ref wickAmmoDef, "amcCookOffWickAmmoDef");
+            Scribe_Values.Look(ref wickCurMag, "amcCookOffWickCurMag", 0);
+            Scribe_Values.Look(ref wickMagSize, "amcCookOffWickMagSize", 0);
+            Scribe_Values.Look(ref wickDestroyTurret, "amcCookOffWickDestroyTurret", true);
+            Scribe_Values.Look(ref wickCause, "amcCookOffWickCause");
+            if (Scribe.mode == LoadSaveMode.PostLoadInit && wickTicksLeft > 0 && parent != null && parent.Spawned)
+            {
+                if (!wickPosition.IsValid)
+                {
+                    wickPosition = parent.Position;
+                }
+
+                StartWickVisuals();
+            }
         }
 
         public override void PostPreApplyDamage(ref DamageInfo dinfo, out bool absorbed)
@@ -55,6 +86,28 @@ namespace AbsolutelyMoreCannons
                 cachedMagSize = 0;
                 cachedAmmoDef = null;
             }
+
+            // A hit that would destroy the turret rolls here, before TakeDamage: on success the damage is clamped to leave
+            // 1 HP, so the wick can play out (the plan's Item 5). Non-lethal rolls stay in PostPostApplyDamage.
+            if (Props == null || magSize < Props.minMagazineSize || curMag <= 0)
+                return;
+
+            float ammoRatio = Mathf.Clamp01((float)curMag / magSize);
+            if (ammoRatio < Props.minAmmoRatio)
+                return;
+
+            float hpPercent = parent.MaxHitPoints > 0
+                ? Mathf.Clamp01((float)parent.HitPoints / parent.MaxHitPoints)
+                : 0f;
+            if (dinfo.Amount < parent.HitPoints)
+                return;
+
+            float chance = Props.GetCookOffChance(dinfo, dinfo.Amount, ammoRatio, hpPercent, true);
+            if (chance <= 0f || !Rand.Chance(chance))
+                return;
+
+            dinfo.SetAmount(Mathf.Max(0f, parent.HitPoints - 1f));
+            StartWick(ammoComp, curMag, magSize, dinfo.Instigator, dinfo.Def?.label ?? "damage");
         }
 
         public override void PostPostApplyDamage(DamageInfo dinfo, float totalDamageDealt)
@@ -65,12 +118,17 @@ namespace AbsolutelyMoreCannons
                 return;
 
             bool isLethal = parent.Destroyed || parent.HitPoints <= 0;
+            if (isLethal)
+            {
+                // The lethal branch rolled before TakeDamage; on success the turret is at 1 HP and the wick is running.
+                return;
+            }
+
             float hpPercent = parent.MaxHitPoints > 0
                 ? Mathf.Clamp01((float)parent.HitPoints / parent.MaxHitPoints)
                 : 0f;
 
-            // Only roll on non-lethal hits if HP has dropped to or below hitPointsPercentThreshold
-            if (!isLethal && hpPercent > Props.hitPointsPercentThreshold)
+            if (hpPercent > Props.hitPointsPercentThreshold)
                 return;
 
             CompAmmoUser ammoComp = null;
@@ -105,9 +163,7 @@ namespace AbsolutelyMoreCannons
 
             if (Rand.Chance(chance))
             {
-                Map map = parent.Map ?? cachedMap;
-                IntVec3 pos = parent.Position.IsValid ? parent.Position : cachedPosition;
-                TriggerCookOff(map, pos, ammoComp, curMag, magSize, dinfo.Instigator, dinfo.Def?.label ?? "damage");
+                StartWick(ammoComp, curMag, magSize, dinfo.Instigator, dinfo.Def?.label ?? "damage");
             }
         }
 
@@ -115,7 +171,22 @@ namespace AbsolutelyMoreCannons
         {
             base.CompTick();
 
-            if (cookedOff || parent == null || !parent.Spawned || Props == null)
+            if (parent == null)
+                return;
+
+            if (wickTicksLeft > 0)
+            {
+                wickSustainer?.Maintain();
+                wickTicksLeft--;
+                if (wickTicksLeft <= 0)
+                {
+                    DetonateWick();
+                }
+
+                return;
+            }
+
+            if (cookedOff || !parent.Spawned || Props == null)
                 return;
 
             // Check every 250 ticks (~4.16 seconds) if the turret is actively on fire
@@ -142,7 +213,7 @@ namespace AbsolutelyMoreCannons
             float chance = Props.GetBurningTickCookOffChance(ammoRatio, hpPercent);
             if (chance > 0f && Rand.Chance(chance))
             {
-                TriggerCookOff(parent.Map, parent.Position, ammoComp, curMag, magSize, null, "fire");
+                StartWick(ammoComp, curMag, magSize, null, "fire");
             }
         }
 
@@ -165,23 +236,82 @@ namespace AbsolutelyMoreCannons
             return magSize > 0;
         }
 
-        private void TriggerCookOff(Map map, IntVec3 pos, CompAmmoUser ammoComp, int curMag, int magSize, Thing instigator, string causeLabel)
+        private void StartWick(CompAmmoUser ammoComp, int curMag, int magSize, Thing instigator, string causeLabel)
         {
-            if (cookedOff || map == null || !pos.IsValid || magSize <= 0 || curMag <= 0)
+            if (cookedOff || parent == null || !parent.Spawned || Props == null || magSize <= 0 || curMag <= 0)
                 return;
 
             cookedOff = true;
+            wickPosition = parent.Position;
+            wickAmmoDef = ammoComp?.CurrentAmmo ?? cachedAmmoDef;
+            wickCurMag = curMag;
+            wickMagSize = magSize;
+            wickInstigator = instigator;
+            wickCause = causeLabel;
+            wickDestroyTurret = Props.destroyTurretOnCookOff;
+            wickTicksLeft = Mathf.Max(1, Props.cookOffWickTicks.RandomInRange);
 
-            ThingDef loadedAmmoDef = ammoComp?.CurrentAmmo ?? cachedAmmoDef;
-
-            // Empty internal magazine so it cannot cook off again or drop intact ammo on destruction
+            // Empty the magazine now: the size is captured, and a turret destroyed during the wick must not drop it.
             if (ammoComp != null)
             {
                 ammoComp.CurMagCount = 0;
             }
 
-            // If a lethal hit already caused the turret to spill its magazine stack onto the ground this tick, remove that spilled stack
-            if (parent.Destroyed && loadedAmmoDef != null)
+            StartWickVisuals();
+        }
+
+        private void StartWickVisuals()
+        {
+            if (parent == null || !parent.Spawned)
+                return;
+
+            SoundDefOf.MetalHitImportant.PlayOneShot(SoundInfo.InMap(parent));
+            wickSustainer = SoundDefOf.HissSmall.TrySpawnSustainer(SoundInfo.InMap(parent));
+            GenExplosion.NotifyNearbyPawnsOfDangerousExplosive(parent, Props?.damageDef ?? DamageDefOf.Bomb,
+                parent.Faction, wickInstigator);
+            UpdateWickOverlay();
+        }
+
+        private void UpdateWickOverlay()
+        {
+            if (parent == null || !parent.Spawned)
+                return;
+
+            OverlayDrawer drawer = parent.Map.overlayDrawer;
+            drawer.Disable(parent, ref overlayBurningWick);
+            overlayBurningWick = drawer.Enable(parent, OverlayTypes.BurningWick);
+        }
+
+        private void EndWickVisuals(Map map = null)
+        {
+            wickSustainer?.End();
+            wickSustainer = null;
+
+            Map at = map ?? parent?.Map;
+            if (at != null && parent != null && parent.Spawned)
+            {
+                at.overlayDrawer.Disable(parent, ref overlayBurningWick);
+            }
+        }
+
+        private void DetonateWick()
+        {
+            if (wickTicksLeft <= 0 && !cookedOff)
+                return;
+
+            Map map = parent?.Map ?? cachedMap;
+            IntVec3 pos = wickPosition.IsValid ? wickPosition : (parent?.Position ?? cachedPosition);
+            int curMag = wickCurMag;
+            int magSize = wickMagSize;
+            wickTicksLeft = 0;
+            EndWickVisuals(map);
+
+            if (map == null || !pos.IsValid || curMag <= 0 || magSize <= 0)
+                return;
+
+            ThingDef loadedAmmoDef = wickAmmoDef;
+            List<Thing> ignored = wickDestroyTurret || parent == null ? null : new List<Thing> { parent };
+            if (parent != null && parent.Destroyed && loadedAmmoDef != null)
             {
                 RemoveSpilledAmmoAround(map, pos, loadedAmmoDef, curMag);
             }
@@ -214,7 +344,7 @@ namespace AbsolutelyMoreCannons
             }
 
             AMCLogger.LogTurretAmmo(
-                $"[COOK-OFF] {parent.LabelCap} @ {pos} cooked off from {causeLabel}! " +
+                $"[COOK-OFF] {parent.LabelCap} @ {pos} cooked off from {wickCause ?? "damage"}! " +
                 $"Ammo: {curMag}/{magSize} ({ammoRatio:P0}) | Radius: {scaledRadius:F2}/{Props.maxExplosiveRadius:F2} | Damage: {scaledDamage}/{Props.maxDamage}"
             );
 
@@ -223,7 +353,7 @@ namespace AbsolutelyMoreCannons
                 map: map,
                 radius: scaledRadius,
                 damType: explosionDamageDef,
-                instigator: instigator ?? parent,
+                instigator: wickInstigator ?? parent,
                 damAmount: scaledDamage,
                 armorPenetration: armorPen,
                 explosionSound: null,
@@ -240,13 +370,36 @@ namespace AbsolutelyMoreCannons
                 preExplosionSpawnThingCount: 0,
                 chanceToStartFire: Props.chanceToStartFire,
                 damageFalloff: Props.damageFalloff,
-                height: 0f
+                height: 0f,
+                ignoredThings: ignored
             );
 
-            if (Props.destroyTurretOnCookOff && !parent.Destroyed)
+            if (wickDestroyTurret && parent != null && !parent.Destroyed)
             {
                 parent.Destroy(DestroyMode.KillFinalize);
             }
+        }
+
+        public override void PostDestroy(DestroyMode mode, Map previousMap)
+        {
+            if (wickTicksLeft > 0)
+            {
+                DetonateWick();
+            }
+
+            EndWickVisuals(previousMap);
+            base.PostDestroy(mode, previousMap);
+        }
+
+        public override void PostDeSpawn(Map map, DestroyMode mode)
+        {
+            EndWickVisuals(map);
+            base.PostDeSpawn(map, mode);
+        }
+
+        public override string CompInspectStringExtra()
+        {
+            return wickTicksLeft > 0 ? "AMC_CookOffWickBurning".Translate() : null;
         }
 
         private static void RemoveSpilledAmmoAround(Map map, IntVec3 center, ThingDef ammoDef, int maxToRemove)

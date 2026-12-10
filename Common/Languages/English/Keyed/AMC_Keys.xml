@@ -57,10 +57,12 @@
   <AMC_Standalone_ResetReload>Reset reload</AMC_Standalone_ResetReload>
   <AMC_Standalone_ResetReloadDesc>Reset the halted reloading process.</AMC_Standalone_ResetReloadDesc>
 
-  <AMC_Standalone_FireMode_AutoFire>Full burst</AMC_Standalone_FireMode_AutoFire>
+  <AMC_Standalone_FireMode_AutoFire>Burst fire</AMC_Standalone_FireMode_AutoFire>
   <AMC_Standalone_FireMode_BurstFire>Short burst</AMC_Standalone_FireMode_BurstFire>
-  <AMC_Standalone_FireMode_SingleFire>One round</AMC_Standalone_FireMode_SingleFire>
-  <AMC_Standalone_FireMode_Desc>Firing mode. Switch applies to the next burst.</AMC_Standalone_FireMode_Desc>
+  <AMC_Standalone_FireMode_SingleFire>Single shot</AMC_Standalone_FireMode_SingleFire>
+  <AMC_Standalone_FireMode_FullAuto>Full auto</AMC_Standalone_FireMode_FullAuto>
+  <AMC_Standalone_FireMode_Desc>Firing mode. Burst fire fires the gun's burst (the Burst: N command chooses its length); Full auto keeps firing while the target stays in sight and the magazine has rounds, its spread growing as it goes; Single shot fires one round. The switch applies to the next burst.</AMC_Standalone_FireMode_Desc>
+  <AMC_CookOffWickBurning>Burning wick: the magazine is about to cook off</AMC_CookOffWickBurning>
   <AMC_Standalone_AimMode_AimedShot>Careful aim</AMC_Standalone_AimMode_AimedShot>
   <AMC_Standalone_AimMode_Snapshot>Quick aim</AMC_Standalone_AimMode_Snapshot>
   <AMC_Standalone_AimMode_SuppressFire>Suppressing fire</AMC_Standalone_AimMode_SuppressFire>

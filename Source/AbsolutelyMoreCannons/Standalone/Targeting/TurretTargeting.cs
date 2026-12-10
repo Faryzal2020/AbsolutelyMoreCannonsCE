@@ -102,6 +102,11 @@ namespace AbsolutelyMoreCannons.Standalone
                 return false;
             }
 
+            if (turret.MuzzleIgnored(thing))
+            {
+                return false;
+            }
+
             if (thing is Pawn pawn)
             {
                 if (turret.Faction == Faction.OfPlayer && pawn.IsPrisoner)

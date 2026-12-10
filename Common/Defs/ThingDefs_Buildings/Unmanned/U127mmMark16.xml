@@ -62,10 +62,6 @@
 				<recoilReduction>0.1</recoilReduction>
 				<spreadReduction>0.1</spreadReduction>
 			</li>
-			<li Class="AbsolutelyMoreCannons.CompProperties_TurretViewTransfer">
-				<transferViewOrigin>true</transferViewOrigin>
-				<ignoreSelfOcclusion>true</ignoreSelfOcclusion>
-			</li>
 			<!-- Smoke Effects -->
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretSmoker">
 				<!-- Muzzle Smoke -->
@@ -296,10 +292,6 @@
 				<swayReduction>0.1</swayReduction>
 				<recoilReduction>0.1</recoilReduction>
 				<spreadReduction>0.1</spreadReduction>
-			</li>
-			<li Class="AbsolutelyMoreCannons.CompProperties_TurretViewTransfer">
-				<transferViewOrigin>true</transferViewOrigin>
-				<ignoreSelfOcclusion>true</ignoreSelfOcclusion>
 			</li>
 			<!-- Smoke Effects -->
 			<li Class="AbsolutelyMoreCannons.CompProperties_TurretSmoker">
