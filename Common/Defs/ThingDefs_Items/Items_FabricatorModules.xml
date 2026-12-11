@@ -31,7 +31,7 @@
     <label>Cannon Focus Mod</label>
     <description>A specialized rotary tooling die and ballistic calibration module for the Automated Ammo Fabricator. Optimizes the assembly line for medium-caliber shells (20mm to 130mm), increasing their crafting speed by +50%, while reducing crafting speed for all other ammunition calibers by -20%.</description>
     <graphicData>
-      <texPath>Things/Item/FCS/FCS_Advanced</texPath>
+      <texPath>Things/Item/Module/Mod_Cannon</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <techLevel>Industrial</techLevel>
@@ -114,7 +114,7 @@
     <label>Space Optimizer Mod</label>
     <description>A high-density magnetic hopper and automated material compaction module for the Automated Ammo Fabricator. Expands total internal material capacitor storage capacity by +50%.</description>
     <graphicData>
-      <texPath>Things/Item/FCS/FCS_Basic</texPath>
+      <texPath>Things/Item/Module/Mod_Storage</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <techLevel>Industrial</techLevel>

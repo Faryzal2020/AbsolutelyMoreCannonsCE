@@ -1,0 +1,378 @@
+{
+  "name": "walls",
+  "mode": "ce",
+  "key": "fbb135750bf86fbe",
+  "mapSize": {
+    "x": 250,
+    "z": 250
+  },
+  "origin": {
+    "x": 25,
+    "z": 25
+  },
+  "size": 200,
+  "hostileFaction": "Pirate",
+  "cells": {
+    "centre": {
+      "x": 125,
+      "z": 125
+    },
+    "wallNear": {
+      "x": 125,
+      "z": 130
+    },
+    "wallMid": {
+      "x": 125,
+      "z": 138
+    },
+    "sandbags": {
+      "x": 125,
+      "z": 146
+    },
+    "wallFar": {
+      "x": 125,
+      "z": 156
+    }
+  },
+  "colonists": [
+    38497,
+    38501,
+    38505
+  ],
+  "gunners": [
+    {
+      "id": 38497,
+      "shooting": 10
+    },
+    {
+      "id": 38501,
+      "shooting": 5
+    },
+    {
+      "id": 38505,
+      "shooting": 0
+    }
+  ],
+  "haulers": [],
+  "pawns": [
+    {
+      "id": 38497,
+      "role": "gunner",
+      "cell": {
+        "x": 124,
+        "z": 122
+      },
+      "shooting": 10,
+      "traits": [],
+      "equipment": null,
+      "inventory": [],
+      "capableOfViolence": true,
+      "capacities": {
+        "Sight": 1,
+        "Manipulation": 1,
+        "Consciousness": 1
+      }
+    },
+    {
+      "id": 38501,
+      "role": "gunner",
+      "cell": {
+        "x": 125,
+        "z": 122
+      },
+      "shooting": 5,
+      "traits": [],
+      "equipment": null,
+      "inventory": [],
+      "capableOfViolence": true,
+      "capacities": {
+        "Sight": 1,
+        "Manipulation": 1,
+        "Consciousness": 1
+      }
+    },
+    {
+      "id": 38505,
+      "role": "gunner",
+      "cell": {
+        "x": 126,
+        "z": 122
+      },
+      "shooting": 0,
+      "traits": [],
+      "equipment": null,
+      "inventory": [],
+      "capableOfViolence": true,
+      "capacities": {
+        "Sight": 1,
+        "Manipulation": 1,
+        "Consciousness": 1
+      }
+    }
+  ],
+  "structures": {
+    "wallNear": {
+      "kind": "wall",
+      "def": "Wall",
+      "cells": [
+        {
+          "x": 123,
+          "z": 129
+        },
+        {
+          "x": 124,
+          "z": 129
+        },
+        {
+          "x": 125,
+          "z": 129
+        },
+        {
+          "x": 126,
+          "z": 129
+        },
+        {
+          "x": 127,
+          "z": 129
+        }
+      ]
+    },
+    "wallMid": {
+      "kind": "wall",
+      "def": "Wall",
+      "cells": [
+        {
+          "x": 123,
+          "z": 137
+        },
+        {
+          "x": 124,
+          "z": 137
+        },
+        {
+          "x": 125,
+          "z": 137
+        },
+        {
+          "x": 126,
+          "z": 137
+        },
+        {
+          "x": 127,
+          "z": 137
+        }
+      ]
+    },
+    "sandbags": {
+      "kind": "sandbags",
+      "def": "Sandbags",
+      "cells": [
+        {
+          "x": 123,
+          "z": 145
+        },
+        {
+          "x": 124,
+          "z": 145
+        },
+        {
+          "x": 125,
+          "z": 145
+        },
+        {
+          "x": 126,
+          "z": 145
+        },
+        {
+          "x": 127,
+          "z": 145
+        }
+      ]
+    },
+    "wallFar": {
+      "kind": "wall",
+      "def": "Wall",
+      "cells": [
+        {
+          "x": 123,
+          "z": 155
+        },
+        {
+          "x": 124,
+          "z": 155
+        },
+        {
+          "x": 125,
+          "z": 155
+        },
+        {
+          "x": 126,
+          "z": 155
+        },
+        {
+          "x": 127,
+          "z": 155
+        }
+      ]
+    },
+    "thinRoof": {
+      "kind": "roof",
+      "roof": "RoofRockThin",
+      "rect": {
+        "x": 161,
+        "z": 121,
+        "w": 9,
+        "h": 9
+      },
+      "centre": {
+        "x": 165,
+        "z": 125
+      }
+    },
+    "thickRoofRoom": {
+      "kind": "room",
+      "roof": "RoofRockThick",
+      "rect": {
+        "x": 81,
+        "z": 121,
+        "w": 9,
+        "h": 9
+      },
+      "centre": {
+        "x": 85,
+        "z": 125
+      },
+      "def": "Wall",
+      "walls": [
+        {
+          "x": 81,
+          "z": 121
+        },
+        {
+          "x": 82,
+          "z": 121
+        },
+        {
+          "x": 83,
+          "z": 121
+        },
+        {
+          "x": 84,
+          "z": 121
+        },
+        {
+          "x": 85,
+          "z": 121
+        },
+        {
+          "x": 86,
+          "z": 121
+        },
+        {
+          "x": 87,
+          "z": 121
+        },
+        {
+          "x": 88,
+          "z": 121
+        },
+        {
+          "x": 89,
+          "z": 121
+        },
+        {
+          "x": 81,
+          "z": 122
+        },
+        {
+          "x": 89,
+          "z": 122
+        },
+        {
+          "x": 81,
+          "z": 123
+        },
+        {
+          "x": 89,
+          "z": 123
+        },
+        {
+          "x": 81,
+          "z": 124
+        },
+        {
+          "x": 89,
+          "z": 124
+        },
+        {
+          "x": 81,
+          "z": 125
+        },
+        {
+          "x": 89,
+          "z": 125
+        },
+        {
+          "x": 81,
+          "z": 126
+        },
+        {
+          "x": 89,
+          "z": 126
+        },
+        {
+          "x": 81,
+          "z": 127
+        },
+        {
+          "x": 89,
+          "z": 127
+        },
+        {
+          "x": 81,
+          "z": 128
+        },
+        {
+          "x": 89,
+          "z": 128
+        },
+        {
+          "x": 81,
+          "z": 129
+        },
+        {
+          "x": 82,
+          "z": 129
+        },
+        {
+          "x": 83,
+          "z": 129
+        },
+        {
+          "x": 84,
+          "z": 129
+        },
+        {
+          "x": 85,
+          "z": 129
+        },
+        {
+          "x": 86,
+          "z": 129
+        },
+        {
+          "x": 87,
+          "z": 129
+        },
+        {
+          "x": 88,
+          "z": 129
+        },
+        {
+          "x": 89,
+          "z": 129
+        }
+      ]
+    }
+  }
+}

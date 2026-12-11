@@ -287,6 +287,20 @@
 	</FleckDef>
 
 	<FleckDef ParentName="AMC_CasingFleckBase">
+		<defName>AMC_Casing_76mm</defName>
+		<graphicData>
+			<texPath>Things/Mote/AMC_Casing_Long_HD</texPath>
+			<drawSize>(2.1, 2.1)</drawSize>
+			<renderInstanced>true</renderInstanced>
+		</graphicData>
+		<altitudeLayer>MoteOverhead</altitudeLayer>
+		<solidTime>3.0</solidTime>
+		<fadeOutTime>0.2</fadeOutTime>
+		<collide>true</collide>
+    <rotateTowardsMoveDirectionExtraAngle>270</rotateTowardsMoveDirectionExtraAngle>
+	</FleckDef>
+
+	<FleckDef ParentName="AMC_CasingFleckBase">
 		<defName>AMC_Casing_88mm</defName>
 		<graphicData>
 			<texPath>Things/Mote/AMC_Casing_Coned_HD</texPath>

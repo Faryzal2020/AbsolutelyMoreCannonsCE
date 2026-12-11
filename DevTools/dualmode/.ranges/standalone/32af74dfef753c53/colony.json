@@ -1,0 +1,163 @@
+{
+  "name": "colony",
+  "mode": "standalone",
+  "key": "32af74dfef753c53",
+  "mapSize": {
+    "x": 250,
+    "z": 250
+  },
+  "origin": {
+    "x": 25,
+    "z": 25
+  },
+  "size": 200,
+  "hostileFaction": "Pirate",
+  "cells": {
+    "centre": {
+      "x": 125,
+      "z": 125
+    },
+    "stacks": {
+      "x": 131,
+      "z": 121
+    },
+    "bench": {
+      "x": 115,
+      "z": 125
+    }
+  },
+  "stacksSize": 10,
+  "colonists": [
+    39963,
+    39966,
+    39969,
+    39979,
+    39982,
+    39988
+  ],
+  "gunners": [
+    {
+      "id": 39963,
+      "shooting": 10
+    },
+    {
+      "id": 39966,
+      "shooting": 5
+    },
+    {
+      "id": 39969,
+      "shooting": 0
+    }
+  ],
+  "haulers": [
+    39979,
+    39982,
+    39988
+  ],
+  "pawns": [
+    {
+      "id": 39963,
+      "role": "gunner",
+      "cell": {
+        "x": 124,
+        "z": 122
+      },
+      "shooting": 10,
+      "traits": [],
+      "equipment": null,
+      "inventory": [],
+      "capableOfViolence": true,
+      "capacities": {
+        "Sight": 1,
+        "Manipulation": 1,
+        "Consciousness": 1
+      }
+    },
+    {
+      "id": 39966,
+      "role": "gunner",
+      "cell": {
+        "x": 125,
+        "z": 122
+      },
+      "shooting": 5,
+      "traits": [],
+      "equipment": null,
+      "inventory": [],
+      "capableOfViolence": true,
+      "capacities": {
+        "Sight": 1,
+        "Manipulation": 1,
+        "Consciousness": 1
+      }
+    },
+    {
+      "id": 39969,
+      "role": "gunner",
+      "cell": {
+        "x": 126,
+        "z": 122
+      },
+      "shooting": 0,
+      "traits": [],
+      "equipment": null,
+      "inventory": [],
+      "capableOfViolence": true,
+      "capacities": {
+        "Sight": 1,
+        "Manipulation": 1,
+        "Consciousness": 1
+      }
+    },
+    {
+      "id": 39979,
+      "role": "hauler",
+      "cell": {
+        "x": 124,
+        "z": 120
+      },
+      "shooting": 11,
+      "traits": [
+        "Industriousness",
+        "Jealous",
+        "DrugDesire"
+      ],
+      "equipment": null,
+      "inventory": [],
+      "capableOfViolence": true
+    },
+    {
+      "id": 39982,
+      "role": "hauler",
+      "cell": {
+        "x": 125,
+        "z": 120
+      },
+      "shooting": 0,
+      "traits": [
+        "Undergrounder",
+        "SpeedOffset"
+      ],
+      "equipment": null,
+      "inventory": [],
+      "capableOfViolence": true
+    },
+    {
+      "id": 39988,
+      "role": "hauler",
+      "cell": {
+        "x": 126,
+        "z": 120
+      },
+      "shooting": 0,
+      "traits": [
+        "SpeedOffset",
+        "Gourmand"
+      ],
+      "equipment": null,
+      "inventory": [],
+      "capableOfViolence": true
+    }
+  ],
+  "structures": {}
+}

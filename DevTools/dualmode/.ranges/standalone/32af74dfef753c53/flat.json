@@ -1,0 +1,98 @@
+{
+  "name": "flat",
+  "mode": "standalone",
+  "key": "32af74dfef753c53",
+  "mapSize": {
+    "x": 250,
+    "z": 250
+  },
+  "origin": {
+    "x": 25,
+    "z": 25
+  },
+  "size": 200,
+  "hostileFaction": "Pirate",
+  "cells": {
+    "centre": {
+      "x": 125,
+      "z": 125
+    }
+  },
+  "colonists": [
+    39963,
+    39966,
+    39969
+  ],
+  "gunners": [
+    {
+      "id": 39963,
+      "shooting": 10
+    },
+    {
+      "id": 39966,
+      "shooting": 5
+    },
+    {
+      "id": 39969,
+      "shooting": 0
+    }
+  ],
+  "haulers": [],
+  "pawns": [
+    {
+      "id": 39963,
+      "role": "gunner",
+      "cell": {
+        "x": 124,
+        "z": 122
+      },
+      "shooting": 10,
+      "traits": [],
+      "equipment": null,
+      "inventory": [],
+      "capableOfViolence": true,
+      "capacities": {
+        "Sight": 1,
+        "Manipulation": 1,
+        "Consciousness": 1
+      }
+    },
+    {
+      "id": 39966,
+      "role": "gunner",
+      "cell": {
+        "x": 125,
+        "z": 122
+      },
+      "shooting": 5,
+      "traits": [],
+      "equipment": null,
+      "inventory": [],
+      "capableOfViolence": true,
+      "capacities": {
+        "Sight": 1,
+        "Manipulation": 1,
+        "Consciousness": 1
+      }
+    },
+    {
+      "id": 39969,
+      "role": "gunner",
+      "cell": {
+        "x": 126,
+        "z": 122
+      },
+      "shooting": 0,
+      "traits": [],
+      "equipment": null,
+      "inventory": [],
+      "capableOfViolence": true,
+      "capacities": {
+        "Sight": 1,
+        "Manipulation": 1,
+        "Consciousness": 1
+      }
+    }
+  ],
+  "structures": {}
+}

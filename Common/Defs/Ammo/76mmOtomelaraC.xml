@@ -134,7 +134,7 @@
 		<projectile Class="CombatExtended.ProjectilePropertiesCE">
 			<flyOverhead>false</flyOverhead>
 			<dropsCasings>true</dropsCasings>
-			<casingMoteDefname>AMC_Casing_75mm</casingMoteDefname>
+			<casingMoteDefname>AMC_Casing_76mm</casingMoteDefname>
 			<soundImpactAnticipate>AMC_Directfire_PreImpact</soundImpactAnticipate>
 		</projectile>
 	</ThingDef>
@@ -302,7 +302,7 @@
 			<speed>0</speed>
 			<flyOverhead>true</flyOverhead>
 			<dropsCasings>true</dropsCasings>
-			<casingMoteDefname>AMC_Casing_75mm</casingMoteDefname>
+			<casingMoteDefname>AMC_Casing_76mm</casingMoteDefname>
 			<soundAmbient>MortarRound_Ambient</soundAmbient>
 			<soundImpactAnticipate>AMC_Directfire_PreImpact</soundImpactAnticipate>
 			<soundHitThickRoof>Artillery_HitThickRoof</soundHitThickRoof>
@@ -429,7 +429,7 @@
 			<speed>0</speed>
 			<flyOverhead>true</flyOverhead>
 			<dropsCasings>true</dropsCasings>
-			<casingMoteDefname>AMC_Casing_75mm</casingMoteDefname>
+			<casingMoteDefname>AMC_Casing_76mm</casingMoteDefname>
 			<soundAmbient>MortarRound_Ambient</soundAmbient>
 			<soundImpactAnticipate>AMC_Directfire_PreImpact</soundImpactAnticipate>
 			<soundHitThickRoof>Artillery_HitThickRoof</soundHitThickRoof>

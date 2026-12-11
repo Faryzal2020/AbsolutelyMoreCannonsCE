@@ -230,25 +230,9 @@
 			<li Class="CombatExtended.GunDrawExtension">
 				<!-- Spawn casing 1.2 cells forward along the barrel centerline -->
 				<CasingOffset>(0, 1.2)</CasingOffset>
-				<!-- -90° turns default right ejection (+90°) into straight forward ejection (0°) -->
-				<CasingAngleOffset>-90</CasingAngleOffset>
-				<!-- Enable advanced velocity, angle spread, and flight lifetime options -->
+				<CasingAngleOffset>270</CasingAngleOffset>
 				<AdvancedCasingVariables>true</AdvancedCasingVariables>
-				
-				<!-- Angle scatter cone around straight forward (-95° to -85°) -->
-				<CasingAngleOffsetRange>-95~-85</CasingAngleOffsetRange>
-				
-				<!-- Launch velocity (cells/sec) leaving the ejection chute -->
-				<CasingSpeedOverrideRange>1.2~1.8</CasingSpeedOverrideRange>
-				
-				<!-- Airborne flight time in seconds before touching the ground -->
-				<CasingLifeTimeOverrideRange>0.3~0.5</CasingLifeTimeOverrideRange>
-				
-				<!-- Random position jitter at the chute exit -->
-				<CasingOffsetRandomRange>(0.1, 0.1)</CasingOffsetRandomRange>
-				
-				<!-- Random visual spin/rotation jitter for the casing sprite -->
-				<CasingRotationRandomRange>15</CasingRotationRandomRange>
+				<CasingSpeedOverrideRange>2~3</CasingSpeedOverrideRange>
 			</li>
 			<li Class="AbsolutelyMoreCannons.TurretClampingExtension">
 				<maxVerticalDeviation>2</maxVerticalDeviation>
@@ -502,25 +486,9 @@
 			<li Class="CombatExtended.GunDrawExtension">
 				<!-- Spawn casing 1.2 cells forward along the barrel centerline -->
 				<CasingOffset>(0, 1.2)</CasingOffset>
-				<!-- -90° turns default right ejection (+90°) into straight forward ejection (0°) -->
-				<CasingAngleOffset>-90</CasingAngleOffset>
-				<!-- Enable advanced velocity, angle spread, and flight lifetime options -->
+				<CasingAngleOffset>270</CasingAngleOffset>
 				<AdvancedCasingVariables>true</AdvancedCasingVariables>
-				
-				<!-- Angle scatter cone around straight forward (-95° to -85°) -->
-				<CasingAngleOffsetRange>-95~-85</CasingAngleOffsetRange>
-				
-				<!-- Launch velocity (cells/sec) leaving the ejection chute -->
-				<CasingSpeedOverrideRange>1.2~1.8</CasingSpeedOverrideRange>
-				
-				<!-- Airborne flight time in seconds before touching the ground -->
-				<CasingLifeTimeOverrideRange>0.8~1.0</CasingLifeTimeOverrideRange>
-				
-				<!-- Random position jitter at the chute exit -->
-				<CasingOffsetRandomRange>(0.1, 0.1)</CasingOffsetRandomRange>
-				
-				<!-- Random visual spin/rotation jitter for the casing sprite -->
-				<CasingRotationRandomRange>15</CasingRotationRandomRange>
+				<CasingSpeedOverrideRange>2~3</CasingSpeedOverrideRange>
 			</li>
 			<li Class="AbsolutelyMoreCannons.TurretChargeBoostExtension">
 				<chargeOffset>1</chargeOffset>

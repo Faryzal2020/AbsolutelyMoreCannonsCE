@@ -212,8 +212,8 @@
 		</comps>
 		<modExtensions>
 			<li Class="AbsolutelyMoreCannons.TurretClampingExtension">
-				<maxVerticalDeviation>2</maxVerticalDeviation>
-				<maxRotationDeviation>2</maxRotationDeviation>
+				<maxVerticalDeviation>0.5</maxVerticalDeviation>
+				<maxRotationDeviation>1</maxRotationDeviation>
 			</li>
 			<li Class="AbsolutelyMoreCannons.TurretLightPenaltyExtension">
 				<pitchDarkGlowThreshold>0.15</pitchDarkGlowThreshold>
