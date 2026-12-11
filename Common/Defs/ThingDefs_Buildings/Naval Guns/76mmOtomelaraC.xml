@@ -164,7 +164,6 @@
 					</flashIntensityCurve>
 				</firingAnimation>
 				<selectableBurstCounts>
-					<li>1</li>
 					<li>3</li>
 					<li>6</li>
 				</selectableBurstCounts>

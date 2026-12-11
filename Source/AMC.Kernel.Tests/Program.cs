@@ -304,6 +304,7 @@ internal static partial class Program
         AmmoBurnRulesTests();
         ShellingRulesTests();
         CIWSRulesTests();
+        SmokePackageThrottleTests();
 
         if (failures > 0)
         {

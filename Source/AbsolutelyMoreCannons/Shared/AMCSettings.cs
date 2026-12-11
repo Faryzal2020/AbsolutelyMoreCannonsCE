@@ -215,7 +215,7 @@ namespace AbsolutelyMoreCannons
             // === HEADER ===
             Text.Font = GameFont.Medium;
             Text.Anchor = TextAnchor.MiddleCenter;
-            Widgets.Label(listing.GetRect(40f), "Absolutely More Cannons 2 - Mod Settings");
+            Widgets.Label(listing.GetRect(40f), "AMC_Settings_Title".Translate());
             Text.Anchor = TextAnchor.UpperLeft;
             Text.Font = GameFont.Small;
             listing.Gap();
@@ -229,51 +229,51 @@ namespace AbsolutelyMoreCannons
             // HarmonyPatches_AccuracyControl's patches on its verb, without it through the kernel's own accuracy model
             // (Standalone/Verbs/ShotAccuracy.cs, phase 5 Task 10; docs/TODO.md 45). Until then they were drawn with CE only.
             // === ACCURACY TUNING ===
-            Widgets.Label(listing.GetRect(30f), "═══ Vertical Accuracy Tuning ═══");
+            Widgets.Label(listing.GetRect(30f), "═══ " + "AMC_Settings_HeaderAccuracy".Translate() + " ═══");
             listing.Gap(4);
             
             // Sway Reduction Slider
             Rect swayLabelRect = listing.GetRect(Text.LineHeight);
-            Widgets.Label(swayLabelRect, $"Sway Reduction: {swayReductionPercent:F0}%");
+            Widgets.Label(swayLabelRect, "AMC_Settings_SwayReduction".TranslateExact(swayReductionPercent.ToString("F0")));
             Rect swaySliderRect = listing.GetRect(22f);
             swayReductionPercent = Widgets.HorizontalSlider(swaySliderRect, swayReductionPercent, 0f, 100f, true);
             listing.Gap(4);
             Text.Font = GameFont.Tiny;
             Rect swayHelpRect = listing.GetRect(Text.LineHeight);
-            Widgets.Label(swayHelpRect, "  (Reduces weapon wobble - sin wave pattern)");
+            Widgets.Label(swayHelpRect, "  " + "AMC_Settings_SwayReductionHelp".Translate());
             Text.Font = GameFont.Small;
             listing.Gap(8);
             
             // Recoil Reduction Slider
             Rect recoilLabelRect = listing.GetRect(Text.LineHeight);
-            Widgets.Label(recoilLabelRect, $"Recoil Reduction: {recoilReductionPercent:F0}%");
+            Widgets.Label(recoilLabelRect, "AMC_Settings_RecoilReduction".TranslateExact(recoilReductionPercent.ToString("F0")));
             Rect recoilSliderRect = listing.GetRect(22f);
             recoilReductionPercent = Widgets.HorizontalSlider(recoilSliderRect, recoilReductionPercent, 0f, 100f, true);
             listing.Gap(4);
             Text.Font = GameFont.Tiny;
             Rect recoilHelpRect = listing.GetRect(Text.LineHeight);
-            Widgets.Label(recoilHelpRect, "  (Reduces shot-to-shot kick in bursts)");
+            Widgets.Label(recoilHelpRect, "  " + "AMC_Settings_RecoilReductionHelp".Translate());
             Text.Font = GameFont.Small;
             listing.Gap(8);
             
             // Spread Reduction Slider
             Rect spreadLabelRect = listing.GetRect(Text.LineHeight);
-            Widgets.Label(spreadLabelRect, $"Spread Reduction: {spreadReductionPercent:F0}%");
+            Widgets.Label(spreadLabelRect, "AMC_Settings_SpreadReduction".TranslateExact(spreadReductionPercent.ToString("F0")));
             Rect spreadSliderRect = listing.GetRect(22f);
             spreadReductionPercent = Widgets.HorizontalSlider(spreadSliderRect, spreadReductionPercent, 0f, 100f, true);
             listing.Gap(4);
             Text.Font = GameFont.Tiny;
             Rect spreadHelpRect = listing.GetRect(Text.LineHeight);
-            Widgets.Label(spreadHelpRect, "  (Reduces random mechanical variation)");
+            Widgets.Label(spreadHelpRect, "  " + "AMC_Settings_SpreadReductionHelp".Translate());
             Text.Font = GameFont.Small;
 
             listing.Gap(8);
             
             // Show Accuracy Override Info
             listing.CheckboxLabeled(
-                "Show Accuracy Override Info (inspect panel)",
+                "AMC_Settings_ShowAccuracyOverride".Translate(),
                 ref showAccuracyOverrideInspect,
-                "Display per-turret accuracy override values when selecting turrets"
+                "AMC_Settings_ShowAccuracyOverrideTip".Translate()
             );
 
             // The two on-screen viewers exist only with Combat Extended (their only readers are in BackendCE/); the
@@ -283,39 +283,39 @@ namespace AbsolutelyMoreCannons
                 listing.Gap(6);
 
                 listing.CheckboxLabeled(
-                    "Show Live Turret Ballistics Viewer (on-screen)",
+                    "AMC_Settings_ShowBallisticsViewer".Translate(),
                     ref showBallisticsOverlay,
-                    "Display a live HUD breakdown of barrel height, pitch, yaw, 100% accuracy vector, and deviation contributors whenever a turret fires"
+                    "AMC_Settings_ShowBallisticsViewerTip".Translate()
                 );
 
                 listing.Gap(6);
 
                 listing.CheckboxLabeled(
-                    "Show Live Turret Targeting Viewer (on-screen)",
+                    "AMC_Settings_ShowTargetingViewer".Translate(),
                     ref showTargetingOverlay,
-                    "Display a live HUD below Ballistics HUD monitoring the selected turret's firing stage, timers, targets, burst counts, ammo, and continuous firing"
+                    "AMC_Settings_ShowTargetingViewerTip".Translate()
                 );
             }
 
             listing.Gap(12);
 
             // === AMMO FABRICATOR AI BUBBLES ===
-            Widgets.Label(listing.GetRect(30f), "═══ Ammo Fabricator AI Bubbles ═══");
+            Widgets.Label(listing.GetRect(30f), "═══ " + "AMC_Settings_HeaderBubbles".Translate() + " ═══");
             listing.Gap(4);
             listing.CheckboxLabeled(
-                "Enable Fabricator Thought Bubbles",
+                "AMC_Settings_EnableBubbles".Translate(),
                 ref enableFabricatorBubbles,
-                "Show situational AI thought bubbles above the Automated Ammo Fabricator"
+                "AMC_Settings_EnableBubblesTip".Translate()
             );
             if (enableFabricatorBubbles)
             {
                 listing.CheckboxLabeled(
-                    "Sync with Interaction Bubbles Toggle",
+                    "AMC_Settings_SyncBubbles".Translate(),
                     ref syncWithInteractionBubbles,
-                    "Hide fabricator bubbles when Jaxe's Interaction Bubbles is toggled off"
+                    "AMC_Settings_SyncBubblesTip".Translate()
                 );
                 Rect freqLabelRect = listing.GetRect(Text.LineHeight);
-                Widgets.Label(freqLabelRect, $"Bubble Frequency Multiplier: {fabricatorBubbleFrequencyMultiplier:F2}x");
+                Widgets.Label(freqLabelRect, "AMC_Settings_BubbleFrequency".TranslateExact(fabricatorBubbleFrequencyMultiplier.ToString("F2")));
                 Rect freqSliderRect = listing.GetRect(22f);
                 fabricatorBubbleFrequencyMultiplier = Widgets.HorizontalSlider(freqSliderRect, fabricatorBubbleFrequencyMultiplier, 0.25f, 3.0f, true);
             }
@@ -326,17 +326,17 @@ namespace AbsolutelyMoreCannons
             // === DEBUG LOGGING (UPPER LEVEL TOGGLE AND LOG TOGGLES) ===
             // =========================================================================
 
-            Widgets.Label(listing.GetRect(30f), "═══ Debug Logging ═══");
+            Widgets.Label(listing.GetRect(30f), "═══ " + "AMC_Settings_HeaderLogging".Translate() + " ═══");
             listing.Gap(4);
 
             listing.CheckboxLabeled(
-                "Enable Debug Logging",
+                "AMC_Settings_EnableLogging".Translate(),
                 ref enableLogging,
-                "Master toggle to enable or disable all mod logging"
+                "AMC_Settings_EnableLoggingTip".Translate()
             );
             Text.Font = GameFont.Tiny;
             Rect masterHelpRect = listing.GetRect(Text.LineHeight);
-            Widgets.Label(masterHelpRect, "  (Master toggle: enables/disables all logging output and displays log categories below)");
+            Widgets.Label(masterHelpRect, "  " + "AMC_Settings_EnableLoggingHelp".Translate());
             Text.Font = GameFont.Small;
 
             if (enableLogging)
@@ -344,16 +344,16 @@ namespace AbsolutelyMoreCannons
                 listing.Gap(12);
 
                 // === PROJECTILE LAUNCH LOGGING ===
-                Widgets.Label(listing.GetRect(30f), "  ═══ Projectile Launch Logging ═══");
+                Widgets.Label(listing.GetRect(30f), "  ═══ " + "AMC_Settings_HeaderLaunchLogging".Translate() + " ═══");
                 listing.Gap(4);
                 
                 listing.CheckboxLabeled(
-                    "  Log Elevation/Vertical Angle",
+                    "  " + "AMC_Settings_LogElevation".Translate(),
                     ref _logElevationLaunch
                 );
                 
                 listing.CheckboxLabeled(
-                    "  Log Rotation/Horizontal Angle",
+                    "  " + "AMC_Settings_LogRotationLaunch".Translate(),
                     ref _logRotationLaunch
                 );
 
@@ -361,7 +361,7 @@ namespace AbsolutelyMoreCannons
                 if (Backend.IsCE)
                 {
                     listing.CheckboxLabeled(
-                        "  Log Turret Clamping & Elevation Deviation",
+                        "  " + "AMC_Settings_LogClamping".Translate(),
                         ref _logTurretClamping
                     );
                 }
@@ -369,37 +369,37 @@ namespace AbsolutelyMoreCannons
                 listing.Gap();
 
                 // === DIAGNOSTIC LOGGING ===
-                Widgets.Label(listing.GetRect(30f), "  ═══ Diagnostic Logging ═══");
+                Widgets.Label(listing.GetRect(30f), "  ═══ " + "AMC_Settings_HeaderDiagnosticLogging".Translate() + " ═══");
                 listing.Gap(4);
                 
                 listing.CheckboxLabeled(
-                    "  Enable Rotation Diagnostics (AMC DIAGNOSTIC/OBSERVE)",
+                    "  " + "AMC_Settings_LogRotationDiagnostics".Translate(),
                     ref _logRotationDiagnostics
                 );
                 
                 listing.Gap(4);
                 Text.Font = GameFont.Tiny;
                 Rect diagHelpRect = listing.GetRect(Text.LineHeight);
-                Widgets.Label(diagHelpRect, "    (Detailed rotation/deviation analysis logs)");
+                Widgets.Label(diagHelpRect, "    " + "AMC_Settings_LogRotationDiagnosticsHelp".Translate());
                 Text.Font = GameFont.Small;
                 
                 listing.Gap(8);
                 
                 listing.CheckboxLabeled(
-                    "  Enable Startup Logs",
+                    "  " + "AMC_Settings_LogStartup".Translate(),
                     ref _logStartup
                 );
                 
                 listing.Gap(4);
                 Text.Font = GameFont.Tiny;
                 Rect startupHelpRect = listing.GetRect(Text.LineHeight);
-                Widgets.Label(startupHelpRect, "    (Mod initialization and patch success messages)");
+                Widgets.Label(startupHelpRect, "    " + "AMC_Settings_LogStartupHelp".Translate());
                 Text.Font = GameFont.Small;
                 
                 listing.Gap(8);
                 
                 listing.CheckboxLabeled(
-                    "  Enable Temporary Debug Logs",
+                    "  " + "AMC_Settings_LogTemporary".Translate(),
                     ref _logTemporaryDebug
                 );
                 
@@ -408,19 +408,19 @@ namespace AbsolutelyMoreCannons
                 {
                     listing.Gap(4);
                     listing.CheckboxLabeled(
-                        "    └─ Include Fragment Projectile Tracking (Launch/Tick/Destroyed)",
+                        "    └─ " + "AMC_Settings_LogFragments".Translate(),
                         ref _logFragmentProjectiles
                     );
                     Text.Font = GameFont.Tiny;
                     Rect fragHelpRect = listing.GetRect(Text.LineHeight);
-                    Widgets.Label(fragHelpRect, "       (Off by default to suppress fragment projectile log flooding)");
+                    Widgets.Label(fragHelpRect, "       " + "AMC_Settings_LogFragmentsHelp".Translate());
                     Text.Font = GameFont.Small;
                 }
                 
                 listing.Gap(4);
                 Text.Font = GameFont.Tiny;
                 Rect tempDebugHelpRect = listing.GetRect(Text.LineHeight);
-                Widgets.Label(tempDebugHelpRect, "    (Temporary debugging logs - e.g., projectile tick tracking)");
+                Widgets.Label(tempDebugHelpRect, "    " + "AMC_Settings_LogTemporaryHelp".Translate());
                 Text.Font = GameFont.Small;
 
                 listing.Gap(8);
@@ -429,150 +429,150 @@ namespace AbsolutelyMoreCannons
                 if (Backend.IsCE)
                 {
                     listing.CheckboxLabeled(
-                        "  Enable Detailed Vertical Angle Logging",
+                        "  " + "AMC_Settings_LogVerticalAngle".Translate(),
                         ref _logVerticalAngleDetailed
                     );
 
                     listing.Gap(4);
                     Text.Font = GameFont.Tiny;
                     Rect vertAngleHelpRect = listing.GetRect(Text.LineHeight);
-                    Widgets.Label(vertAngleHelpRect, "    (Shows breakdown: ballistic + sway + recoil + spread for each shot)");
+                    Widgets.Label(vertAngleHelpRect, "    " + "AMC_Settings_LogVerticalAngleHelp".Translate());
                     Text.Font = GameFont.Small;
 
                     listing.Gap(8);
                 }
 
                 listing.CheckboxLabeled(
-                    "  Enable Turret View Transfer & LoS Bypass Logging",
+                    "  " + "AMC_Settings_LogViewTransfer".Translate(),
                     ref _logTurretViewTransfer
                 );
                 
                 listing.Gap(4);
                 Text.Font = GameFont.Tiny;
                 Rect viewTransferHelpRect = listing.GetRect(Text.LineHeight);
-                Widgets.Label(viewTransferHelpRect, "    (Logs target searcher origin transfers and self-occlusion LineOfSight checks)");
+                Widgets.Label(viewTransferHelpRect, "    " + "AMC_Settings_LogViewTransferHelp".Translate());
                 Text.Font = GameFont.Small;
 
                 listing.Gap();
 
                 // === TURRET COMPONENT LOGGING ===
-                Widgets.Label(listing.GetRect(30f), "  ═══ Turret Component Logging ═══");
+                Widgets.Label(listing.GetRect(30f), "  ═══ " + "AMC_Settings_HeaderTurretLogging".Translate() + " ═══");
                 listing.Gap(4);
 
                 listing.CheckboxLabeled(
-                    "  Log Turret Barrel Events",
+                    "  " + "AMC_Settings_LogBarrel".Translate(),
                     ref _logTurretBarrel
                 );
                 listing.CheckboxLabeled(
-                    "  Log Turret Mode Swap",
+                    "  " + "AMC_Settings_LogModeSwap".Translate(),
                     ref _logTurretModeSwap
                 );
                 listing.CheckboxLabeled(
-                    "  Log Turret Ammo",
+                    "  " + "AMC_Settings_LogAmmo".Translate(),
                     ref _logTurretAmmo
                 );
                 listing.CheckboxLabeled(
-                    "  Log Turret Target",
+                    "  " + "AMC_Settings_LogTarget".Translate(),
                     ref _logTurretTarget
                 );
                 listing.CheckboxLabeled(
-                    "  Log Turret Fire Timestamp",
+                    "  " + "AMC_Settings_LogFireTimestamp".Translate(),
                     ref _logTurretFireTimestamp
                 );
                 listing.CheckboxLabeled(
-                    "  Log FCS Performance & Accuracy Telemetry",
+                    "  " + "AMC_Settings_LogFCS".Translate(),
                     ref _logFCS,
-                    "Logs FCS warmup reductions, firing cone spread calculations, and extended range targeting (off by default)."
+                    "AMC_Settings_LogFCSTip".Translate()
                 );
 
                 listing.Gap();
 
                 // === GENERAL COMPONENT LOGGING ===
-                Widgets.Label(listing.GetRect(30f), "  ═══ General Component Logging ═══");
+                Widgets.Label(listing.GetRect(30f), "  ═══ " + "AMC_Settings_HeaderGeneralLogging".Translate() + " ═══");
                 listing.Gap(4);
 
                 listing.CheckboxLabeled(
-                    "  Log Rotation Events",
+                    "  " + "AMC_Settings_LogRotation".Translate(),
                     ref _logRotation
                 );
                 listing.CheckboxLabeled(
-                    "  Log Animation Events",
+                    "  " + "AMC_Settings_LogAnimation".Translate(),
                     ref _logAnimation
                 );
                 listing.CheckboxLabeled(
-                    "  Log Turret Smoke (General)",
+                    "  " + "AMC_Settings_LogSmoke".Translate(),
                     ref _logTurretSmoke
                 );
                 
                 listing.Gap(4);
                 listing.CheckboxLabeled(
-                    "    └─ Smoke Particle Telemetry (Detailed)",
+                    "    └─ " + "AMC_Settings_LogSmokeTelemetry".Translate(),
                     ref _logTurretSmokeParticleTelemetry
                 );
                 Text.Font = GameFont.Tiny;
                 Rect telemetryHelpRect = listing.GetRect(Text.LineHeight);
-                Widgets.Label(telemetryHelpRect, "       (Logs particle spawn with full configuration and lifecycle events)");
+                Widgets.Label(telemetryHelpRect, "       " + "AMC_Settings_LogSmokeTelemetryHelp".Translate());
                 Text.Font = GameFont.Small;
                 
                 listing.Gap(4);
                 listing.CheckboxLabeled(
-                    "    └─ Smoke Particle Tick Tracking (Compact)",
+                    "    └─ " + "AMC_Settings_LogSmokeTick".Translate(),
                     ref _logTurretSmokeParticleTick
                 );
                 Text.Font = GameFont.Tiny;
                 Rect tickHelpRect = listing.GetRect(Text.LineHeight);
-                Widgets.Label(tickHelpRect, "       (Logs position/velocity each tick - very verbose!)");
+                Widgets.Label(tickHelpRect, "       " + "AMC_Settings_LogSmokeTickHelp".Translate());
                 Text.Font = GameFont.Small;
 
                 listing.Gap(8);
                 
                 listing.CheckboxLabeled(
-                    "  Log Projectile Spawn Offsets",
+                    "  " + "AMC_Settings_LogProjectileOffsets".Translate(),
                     ref _logProjectileOffsets
                 );
                 Text.Font = GameFont.Tiny;
                 Rect offsetHelpRect = listing.GetRect(Text.LineHeight);
-                Widgets.Label(offsetHelpRect, "    (Logs forward and lateral projectile spawn position offsets)");
+                Widgets.Label(offsetHelpRect, "    " + "AMC_Settings_LogProjectileOffsetsHelp".Translate());
                 Text.Font = GameFont.Small;
 
                 listing.Gap(4);
                 listing.CheckboxLabeled(
-                    "  Log Projectile Tracer Lines",
+                    "  " + "AMC_Settings_LogTracers".Translate(),
                     ref _logProjectileTracers
                 );
                 Text.Font = GameFont.Tiny;
                 Rect tracerHelpRect = listing.GetRect(Text.LineHeight);
-                Widgets.Label(tracerHelpRect, "    (Logs tracer startPos, endPos, screen positions, and direction vectors per frame)");
+                Widgets.Label(tracerHelpRect, "    " + "AMC_Settings_LogTracersHelp".Translate());
                 Text.Font = GameFont.Small;
 
                 if (IsMuzzleFlashModActive)
                 {
                     listing.Gap(4);
                     listing.CheckboxLabeled(
-                        "  Log Muzzle Flash Mod Events",
+                        "  " + "AMC_Settings_LogMuzzleFlashMod".Translate(),
                         ref _logMuzzleFlashMod
                     );
                     Text.Font = GameFont.Tiny;
                     Rect mfHelpRect = listing.GetRect(Text.LineHeight);
-                    Widgets.Label(mfHelpRect, "    (Logs allowed vs suppressed flash graphics from third-party Muzzle Flash mod)");
+                    Widgets.Label(mfHelpRect, "    " + "AMC_Settings_LogMuzzleFlashModHelp".Translate());
                     Text.Font = GameFont.Small;
                 }
 
                 listing.Gap(12);
 
                 // === QUICK ACTIONS ===
-                Widgets.Label(listing.GetRect(30f), "  ═══ Quick Actions ═══");
+                Widgets.Label(listing.GetRect(30f), "  ═══ " + "AMC_Settings_HeaderQuickActions".Translate() + " ═══");
                 listing.Gap(4);
 
-                if (listing.ButtonText("Enable All Logs"))
+                if (listing.ButtonText("AMC_Settings_EnableAllLogs".Translate()))
                 {
                     EnableAllLogs();
                 }
-                if (listing.ButtonText("Disable All Logs"))
+                if (listing.ButtonText("AMC_Settings_DisableAllLogs".Translate()))
                 {
                     DisableAllLogs();
                 }
-                if (listing.ButtonText("Enable Only Projectile Launch Logs"))
+                if (listing.ButtonText("AMC_Settings_EnableLaunchLogsOnly".Translate()))
                 {
                     EnableAllLogs();
                     _logElevationLaunch = true;

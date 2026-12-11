@@ -332,12 +332,12 @@ namespace AbsolutelyMoreCannons
 #pragma warning restore CS0162
             DamageDef explosionDamageDef = Props.damageDef ?? DamageDefOf.Bomb;
 
-            MoteMaker.ThrowText(pos.ToVector3Shifted(), map, $"Ammo Cook-Off! ({Mathf.RoundToInt(ammoRatio * 100f)}%)", new Color(1f, 0.45f, 0.1f), 4f);
+            MoteMaker.ThrowText(pos.ToVector3Shifted(), map, "AMC_CookOff_Mote".TranslateExact(Mathf.RoundToInt(ammoRatio * 100f)), new Color(1f, 0.45f, 0.1f), 4f);
 
             if (parent.Faction == Faction.OfPlayer)
             {
                 Messages.Message(
-                    $"{parent.LabelCap} suffered an internal magazine cook-off ({curMag}/{magSize} rounds, {scaledRadius:F1}m radius)!",
+                    "AMC_CookOff_Message".TranslateExact(parent.LabelCap, curMag, magSize, scaledRadius.ToString("F1")),
                     new TargetInfo(pos, map),
                     MessageTypeDefOf.NegativeEvent
                 );

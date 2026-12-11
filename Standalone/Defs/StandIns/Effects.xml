@@ -53,6 +53,9 @@
 		<defName>Mote_BigExplode</defName>
 		<graphicData>
 			<texPath>Things/Mote/ExplosionFlash</texPath>
+			<!-- The base game's flash texture is a glow on black: it needs the glow shader (as the base game's own
+			     ExplosionFlash fleck draws it). With the default mote shader the black shows as a dark square. -->
+			<shaderType>MoteGlow</shaderType>
 		</graphicData>
 		<altitudeLayer>MoteOverhead</altitudeLayer>
 		<mote>

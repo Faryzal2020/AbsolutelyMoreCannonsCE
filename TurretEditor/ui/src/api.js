@@ -32,6 +32,9 @@ export const api = {
     request(`/api/ammo/${encodeURIComponent(defName)}/revert`, { method: 'POST', body: '{}' }),
   revertAllAmmo: () => request('/api/revert-all-ammo', { method: 'POST', body: '{}' }),
 
+  /** Casing view of every turret, keyed by defName (derived, read-only). */
+  casings: () => request('/api/casings'),
+
   diffs: () => request('/api/diffs'),
   diffXml: (defName) => request(`/api/diffs/${encodeURIComponent(defName)}/xml`),
   inject: (options = {}) => request('/api/inject', { method: 'POST', body: JSON.stringify(options) }),

@@ -31,6 +31,14 @@
 //                  the fire modes offered equal the table, all three aim modes are offered, the starting modes are the
 //                  first fire mode offered and Aimed, and a fire-mode command is there exactly when more than one fire
 //                  mode is offered. The modes and commands per turret are recorded (`table`). No new errors.
+//   burst-command  (both) The unmanned Flak 38 (Turret_U20mmFlak38_Base, the player's; its barrel offers three burst
+//                  lengths; it has no Continuous Firing): in every fire mode the gun offers, the barrel's "Burst: n" command
+//                  is on the command card (it used to disappear outside a burst mode). In a burst mode (Auto or Burst
+//                  with CE, Burst fire without) it is enabled and a click moves to the next length; in any other mode
+//                  it is disabled with a reason, a click is refused and the length stays. The Vulcan
+//                  (Turret_20mmM61Vulcan_Base, which has Continuous Firing) in its burst mode: with Continuous Firing
+//                  on the command is disabled, with another reason than the fire mode's, and a click is refused; with
+//                  it off the command is enabled and a click moves to the next length. No new errors.
 //   burst-size     (both) Turret_155mmGCT_Base: its gun has no selectableBurstCounts (Howitzers/155mmGCT.xml: an
 //                  empty TurretBarrel comp, so the barrel's "Burst: n" command, which overrides the fire mode in Burst
 //                  fire only since the plan's Item 4, is absent). The GCT offers Burst fire and Single. The GCT (FCS, full
@@ -356,6 +364,79 @@ async function inspectAll(port, mode, name, defs, { cycle }) {
 
 const modeCommandsCase = ({ port, mode }) => inspectAll(port, mode, 'mode-commands', [FLAK, MARDER, GCT, MSTA], { cycle: true });
 const modeTable = ({ port, mode }) => inspectAll(port, mode, 'mode-table', Object.keys(EXPECTED), { cycle: false });
+
+// ------------------------------------------------------------------ burst-command
+
+const BARREL_COMP = 'CompTurretBarrel';
+const SPRAY_COMP = 'CompTurretSprayDiscipline';
+const BURST_LABEL = /^Burst: \d+$/;
+const BURST_VULCAN = 'Turret_20mmM61Vulcan_Base';
+// The modes in which the barrel's burst length applies (CompTurretBarrel.BurstFireMode).
+const burstModesOf = (backend) => (backend === 'CE' ? [A, B] : [A]);
+
+async function burstCommandCase({ port, mode }) {
+  const { h, status, labels, cursor } = await startCase(port, mode);
+  const cell = await cellFor(h, [U_FLAK]);
+  const id = await spawnTurret(h, U_FLAK, cell);
+  const barrel = compRoot(id, BARREL_COMP);
+  const count = async () => Number(await read(h, barrel, 'GetCurrentBurstCount()'));
+  const command = async () => (await h.call('gizmos', { id })).gizmos.filter((g) => BURST_LABEL.test(g.label));
+  // The command as it stands, then a click on it: {present, label, disabled, reason, before, after, clickRefused}.
+  const look = async () => {
+    const found = await command();
+    const g = found[0] ?? null;
+    const before = await count();
+    let clickRefused = null;
+    if (g) clickRefused = await h.call('gizmo_click', { id, index: g.index }).then(() => false, () => true);
+    return { present: found.length === 1, label: g?.label ?? null, disabled: g?.disabled ?? null, reason: g?.disabledReason || null, before, after: await count(), clickRefused };
+  };
+
+  const st = await modeState(h, id);
+  const burstModes = burstModesOf(status.backend);
+  const seen = {};
+  for (const m of st.fireModes ?? []) {
+    const moved = await clickModeTo(h, id, labels, 'fire', m);
+    seen[m] = { reached: moved.reached, ...(await look()) };
+  }
+  const inBurst = Object.entries(seen).filter(([m]) => burstModes.includes(m)).map(([, v]) => v);
+  const outside = Object.entries(seen).filter(([m]) => !burstModes.includes(m)).map(([, v]) => v);
+
+  await h.call('destroy_thing', { id }).catch(() => {});
+
+  // The Vulcan has Continuous Firing (the Flak 38 has not): in its burst mode, on, then off.
+  const vid = await spawnTurret(h, BURST_VULCAN, cell);
+  const vSpray = compRoot(vid, SPRAY_COMP);
+  const vBarrel = compRoot(vid, BARREL_COMP);
+  const vLook = async (sprayOn) => {
+    await h.call('set_member', { root: vSpray, path: 'sprayDisciplineEnabled', value: sprayOn });
+    const g = (await h.call('gizmos', { id: vid })).gizmos.filter((x) => BURST_LABEL.test(x.label));
+    const before = Number(await read(h, vBarrel, 'GetCurrentBurstCount()'));
+    const clickRefused = g[0] ? await h.call('gizmo_click', { id: vid, index: g[0].index }).then(() => false, () => true) : null;
+    return { present: g.length === 1, label: g[0]?.label ?? null, disabled: g[0]?.disabled ?? null, reason: g[0]?.disabledReason || null, before, after: Number(await read(h, vBarrel, 'GetCurrentBurstCount()')), clickRefused };
+  };
+  const vMode = await clickModeTo(h, vid, labels, 'fire', burstModes[0]);
+  const locked = await vLook(true);
+  const unlocked = await vLook(false);
+
+  const errors = await newErrors(h, cursor);
+  await h.call('destroy_thing', { id: vid }).catch(() => {});
+  const all = Object.values(seen);
+  const checks = {
+    everyModeReached: all.length > 1 && all.every((v) => v.reached),
+    hasBurstAndOtherModes: inBurst.length >= 1 && outside.length >= 1,
+    shownInEveryMode: all.every((v) => v.present),
+    enabledInBurstModes: inBurst.every((v) => v.disabled === false),
+    clickChangesLengthInBurstModes: inBurst.every((v) => v.clickRefused === false && v.after !== v.before),
+    disabledWithReasonOutside: outside.every((v) => v.disabled === true && !!v.reason),
+    clickRefusedOutside: outside.every((v) => v.clickRefused === true && v.after === v.before),
+    noErrors: errors.length === 0,
+  };
+  checks.vulcanInBurstMode = vMode.reached;
+  checks.lockedByContinuousFiring = locked.present && locked.disabled === true && !!locked.reason && locked.clickRefused === true && locked.after === locked.before;
+  checks.enabledWithContinuousFiringOff = unlocked.present && unlocked.disabled === false && unlocked.clickRefused === false && unlocked.after !== unlocked.before;
+  checks.reasonsDiffer = outside.every((v) => v.reason !== locked.reason);
+  return caseResult('burst-command', status.backend, checks, { turret: U_FLAK, cell, fireModes: st.fireModes, burstModes, modes: seen, vulcan: { turret: BURST_VULCAN, continuousFiringOn: locked, continuousFiringOff: unlocked } }, errors);
+}
 
 // ------------------------------------------------------------------ burst-size
 
@@ -1433,6 +1514,7 @@ export const CASES = {
   'mode-commands': { run: modeCommandsCase, modes: BOTH },
   'mode-table': { run: modeTable, modes: BOTH },
   'burst-size': { run: burstSize, modes: BOTH },
+  'burst-command': { run: burstCommandCase, modes: BOTH },
   'full-auto': { run: fullAuto, modes: ['standalone'] },
   'modes-save-load': { run: modesSaveLoad, modes: BOTH },
   'non-player': { run: nonPlayer, modes: BOTH },

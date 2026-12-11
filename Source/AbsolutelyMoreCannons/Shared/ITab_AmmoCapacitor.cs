@@ -119,11 +119,11 @@ namespace AbsolutelyMoreCannons
 
             // Header
             Text.Font = GameFont.Small;
-            Widgets.Label(new Rect(inner.x, inner.y, inner.width, 22f), "<b>Craftable Ammunition</b>");
+            Widgets.Label(new Rect(inner.x, inner.y, inner.width, 22f), "<b>" + "AMC_Capacitor_TabCraftable".Translate() + "</b>");
 
             // Search bar
             Rect searchLabelRect = new Rect(inner.x, inner.y + 24f, 52f, 24f);
-            Widgets.Label(searchLabelRect, "Filter:");
+            Widgets.Label(searchLabelRect, "AMC_Capacitor_TabFilter".Translate());
             Rect searchFieldRect = new Rect(searchLabelRect.xMax, inner.y + 24f, inner.width - 78f, 24f);
             searchQuery = Widgets.TextField(searchFieldRect, searchQuery ?? "");
             Rect clearBtnRect = new Rect(searchFieldRect.xMax + 2f, inner.y + 24f, 24f, 24f);
@@ -175,7 +175,7 @@ namespace AbsolutelyMoreCannons
 
                 // Label
                 Rect labelRect = new Rect(rowRect.x + 32f, rowRect.y + 4f, rowRect.width - 34f, 24f);
-                string displayLabel = ammoDef != null ? $"{ammoDef.LabelCap} (x{batchCount})" : r.LabelCap;
+                string displayLabel = ammoDef != null ? "AMC_Capacitor_TabRecipeBatch".TranslateExact(ammoDef.LabelCap, batchCount) : r.LabelCap;
                 Text.Font = GameFont.Tiny;
                 Widgets.Label(labelRect, displayLabel);
                 Text.Font = GameFont.Small;
@@ -200,7 +200,7 @@ namespace AbsolutelyMoreCannons
             Rect topInner = topRect.ContractedBy(6f);
 
             Widgets.Label(new Rect(topInner.x, topInner.y, topInner.width, 22f),
-                $"<b>Active Autocrafting Queue ({comp.tickets.Count})</b>");
+                "<b>" + "AMC_Capacitor_TabQueue".TranslateExact(comp.tickets.Count) + "</b>");
 
             Rect ticketListOut = new Rect(topInner.x, topInner.y + 24f, topInner.width, topInner.height - 24f);
             float ticketRowHeight = 46f;
@@ -211,7 +211,7 @@ namespace AbsolutelyMoreCannons
             {
                 GUI.color = Color.gray;
                 Widgets.Label(new Rect(4f, 6f, ticketView.width - 8f, 40f),
-                    "No active tickets. Click an ammunition type on the left to configure a crafting ticket.");
+                    "AMC_Capacitor_TabNoTickets".Translate());
                 GUI.color = Color.white;
             }
             else
@@ -240,12 +240,12 @@ namespace AbsolutelyMoreCannons
                         ? SelThing.Map.resourceCounter.GetCount(ammoDef)
                         : 0;
                     string modeSummary = t.isContinuous
-                        ? $"Auto [{t.minThreshold}~{t.maxThreshold}] (Owned: {mapOwned})"
-                        : $"One-Time: {t.countToCraft} batches left";
+                        ? "AMC_Capacitor_TabModeAuto".TranslateExact(t.minThreshold, t.maxThreshold, mapOwned)
+                        : "AMC_Capacitor_TabModeOneTime".TranslateExact(t.countToCraft);
 
                     Text.Font = GameFont.Tiny;
                     Rect titleRect = new Rect(row.x + 34f, row.y + 2f, row.width - 96f, 20f);
-                    Widgets.Label(titleRect, $"<b>{ammoDef?.LabelCap ?? t.recipe?.LabelCap}</b> - {modeSummary}");
+                    Widgets.Label(titleRect, "AMC_Capacitor_TabTicketTitle".TranslateExact(ammoDef?.LabelCap ?? t.recipe?.LabelCap, modeSummary));
 
                     // Progress bar
                     Rect barRect = new Rect(row.x + 34f, row.y + 23f, row.width - 98f, 16f);
@@ -255,11 +255,11 @@ namespace AbsolutelyMoreCannons
 
                     string barState;
                     if (t.paused)
-                        barState = "Paused";
+                        barState = "AMC_Capacitor_TabPaused".Translate();
                     else if (!comp.ShouldTicketRun(t))
-                        barState = $"Standby (Owned {mapOwned} >= {t.minThreshold})";
+                        barState = "AMC_Capacitor_TabStandby".TranslateExact(mapOwned, t.minThreshold);
                     else if (!t.materialsLocked && !comp.TryCheckOrConsumeIngredients(t.recipe, false, out string miss))
-                        barState = miss ?? "Missing Materials";
+                        barState = miss ?? "AMC_Capacitor_TabMissingMaterials".Translate().ToString();
                     else
                         barState = $"{pct * 100f:F0}%";
 
@@ -274,7 +274,7 @@ namespace AbsolutelyMoreCannons
                     {
                         t.paused = !t.paused;
                     }
-                    TooltipHandler.TipRegion(pauseBtn, t.paused ? "Resume Ticket" : "Pause Ticket");
+                    TooltipHandler.TipRegion(pauseBtn, (t.paused ? "AMC_Capacitor_TabResumeTicket" : "AMC_Capacitor_TabPauseTicket").Translate().ToString());
 
                     Rect delBtn = new Rect(row.xMax - 28f, row.y + 10f, 26f, 24f);
                     if (Widgets.ButtonText(delBtn, "X"))
@@ -283,7 +283,7 @@ namespace AbsolutelyMoreCannons
                         comp.tickets.RemoveAt(i);
                         break;
                     }
-                    TooltipHandler.TipRegion(delBtn, "Cancel & Remove Ticket");
+                    TooltipHandler.TipRegion(delBtn, "AMC_Capacitor_TabRemoveTicket".Translate().ToString());
 
                     // Select row for editing
                     Rect clickArea = new Rect(row.x, row.y, row.width - 62f, row.height);
@@ -303,7 +303,7 @@ namespace AbsolutelyMoreCannons
             if (selectedRecipe == null)
             {
                 GUI.color = Color.gray;
-                Widgets.Label(botInner, "Select an ammunition from the left list to create a new crafting ticket, or click an existing ticket above to modify its rules.");
+                Widgets.Label(botInner, "AMC_Capacitor_TabSelectHint".Translate());
                 GUI.color = Color.white;
                 return;
             }
@@ -328,8 +328,7 @@ namespace AbsolutelyMoreCannons
 
             Rect headerLabelRect = new Rect(botInner.x + 68f, botInner.y, botInner.width - 68f, 44f);
             Widgets.Label(headerLabelRect,
-                $"<b>{selAmmo?.LabelCap ?? selectedRecipe.LabelCap}</b> (Produces x{selBatchCount})\n" +
-                $"Owned on map: <b>{currentMapCount}</b> | Time per batch: <b>{workSeconds:F1}s</b> ({effSpeed:0.#}x)");
+                "AMC_Capacitor_TabRecipeHeader".TranslateExact(selAmmo?.LabelCap ?? selectedRecipe.LabelCap, selBatchCount, currentMapCount, workSeconds.ToString("F1"), effSpeed.ToString("0.#")));
 
             // Ingredients breakdown
             float curY = botInner.y + 46f;
@@ -342,24 +341,24 @@ namespace AbsolutelyMoreCannons
                     int req = Mathf.CeilToInt(ing.GetBaseCount());
                     int have = comp.GetStored(ingDef);
                     string color = have >= req ? "#88FF88" : "#FF9988";
-                    ingParts.Add($"{ingDef.LabelCap}: <color={color}>{have}/{req}</color>");
+                    ingParts.Add("AMC_Capacitor_TabIngredient".TranslateExact(ingDef.LabelCap, $"<color={color}>{have}/{req}</color>"));
                 }
             }
             Text.Font = GameFont.Tiny;
             Widgets.Label(new Rect(botInner.x, curY, botInner.width, 32f),
-                "<b>Required per batch:</b> " + string.Join("  |  ", ingParts));
+                "AMC_Capacitor_TabRequiredPerBatch".TranslateExact(string.Join("  |  ", ingParts)));
             Text.Font = GameFont.Small;
             curY += 34f;
 
             // Mode Radio Buttons: One-Time vs Auto/Continuous
             Rect oneTimeRadio = new Rect(botInner.x, curY, 145f, 24f);
-            if (Widgets.RadioButtonLabeled(oneTimeRadio, "One-Time Craft", !editIsContinuous))
+            if (Widgets.RadioButtonLabeled(oneTimeRadio, "AMC_Capacitor_TabOneTime".Translate(), !editIsContinuous))
             {
                 editIsContinuous = false;
             }
 
             Rect autoRadio = new Rect(botInner.x + 160f, curY, 175f, 24f);
-            if (Widgets.RadioButtonLabeled(autoRadio, "Auto / Continuous", editIsContinuous))
+            if (Widgets.RadioButtonLabeled(autoRadio, "AMC_Capacitor_TabAuto".Translate(), editIsContinuous))
             {
                 editIsContinuous = true;
             }
@@ -368,7 +367,7 @@ namespace AbsolutelyMoreCannons
             if (!editIsContinuous)
             {
                 Rect lblRect = new Rect(botInner.x, curY, 180f, 24f);
-                Widgets.Label(lblRect, $"Batches to craft (x{selBatchCount} each):");
+                Widgets.Label(lblRect, "AMC_Capacitor_TabBatchesToCraft".TranslateExact(selBatchCount));
                 Rect fieldRect = new Rect(lblRect.xMax + 4f, curY, 80f, 24f);
                 Widgets.TextFieldNumeric(fieldRect, ref editCountToCraft, ref editCountBuffer, 1, 99999);
                 curY += 56f;
@@ -376,13 +375,13 @@ namespace AbsolutelyMoreCannons
             else
             {
                 Rect minLbl = new Rect(botInner.x, curY, 200f, 24f);
-                Widgets.Label(minLbl, "Start crafting when owned <");
+                Widgets.Label(minLbl, "AMC_Capacitor_TabStartWhen".Translate());
                 Rect minField = new Rect(minLbl.xMax + 4f, curY, 80f, 24f);
                 Widgets.TextFieldNumeric(minField, ref editMinThreshold, ref editMinBuffer, 0, 999999);
                 curY += 28f;
 
                 Rect maxLbl = new Rect(botInner.x, curY, 200f, 24f);
-                Widgets.Label(maxLbl, "Stop crafting when owned >=");
+                Widgets.Label(maxLbl, "AMC_Capacitor_TabStopWhen".Translate());
                 Rect maxField = new Rect(maxLbl.xMax + 4f, curY, 80f, 24f);
                 Widgets.TextFieldNumeric(maxField, ref editMaxThreshold, ref editMaxBuffer, 1, 999999);
                 curY += 28f;
@@ -392,7 +391,7 @@ namespace AbsolutelyMoreCannons
             Rect actionBtnRect = new Rect(botInner.x, botInner.yMax - 30f, botInner.width, 28f);
             if (selectedTicket != null)
             {
-                if (Widgets.ButtonText(actionBtnRect, "Save Changes to Selected Ticket"))
+                if (Widgets.ButtonText(actionBtnRect, "AMC_Capacitor_TabSaveTicket".Translate()))
                 {
                     selectedTicket.isContinuous = editIsContinuous;
                     selectedTicket.countToCraft = Mathf.Max(1, editCountToCraft);
@@ -402,7 +401,7 @@ namespace AbsolutelyMoreCannons
             }
             else
             {
-                if (Widgets.ButtonText(actionBtnRect, "+ Add Autocraft Ticket"))
+                if (Widgets.ButtonText(actionBtnRect, "AMC_Capacitor_TabAddTicket".Translate()))
                 {
                     AmmoCraftTicket newTicket = new AmmoCraftTicket
                     {
@@ -424,11 +423,11 @@ namespace AbsolutelyMoreCannons
             Rect inner = rect.ContractedBy(6f);
 
             // Title
-            Widgets.Label(new Rect(inner.x, inner.y, inner.width, 22f), "<b>Internal Material Capacitors</b>");
+            Widgets.Label(new Rect(inner.x, inner.y, inner.width, 22f), "<b>" + "AMC_Capacitor_TabCapacitors".Translate() + "</b>");
 
             // Step Size numeric input
             Rect stepLabelRect = new Rect(inner.x, inner.y + 24f, 115f, 24f);
-            Widgets.Label(stepLabelRect, "+/- Step Amount:");
+            Widgets.Label(stepLabelRect, "AMC_Capacitor_TabStepAmount".Translate());
             Rect stepFieldRect = new Rect(stepLabelRect.xMax, inner.y + 24f, 70f, 24f);
             int stepVal = comp.uiStepSize;
             Widgets.TextFieldNumeric(stepFieldRect, ref stepVal, ref stepSizeBuffer, 1, 10000);
@@ -436,9 +435,9 @@ namespace AbsolutelyMoreCannons
 
             // Material Substitution Checkbox (disabled by default)
             Rect subCheckRect = new Rect(inner.x, inner.y + 52f, inner.width, 24f);
-            Widgets.CheckboxLabeled(subCheckRect, "Allow Material Substitution", ref comp.allowSubstitution);
+            Widgets.CheckboxLabeled(subCheckRect, "AMC_Capacitor_TabAllowSubstitution".Translate(), ref comp.allowSubstitution);
             TooltipHandler.TipRegion(subCheckRect,
-                "When enabled, if a recipe runs out of its primary material (e.g. Steel or FSX), the machine will substitute other stored materials in the same category using their equivalence ratio (e.g. Plasteel or Chemfuel).");
+                "AMC_Capacitor_TabAllowSubstitutionTip".Translate().ToString());
 
             // Scrollable Capacitor List grouped by Projectile & Fuel (reserve 32px at bottom for total storage bar)
             float bottomBarH = 26f;
@@ -455,7 +454,7 @@ namespace AbsolutelyMoreCannons
             Widgets.BeginScrollView(listOut, ref rightCapacitorScrollPos, viewRect);
 
             float y = 0f;
-            Widgets.Label(new Rect(0f, y, viewRect.width, headerH), "<b>Projectile & Component Materials</b>");
+            Widgets.Label(new Rect(0f, y, viewRect.width, headerH), "<b>" + "AMC_Capacitor_TabProjectileMaterials".Translate() + "</b>");
             y += headerH;
 
             foreach (var entry in projectileEntries)
@@ -465,7 +464,7 @@ namespace AbsolutelyMoreCannons
             }
 
             y += 6f;
-            Widgets.Label(new Rect(0f, y, viewRect.width, headerH), "<b>Fuel & Propellant Materials</b>");
+            Widgets.Label(new Rect(0f, y, viewRect.width, headerH), "<b>" + "AMC_Capacitor_TabFuelMaterials".Translate() + "</b>");
             y += headerH;
 
             foreach (var entry in fuelEntries)
@@ -496,12 +495,8 @@ namespace AbsolutelyMoreCannons
             float upgBonusPct = (comp.CurrentUpgradeStorageMultiplier - 1f) * 100f;
             float modBonusPct = (comp.CurrentModuleStorageMultiplier - 1f) * 100f;
             TooltipHandler.TipRegion(storageBarRect,
-                $"Total Internal Storage Allocation: {allocated} / {maxStorage}\n" +
-                $"Currently Stored in Capacitors: {comp.TotalStoredMaterials} / {maxStorage}\n" +
-                $"Unallocated Capacity Remaining: {comp.RemainingUnallocatedStorage}\n\n" +
-                $"Base Capacity: {comp.Props.baseMaxStorage}\n" +
-                $"Upgrade Tier Bonus: +{upgBonusPct:F0}%\n" +
-                $"Module Bonus: +{modBonusPct:F0}%");
+                "AMC_Capacitor_TabStorageTip".TranslateExact(allocated, maxStorage, comp.TotalStoredMaterials, comp.RemainingUnallocatedStorage,
+                    comp.Props.baseMaxStorage, upgBonusPct.ToString("F0"), modBonusPct.ToString("F0")));
         }
 
         private void DrawCapacitorRow(Rect row, CompAmmoCapacitor comp, CapacitorMaterialEntry entry)
@@ -526,14 +521,14 @@ namespace AbsolutelyMoreCannons
             // Label & Equivalence info
             Text.Font = GameFont.Tiny;
             string eqText = (entry.canSubstitute && entry.equivalenceValue > 0f)
-                ? $" (Eq: {entry.equivalenceValue:0.##}x)"
+                ? " " + "AMC_Capacitor_TabEquivalence".TranslateExact(entry.equivalenceValue.ToString("0.##"))
                 : "";
             Rect nameRect = new Rect(row.x + 34f, row.y + 2f, row.width - 96f, 18f);
             Widgets.Label(nameRect, $"<b>{def.LabelCap}</b>{eqText}");
 
             // Stored / Target readout
             Rect countRect = new Rect(row.x + 34f, row.y + 20f, row.width - 96f, 18f);
-            string haulNote = stored < target ? " <color=#FFCC66>(Hauling)</color>" : "";
+            string haulNote = stored < target ? " <color=#FFCC66>" + "AMC_Capacitor_TabHauling".Translate() + "</color>" : "";
             Widgets.Label(countRect, $"{stored} / {target}{haulNote}");
             Text.Font = GameFont.Small;
 
@@ -543,14 +538,14 @@ namespace AbsolutelyMoreCannons
             {
                 comp.SetTarget(def, Mathf.Max(0, target - comp.uiStepSize));
             }
-            TooltipHandler.TipRegion(minusBtn, $"Decrease target by {comp.uiStepSize}.\nIf stored exceeds new target, excess drops adjacent to machine.");
+            TooltipHandler.TipRegion(minusBtn, "AMC_Capacitor_TabDecreaseTip".TranslateExact(comp.uiStepSize));
 
             Rect plusBtn = new Rect(row.xMax - 28f, row.y + 8f, 26f, 26f);
             if (Widgets.ButtonText(plusBtn, "+"))
             {
                 comp.SetTarget(def, target + comp.uiStepSize);
             }
-            TooltipHandler.TipRegion(plusBtn, $"Increase target by {comp.uiStepSize}.\nPawns will haul {def.LabelCap} to reach target.");
+            TooltipHandler.TipRegion(plusBtn, "AMC_Capacitor_TabIncreaseTip".TranslateExact(comp.uiStepSize, def.LabelCap));
         }
 
         private static void DrawDefIcon(Rect rect, ThingDef def)

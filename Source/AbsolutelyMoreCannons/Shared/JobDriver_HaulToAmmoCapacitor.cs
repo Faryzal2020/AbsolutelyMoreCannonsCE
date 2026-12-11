@@ -97,7 +97,7 @@ namespace AbsolutelyMoreCannons
                         {
                             pawn.carryTracker.innerContainer.TryTransferToContainer(carried, comp.GetDirectlyHeldThings(), 1);
                             comp.targetModuleDef = null;
-                            Messages.Message($"{pawn.LabelCap} installed {carried.LabelCap} into {Machine.LabelCap}.", Machine, MessageTypeDefOf.PositiveEvent);
+                            Messages.Message("AMC_Capacitor_ModuleInstalled".TranslateExact(pawn.LabelCap, carried.LabelCap, Machine.LabelCap), Machine, MessageTypeDefOf.PositiveEvent);
                         }
                         if (pawn.carryTracker.CarriedThing != null)
                         {

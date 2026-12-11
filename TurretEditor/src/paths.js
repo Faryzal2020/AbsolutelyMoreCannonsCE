@@ -14,6 +14,8 @@ export const MOD_ROOT = path.resolve(process.env.AMC_MOD_ROOT || path.resolve(AP
 export const DEFS_DIR = path.join(MOD_ROOT, 'Common', 'Defs');
 export const BUILDINGS_DIR = path.join(DEFS_DIR, 'ThingDefs_Buildings');
 export const AMMO_DIR = path.join(DEFS_DIR, 'Ammo');
+/** Stand-ins for the Combat Extended defs AMC uses; loaded by the game only without Combat Extended. */
+export const STANDALONE_DEFS_DIR = path.join(MOD_ROOT, 'Standalone', 'Defs');
 export const TEXTURES_DIR = path.join(MOD_ROOT, 'Common', 'Textures');
 export const PATCHES_DIR = path.join(MOD_ROOT, 'Patches');
 export const MUZZLE_FLASH_ASSETS_DIR = path.join(APP_ROOT, 'assets', 'muzzle_flash');

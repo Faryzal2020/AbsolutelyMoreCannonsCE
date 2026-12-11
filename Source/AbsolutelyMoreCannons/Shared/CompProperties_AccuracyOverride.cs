@@ -96,19 +96,19 @@ namespace AbsolutelyMoreCannons
                 return null;
             }
             
-            string result = "AMC Accuracy Overrides:\n";
+            string result = "AMC_AccuracyOverride_Header".Translate() + "\n";
             
             if (Props.swayReduction > 0f)
             {
-                result += $"  Sway: {GetSwayReduction():F0}% reduction\n";
+                result += "  " + "AMC_AccuracyOverride_Sway".TranslateExact(GetSwayReduction().ToString("F0")) + "\n";
             }
             if (Props.recoilReduction > 0f)
             {
-                result += $"  Recoil: {GetRecoilReduction():F0}% reduction\n";
+                result += "  " + "AMC_AccuracyOverride_Recoil".TranslateExact(GetRecoilReduction().ToString("F0")) + "\n";
             }
             if (Props.spreadReduction > 0f)
             {
-                result += $"  Spread: {GetSpreadReduction():F0}% reduction";
+                result += "  " + "AMC_AccuracyOverride_Spread".TranslateExact(GetSpreadReduction().ToString("F0"));
             }
             
             return result.TrimEnd('\n');

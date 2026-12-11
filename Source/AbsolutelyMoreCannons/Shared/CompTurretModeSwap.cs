@@ -28,8 +28,8 @@ namespace AbsolutelyMoreCannons
                 
             var command = new Command_Action
             {
-                defaultLabel = Props.gizmoLabel ?? "Switch Fire Mode",
-                defaultDesc = Props.gizmoDesc ?? "Rebuild this turret in alternate fire mode",
+                defaultLabel = Props.gizmoLabel ?? "AMC_ModeSwap_Label".Translate().ToString(),
+                defaultDesc = Props.gizmoDesc ?? "AMC_ModeSwap_Desc".Translate().ToString(),
                 icon = ContentFinder<Texture2D>.Get(Props.gizmoIcon ?? "UI/Commands/Attack", reportFailure: false) ?? AMCTextures.Missing,
                 action = () => TrySwapMode(),
                 hotKey = KeyBindingDefOf.Misc1
@@ -41,11 +41,11 @@ namespace AbsolutelyMoreCannons
                 var breakdownComp = parent.TryGetComp<CompBreakdownable>();
                 if (breakdownComp != null && breakdownComp.BrokenDown)
                 {
-                    command.Disable("Turret is broken down.");
+                    command.Disable("AMC_ModeSwap_DisabledBrokenDown".Translate());
                 }
                 else if (IsFiringOrBursting(parent))
                 {
-                    command.Disable("Turret is currently firing.");
+                    command.Disable("AMC_ModeSwap_DisabledFiring".Translate());
                 }
             }
             catch (Exception ex)
@@ -375,7 +375,7 @@ namespace AbsolutelyMoreCannons
             // Flash effect and message
             FleckMaker.ThrowSmoke(position.ToVector3(), map, 1f);
             Messages.Message(
-                $"{newTurret.Label} fire mode switched",
+                "AMC_ModeSwap_Switched".TranslateExact(newTurret.Label),
                 newTurret,
                 MessageTypeDefOf.NeutralEvent,
                 historical: false

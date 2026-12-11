@@ -63,7 +63,7 @@ namespace AbsolutelyMoreCannons
             int maxLv = comp.MaxUpgradeLevel;
 
             Widgets.Label(new Rect(inner.x, inner.y, inner.width, 24f),
-                $"<b>Machine Tier Upgrades (Level {curLv} / {maxLv})</b>");
+                "<b>" + "AMC_Capacitor_UpgradesTitle".TranslateExact(curLv, maxLv) + "</b>");
 
             // Current active stats summary box
             Rect summaryRect = new Rect(inner.x, inner.y + 26f, inner.width, 58f);
@@ -73,23 +73,18 @@ namespace AbsolutelyMoreCannons
             float curSpeedMult = comp.CurrentUpgradeSpeedMultiplier;
             float curRebateChance = comp.CurrentRebateChance;
             float curRebatePct = comp.CurrentRebatePercent;
-            string lvLabel = comp.CurrentUpgradeDef?.label ?? "Standard Factory Configuration";
+            string lvLabel = comp.CurrentUpgradeDef?.label ?? "AMC_Capacitor_UpgradesBaseTier".Translate().ToString();
 
             Text.Font = GameFont.Tiny;
             string rebateSummary = curRebateChance > 0f && curRebatePct > 0f
-                ? $"{curRebateChance * 100f:F0}% chance to refund {curRebatePct * 100f:F0}% of recipe material cost"
-                : "None (0% chance)";
+                ? "AMC_Capacitor_UpgradesRebate".TranslateExact((curRebateChance * 100f).ToString("F0"), (curRebatePct * 100f).ToString("F0"))
+                : "AMC_Capacitor_UpgradesRebateNone".Translate().ToString();
             Widgets.Label(sumInner,
-                $"<b>Current Tier:</b> {lvLabel}\n" +
-                $"<b>Base Work Speed:</b> {comp.Props.workSpeedFactor * curSpeedMult:0.##}x (+{(curSpeedMult - 1f) * 100f:F0}%)  |  " +
-                $"<b>Max Storage:</b> {comp.MaxTotalStorage} (+{(comp.CombinedStorageMultiplier - 1f) * 100f:F0}%)\n" +
-                $"<b>Material Rebate:</b> {rebateSummary}");
+                "AMC_Capacitor_UpgradesSummary".TranslateExact(lvLabel, (comp.Props.workSpeedFactor * curSpeedMult).ToString("0.##"), ((curSpeedMult - 1f) * 100f).ToString("F0"),
+                    comp.MaxTotalStorage, ((comp.CombinedStorageMultiplier - 1f) * 100f).ToString("F0"), rebateSummary));
             Text.Font = GameFont.Small;
             TooltipHandler.TipRegion(summaryRect,
-                "Active machine performance stats from unlocked Upgrade Tiers and Installed Modules.\n\n" +
-                "- Base Work Speed: Autonomous work ticks progressed per game tick when powered.\n" +
-                "- Max Storage: Maximum combined material capacity across all internal capacitors.\n" +
-                "- Material Rebate: On every completed ammo batch, rolls the Rebate Chance; if triggered, returns the Rebate % of the recipe's ingredient costs back into the internal capacitors.");
+                "AMC_Capacitor_UpgradesSummaryTip".Translate().ToString());
 
             // Scrollable list of all XML upgrade levels
             Rect listOut = new Rect(inner.x, summaryRect.yMax + 8f, inner.width, inner.height - 100f - 36f);
@@ -113,22 +108,20 @@ namespace AbsolutelyMoreCannons
                 Rect cInner = card.ContractedBy(6f);
 
                 string statusTag = isUnlocked
-                    ? "<color=#88FF88>[UNLOCKED]</color>"
+                    ? "<color=#88FF88>" + "AMC_Capacitor_UpgradesTagUnlocked".Translate() + "</color>"
                     : (isNext
-                        ? (comp.isUpgrading ? "<color=#FFCC66>[UPGRADING IN PROGRESS]</color>" : "<color=#88DDFF>[NEXT UPGRADE]</color>")
-                        : "<color=#AAAAAA>[LOCKED]</color>");
+                        ? (comp.isUpgrading ? "<color=#FFCC66>" + "AMC_Capacitor_UpgradesTagUpgrading".Translate() + "</color>" : "<color=#88DDFF>" + "AMC_Capacitor_UpgradesTagNext".Translate() + "</color>")
+                        : "<color=#AAAAAA>" + "AMC_Capacitor_UpgradesTagLocked".Translate() + "</color>");
 
                 Text.Font = GameFont.Tiny;
                 Widgets.Label(new Rect(cInner.x, cInner.y, cInner.width, 18f),
-                    $"<b>Level {levelNum}: {lvl.label}</b>  {statusTag}");
+                    "<b>" + "AMC_Capacitor_UpgradesLevelTitle".TranslateExact(levelNum, lvl.label) + "</b>  " + statusTag);
 
                 Widgets.Label(new Rect(cInner.x, cInner.y + 18f, cInner.width, 18f),
-                    $"Speed: <b>+{(lvl.speedMultiplier - 1f) * 100f:F0}%</b> | " +
-                    $"Storage: <b>+{(lvl.storageMultiplier - 1f) * 100f:F0}%</b> | " +
-                    $"Rebate chance: <b>{lvl.rebateChance * 100f:F0}%</b>");
+                    "AMC_Capacitor_UpgradesLevelStats".TranslateExact(((lvl.speedMultiplier - 1f) * 100f).ToString("F0"), ((lvl.storageMultiplier - 1f) * 100f).ToString("F0"), (lvl.rebateChance * 100f).ToString("F0")));
 
                 Widgets.Label(new Rect(cInner.x, cInner.y + 36f, cInner.width, 18f),
-                    $"<b>Required Skill</b>: Crafting lv <b>{lvl.minCraftingSkill}+</b>");
+                    "AMC_Capacitor_UpgradesLevelSkill".TranslateExact(lvl.minCraftingSkill));
 
                 // Cost breakdown (shows delivered/required when actively upgrading this level, with 2 lines height so 3+ materials wrap cleanly)
                 List<string> costStrings = new List<string>();
@@ -141,37 +134,33 @@ namespace AbsolutelyMoreCannons
                         {
                             int delivered = comp.GetUpgradeDelivered(cost.thingDef);
                             string col = delivered >= cost.count ? "#88FF88" : "#FFCC66";
-                            costStrings.Add($"{cost.thingDef.LabelCap}: <color={col}>{delivered}/{cost.count}</color>");
+                            costStrings.Add("AMC_Capacitor_UpgradesCostProgress".TranslateExact(cost.thingDef.LabelCap, $"<color={col}>{delivered}/{cost.count}</color>"));
                         }
                         else
                         {
-                            costStrings.Add($"{cost.count}x {cost.thingDef.LabelCap}");
+                            costStrings.Add("AMC_Capacitor_CountOf".TranslateExact(cost.count, cost.thingDef.LabelCap));
                         }
                     }
                 }
-                string prefix = (isNext && comp.isUpgrading)
+                string costsText = costStrings.Count > 0 ? string.Join("  |  ", costStrings) : "AMC_Capacitor_UpgradesFree".Translate().ToString();
+                string costsLine = (isNext && comp.isUpgrading)
                     ? (comp.AreUpgradeMaterialsSatisfied
-                        ? $"<b>Work Progress:</b> <color=#88FF88>{(comp.upgradeWorkDone / comp.UpgradeWorkTotal) * 100f:F0}%</color>  |  "
-                        : "<b>Delivered:</b> ")
-                    : "<b>Required Materials:</b> ";
+                        ? "AMC_Capacitor_UpgradesWorkProgress".TranslateExact(((comp.upgradeWorkDone / comp.UpgradeWorkTotal) * 100f).ToString("F0"), costsText)
+                        : "AMC_Capacitor_UpgradesDelivered".TranslateExact(costsText))
+                    : "AMC_Capacitor_UpgradesRequiredMaterials".TranslateExact(costsText);
 
-                Widgets.Label(new Rect(cInner.x, cInner.y + 54f, cInner.width, 32f),
-                    prefix + (costStrings.Count > 0 ? string.Join("  |  ", costStrings) : "Free"));
+                Widgets.Label(new Rect(cInner.x, cInner.y + 54f, cInner.width, 32f), costsLine);
                 Text.Font = GameFont.Small;
 
                 string fullCosts = (lvl.costList != null && lvl.costList.Count > 0)
-                    ? string.Join("\n", lvl.costList.Where(c => c.thingDef != null).Select(c => $"  - {c.count}x {c.thingDef.LabelCap}"))
-                    : "  - Free";
+                    ? string.Join("\n", lvl.costList.Where(c => c.thingDef != null).Select(c => "  - " + "AMC_Capacitor_CountOf".TranslateExact(c.count, c.thingDef.LabelCap)))
+                    : "  - " + "AMC_Capacitor_UpgradesFree".Translate().ToString();
                 TooltipHandler.TipRegion(card,
-                    $"Level {levelNum}: {lvl.label}\n\n" +
-                    $"Effects when unlocked:\n" +
-                    $"  - Crafting Speed: +{(lvl.speedMultiplier - 1f) * 100f:F0}% ({comp.Props.workSpeedFactor * lvl.speedMultiplier:0.##} work/tick)\n" +
-                    $"  - Capacitor Storage: +{(lvl.storageMultiplier - 1f) * 100f:F0}% ({Mathf.RoundToInt(comp.Props.baseMaxStorage * lvl.storageMultiplier)} total capacity)\n" +
-                    $"  - Material Rebate: {lvl.rebateChance * 100f:F0}% chance on every completed ammo batch to refund {lvl.materialRebatePercent * 100f:F0}% of that recipe's material cost back into the internal capacitors.\n\n" +
-                    $"Upgrade Requirements:\n" +
-                    $"  - Colonist Crafting Skill: {lvl.minCraftingSkill}+ (to perform the upgrade work)\n" +
-                    $"  - Upgrade Work Time: {lvl.workAmount / 60f:0.#}s ({lvl.workAmount:F0} work ticks)\n" +
-                    $"  - Required Materials:\n{fullCosts}");
+                    "AMC_Capacitor_UpgradesLevelTip".TranslateExact(levelNum, lvl.label,
+                        ((lvl.speedMultiplier - 1f) * 100f).ToString("F0"), (comp.Props.workSpeedFactor * lvl.speedMultiplier).ToString("0.##"),
+                        ((lvl.storageMultiplier - 1f) * 100f).ToString("F0"), Mathf.RoundToInt(comp.Props.baseMaxStorage * lvl.storageMultiplier),
+                        (lvl.rebateChance * 100f).ToString("F0"), (lvl.materialRebatePercent * 100f).ToString("F0"),
+                        lvl.minCraftingSkill, (lvl.workAmount / 60f).ToString("0.#"), lvl.workAmount.ToString("F0"), fullCosts));
             }
             Widgets.EndScrollView();
 
@@ -180,27 +169,27 @@ namespace AbsolutelyMoreCannons
             if (curLv >= maxLv)
             {
                 GUI.enabled = false;
-                Widgets.ButtonText(btnRect, "Maximum Upgrade Level Reached");
+                Widgets.ButtonText(btnRect, "AMC_Capacitor_UpgradesButtonMax".Translate());
                 GUI.enabled = true;
             }
             else if (comp.isUpgrading)
             {
                 string progText = comp.AreUpgradeMaterialsSatisfied
-                    ? $"Upgrading ({(comp.upgradeWorkDone / comp.UpgradeWorkTotal) * 100f:F0}% - Skill {comp.UpgradeMinCraftingSkill}+) — Click to Cancel"
-                    : "Waiting for Material Delivery — Click to Cancel Upgrade";
+                    ? "AMC_Capacitor_UpgradesButtonUpgrading".TranslateExact(((comp.upgradeWorkDone / comp.UpgradeWorkTotal) * 100f).ToString("F0"), comp.UpgradeMinCraftingSkill)
+                    : "AMC_Capacitor_UpgradesButtonWaiting".Translate().ToString();
                 if (Widgets.ButtonText(btnRect, progText))
                 {
                     comp.CancelUpgrade();
-                    Messages.Message($"Cancelled upgrade on {SelThing.LabelCap}. Any delivered materials were dropped.", SelThing, MessageTypeDefOf.NeutralEvent);
+                    Messages.Message("AMC_Capacitor_UpgradeCancelled".TranslateExact(SelThing.LabelCap), SelThing, MessageTypeDefOf.NeutralEvent);
                 }
             }
             else
             {
                 var next = comp.NextUpgradeDef;
                 string reqSummary = (next?.costList != null && next.costList.Count > 0)
-                    ? string.Join(", ", next.costList.Where(c => c.thingDef != null).Select(c => $"{c.count} {c.thingDef.LabelCap}"))
-                    : "Free";
-                string btnLabel = $"Start Upgrade (Requires: {reqSummary})";
+                    ? string.Join(", ", next.costList.Where(c => c.thingDef != null).Select(c => "AMC_Capacitor_UpgradesButtonCost".TranslateExact(c.count, c.thingDef.LabelCap)))
+                    : "AMC_Capacitor_UpgradesFree".Translate().ToString();
+                string btnLabel = "AMC_Capacitor_UpgradesButtonStart".TranslateExact(reqSummary);
 
                 if (Widgets.ButtonText(btnRect, btnLabel))
                 {
@@ -210,8 +199,7 @@ namespace AbsolutelyMoreCannons
                     }
                 }
                 TooltipHandler.TipRegion(btnRect,
-                    $"Pauses autonomous ammo crafting and orders colonists to deliver:\n  {reqSummary}\n\n" +
-                    $"Once materials are delivered, a colonist with Crafting skill {next?.minCraftingSkill ?? 6}+ will work on the machine ({(next?.workAmount ?? 2500f) / 60f:0.#}s base work) to complete Level {curLv + 1}.");
+                    "AMC_Capacitor_UpgradesButtonStartTip".TranslateExact(reqSummary, next?.minCraftingSkill ?? 6, ((next?.workAmount ?? 2500f) / 60f).ToString("0.#"), curLv + 1));
             }
         }
 
@@ -221,7 +209,7 @@ namespace AbsolutelyMoreCannons
             Rect inner = rect.ContractedBy(8f);
 
             Widgets.Label(new Rect(inner.x, inner.y, inner.width, 24f),
-                "<b>Specialization Module Bay</b>");
+                "<b>" + "AMC_Capacitor_ModuleBay".Translate() + "</b>");
 
             // Current installed module box
             Rect slotRect = new Rect(inner.x, inner.y + 26f, inner.width, 118f);
@@ -235,16 +223,16 @@ namespace AbsolutelyMoreCannons
                 Text.Font = GameFont.Tiny;
                 Rect titleRect = new Rect(sInner.x + 52f, sInner.y, sInner.width - 52f, 64f);
                 Widgets.Label(titleRect,
-                    $"<b>Installed:</b> <color=#88FF88>{installed.def.LabelCap}</color>\n" +
+                    "AMC_Capacitor_ModuleInstalledLine".TranslateExact(installed.def.LabelCap) + "\n" +
                     GetModuleEffectSummary(installed.def));
                 Text.Font = GameFont.Small;
 
                 Rect ejectBtn = new Rect(sInner.x, sInner.yMax - 28f, sInner.width, 26f);
-                if (Widgets.ButtonText(ejectBtn, "Eject Installed Module"))
+                if (Widgets.ButtonText(ejectBtn, "AMC_Capacitor_ModuleEject".Translate()))
                 {
                     comp.targetModuleDef = null;
                     comp.EjectInstalledModule();
-                    Messages.Message($"Ejected specialization module from {SelThing.LabelCap}.", SelThing, MessageTypeDefOf.NeutralEvent);
+                    Messages.Message("AMC_Capacitor_ModuleEjected".TranslateExact(SelThing.LabelCap), SelThing, MessageTypeDefOf.NeutralEvent);
                 }
             }
             else if (comp.targetModuleDef != null)
@@ -253,12 +241,11 @@ namespace AbsolutelyMoreCannons
                 Text.Font = GameFont.Tiny;
                 Rect titleRect = new Rect(sInner.x + 52f, sInner.y, sInner.width - 52f, 64f);
                 Widgets.Label(titleRect,
-                    $"<b>Pending Haul:</b> <color=#FFCC66>{comp.targetModuleDef.LabelCap}</color>\n" +
-                    "Waiting for a colonist to haul and install this module.");
+                    "AMC_Capacitor_ModulePending".TranslateExact(comp.targetModuleDef.LabelCap));
                 Text.Font = GameFont.Small;
 
                 Rect cancelBtn = new Rect(sInner.x, sInner.yMax - 28f, sInner.width, 26f);
-                if (Widgets.ButtonText(cancelBtn, "Cancel Module Installation"))
+                if (Widgets.ButtonText(cancelBtn, "AMC_Capacitor_ModuleCancel".Translate()))
                 {
                     comp.targetModuleDef = null;
                 }
@@ -267,14 +254,13 @@ namespace AbsolutelyMoreCannons
             {
                 GUI.color = Color.gray;
                 Widgets.Label(sInner,
-                    "<b>No Specialization Module Installed</b>\n" +
-                    "Select a module below to assign a colonist to haul and install it into the fabricator.");
+                    "AMC_Capacitor_ModuleNone".Translate());
                 GUI.color = Color.white;
             }
 
             // List of available module definitions in the database
             Widgets.Label(new Rect(inner.x, slotRect.yMax + 10f, inner.width, 22f),
-                "<b>Available Fabricator Modules</b>");
+                "<b>" + "AMC_Capacitor_ModuleAvailable".Translate() + "</b>");
 
             Rect modListOut = new Rect(inner.x, slotRect.yMax + 34f, inner.width, inner.height - slotRect.height - 64f);
             List<ThingDef> allModules = CompAmmoCapacitor.AllModuleDefs;
@@ -301,36 +287,36 @@ namespace AbsolutelyMoreCannons
                 int mapCount = map != null ? map.resourceCounter.GetCount(mDef) : 0;
                 Text.Font = GameFont.Tiny;
                 Widgets.Label(new Rect(rInner.x + 62f, rInner.y, rInner.width - 62f, 62f),
-                    $"<b>{mDef.LabelCap}</b> (On map: {mapCount})\n" +
+                    "AMC_Capacitor_ModuleRow".TranslateExact(mDef.LabelCap, mapCount) + "\n" +
                     GetModuleEffectSummary(mDef));
                 Text.Font = GameFont.Small;
 
                 TooltipHandler.TipRegion(row,
-                    $"{mDef.LabelCap}\n\n{mDef.description}\n\nEffects:\n{GetModuleEffectSummary(mDef)}");
+                    "AMC_Capacitor_ModuleRowTip".TranslateExact(mDef.LabelCap, mDef.description, GetModuleEffectSummary(mDef)));
 
                 Rect assignBtn = new Rect(rInner.x, rInner.yMax - 24f, rInner.width, 22f);
                 if (isInstalled)
                 {
                     GUI.enabled = false;
-                    Widgets.ButtonText(assignBtn, "Currently Installed");
+                    Widgets.ButtonText(assignBtn, "AMC_Capacitor_ModuleButtonInstalled".Translate());
                     GUI.enabled = true;
                 }
                 else if (isTargeted)
                 {
                     GUI.enabled = false;
-                    Widgets.ButtonText(assignBtn, "Queued for Colonist Hauling...");
+                    Widgets.ButtonText(assignBtn, "AMC_Capacitor_ModuleButtonQueued".Translate());
                     GUI.enabled = true;
                 }
                 else
                 {
-                    if (Widgets.ButtonText(assignBtn, mapCount > 0 ? "Assign Module for Installation" : "Assign Module (None in Stockpile)"))
+                    if (Widgets.ButtonText(assignBtn, (mapCount > 0 ? "AMC_Capacitor_ModuleButtonAssign" : "AMC_Capacitor_ModuleButtonAssignNone").Translate()))
                     {
                         comp.targetModuleDef = mDef;
                         if (comp.HasModule && comp.InstalledModule.def != mDef)
                         {
                             comp.EjectInstalledModule();
                         }
-                        Messages.Message($"Assigned {mDef.LabelCap} to {SelThing.LabelCap}. Colonists will haul and install it.", SelThing, MessageTypeDefOf.NeutralEvent);
+                        Messages.Message("AMC_Capacitor_ModuleAssigned".TranslateExact(mDef.LabelCap, SelThing.LabelCap), SelThing, MessageTypeDefOf.NeutralEvent);
                     }
                 }
             }
@@ -346,12 +332,12 @@ namespace AbsolutelyMoreCannons
             if (Mathf.Abs(ext.matchedSpeedMultiplier - 1f) > 0.001f || Mathf.Abs(ext.otherSpeedMultiplier - 1f) > 0.001f)
             {
                 string matchSign = ext.matchedSpeedMultiplier >= 1f
-                    ? $"+{(ext.matchedSpeedMultiplier - 1f) * 100f:F0}% faster"
-                    : $"{(1f - ext.matchedSpeedMultiplier) * 100f:F0}% slower";
+                    ? "AMC_Capacitor_ModuleFaster".TranslateExact(((ext.matchedSpeedMultiplier - 1f) * 100f).ToString("F0"))
+                    : "AMC_Capacitor_ModuleSlower".TranslateExact(((1f - ext.matchedSpeedMultiplier) * 100f).ToString("F0"));
                 string otherSign = ext.otherSpeedMultiplier >= 1f
-                    ? $"+{(ext.otherSpeedMultiplier - 1f) * 100f:F0}% faster"
-                    : $"{(1f - ext.otherSpeedMultiplier) * 100f:F0}% slower";
-                parts.Add($"{ext.targetCaliberTier} ({ext.minCaliberMm:F0}~{ext.maxCaliberMm:F0}mm): <color=#88FF88>{matchSign}</color>\nOther Calibers: <color=#FF9988>{otherSign}</color>");
+                    ? "AMC_Capacitor_ModuleFaster".TranslateExact(((ext.otherSpeedMultiplier - 1f) * 100f).ToString("F0"))
+                    : "AMC_Capacitor_ModuleSlower".TranslateExact(((1f - ext.otherSpeedMultiplier) * 100f).ToString("F0"));
+                parts.Add("AMC_Capacitor_ModuleSpeedEffect".TranslateExact(("AMC_Capacitor_CaliberTier_" + ext.targetCaliberTier).Translate(), ext.minCaliberMm.ToString("F0"), ext.maxCaliberMm.ToString("F0"), matchSign, otherSign));
             }
 
             if (Mathf.Abs(ext.storageMultiplier - 1f) > 0.001f)
@@ -359,12 +345,12 @@ namespace AbsolutelyMoreCannons
                 string storSign = ext.storageMultiplier >= 1f
                     ? $"+{(ext.storageMultiplier - 1f) * 100f:F0}%"
                     : $"{(ext.storageMultiplier - 1f) * 100f:F0}%";
-                parts.Add($"Capacitor Storage Capacity: <color=#88FF88>{storSign}</color>");
+                parts.Add("AMC_Capacitor_ModuleStorageEffect".TranslateExact(storSign));
             }
 
             if (ext.extraRebateChance > 0.001f || ext.extraRebatePercent > 0.001f)
             {
-                parts.Add($"Material Rebate: <color=#88FF88>+{ext.extraRebateChance * 100f:F0}% chance / +{ext.extraRebatePercent * 100f:F0}% return</color>");
+                parts.Add("AMC_Capacitor_ModuleRebateEffect".TranslateExact((ext.extraRebateChance * 100f).ToString("F0"), (ext.extraRebatePercent * 100f).ToString("F0")));
             }
 
             return parts.Count > 0 ? string.Join("\n", parts) : (moduleDef?.description ?? "");

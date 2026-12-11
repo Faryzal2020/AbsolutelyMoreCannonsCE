@@ -687,8 +687,8 @@ namespace AbsolutelyMoreCannons
 
             var toggleCmd = new Command_Toggle
             {
-                defaultLabel = "Prioritize Closest",
-                defaultDesc = $"When enabled, the gunner evaluates closer targets in a {FocusConeHalfDegrees * 2f:F0}° forward focus cone (±{FocusConeHalfDegrees:F0}°) after each burst, balancing target distance against turret rotation time. After rotating to a new target, the gunner commits to it for {CommitmentSeconds:F1}s unless it dies. When no target is present, the vision cone widens by ±{ConeExpandDegreesPerSecond:F0}°/s back to 360°.",
+                defaultLabel = "AMC_PrioritizeClosest_Label".Translate(),
+                defaultDesc = "AMC_PrioritizeClosest_Desc".TranslateExact((FocusConeHalfDegrees * 2f).ToString("F0"), FocusConeHalfDegrees.ToString("F0"), CommitmentSeconds.ToString("F1"), ConeExpandDegreesPerSecond.ToString("F0")),
                 icon = icon,
                 isActive = () => prioritizeClosestEnabled && !IsLockedBySprayDiscipline,
                 toggleAction = () =>
@@ -719,7 +719,7 @@ namespace AbsolutelyMoreCannons
 
             if (lockedBySpray)
             {
-                toggleCmd.Disable("Disabled while Continuous Firing is active.");
+                toggleCmd.Disable("AMC_PrioritizeClosest_DisabledContinuousFiring".Translate());
             }
 
             yield return toggleCmd;

@@ -31,6 +31,15 @@
 //                  centre towards the target, the def's muzzleOffset; radius 8, the puffs drift) finds at least one
 //                  Mote_AMC_MuzzleSmoke during the burst or the 30 ticks after it, and CompTurretSmoker's
 //                  currentBurstHeat rose above its value before the burst. No new errors.
+//   smoke-limit    Each turret's limit of smoke packages (the smoke of one shot), one every
+//                  SmokePackageThrottle.IntervalTicks ticks for its muzzle smoke and the same for its shockwave smoke.
+//                  Turret_20mmM61Vulcan_Base (a rotary gun, both kinds of smoke) fires one burst, ticked one tick at a
+//                  time: CompTurretSmoker counted its shots and let through exactly the muzzle packages and the
+//                  shockwave packages the rule gives for the ticks the shots came on (fewer than the shots when they
+//                  come faster than the interval), never more than the shots. Turret_U20mmFlak38_Base (muzzle smoke
+//                  only) fires one burst: its muzzle packages are the rule's too (every shot, when its shots are an
+//                  interval or more apart) and it spawns no shockwave package. Whether a gun is held back is a fact
+//                  (its rhythm is tuning). No new errors.
 //   enclosed       Turret_30mmBMP2_Base, a closed enclosed turret (CompEnclosedTurret without seatOffset), manned by a
 //                  colonist: the gunner's draw position is the turret's true centre; damage_thing Bullet 20 (armour
 //                  penetration 2: no apparel deflects it) on the gunner deals him less damage (totalDamageDealt) than the same
@@ -502,6 +511,90 @@ async function smoke({ port, mode }) {
     turret: UNMANNED_FLAK, launches: b.launches, heat0, heatMax, muzzle, motes: found.length,
     moteSample: found.slice(0, 5).map((m) => ({ ...m, fromMuzzle: m.exactPosition ? +Math.hypot(m.exactPosition.x - muzzle.x, m.exactPosition.z - muzzle.z).toFixed(2) : null })),
   }, errors, { launches: b.launches });
+}
+
+// ------------------------------------------------------------------ smoke-limit
+
+// The packages the rule lets through for shots counted on these ticks (SmokePackageThrottle.TryTake, one kind).
+function packagesByTheRule(shotTicks, interval) {
+  let due = null;
+  let packages = 0;
+  for (const { tick, shots } of shotTicks) {
+    for (let i = 0; i < shots; i++) {
+      if (due !== null && tick < due) continue;
+      due = (due === null ? tick : Math.max(due, tick - (interval - 1))) + interval;
+      packages++;
+    }
+  }
+  return packages;
+}
+
+// One burst of `def`, ticked one tick at a time from the start with the smoker's shot counter read after every tick:
+// the ticks on which shots were counted, and the shots and packages of the burst.
+async function smokeLimitRun(h, mode, def) {
+  const s = await setup(h, def, { loadAmmo: true, holdTicks: HOLD_TICKS, range: { mode } });
+  const root = compRoot(s.turretId, 'CompTurretSmoker');
+  const counters = async () => ({
+    shots: Number(await read(h, root, 'shotsSeen')),
+    muzzle: Number(await read(h, root, 'muzzlePackages')),
+    shockwave: Number(await read(h, root, 'shockwavePackages')),
+  });
+  const on = async (field) => String(await read(h, root, `props.${field}`)).toLowerCase() === 'true';
+  const props = { muzzle: await on('muzzleEnabled'), shockwave: await on('shockwaveEnabled') };
+  const c0 = await counters();
+  const shotTicks = [];
+  let last = c0.shots;
+  let ticked = 0;
+  let complete = false;
+  while (ticked < BURST_LIMIT && !complete) {
+    await h.tick(1);
+    ticked++;
+    const now = Number(await read(h, root, 'shotsSeen'));
+    if (now > last) shotTicks.push({ tick: ticked, shots: now - last });
+    last = now;
+    if (shotTicks.length) complete = (await turretEvents(h, 'burst_complete', s.turretId)).length > 0;
+  }
+  const c1 = await counters();
+  await removeTarget(h, s);
+  const errors = await newErrors(h, s.cursor);
+  await h.call('telemetry_stop').catch(() => {});
+  const gaps = shotTicks.slice(1).map((x, i) => x.tick - shotTicks[i].tick);
+  return {
+    s, errors, props, ticked, complete, shotTicks,
+    shots: c1.shots - c0.shots, muzzle: c1.muzzle - c0.muzzle, shockwave: c1.shockwave - c0.shockwave,
+    minGap: gaps.length ? Math.min(...gaps) : null,
+    mostShotsInATick: shotTicks.length ? Math.max(...shotTicks.map((x) => x.shots)) : 0,
+  };
+}
+
+async function smokeLimit({ port, mode }) {
+  const h = client(port);
+  const interval = Number((await h.call('get_static', { type: 'AbsolutelyMoreCannons.SmokePackageThrottle', member: 'IntervalTicks' })).value);
+  const v = await smokeLimitRun(h, mode, VULCAN);
+  if (v.shots === 0) return noLaunchResult(h, 'smoke-limit', v.s.backend, v.s, v.ticked, { turret: VULCAN });
+  const f = await smokeLimitRun(h, mode, UNMANNED_FLAK);
+  if (f.shots === 0) return noLaunchResult(h, 'smoke-limit', f.s.backend, f.s, f.ticked, { turret: UNMANNED_FLAK });
+  const errors = [...v.errors, ...f.errors];
+  const rule = (r) => packagesByTheRule(r.shotTicks, interval);
+  const checks = {
+    intervalKnown: Number.isFinite(interval) && interval > 0,
+    vulcanBurstCompleted: v.complete,
+    vulcanHasBothKinds: v.props.muzzle && v.props.shockwave,
+    vulcanMuzzleSmoke: v.muzzle > 0,
+    vulcanShockwaveSmoke: v.shockwave > 0,
+    // The packages let through are the rule's for the ticks the shots came on: fewer than the shots for a gun that
+    // fires faster than the interval, one for every shot otherwise (which of the two a gun is, is its tuning: a fact).
+    vulcanMuzzleAsTheRule: v.muzzle === rule(v),
+    vulcanShockwaveAsTheRule: v.shockwave === rule(v),
+    vulcanNeverMoreThanShots: v.muzzle <= v.shots && v.shockwave <= v.shots,
+    flakBurstCompleted: f.complete,
+    flakMuzzleSmoke: f.muzzle > 0,
+    flakMuzzleAsTheRule: f.muzzle === rule(f),
+    flakNoShockwaveSmoke: f.props.shockwave || f.shockwave === 0,
+    noErrors: errors.length === 0,
+  };
+  const facts = (r, turret) => ({ turret, shots: r.shots, muzzlePackages: r.muzzle, shockwavePackages: r.shockwave, packagesByTheRule: rule(r), heldBack: rule(r) < r.shots, minTicksBetweenShots: r.minGap, mostShotsInATick: r.mostShotsInATick, smokeKinds: r.props, shotTicks: r.shotTicks.slice(0, 40) });
+  return caseResult('smoke-limit', v.s.backend, checks, { intervalTicks: interval, vulcan: facts(v, VULCAN), flak38: facts(f, UNMANNED_FLAK) }, errors, { launches: v.shots + f.shots });
 }
 
 // ------------------------------------------------------------------ enclosed
@@ -2740,6 +2833,7 @@ const BOTH = ['ce', 'standalone'];
 export const CASES = {
   barrel: { run: barrel, modes: BOTH },
   smoke: { run: smoke, modes: BOTH },
+  'smoke-limit': { run: smokeLimit, modes: BOTH },
   enclosed: { run: enclosed, modes: BOTH },
   'view-transfer': { run: viewTransfer, modes: BOTH },
   'fcs-gate': { run: fcsGate, modes: BOTH },

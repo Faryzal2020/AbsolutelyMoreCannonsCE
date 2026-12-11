@@ -33,7 +33,7 @@ namespace AbsolutelyMoreCannons.Standalone
                         .FirstOrDefault();
                 if (stack == null)
                 {
-                    Messages.Message($"{turret.LabelCap}: no stack of {selected?.label ?? "ammo"} on the map", MessageTypeDefOf.RejectInput, false);
+                    Messages.Message("AMC_Standalone_DevNoStack".TranslateExact(turret.LabelCap, selected?.label ?? "AMC_Standalone_DevNoStackAmmo".Translate().ToString()), MessageTypeDefOf.RejectInput, false);
                     continue;
                 }
 

@@ -2,6 +2,11 @@
 <LanguageData>
   <AMC_TabAmmoCapacitor>Fab. Ammo</AMC_TabAmmoCapacitor>
   <AMC_TabAmmoCapacitorUpgrades>Upgrades</AMC_TabAmmoCapacitorUpgrades>
+  <!-- The barrel's burst length command (both modes) -->
+  <AMC_BurstCount_Label>Burst: {0}</AMC_BurstCount_Label>
+  <AMC_BurstCount_Desc>Select burst shot count.</AMC_BurstCount_Desc>
+  <AMC_BurstCount_DisabledContinuousFiring>Disabled while Continuous Firing is active.</AMC_BurstCount_DisabledContinuousFiring>
+  <AMC_BurstCount_DisabledFireMode>Disabled while the fire mode is not Burst fire.</AMC_BurstCount_DisabledFireMode>
   <!-- Turret inspect lines, AMC Standalone mode (without Combat Extended) -->
   <AMC_Standalone_Magazine>Magazine: {0} / {1} ({2})</AMC_Standalone_Magazine>
   <AMC_Standalone_NoAmmo>No ammo</AMC_Standalone_NoAmmo>
@@ -95,4 +100,482 @@
   <AMC_Standalone_CIWS_Projectiles>Intercept Projectiles</AMC_Standalone_CIWS_Projectiles>
   <AMC_Standalone_CIWS_Skyfallers>Intercept Drop Pods</AMC_Standalone_CIWS_Skyfallers>
   <AMC_Standalone_CIWSRaidReport>CIWS air defense: {0} incoming drop pods detected, {1} shot down.</AMC_Standalone_CIWSRaidReport>
+
+  <!-- Debug action "load the selected turrets", AMC Standalone mode -->
+  <AMC_Standalone_DevNoStack>{0}: no stack of {1} on the map</AMC_Standalone_DevNoStack>
+  <AMC_Standalone_DevNoStackAmmo>ammo</AMC_Standalone_DevNoStackAmmo>
+
+  <!-- The barrel's fire rate command (both modes) -->
+  <AMC_RPM_Label>RPM: {0}</AMC_RPM_Label>
+  <AMC_RPM_Desc>Toggle fire rate (RPM). Higher RPM means faster firing but checks ammunition faster.</AMC_RPM_Desc>
+
+  <!-- Preserve ammo command (both modes) -->
+  <AMC_PreserveAmmo_LabelOn>Preserve Ammo: ON</AMC_PreserveAmmo_LabelOn>
+  <AMC_PreserveAmmo_LabelOff>Preserve Ammo: OFF</AMC_PreserveAmmo_LabelOff>
+  <AMC_PreserveAmmo_Desc>When enabled, the turret will immediately abort burst fire when its target is downed (unless another standing target is in line of fire), saving ammunition.</AMC_PreserveAmmo_Desc>
+  <AMC_PreserveAmmo_DisabledContinuousFiring>Disabled while Continuous Firing is active.</AMC_PreserveAmmo_DisabledContinuousFiring>
+
+  <!-- Fire mode swap command: label and description are used when the turret's XML gives none (both modes) -->
+  <AMC_ModeSwap_Label>Switch Fire Mode</AMC_ModeSwap_Label>
+  <AMC_ModeSwap_Desc>Rebuild this turret in alternate fire mode</AMC_ModeSwap_Desc>
+  <AMC_ModeSwap_DisabledBrokenDown>Turret is broken down.</AMC_ModeSwap_DisabledBrokenDown>
+  <AMC_ModeSwap_DisabledFiring>Turret is currently firing.</AMC_ModeSwap_DisabledFiring>
+  <AMC_ModeSwap_Switched>{0} fire mode switched</AMC_ModeSwap_Switched>
+
+  <!-- Fire control system (FCS): command, module menu, messages and inspect lines (both modes) -->
+  <AMC_FCS_LabelLoaded>FCS: {0}</AMC_FCS_LabelLoaded>
+  <AMC_FCS_DescLoaded>Currently loaded: {0}.\nClick to select a different module or eject the current one.</AMC_FCS_DescLoaded>
+  <AMC_FCS_LabelPending>Set FCS: {0}</AMC_FCS_LabelPending>
+  <AMC_FCS_DescPending>Waiting for colonist to haul and load {0}.\nClick to change selection or cancel.</AMC_FCS_DescPending>
+  <AMC_FCS_LabelEmpty>Load FCS</AMC_FCS_LabelEmpty>
+  <AMC_FCS_DescEmpty>No Fire Control System loaded! Turret is inoperable.\nClick to select an FCS module for colonists to install.</AMC_FCS_DescEmpty>
+  <AMC_FCS_MenuUnload>Unload / Clear FCS Target</AMC_FCS_MenuUnload>
+  <AMC_FCS_MenuAvailable>Available on map: {0}</AMC_FCS_MenuAvailable>
+  <AMC_FCS_MenuNoneAvailable>None available on map</AMC_FCS_MenuNoneAvailable>
+  <AMC_FCS_MenuOption>{0} ({1})</AMC_FCS_MenuOption>
+  <AMC_FCS_MenuNoItems>No FCS items found in database</AMC_FCS_MenuNoItems>
+  <AMC_FCS_Ejected>Ejected Fire Control System from {0}.</AMC_FCS_Ejected>
+  <AMC_FCS_Assigned>Assigned {0} to {1}. Colonists will haul and install it.</AMC_FCS_Assigned>
+  <AMC_FCS_InspectAwaitingHaul>FCS Required: {0} (Awaiting haul)\n&lt;color=red&gt;INOPERABLE: Missing FCS&lt;/color&gt;</AMC_FCS_InspectAwaitingHaul>
+  <AMC_FCS_InspectMissing>&lt;color=red&gt;&lt;b&gt;INOPERABLE:&lt;/b&gt; Missing Fire Control System (FCS)&lt;/color&gt;</AMC_FCS_InspectMissing>
+  <AMC_FCS_InspectLoaded>FCS Loaded: {0}</AMC_FCS_InspectLoaded>
+  <AMC_FCS_InspectSway>Sway: {0}% reduction</AMC_FCS_InspectSway>
+  <AMC_FCS_InspectSpread>Spread: {0}% reduction</AMC_FCS_InspectSpread>
+  <AMC_FCS_InspectRecoil>Recoil: {0}% reduction</AMC_FCS_InspectRecoil>
+  <AMC_FCS_InspectWarmup>Warm-up: {0}% shorter</AMC_FCS_InspectWarmup>
+  <AMC_FCS_InspectCooldown>Burst cooldown: {0}%</AMC_FCS_InspectCooldown>
+  <AMC_FCS_InspectTracking>Tracking: Continuous Mid-Burst Active</AMC_FCS_InspectTracking>
+
+  <!-- Prioritize closest: command, and the status shown in the targeting viewer (both modes) -->
+  <AMC_PrioritizeClosest_Label>Prioritize Closest</AMC_PrioritizeClosest_Label>
+  <AMC_PrioritizeClosest_Desc>When enabled, the gunner evaluates closer targets in a {0}° forward focus cone (±{1}°) after each burst, balancing target distance against turret rotation time. After rotating to a new target, the gunner commits to it for {2}s unless it dies. When no target is present, the vision cone widens by ±{3}°/s back to 360°.</AMC_PrioritizeClosest_Desc>
+  <AMC_PrioritizeClosest_DisabledContinuousFiring>Disabled while Continuous Firing is active.</AMC_PrioritizeClosest_DisabledContinuousFiring>
+  <AMC_PrioritizeClosest_StatusLocked>OFF (Locked by Continuous Firing)</AMC_PrioritizeClosest_StatusLocked>
+  <AMC_PrioritizeClosest_StatusOff>OFF</AMC_PrioritizeClosest_StatusOff>
+  <AMC_PrioritizeClosest_StatusCone>±{0} deg ({1} deg arc)</AMC_PrioritizeClosest_StatusCone>
+  <AMC_PrioritizeClosest_StatusRotating>ON | Cone: {0} | Rotating to target (4.0s commit pending)</AMC_PrioritizeClosest_StatusRotating>
+  <AMC_PrioritizeClosest_StatusCommitted>ON | Cone: {0} | Committed: {1}s / {2}s left</AMC_PrioritizeClosest_StatusCommitted>
+  <AMC_PrioritizeClosest_StatusReady>ON | Cone: {0} | Commitment ready (Scanning closer in cone)</AMC_PrioritizeClosest_StatusReady>
+  <AMC_PrioritizeClosest_StatusWidening>ON | Cone: {0} (Widening +{1} deg/s)</AMC_PrioritizeClosest_StatusWidening>
+
+  <!-- Continuous firing: command, and the cone reference and ignored targets shown in the targeting viewer (both modes) -->
+  <AMC_ContinuousFiring_LabelOn>Continuous Firing: ON</AMC_ContinuousFiring_LabelOn>
+  <AMC_ContinuousFiring_LabelOff>Continuous Firing: OFF</AMC_ContinuousFiring_LabelOff>
+  <AMC_ContinuousFiring_Desc>When enabled, the rotary gunner will hold the trigger continuously and dynamically switch targets mid-burst after firing {0} rounds (or when a target is downed) as long as standing hostiles remain within a {1}° visual cone.\n\nAdaptive Armor Check: If a target loses less than {2}% health after {3}s ({4}+ rounds), the gunner switches to other valid targets or ceases fire for {5}s to save ammunition.</AMC_ContinuousFiring_Desc>
+  <AMC_ContinuousFiring_IgnoredOne>{0} ({1}s)</AMC_ContinuousFiring_IgnoredOne>
+  <AMC_ContinuousFiring_IgnoredMore>{0} ({1}s) +{2} more</AMC_ContinuousFiring_IgnoredMore>
+  <AMC_ContinuousFiring_RefNone>None</AMC_ContinuousFiring_RefNone>
+  <AMC_ContinuousFiring_RefCell>Cell {0}</AMC_ContinuousFiring_RefCell>
+  <AMC_ContinuousFiring_RefTarget>{0} ({1} deg)</AMC_ContinuousFiring_RefTarget>
+  <AMC_ContinuousFiring_RefBarrel>Barrel ({0} deg)</AMC_ContinuousFiring_RefBarrel>
+  <AMC_ContinuousFiring_RefTurretRot>TurretRot ({0} deg)</AMC_ContinuousFiring_RefTurretRot>
+
+  <!-- Magazine cook-off (both modes) -->
+  <AMC_CookOff_Mote>Ammo Cook-Off! ({0}%)</AMC_CookOff_Mote>
+  <AMC_CookOff_Message>{0} suffered an internal magazine cook-off ({1}/{2} rounds, {3}m radius)!</AMC_CookOff_Message>
+
+  <!-- Accuracy override inspect lines (both modes) -->
+  <AMC_AccuracyOverride_Header>AMC Accuracy Overrides:</AMC_AccuracyOverride_Header>
+  <AMC_AccuracyOverride_Sway>Sway: {0}% reduction</AMC_AccuracyOverride_Sway>
+  <AMC_AccuracyOverride_Recoil>Recoil: {0}% reduction</AMC_AccuracyOverride_Recoil>
+  <AMC_AccuracyOverride_Spread>Spread: {0}% reduction</AMC_AccuracyOverride_Spread>
+
+  <!-- Enclosed turret dismount command: used when the turret's XML gives no label or description (both modes) -->
+  <AMC_Dismount_Label>Dismount Turret</AMC_Dismount_Label>
+  <AMC_Dismount_Desc>Orders the operator to come out from the turret and clears their prioritized work.</AMC_Dismount_Desc>
+
+  <!-- FCS module loaded by a colonist (both modes) -->
+  <AMC_FCS_LoadedByPawn>{0} successfully loaded {1} into {2}.</AMC_FCS_LoadedByPawn>
+
+  <!-- Mod settings window (both modes) -->
+  <AMC_Settings_Category>Absolutely More Cannons 2</AMC_Settings_Category>
+
+  <!-- Ammo fabricator thought bubbles: words used when a line's placeholder has nothing to name, and the dev command (both modes) -->
+  <AMC_Fabricator_FallbackWeather>weather</AMC_Fabricator_FallbackWeather>
+  <AMC_Fabricator_FallbackAmmo>ammunition</AMC_Fabricator_FallbackAmmo>
+  <AMC_Fabricator_FallbackModule>module</AMC_Fabricator_FallbackModule>
+  <AMC_Fabricator_FallbackUpgrade>Tier {0}</AMC_Fabricator_FallbackUpgrade>
+  <AMC_Fabricator_FallbackNewColonist>rookie</AMC_Fabricator_FallbackNewColonist>
+  <AMC_Fabricator_FallbackPawn>colonist</AMC_Fabricator_FallbackPawn>
+  <AMC_Fabricator_FallbackCorpse>that body</AMC_Fabricator_FallbackCorpse>
+  <AMC_Fabricator_FallbackWeapon>weapon</AMC_Fabricator_FallbackWeapon>
+  <AMC_Fabricator_FallbackTurret>turret</AMC_Fabricator_FallbackTurret>
+  <AMC_Fabricator_DevTriggerThought>Dev: Trigger AI Thought</AMC_Fabricator_DevTriggerThought>
+  <AMC_Fabricator_DevTriggerThoughtDesc>Forces the Ammo Fabricator to evaluate situational weights and emit a thought bubble.</AMC_Fabricator_DevTriggerThoughtDesc>
+  <AMC_Fabricator_DevNoTopic>No eligible FabricatorTopicDef matched current state.</AMC_Fabricator_DevNoTopic>
+
+  <!-- Ammo fabricator (ammo capacitor): messages, work refusal and inspect lines (both modes) -->
+  <AMC_Capacitor_ModuleInstalled>{0} installed {1} into {2}.</AMC_Capacitor_ModuleInstalled>
+  <AMC_Capacitor_UpgradeNeedsSkill>Requires Crafting skill {0} (Pawn has {1})</AMC_Capacitor_UpgradeNeedsSkill>
+  <AMC_Capacitor_UpgradeMaxReached>Maximum upgrade level reached.</AMC_Capacitor_UpgradeMaxReached>
+  <AMC_Capacitor_UpgradeInProgress>An upgrade is already in progress.</AMC_Capacitor_UpgradeInProgress>
+  <AMC_Capacitor_UpgradeStarted>Started upgrade to Level {0} ({1}). Machine paused while colonists deliver materials and perform the upgrade.</AMC_Capacitor_UpgradeStarted>
+  <AMC_Capacitor_UpgradeLabelMax>Max</AMC_Capacitor_UpgradeLabelMax>
+  <AMC_Capacitor_Upgraded>{0} upgraded to Level {1} ({2})!</AMC_Capacitor_Upgraded>
+  <AMC_Capacitor_UpgradedBy>{0} upgraded to Level {1} ({2}) by {3}!</AMC_Capacitor_UpgradedBy>
+  <AMC_Capacitor_Missing>Missing {0}x {1}</AMC_Capacitor_Missing>
+  <AMC_Capacitor_MissingOrSubstitute>Missing {0}x {1} (or substitute)</AMC_Capacitor_MissingOrSubstitute>
+  <AMC_Capacitor_CountOf>{0}x {1}</AMC_Capacitor_CountOf>
+  <AMC_Capacitor_StatusAwaitingDelivery>Status: Upgrading to Lv.{0} (Awaiting delivery: {1})</AMC_Capacitor_StatusAwaitingDelivery>
+  <AMC_Capacitor_StatusUpgrading>Status: Upgrading to Lv.{0} (Requires Crafter Skill {1}+ | Work: {2}%)</AMC_Capacitor_StatusUpgrading>
+  <AMC_Capacitor_StatusOffline>Status: Offline (Unpowered or Switched Off)</AMC_Capacitor_StatusOffline>
+  <AMC_Capacitor_StatusCrafting>Crafting: {0} ({1}% | Speed: {2}x)</AMC_Capacitor_StatusCrafting>
+  <AMC_Capacitor_StatusWaitingMaterials>Status: Waiting for capacitor materials</AMC_Capacitor_StatusWaitingMaterials>
+  <AMC_Capacitor_StatusIdle>Status: Idle</AMC_Capacitor_StatusIdle>
+  <AMC_Capacitor_Enabled>Enabled</AMC_Capacitor_Enabled>
+  <AMC_Capacitor_Disabled>Disabled</AMC_Capacitor_Disabled>
+  <AMC_Capacitor_InspectUpgradeLevel>Lv.{0} (+{1}% Spd, {2}% chance for {3}% Rebate)</AMC_Capacitor_InspectUpgradeLevel>
+  <AMC_Capacitor_InspectUpgradeBase>Lv.0 (Base)</AMC_Capacitor_InspectUpgradeBase>
+  <AMC_Capacitor_InspectModuleAwaiting>Awaiting {0}</AMC_Capacitor_InspectModuleAwaiting>
+  <AMC_Capacitor_InspectModuleNone>None</AMC_Capacitor_InspectModuleNone>
+  <AMC_Capacitor_Inspect>{0}\nActive Tickets: {1} | Substitution: {2}\nUpgrade: {3} | Module: {4}</AMC_Capacitor_Inspect>
+
+  <!-- Ammo fabricator, the "Fab. Ammo" tab (both modes) -->
+  <AMC_Capacitor_TabCraftable>Craftable Ammunition</AMC_Capacitor_TabCraftable>
+  <AMC_Capacitor_TabFilter>Filter:</AMC_Capacitor_TabFilter>
+  <AMC_Capacitor_TabRecipeBatch>{0} (x{1})</AMC_Capacitor_TabRecipeBatch>
+  <AMC_Capacitor_TabQueue>Active Autocrafting Queue ({0})</AMC_Capacitor_TabQueue>
+  <AMC_Capacitor_TabNoTickets>No active tickets. Click an ammunition type on the left to configure a crafting ticket.</AMC_Capacitor_TabNoTickets>
+  <AMC_Capacitor_TabModeAuto>Auto [{0}~{1}] (Owned: {2})</AMC_Capacitor_TabModeAuto>
+  <AMC_Capacitor_TabModeOneTime>One-Time: {0} batches left</AMC_Capacitor_TabModeOneTime>
+  <AMC_Capacitor_TabTicketTitle>&lt;b&gt;{0}&lt;/b&gt; - {1}</AMC_Capacitor_TabTicketTitle>
+  <AMC_Capacitor_TabPaused>Paused</AMC_Capacitor_TabPaused>
+  <AMC_Capacitor_TabStandby>Standby (Owned {0} &gt;= {1})</AMC_Capacitor_TabStandby>
+  <AMC_Capacitor_TabMissingMaterials>Missing Materials</AMC_Capacitor_TabMissingMaterials>
+  <AMC_Capacitor_TabResumeTicket>Resume Ticket</AMC_Capacitor_TabResumeTicket>
+  <AMC_Capacitor_TabPauseTicket>Pause Ticket</AMC_Capacitor_TabPauseTicket>
+  <AMC_Capacitor_TabRemoveTicket>Cancel &amp; Remove Ticket</AMC_Capacitor_TabRemoveTicket>
+  <AMC_Capacitor_TabSelectHint>Select an ammunition from the left list to create a new crafting ticket, or click an existing ticket above to modify its rules.</AMC_Capacitor_TabSelectHint>
+  <AMC_Capacitor_TabRecipeHeader>&lt;b&gt;{0}&lt;/b&gt; (Produces x{1})\nOwned on map: &lt;b&gt;{2}&lt;/b&gt; | Time per batch: &lt;b&gt;{3}s&lt;/b&gt; ({4}x)</AMC_Capacitor_TabRecipeHeader>
+  <AMC_Capacitor_TabIngredient>{0}: {1}</AMC_Capacitor_TabIngredient>
+  <AMC_Capacitor_TabRequiredPerBatch>&lt;b&gt;Required per batch:&lt;/b&gt; {0}</AMC_Capacitor_TabRequiredPerBatch>
+  <AMC_Capacitor_TabOneTime>One-Time Craft</AMC_Capacitor_TabOneTime>
+  <AMC_Capacitor_TabAuto>Auto / Continuous</AMC_Capacitor_TabAuto>
+  <AMC_Capacitor_TabBatchesToCraft>Batches to craft (x{0} each):</AMC_Capacitor_TabBatchesToCraft>
+  <AMC_Capacitor_TabStartWhen>Start crafting when owned &lt;</AMC_Capacitor_TabStartWhen>
+  <AMC_Capacitor_TabStopWhen>Stop crafting when owned &gt;=</AMC_Capacitor_TabStopWhen>
+  <AMC_Capacitor_TabSaveTicket>Save Changes to Selected Ticket</AMC_Capacitor_TabSaveTicket>
+  <AMC_Capacitor_TabAddTicket>+ Add Autocraft Ticket</AMC_Capacitor_TabAddTicket>
+  <AMC_Capacitor_TabCapacitors>Internal Material Capacitors</AMC_Capacitor_TabCapacitors>
+  <AMC_Capacitor_TabStepAmount>+/- Step Amount:</AMC_Capacitor_TabStepAmount>
+  <AMC_Capacitor_TabAllowSubstitution>Allow Material Substitution</AMC_Capacitor_TabAllowSubstitution>
+  <AMC_Capacitor_TabAllowSubstitutionTip>When enabled, if a recipe runs out of its primary material (e.g. Steel or FSX), the machine will substitute other stored materials in the same category using their equivalence ratio (e.g. Plasteel or Chemfuel).</AMC_Capacitor_TabAllowSubstitutionTip>
+  <AMC_Capacitor_TabProjectileMaterials>Projectile &amp; Component Materials</AMC_Capacitor_TabProjectileMaterials>
+  <AMC_Capacitor_TabFuelMaterials>Fuel &amp; Propellant Materials</AMC_Capacitor_TabFuelMaterials>
+  <AMC_Capacitor_TabStorageTip>Total Internal Storage Allocation: {0} / {1}\nCurrently Stored in Capacitors: {2} / {1}\nUnallocated Capacity Remaining: {3}\n\nBase Capacity: {4}\nUpgrade Tier Bonus: +{5}%\nModule Bonus: +{6}%</AMC_Capacitor_TabStorageTip>
+  <AMC_Capacitor_TabEquivalence>(Eq: {0}x)</AMC_Capacitor_TabEquivalence>
+  <AMC_Capacitor_TabHauling>(Hauling)</AMC_Capacitor_TabHauling>
+  <AMC_Capacitor_TabDecreaseTip>Decrease target by {0}.\nIf stored exceeds new target, excess drops adjacent to machine.</AMC_Capacitor_TabDecreaseTip>
+  <AMC_Capacitor_TabIncreaseTip>Increase target by {0}.\nPawns will haul {1} to reach target.</AMC_Capacitor_TabIncreaseTip>
+
+  <!-- Ammo fabricator, the "Upgrades" tab: machine tiers (both modes) -->
+  <AMC_Capacitor_UpgradesTitle>Machine Tier Upgrades (Level {0} / {1})</AMC_Capacitor_UpgradesTitle>
+  <AMC_Capacitor_UpgradesBaseTier>Standard Factory Configuration</AMC_Capacitor_UpgradesBaseTier>
+  <AMC_Capacitor_UpgradesRebate>{0}% chance to refund {1}% of recipe material cost</AMC_Capacitor_UpgradesRebate>
+  <AMC_Capacitor_UpgradesRebateNone>None (0% chance)</AMC_Capacitor_UpgradesRebateNone>
+  <AMC_Capacitor_UpgradesSummary>&lt;b&gt;Current Tier:&lt;/b&gt; {0}\n&lt;b&gt;Base Work Speed:&lt;/b&gt; {1}x (+{2}%)  |  &lt;b&gt;Max Storage:&lt;/b&gt; {3} (+{4}%)\n&lt;b&gt;Material Rebate:&lt;/b&gt; {5}</AMC_Capacitor_UpgradesSummary>
+  <AMC_Capacitor_UpgradesSummaryTip>Active machine performance stats from unlocked Upgrade Tiers and Installed Modules.\n\n- Base Work Speed: Autonomous work ticks progressed per game tick when powered.\n- Max Storage: Maximum combined material capacity across all internal capacitors.\n- Material Rebate: On every completed ammo batch, rolls the Rebate Chance; if triggered, returns the Rebate % of the recipe's ingredient costs back into the internal capacitors.</AMC_Capacitor_UpgradesSummaryTip>
+  <AMC_Capacitor_UpgradesTagUnlocked>[UNLOCKED]</AMC_Capacitor_UpgradesTagUnlocked>
+  <AMC_Capacitor_UpgradesTagUpgrading>[UPGRADING IN PROGRESS]</AMC_Capacitor_UpgradesTagUpgrading>
+  <AMC_Capacitor_UpgradesTagNext>[NEXT UPGRADE]</AMC_Capacitor_UpgradesTagNext>
+  <AMC_Capacitor_UpgradesTagLocked>[LOCKED]</AMC_Capacitor_UpgradesTagLocked>
+  <AMC_Capacitor_UpgradesLevelTitle>Level {0}: {1}</AMC_Capacitor_UpgradesLevelTitle>
+  <AMC_Capacitor_UpgradesLevelStats>Speed: &lt;b&gt;+{0}%&lt;/b&gt; | Storage: &lt;b&gt;+{1}%&lt;/b&gt; | Rebate chance: &lt;b&gt;{2}%&lt;/b&gt;</AMC_Capacitor_UpgradesLevelStats>
+  <AMC_Capacitor_UpgradesLevelSkill>&lt;b&gt;Required Skill&lt;/b&gt;: Crafting lv &lt;b&gt;{0}+&lt;/b&gt;</AMC_Capacitor_UpgradesLevelSkill>
+  <AMC_Capacitor_UpgradesCostProgress>{0}: {1}</AMC_Capacitor_UpgradesCostProgress>
+  <AMC_Capacitor_UpgradesFree>Free</AMC_Capacitor_UpgradesFree>
+  <AMC_Capacitor_UpgradesWorkProgress>&lt;b&gt;Work Progress:&lt;/b&gt; &lt;color=#88FF88&gt;{0}%&lt;/color&gt;  |  {1}</AMC_Capacitor_UpgradesWorkProgress>
+  <AMC_Capacitor_UpgradesDelivered>&lt;b&gt;Delivered:&lt;/b&gt; {0}</AMC_Capacitor_UpgradesDelivered>
+  <AMC_Capacitor_UpgradesRequiredMaterials>&lt;b&gt;Required Materials:&lt;/b&gt; {0}</AMC_Capacitor_UpgradesRequiredMaterials>
+  <AMC_Capacitor_UpgradesLevelTip>Level {0}: {1}\n\nEffects when unlocked:\n  - Crafting Speed: +{2}% ({3} work/tick)\n  - Capacitor Storage: +{4}% ({5} total capacity)\n  - Material Rebate: {6}% chance on every completed ammo batch to refund {7}% of that recipe's material cost back into the internal capacitors.\n\nUpgrade Requirements:\n  - Colonist Crafting Skill: {8}+ (to perform the upgrade work)\n  - Upgrade Work Time: {9}s ({10} work ticks)\n  - Required Materials:\n{11}</AMC_Capacitor_UpgradesLevelTip>
+  <AMC_Capacitor_UpgradesButtonMax>Maximum Upgrade Level Reached</AMC_Capacitor_UpgradesButtonMax>
+  <AMC_Capacitor_UpgradesButtonUpgrading>Upgrading ({0}% - Skill {1}+) — Click to Cancel</AMC_Capacitor_UpgradesButtonUpgrading>
+  <AMC_Capacitor_UpgradesButtonWaiting>Waiting for Material Delivery — Click to Cancel Upgrade</AMC_Capacitor_UpgradesButtonWaiting>
+  <AMC_Capacitor_UpgradeCancelled>Cancelled upgrade on {0}. Any delivered materials were dropped.</AMC_Capacitor_UpgradeCancelled>
+  <AMC_Capacitor_UpgradesButtonCost>{0} {1}</AMC_Capacitor_UpgradesButtonCost>
+  <AMC_Capacitor_UpgradesButtonStart>Start Upgrade (Requires: {0})</AMC_Capacitor_UpgradesButtonStart>
+  <AMC_Capacitor_UpgradesButtonStartTip>Pauses autonomous ammo crafting and orders colonists to deliver:\n  {0}\n\nOnce materials are delivered, a colonist with Crafting skill {1}+ will work on the machine ({2}s base work) to complete Level {3}.</AMC_Capacitor_UpgradesButtonStartTip>
+
+  <!-- Ammo fabricator, the "Upgrades" tab: specialization modules (both modes) -->
+  <AMC_Capacitor_ModuleBay>Specialization Module Bay</AMC_Capacitor_ModuleBay>
+  <AMC_Capacitor_ModuleInstalledLine>&lt;b&gt;Installed:&lt;/b&gt; &lt;color=#88FF88&gt;{0}&lt;/color&gt;</AMC_Capacitor_ModuleInstalledLine>
+  <AMC_Capacitor_ModuleEject>Eject Installed Module</AMC_Capacitor_ModuleEject>
+  <AMC_Capacitor_ModuleEjected>Ejected specialization module from {0}.</AMC_Capacitor_ModuleEjected>
+  <AMC_Capacitor_ModulePending>&lt;b&gt;Pending Haul:&lt;/b&gt; &lt;color=#FFCC66&gt;{0}&lt;/color&gt;\nWaiting for a colonist to haul and install this module.</AMC_Capacitor_ModulePending>
+  <AMC_Capacitor_ModuleCancel>Cancel Module Installation</AMC_Capacitor_ModuleCancel>
+  <AMC_Capacitor_ModuleNone>&lt;b&gt;No Specialization Module Installed&lt;/b&gt;\nSelect a module below to assign a colonist to haul and install it into the fabricator.</AMC_Capacitor_ModuleNone>
+  <AMC_Capacitor_ModuleAvailable>Available Fabricator Modules</AMC_Capacitor_ModuleAvailable>
+  <AMC_Capacitor_ModuleRow>&lt;b&gt;{0}&lt;/b&gt; (On map: {1})</AMC_Capacitor_ModuleRow>
+  <AMC_Capacitor_ModuleRowTip>{0}\n\n{1}\n\nEffects:\n{2}</AMC_Capacitor_ModuleRowTip>
+  <AMC_Capacitor_ModuleButtonInstalled>Currently Installed</AMC_Capacitor_ModuleButtonInstalled>
+  <AMC_Capacitor_ModuleButtonQueued>Queued for Colonist Hauling...</AMC_Capacitor_ModuleButtonQueued>
+  <AMC_Capacitor_ModuleButtonAssign>Assign Module for Installation</AMC_Capacitor_ModuleButtonAssign>
+  <AMC_Capacitor_ModuleButtonAssignNone>Assign Module (None in Stockpile)</AMC_Capacitor_ModuleButtonAssignNone>
+  <AMC_Capacitor_ModuleAssigned>Assigned {0} to {1}. Colonists will haul and install it.</AMC_Capacitor_ModuleAssigned>
+  <AMC_Capacitor_ModuleFaster>+{0}% faster</AMC_Capacitor_ModuleFaster>
+  <AMC_Capacitor_ModuleSlower>{0}% slower</AMC_Capacitor_ModuleSlower>
+  <AMC_Capacitor_ModuleSpeedEffect>{0} ({1}~{2}mm): &lt;color=#88FF88&gt;{3}&lt;/color&gt;\nOther Calibers: &lt;color=#FF9988&gt;{4}&lt;/color&gt;</AMC_Capacitor_ModuleSpeedEffect>
+  <AMC_Capacitor_ModuleStorageEffect>Capacitor Storage Capacity: &lt;color=#88FF88&gt;{0}&lt;/color&gt;</AMC_Capacitor_ModuleStorageEffect>
+  <AMC_Capacitor_ModuleRebateEffect>Material Rebate: &lt;color=#88FF88&gt;+{0}% chance / +{1}% return&lt;/color&gt;</AMC_Capacitor_ModuleRebateEffect>
+  <AMC_Capacitor_CaliberTier_Small>Small</AMC_Capacitor_CaliberTier_Small>
+  <AMC_Capacitor_CaliberTier_Medium>Medium</AMC_Capacitor_CaliberTier_Medium>
+  <AMC_Capacitor_CaliberTier_Heavy>Heavy</AMC_Capacitor_CaliberTier_Heavy>
+  <AMC_Capacitor_CaliberTier_Unknown>Unknown</AMC_Capacitor_CaliberTier_Unknown>
+
+  <!-- Mod settings window: the lines of the settings page (both modes; the two viewer switches are shown with Combat Extended only) -->
+  <AMC_Settings_Title>Absolutely More Cannons 2 - Mod Settings</AMC_Settings_Title>
+  <AMC_Settings_HeaderAccuracy>Vertical Accuracy Tuning</AMC_Settings_HeaderAccuracy>
+  <AMC_Settings_SwayReduction>Sway Reduction: {0}%</AMC_Settings_SwayReduction>
+  <AMC_Settings_SwayReductionHelp>(Reduces weapon wobble - sin wave pattern)</AMC_Settings_SwayReductionHelp>
+  <AMC_Settings_RecoilReduction>Recoil Reduction: {0}%</AMC_Settings_RecoilReduction>
+  <AMC_Settings_RecoilReductionHelp>(Reduces shot-to-shot kick in bursts)</AMC_Settings_RecoilReductionHelp>
+  <AMC_Settings_SpreadReduction>Spread Reduction: {0}%</AMC_Settings_SpreadReduction>
+  <AMC_Settings_SpreadReductionHelp>(Reduces random mechanical variation)</AMC_Settings_SpreadReductionHelp>
+  <AMC_Settings_ShowAccuracyOverride>Show Accuracy Override Info (inspect panel)</AMC_Settings_ShowAccuracyOverride>
+  <AMC_Settings_ShowAccuracyOverrideTip>Display per-turret accuracy override values when selecting turrets</AMC_Settings_ShowAccuracyOverrideTip>
+  <AMC_Settings_ShowBallisticsViewer>Show Live Turret Ballistics Viewer (on-screen)</AMC_Settings_ShowBallisticsViewer>
+  <AMC_Settings_ShowBallisticsViewerTip>Display a live HUD breakdown of barrel height, pitch, yaw, 100% accuracy vector, and deviation contributors whenever a turret fires</AMC_Settings_ShowBallisticsViewerTip>
+  <AMC_Settings_ShowTargetingViewer>Show Live Turret Targeting Viewer (on-screen)</AMC_Settings_ShowTargetingViewer>
+  <AMC_Settings_ShowTargetingViewerTip>Display a live HUD below Ballistics HUD monitoring the selected turret's firing stage, timers, targets, burst counts, ammo, and continuous firing</AMC_Settings_ShowTargetingViewerTip>
+  <AMC_Settings_HeaderBubbles>Ammo Fabricator AI Bubbles</AMC_Settings_HeaderBubbles>
+  <AMC_Settings_EnableBubbles>Enable Fabricator Thought Bubbles</AMC_Settings_EnableBubbles>
+  <AMC_Settings_EnableBubblesTip>Show situational AI thought bubbles above the Automated Ammo Fabricator</AMC_Settings_EnableBubblesTip>
+  <AMC_Settings_SyncBubbles>Sync with Interaction Bubbles Toggle</AMC_Settings_SyncBubbles>
+  <AMC_Settings_SyncBubblesTip>Hide fabricator bubbles when Jaxe's Interaction Bubbles is toggled off</AMC_Settings_SyncBubblesTip>
+  <AMC_Settings_BubbleFrequency>Bubble Frequency Multiplier: {0}x</AMC_Settings_BubbleFrequency>
+  <AMC_Settings_HeaderLogging>Debug Logging</AMC_Settings_HeaderLogging>
+  <AMC_Settings_EnableLogging>Enable Debug Logging</AMC_Settings_EnableLogging>
+  <AMC_Settings_EnableLoggingTip>Master toggle to enable or disable all mod logging</AMC_Settings_EnableLoggingTip>
+  <AMC_Settings_EnableLoggingHelp>(Master toggle: enables/disables all logging output and displays log categories below)</AMC_Settings_EnableLoggingHelp>
+  <AMC_Settings_HeaderLaunchLogging>Projectile Launch Logging</AMC_Settings_HeaderLaunchLogging>
+  <AMC_Settings_LogElevation>Log Elevation/Vertical Angle</AMC_Settings_LogElevation>
+  <AMC_Settings_LogRotationLaunch>Log Rotation/Horizontal Angle</AMC_Settings_LogRotationLaunch>
+  <AMC_Settings_LogClamping>Log Turret Clamping &amp; Elevation Deviation</AMC_Settings_LogClamping>
+  <AMC_Settings_HeaderDiagnosticLogging>Diagnostic Logging</AMC_Settings_HeaderDiagnosticLogging>
+  <AMC_Settings_LogRotationDiagnostics>Enable Rotation Diagnostics (AMC DIAGNOSTIC/OBSERVE)</AMC_Settings_LogRotationDiagnostics>
+  <AMC_Settings_LogRotationDiagnosticsHelp>(Detailed rotation/deviation analysis logs)</AMC_Settings_LogRotationDiagnosticsHelp>
+  <AMC_Settings_LogStartup>Enable Startup Logs</AMC_Settings_LogStartup>
+  <AMC_Settings_LogStartupHelp>(Mod initialization and patch success messages)</AMC_Settings_LogStartupHelp>
+  <AMC_Settings_LogTemporary>Enable Temporary Debug Logs</AMC_Settings_LogTemporary>
+  <AMC_Settings_LogFragments>Include Fragment Projectile Tracking (Launch/Tick/Destroyed)</AMC_Settings_LogFragments>
+  <AMC_Settings_LogFragmentsHelp>(Off by default to suppress fragment projectile log flooding)</AMC_Settings_LogFragmentsHelp>
+  <AMC_Settings_LogTemporaryHelp>(Temporary debugging logs - e.g., projectile tick tracking)</AMC_Settings_LogTemporaryHelp>
+  <AMC_Settings_LogVerticalAngle>Enable Detailed Vertical Angle Logging</AMC_Settings_LogVerticalAngle>
+  <AMC_Settings_LogVerticalAngleHelp>(Shows breakdown: ballistic + sway + recoil + spread for each shot)</AMC_Settings_LogVerticalAngleHelp>
+  <AMC_Settings_LogViewTransfer>Enable Turret View Transfer &amp; LoS Bypass Logging</AMC_Settings_LogViewTransfer>
+  <AMC_Settings_LogViewTransferHelp>(Logs target searcher origin transfers and self-occlusion LineOfSight checks)</AMC_Settings_LogViewTransferHelp>
+  <AMC_Settings_HeaderTurretLogging>Turret Component Logging</AMC_Settings_HeaderTurretLogging>
+  <AMC_Settings_LogBarrel>Log Turret Barrel Events</AMC_Settings_LogBarrel>
+  <AMC_Settings_LogModeSwap>Log Turret Mode Swap</AMC_Settings_LogModeSwap>
+  <AMC_Settings_LogAmmo>Log Turret Ammo</AMC_Settings_LogAmmo>
+  <AMC_Settings_LogTarget>Log Turret Target</AMC_Settings_LogTarget>
+  <AMC_Settings_LogFireTimestamp>Log Turret Fire Timestamp</AMC_Settings_LogFireTimestamp>
+  <AMC_Settings_LogFCS>Log FCS Performance &amp; Accuracy Telemetry</AMC_Settings_LogFCS>
+  <AMC_Settings_LogFCSTip>Logs FCS warmup reductions, firing cone spread calculations, and extended range targeting (off by default).</AMC_Settings_LogFCSTip>
+  <AMC_Settings_HeaderGeneralLogging>General Component Logging</AMC_Settings_HeaderGeneralLogging>
+  <AMC_Settings_LogRotation>Log Rotation Events</AMC_Settings_LogRotation>
+  <AMC_Settings_LogAnimation>Log Animation Events</AMC_Settings_LogAnimation>
+  <AMC_Settings_LogSmoke>Log Turret Smoke (General)</AMC_Settings_LogSmoke>
+  <AMC_Settings_LogSmokeTelemetry>Smoke Particle Telemetry (Detailed)</AMC_Settings_LogSmokeTelemetry>
+  <AMC_Settings_LogSmokeTelemetryHelp>(Logs particle spawn with full configuration and lifecycle events)</AMC_Settings_LogSmokeTelemetryHelp>
+  <AMC_Settings_LogSmokeTick>Smoke Particle Tick Tracking (Compact)</AMC_Settings_LogSmokeTick>
+  <AMC_Settings_LogSmokeTickHelp>(Logs position/velocity each tick - very verbose!)</AMC_Settings_LogSmokeTickHelp>
+  <AMC_Settings_LogProjectileOffsets>Log Projectile Spawn Offsets</AMC_Settings_LogProjectileOffsets>
+  <AMC_Settings_LogProjectileOffsetsHelp>(Logs forward and lateral projectile spawn position offsets)</AMC_Settings_LogProjectileOffsetsHelp>
+  <AMC_Settings_LogTracers>Log Projectile Tracer Lines</AMC_Settings_LogTracers>
+  <AMC_Settings_LogTracersHelp>(Logs tracer startPos, endPos, screen positions, and direction vectors per frame)</AMC_Settings_LogTracersHelp>
+  <AMC_Settings_LogMuzzleFlashMod>Log Muzzle Flash Mod Events</AMC_Settings_LogMuzzleFlashMod>
+  <AMC_Settings_LogMuzzleFlashModHelp>(Logs allowed vs suppressed flash graphics from third-party Muzzle Flash mod)</AMC_Settings_LogMuzzleFlashModHelp>
+  <AMC_Settings_HeaderQuickActions>Quick Actions</AMC_Settings_HeaderQuickActions>
+  <AMC_Settings_EnableAllLogs>Enable All Logs</AMC_Settings_EnableAllLogs>
+  <AMC_Settings_DisableAllLogs>Disable All Logs</AMC_Settings_DisableAllLogs>
+  <AMC_Settings_EnableLaunchLogsOnly>Enable Only Projectile Launch Logs</AMC_Settings_EnableLaunchLogsOnly>
+
+  <!-- Live turret ballistics viewer (on-screen HUD, with Combat Extended only). Values are padded to fixed widths by the code; spaces inside a line keep its columns aligned -->
+  <AMC_CE_Ballistics_Pill>Ballistics HUD ({0})</AMC_CE_Ballistics_Pill>
+  <AMC_CE_Ballistics_Waiting>Ballistics Viewer: Waiting for a turret to fire...\n(Disable in Mod Settings -&gt; Show Live Turret Ballistics Viewer)</AMC_CE_Ballistics_Waiting>
+  <AMC_CE_Ballistics_Title>Ballistics: {0}</AMC_CE_Ballistics_Title>
+  <AMC_CE_Ballistics_Resume>Resume</AMC_CE_Ballistics_Resume>
+  <AMC_CE_Ballistics_Pause>Pause</AMC_CE_Ballistics_Pause>
+  <AMC_CE_Ballistics_Clear>Clear</AMC_CE_Ballistics_Clear>
+  <AMC_CE_Ballistics_Hide>Hide</AMC_CE_Ballistics_Hide>
+  <AMC_CE_Ballistics_Meta>Shot {0}/{1} (Burst {2}/{3}) | {4} | {5}</AMC_CE_Ballistics_Meta>
+  <AMC_CE_Ballistics_Range>Range: {0}c  EstDist: {1}c  Speed: {2} c/s  g: {3}</AMC_CE_Ballistics_Range>
+  <AMC_CE_Ballistics_Height>Height: Barrel {0} vc -&gt; Target {1} vc (dH={2})</AMC_CE_Ballistics_Height>
+  <AMC_CE_Ballistics_VectorsHeader>VECTORS (Yaw: 0=N,90=E | Pitch: vs Horizon)</AMC_CE_Ballistics_VectorsHeader>
+  <AMC_CE_Ballistics_VectorLoS>Direct LoS Vector : Yaw {0} deg | Pitch {1} deg</AMC_CE_Ballistics_VectorLoS>
+  <AMC_CE_Ballistics_VectorIdeal>100% Acc Ballistic: Yaw {0} deg | Pitch {1} deg</AMC_CE_Ballistics_VectorIdeal>
+  <AMC_CE_Ballistics_VectorActual>Actual Shell Out  : Yaw {0} deg | Pitch {1} deg</AMC_CE_Ballistics_VectorActual>
+  <AMC_CE_Ballistics_VectorError>ERROR vs 100% Acc : dYaw {0} deg | dPitch {1} deg | Total {2} deg (~{3}c)</AMC_CE_Ballistics_VectorError>
+  <AMC_CE_Ballistics_ContribHeader>DEVIATION CONTRIBUTORS (dYaw / dPitch)</AMC_CE_Ballistics_ContribHeader>
+  <AMC_CE_Ballistics_ContribLine>{0}: {1} / {2} deg  ({3})</AMC_CE_Ballistics_ContribLine>
+  <AMC_CE_Ballistics_ContribAim>1. Aim/Target Shift</AMC_CE_Ballistics_ContribAim>
+  <AMC_CE_Ballistics_ContribAimNote>dist±{0}c circ {1}c vis {2}c ind {3}c</AMC_CE_Ballistics_ContribAimNote>
+  <AMC_CE_Ballistics_ContribSway>2. Sway (GetSwayVec)</AMC_CE_Ballistics_ContribSway>
+  <AMC_CE_Ballistics_ContribSwayNote>amp={0} deg, acc={1}</AMC_CE_Ballistics_ContribSwayNote>
+  <AMC_CE_Ballistics_ContribRecoil>3. Recoil</AMC_CE_Ballistics_ContribRecoil>
+  <AMC_CE_Ballistics_RecoilShot>shot #{0}</AMC_CE_Ballistics_RecoilShot>
+  <AMC_CE_Ballistics_RecoilControl>#{0} | {1}, act={2}</AMC_CE_Ballistics_RecoilControl>
+  <AMC_CE_Ballistics_ControlTerminal>Terminal</AMC_CE_Ballistics_ControlTerminal>
+  <AMC_CE_Ballistics_ControlMechanical>Mechanical</AMC_CE_Ballistics_ControlMechanical>
+  <AMC_CE_Ballistics_ContribSpread>4. Mech Spread</AMC_CE_Ballistics_ContribSpread>
+  <AMC_CE_Ballistics_ContribSpreadNote>spread={0} deg</AMC_CE_Ballistics_ContribSpreadNote>
+  <AMC_CE_Ballistics_ContribClamping>5. Clamping</AMC_CE_Ballistics_ContribClamping>
+  <AMC_CE_Ballistics_Stats>Stats: AimAcc={0} Sights={1} | Light={2} Wthr={3} Smoke={4}</AMC_CE_Ballistics_Stats>
+  <AMC_CE_Ballistics_LeadShift>LeadShift={0}c | EstDist - ShotDist = {1}c</AMC_CE_Ballistics_LeadShift>
+
+  <!-- Live turret targeting viewer (on-screen HUD, with Combat Extended only): window, stage, timers and modes. Spaces before a colon keep the HUD's columns aligned -->
+  <AMC_CE_Targeting_Pill>Targeting HUD</AMC_CE_Targeting_Pill>
+  <AMC_CE_Targeting_PillTurret>Targeting HUD: {0}</AMC_CE_Targeting_PillTurret>
+  <AMC_CE_Targeting_Waiting>Targeting Viewer: Select a turret to monitor...\n(Disable in Mod Settings -&gt; Show Live Turret Targeting Viewer)</AMC_CE_Targeting_Waiting>
+  <AMC_CE_Targeting_Title>Targeting: {0}</AMC_CE_Targeting_Title>
+  <AMC_CE_Targeting_Reset>Reset</AMC_CE_Targeting_Reset>
+  <AMC_CE_Targeting_Hide>Hide</AMC_CE_Targeting_Hide>
+  <AMC_CE_Targeting_NA>N/A</AMC_CE_Targeting_NA>
+  <AMC_CE_Targeting_None>None</AMC_CE_Targeting_None>
+  <AMC_CE_Targeting_On>ON</AMC_CE_Targeting_On>
+  <AMC_CE_Targeting_Off>OFF</AMC_CE_Targeting_Off>
+  <AMC_CE_Targeting_Stage>Stage: {0}</AMC_CE_Targeting_Stage>
+  <AMC_CE_Targeting_StageDisabled>DISABLED / UNPOWERED</AMC_CE_Targeting_StageDisabled>
+  <AMC_CE_Targeting_StageHoldFire>HOLD FIRE</AMC_CE_Targeting_StageHoldFire>
+  <AMC_CE_Targeting_StageReloading>RELOADING</AMC_CE_Targeting_StageReloading>
+  <AMC_CE_Targeting_StageOutOfAmmo>OUT OF AMMO</AMC_CE_Targeting_StageOutOfAmmo>
+  <AMC_CE_Targeting_StageFiring>FIRING (Shot {0}/{1}, Left: {2})</AMC_CE_Targeting_StageFiring>
+  <AMC_CE_Targeting_StageWarmup>AIMING / WARMUP ({0}t / {1}s)</AMC_CE_Targeting_StageWarmup>
+  <AMC_CE_Targeting_StageCooldown>COOLDOWN ({0}t / {1}s)</AMC_CE_Targeting_StageCooldown>
+  <AMC_CE_Targeting_StageReady>TARGET LOCKED / READY</AMC_CE_Targeting_StageReady>
+  <AMC_CE_Targeting_StageIdle>IDLE / SCANNING</AMC_CE_Targeting_StageIdle>
+  <AMC_CE_Targeting_Timers>Timers: Warmup={0}t ({1}s) | Cooldown={2}t ({3}s) | Reset={4}</AMC_CE_Targeting_Timers>
+  <AMC_CE_Targeting_ModesAmmo>Modes: Aim={0} | Fire={1} | Mag={2}/{3} ({4})</AMC_CE_Targeting_ModesAmmo>
+  <AMC_CE_Targeting_ModesNoAmmo>Modes: Aim={0} | Fire={1} | No CompAmmoUser</AMC_CE_Targeting_ModesNoAmmo>
+
+  <!-- Targeting viewer: targets -->
+  <AMC_CE_Targeting_HeaderTargeting>TARGETING</AMC_CE_Targeting_HeaderTargeting>
+  <AMC_CE_Targeting_TurretTarget>Turret Target : {0} | {1}c @ {2} deg</AMC_CE_Targeting_TurretTarget>
+  <AMC_CE_Targeting_TurretTargetNone>Turret Target : None</AMC_CE_Targeting_TurretTargetNone>
+  <AMC_CE_Targeting_TagForced>[FORCED]</AMC_CE_Targeting_TagForced>
+  <AMC_CE_Targeting_TagStale>[STALE: Verb retargeted mid-burst]</AMC_CE_Targeting_TagStale>
+  <AMC_CE_Targeting_TagNewWarmup>[NEW WARMUP TARGET]</AMC_CE_Targeting_TagNewWarmup>
+  <AMC_CE_Targeting_ForcedNote>(Forced: {0})</AMC_CE_Targeting_ForcedNote>
+  <AMC_CE_Targeting_VerbTarget>Verb Target   : {0} | {1}c @ {2} deg</AMC_CE_Targeting_VerbTarget>
+  <AMC_CE_Targeting_VerbTargetNone>Verb Target   : None</AMC_CE_Targeting_VerbTargetNone>
+  <AMC_CE_Targeting_NoteDesync>[DESYNC: CE Retarget updated Verb only!]</AMC_CE_Targeting_NoteDesync>
+  <AMC_CE_Targeting_NoteLeftover>(Prev burst leftover until warmup finishes)</AMC_CE_Targeting_NoteLeftover>
+  <AMC_CE_Targeting_NoteSynced>(Synced with Turret)</AMC_CE_Targeting_NoteSynced>
+  <AMC_CE_Targeting_LastShotAt>Last Shot At  : {0}{1} ({2})</AMC_CE_Targeting_LastShotAt>
+  <AMC_CE_Targeting_LastShotAtNone>Last Shot At  : None recorded</AMC_CE_Targeting_LastShotAtNone>
+  <AMC_CE_Targeting_Via>via [{0}]</AMC_CE_Targeting_Via>
+  <AMC_CE_Targeting_Ago>{0}s ago</AMC_CE_Targeting_Ago>
+  <AMC_CE_Targeting_SourceBurstStart>Burst Start</AMC_CE_Targeting_SourceBurstStart>
+  <AMC_CE_Targeting_SourceSprayCycle>Spray Cycle ({0})</AMC_CE_Targeting_SourceSprayCycle>
+  <AMC_CE_Targeting_SourcePreserveAmmoRetarget>PreserveAmmo -&gt; CE Retarget</AMC_CE_Targeting_SourcePreserveAmmoRetarget>
+  <AMC_CE_Targeting_SourceCERetargetVerbOnly>CE Retarget (3c segment, Verb only)</AMC_CE_Targeting_SourceCERetargetVerbOnly>
+  <AMC_CE_Targeting_SourceCERetargetSynced>CE Retarget (3c segment, Synced)</AMC_CE_Targeting_SourceCERetargetSynced>
+  <AMC_CE_Targeting_ActiveBurst>Active Burst  : {0}/{1} shots | Killed: {2}{3} | Downed: {4} | Engaged: {5} (Sw: {6})</AMC_CE_Targeting_ActiveBurst>
+  <AMC_CE_Targeting_ActiveBurstIdle>Active Burst  : Idle</AMC_CE_Targeting_ActiveBurstIdle>
+  <AMC_CE_Targeting_Stray>(+{0} stray)</AMC_CE_Targeting_Stray>
+  <AMC_CE_Targeting_TargetAt>{0} @ {1}</AMC_CE_Targeting_TargetAt>
+  <AMC_CE_Targeting_TargetDetailed>{0} [{1}] @ {2}</AMC_CE_Targeting_TargetDetailed>
+  <AMC_CE_Targeting_NameState>{0}[{1}]</AMC_CE_Targeting_NameState>
+  <AMC_CE_Targeting_Cell>Cell {0}</AMC_CE_Targeting_Cell>
+  <AMC_CE_Targeting_CellCompact>Cell{0}</AMC_CE_Targeting_CellCompact>
+  <AMC_CE_Targeting_Invalid>Invalid</AMC_CE_Targeting_Invalid>
+  <AMC_CE_Targeting_StateDead>Dead</AMC_CE_Targeting_StateDead>
+  <AMC_CE_Targeting_StateDespawned>Despawned</AMC_CE_Targeting_StateDespawned>
+  <AMC_CE_Targeting_StateDowned>Downed</AMC_CE_Targeting_StateDowned>
+  <AMC_CE_Targeting_StateAlive>Alive</AMC_CE_Targeting_StateAlive>
+  <AMC_CE_Targeting_StateGone>Gone</AMC_CE_Targeting_StateGone>
+  <AMC_CE_Targeting_StateActive>Active</AMC_CE_Targeting_StateActive>
+
+  <!-- Targeting viewer: continuous firing and the turret's other comps -->
+  <AMC_CE_Targeting_HeaderComps>CONTINUOUS FIRING &amp; TURRET COMPS</AMC_CE_Targeting_HeaderComps>
+  <AMC_CE_Targeting_ContinuousNotEnabled>Continuous Firing: Not Enabled on Turret</AMC_CE_Targeting_ContinuousNotEnabled>
+  <AMC_CE_Targeting_Continuous>Continuous Firing: {0} | Shots/Targ: {1}/{2} | Cone: {3} deg</AMC_CE_Targeting_Continuous>
+  <AMC_CE_Targeting_OnBypassed>ON (BYPASSED: SuppressFire)</AMC_CE_Targeting_OnBypassed>
+  <AMC_CE_Targeting_Ignored>Ignored Armored : {0}</AMC_CE_Targeting_Ignored>
+  <AMC_CE_Targeting_RollingCone>Rolling Cone    : {0}</AMC_CE_Targeting_RollingCone>
+  <AMC_CE_Targeting_ConeNoTarget>N/A (no active target)</AMC_CE_Targeting_ConeNoTarget>
+  <AMC_CE_Targeting_PreserveLine>Preserve Ammo   : {0} | Barrel Angle: {1}</AMC_CE_Targeting_PreserveLine>
+  <AMC_CE_Targeting_OnLocked>ON (Locked by Continuous Firing)</AMC_CE_Targeting_OnLocked>
+  <AMC_CE_Targeting_BarrelAngle>{0} deg</AMC_CE_Targeting_BarrelAngle>
+  <AMC_CE_Targeting_BarrelTraverse>(Vel: {0}/{1} deg/t, Accel: {2}, Act: {3}, Wt: {4})</AMC_CE_Targeting_BarrelTraverse>
+  <AMC_CE_Targeting_PrioritizeLine>Prioritize Close: {0} | FCS: {1}</AMC_CE_Targeting_PrioritizeLine>
+  <AMC_CE_Targeting_FcsLoaded>{0} (Warm-up x{1})</AMC_CE_Targeting_FcsLoaded>
+  <AMC_CE_Targeting_FcsEmpty>Empty</AMC_CE_Targeting_FcsEmpty>
+  <AMC_CE_Targeting_ConeNoReference>No reference angle</AMC_CE_Targeting_ConeNoReference>
+  <AMC_CE_Targeting_ConeInCone>{0} in {1} deg cone! (Closest: {2} @ {3}c, dYaw {4} deg) | Ref: {5}</AMC_CE_Targeting_ConeInCone>
+  <AMC_CE_Targeting_ConeBlocked>0 hit-able in cone ({0} blocked by LoS: {1} @ {2}c, dYaw {3} deg) | Ref: {4}</AMC_CE_Targeting_ConeBlocked>
+  <AMC_CE_Targeting_ConeOutside>0 in {0} deg cone (Nearest outside: {1} @ {2}c, dYaw {3} deg &gt; {0} deg) | Ref: {4}</AMC_CE_Targeting_ConeOutside>
+  <AMC_CE_Targeting_ConeEmpty>0 in {0} deg cone (0 standing hostiles in range) | Ref: {1}</AMC_CE_Targeting_ConeEmpty>
+  <AMC_CE_Targeting_ConeNotPresent>Continuous Firing not present on turret</AMC_CE_Targeting_ConeNotPresent>
+
+  <!-- Targeting viewer: the current burst and the last burst -->
+  <AMC_CE_Targeting_CurrentBurstHeader>CURRENT BURST STATUS (LIVE FIRING | Elapsed: {0}t / {1}s)</AMC_CE_Targeting_CurrentBurstHeader>
+  <AMC_CE_Targeting_StatusFiring>Status       : Firing in progress (Shot {0}/{1})</AMC_CE_Targeting_StatusFiring>
+  <AMC_CE_Targeting_LiveCone>Live Cone    : {0}</AMC_CE_Targeting_LiveCone>
+  <AMC_CE_Targeting_ShotsKills>Shots &amp; Kills: {0}/{1} shots | Killed: {2}{3} | Downed: {4} | Engaged: {5} (Switches: {6} [Spray:{7}, CE:{8}])</AMC_CE_Targeting_ShotsKills>
+  <AMC_CE_Targeting_BurstTrace>Burst Trace  : {0}</AMC_CE_Targeting_BurstTrace>
+  <AMC_CE_Targeting_TraceFiring>Firing...</AMC_CE_Targeting_TraceFiring>
+  <AMC_CE_Targeting_TraceNone>No switch/abort events recorded</AMC_CE_Targeting_TraceNone>
+  <AMC_CE_Targeting_YawSwings>Yaw Swings   : Aim Accum: {0} deg (Net {1} deg) | Shot Accum: {2} deg</AMC_CE_Targeting_YawSwings>
+  <AMC_CE_Targeting_LastBurstHeaderEmpty>LAST BURST STATUS</AMC_CE_Targeting_LastBurstHeaderEmpty>
+  <AMC_CE_Targeting_LastBurstWaiting>Waiting for a burst to complete...</AMC_CE_Targeting_LastBurstWaiting>
+  <AMC_CE_Targeting_LastBurstHeader>LAST BURST STATUS ({0}s ago | Duration: {1}t / {2}s)</AMC_CE_Targeting_LastBurstHeader>
+  <AMC_CE_Targeting_EndReason>End Reason   : {0}</AMC_CE_Targeting_EndReason>
+  <AMC_CE_Targeting_ConeAtEnd>Cone @ End   : {0}</AMC_CE_Targeting_ConeAtEnd>
+
+  <!-- Targeting viewer: why a burst ended -->
+  <AMC_CE_Targeting_EndContinuousFiringReason>Continuous Firing ({0}) after Shot #{1} (Ref: {2})</AMC_CE_Targeting_EndContinuousFiringReason>
+  <AMC_CE_Targeting_EndContinuousFiringConeClear>Continuous Firing: Cone Clear after Shot #{0} (Ref: {1})</AMC_CE_Targeting_EndContinuousFiringConeClear>
+  <AMC_CE_Targeting_EndPreserveAmmoAbort>Preserve Ammo Prefix (Shot #{0}): {1} Downed &amp; CE 3c-Segment Retarget failed (Spray Postfix skipped!)</AMC_CE_Targeting_EndPreserveAmmoAbort>
+  <AMC_CE_Targeting_EndPreShotAbort>Pre-Shot Abort (Shot #{0}): {1}</AMC_CE_Targeting_EndPreShotAbort>
+  <AMC_CE_Targeting_FailDiedInFlight>Target {0} died/despawned in flight -&gt; CE 3c Retarget={1}, ShootLine/KeepBurst=false (Spray Postfix skipped!)</AMC_CE_Targeting_FailDiedInFlight>
+  <AMC_CE_Targeting_FailDowned>Target {0} downed -&gt; CE 3c Retarget={1}, TryCastShot=false (Spray Postfix skipped!)</AMC_CE_Targeting_FailDowned>
+  <AMC_CE_Targeting_FailDestroyed>Target {0} destroyed/despawned -&gt; ShootLine/KeepBurst=false (Spray Postfix skipped!)</AMC_CE_Targeting_FailDestroyed>
+  <AMC_CE_Targeting_FailCastFalse>TryCastShot returned false on {0} (No ShootLine / KeepBurst=false / Ammo check; Spray Postfix skipped!)</AMC_CE_Targeting_FailCastFalse>
+  <AMC_CE_Targeting_EndTurretDisabled>Turret Disabled / Power Lost</AMC_CE_Targeting_EndTurretDisabled>
+  <AMC_CE_Targeting_EndHoldFire>Manual Hold Fire</AMC_CE_Targeting_EndHoldFire>
+  <AMC_CE_Targeting_EndMagazineSprayHold>Magazine Depleted (Spray Hold: {0} shots)</AMC_CE_Targeting_EndMagazineSprayHold>
+  <AMC_CE_Targeting_EndMagazineDepleted>Magazine Depleted ({0}/{1} shots)</AMC_CE_Targeting_EndMagazineDepleted>
+  <AMC_CE_Targeting_EndBurstLimitMagEmpty>Reached Burst Limit &amp; Mag Empty ({0}/{1})</AMC_CE_Targeting_EndBurstLimitMagEmpty>
+  <AMC_CE_Targeting_EndSprayHoldCompleted>Spray Hold Completed ({0} shots, Base {1})</AMC_CE_Targeting_EndSprayHoldCompleted>
+  <AMC_CE_Targeting_EndBurstLimit>Reached Burst Limit ({0}/{1})</AMC_CE_Targeting_EndBurstLimit>
+  <AMC_CE_Targeting_EndTargetKilled>Target Killed</AMC_CE_Targeting_EndTargetKilled>
+  <AMC_CE_Targeting_EndTargetDowned>Target Downed</AMC_CE_Targeting_EndTargetDowned>
+  <AMC_CE_Targeting_EndTargetDespawned>Target Despawned / Left Map</AMC_CE_Targeting_EndTargetDespawned>
+  <AMC_CE_Targeting_EndTargetDestroyed>Target Destroyed</AMC_CE_Targeting_EndTargetDestroyed>
+  <AMC_CE_Targeting_EndOutOfRange>Target Out of Range ({0}c &gt; {1}c)</AMC_CE_Targeting_EndOutOfRange>
+  <AMC_CE_Targeting_EndInsideMinRange>Target Inside Min Range ({0}c &lt; {1}c)</AMC_CE_Targeting_EndInsideMinRange>
+  <AMC_CE_Targeting_EndLoSLost>Line of Sight Lost</AMC_CE_Targeting_EndLoSLost>
+  <AMC_CE_Targeting_EndTargetLost>Target Lost / Cleared</AMC_CE_Targeting_EndTargetLost>
+  <AMC_CE_Targeting_EndAbortedBeforeFirstShot>Aborted Before First Shot</AMC_CE_Targeting_EndAbortedBeforeFirstShot>
+  <AMC_CE_Targeting_EndInterrupted>Interrupted Early ({0}/{1} shots)</AMC_CE_Targeting_EndInterrupted>
+
+  <!-- Targeting viewer: the burst trace (one entry per event of the burst) -->
+  <AMC_CE_Targeting_EventStart>Start -&gt; {0}</AMC_CE_Targeting_EventStart>
+  <AMC_CE_Targeting_EventSpraySwitch>Shot#{0} [Spray:{1}] {2} ({3}sh) -&gt; {4}</AMC_CE_Targeting_EventSpraySwitch>
+  <AMC_CE_Targeting_EventSprayNoTarget>Shot#{0} [Spray:{1}] No other target in cone from {2}</AMC_CE_Targeting_EventSprayNoTarget>
+  <AMC_CE_Targeting_EventReleaseReason>Shot#{0} [Cont.Fire Release] {1} from {2}</AMC_CE_Targeting_EventReleaseReason>
+  <AMC_CE_Targeting_EventReleaseConeClear>Shot#{0} [Cont.Fire Release] Cone clear from {1}</AMC_CE_Targeting_EventReleaseConeClear>
+  <AMC_CE_Targeting_EventPreserveAmmoRetarget>Shot#{0} [PreserveAmmo+CE Retarget] {1} -&gt; {2}</AMC_CE_Targeting_EventPreserveAmmoRetarget>
+  <AMC_CE_Targeting_EventPreserveAmmoAbort>Shot#{0} [ABORT:PreserveAmmo] {1} downed; CE 3c Retarget failed before Spray Postfix</AMC_CE_Targeting_EventPreserveAmmoAbort>
+  <AMC_CE_Targeting_EventPreShotAbort>Shot#{0} [ABORT:TryCastShot=false] {1}</AMC_CE_Targeting_EventPreShotAbort>
+  <AMC_CE_Targeting_EventCERetarget>Shot#{0} [CE Retarget] {1} -&gt; {2}</AMC_CE_Targeting_EventCERetarget>
+  <AMC_CE_Targeting_EventCERetargetStillNote>(Turret target still {0})</AMC_CE_Targeting_EventCERetargetStillNote>
+
+  <!-- Continuous firing with Combat Extended: why the gunner switched target or released the trigger (shown in the targeting viewer) -->
+  <AMC_CE_ContinuousFiring_PreShotForcedNotBurstTarget>Pre-Shot: Forced Target Is Not The Burst's Target</AMC_CE_ContinuousFiring_PreShotForcedNotBurstTarget>
+  <AMC_CE_ContinuousFiring_PreShotForcedDead>Pre-Shot: Forced Target Dead</AMC_CE_ContinuousFiring_PreShotForcedDead>
+  <AMC_CE_ContinuousFiring_PreShotForcedLoSLost>Pre-Shot: Forced Target LoS Lost</AMC_CE_ContinuousFiring_PreShotForcedLoSLost>
+  <AMC_CE_ContinuousFiring_PreShotTargetDead>Pre-Shot: Target Dead</AMC_CE_ContinuousFiring_PreShotTargetDead>
+  <AMC_CE_ContinuousFiring_PreShotTargetDowned>Pre-Shot: Target Downed</AMC_CE_ContinuousFiring_PreShotTargetDowned>
+  <AMC_CE_ContinuousFiring_PreShotArmored>Pre-Shot: Armored/Ignored</AMC_CE_ContinuousFiring_PreShotArmored>
+  <AMC_CE_ContinuousFiring_PreShotLoSLost>Pre-Shot: LoS Lost</AMC_CE_ContinuousFiring_PreShotLoSLost>
+  <AMC_CE_ContinuousFiring_ForcedNotBurstTarget>Forced Target Is Not The Burst's Target</AMC_CE_ContinuousFiring_ForcedNotBurstTarget>
+  <AMC_CE_ContinuousFiring_Armored>Armored/Ineffective ({0}sh/{1}s, -HP {2}%, ignore {3}s)</AMC_CE_ContinuousFiring_Armored>
+  <AMC_CE_ContinuousFiring_ArmoredSlewOutside>{0} -&gt; Slew Outside Cone</AMC_CE_ContinuousFiring_ArmoredSlewOutside>
+  <AMC_CE_ContinuousFiring_ArmoredCeaseFire>{0} -&gt; Cease Fire (No Other Targets)</AMC_CE_ContinuousFiring_ArmoredCeaseFire>
+  <AMC_CE_ContinuousFiring_TargetDead>Target Dead</AMC_CE_ContinuousFiring_TargetDead>
+  <AMC_CE_ContinuousFiring_TargetDowned>Target Downed</AMC_CE_ContinuousFiring_TargetDowned>
+  <AMC_CE_ContinuousFiring_Quota>Quota {0}/{1}</AMC_CE_ContinuousFiring_Quota>
 </LanguageData>

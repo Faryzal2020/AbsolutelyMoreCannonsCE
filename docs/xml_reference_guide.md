@@ -122,7 +122,7 @@ DefModExtensions are custom data structures attached to RimWorld `Def`s inside t
 | `<barrelSpacing>` | `float` | `1.0` | Distance between multi-barrel instances measured in tiles. |
 | `<sequentialFiring>` | `bool` | `false` | When `true`, cycles recoil/firing animations sequentially through barrels per shot rather than animating all together. |
 | `<maxRPMs>` | `List<float>` | `[]` | Selectable fire-rate RPM options accessible on the player gizmo menu. |
-| `<selectableBurstCounts>`| `List<int>` | `[]` | Selectable burst fire counts accessible on the player gizmo menu. |
+| `<selectableBurstCounts>`| `List<int>` | `[]` | Selectable burst fire counts accessible on the player gizmo menu. The "Burst: N" command is always shown when there is more than one count; it is disabled (with the reason) outside a burst fire mode and while Continuous Firing is on. |
 | `<recoilAnimation>` | `RecoilAnimation` | *Sub-object* | Configuration for barrel kickback recoil motion (see below). |
 | `<spinningAnimation>` | `SpinningAnimation` | *Sub-object* | Configuration for multi-frame rotary gatling spin animations (see below). |
 | `<firingAnimation>` | `FiringAnimation` | *Sub-object* | Configuration for barrel scale pulse, muzzle flashes, and burst sound loops (see below). |
@@ -313,6 +313,7 @@ ThingComponents are active runtime components defined inside the `<comps>` list 
 * **Comp Class**: `AbsolutelyMoreCannons.CompTurretSmoker`
 * **Target Def**: `ThingDef` (Turrets)
 * **Description**: Multi-stage smoke and particle system handling muzzle puff, barrel heat smoke emissions, and radial ground shockwave puffs.
+* **Rate limit (not an XML field)**: each turret spawns at most 1200 muzzle smoke packages and 1200 shockwave smoke packages a minute (one of each every 3 ticks; a package is all the smoke of one shot). A faster gun skips the smoke of the shots in between; heat smoke is not limited. The limit is fixed in code (`Shared/SmokePackageThrottle.cs`).
 
 #### Parameters:
 

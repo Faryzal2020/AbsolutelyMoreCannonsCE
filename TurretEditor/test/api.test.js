@@ -157,4 +157,61 @@ test('read-only API surface', async (t) => {
     assert.equal(mfRes.headers['content-type'], 'image/png');
     assert.ok(mfRes.rawPayload.length > 1000);
   });
+
+  await t.test('casing views link a turret to the casing-dropping ammo of its AmmoSet and follow pending edits', async () => {
+    const FLAK = 'Turret_20mmFlak38_Base';
+    const { body: turretBody } = await app.get(`/api/turrets/${FLAK}`);
+    const { status, body } = await app.get(`/api/turrets/${FLAK}/casing`);
+    assert.equal(status, 200);
+    const { casing } = body;
+    assert.equal(casing.drops, true);
+    assert.equal(casing.ammoSet, turretBody.turret.ammo.ammoSet);
+    assert.ok(casing.ammo.length > 0 && casing.ammo.length <= casing.ammoCount);
+    assert.equal(casing.hasGunDraw, turretBody.turret.gunDraw.enabled);
+    assert.equal(casing.offset.join(','), turretBody.turret.gunDraw.casingOffset.replace(/[()\s]/g, ''));
+
+    // ammo def -> projectile -> casingMoteDefname -> FleckDef -> texPath
+    const [first] = casing.ammo;
+    for (const key of ['defName', 'label', 'projectile', 'moteDef']) assert.ok(first[key], `${key} is set`);
+    assert.equal(first.fleck.found, true, `${first.moteDef} is a FleckDef of the mod`);
+    assert.ok(first.texPath.length > 0);
+    assert.ok(first.fleck.drawSize.every((n) => n > 0));
+    assert.ok(first.fleck.solidTime > 0);
+
+    // The collection carries the same view for every turret, direct and indirect defs apart.
+    const { body: all } = await app.get('/api/casings');
+    const { body: turrets } = await app.get('/api/turrets');
+    assert.equal(all.count, turrets.count);
+    assert.deepEqual(all.casings[FLAK], casing);
+    assert.equal(all.withCasings, Object.values(all.casings).filter((c) => c.drops).length);
+    assert.ok(all.withCasings > 0);
+
+    // A pending turret edit shows without injecting.
+    await app.put(`/api/turrets/${FLAK}`, { gunDraw: { casingOffset: '0.25,-0.75', casingAngleOffset: 33 } });
+    const { body: edited } = await app.get(`/api/turrets/${FLAK}/casing`);
+    assert.deepEqual(edited.casing.offset, [0.25, -0.75]);
+    assert.equal(edited.casing.angleOffset, 33);
+    await app.post(`/api/turrets/${FLAK}/revert`);
+
+    // Switching dropsCasings off on every ammo of the set leaves the turret with nothing to draw.
+    for (const a of casing.ammo) await app.put(`/api/ammo/${a.defName}`, { direct: { dropsCasings: false } });
+    const { body: none } = await app.get(`/api/turrets/${FLAK}/casing`);
+    assert.equal(none.casing.drops, false);
+    assert.deepEqual(none.casing.ammo, []);
+    assert.equal(none.casing.ammoCount, casing.ammoCount);
+    await app.post('/api/revert-all-ammo');
+    const { body: back } = await app.get(`/api/turrets/${FLAK}/casing`);
+    assert.deepEqual(back.casing, casing);
+
+    // Deriving the view stores nothing on the turret record.
+    const { body: after } = await app.get(`/api/turrets/${FLAK}`);
+    assert.deepEqual(after.turret, turretBody.turret);
+
+    const missing = await app.get('/api/turrets/Nope_Does_Not_Exist/casing');
+    assert.equal(missing.status, 404);
+    assert.equal(missing.body.ok, false);
+
+    const { body: spec } = await app.get('/api/openapi.json');
+    assert.ok(spec.paths['/api/casings'] && spec.paths['/api/turrets/{defName}/casing']);
+  });
 });

@@ -20,6 +20,7 @@
     <!-- The open-top geometry (pure, shared by both payloads) that the gun shield's rules build on (Task 17). -->
     <Compile Include="../AbsolutelyMoreCannons/Shared/OpenTopGeometry.cs" Link="OpenTopGeometry.cs" />
     <Compile Include="../AbsolutelyMoreCannons/Shared/HighRpmSpacing.cs" Link="HighRpmSpacing.cs" />
+    <Compile Include="../AbsolutelyMoreCannons/Shared/SmokePackageThrottle.cs" Link="SmokePackageThrottle.cs" />
     <Compile Include="AccuracyModelTests.cs" />
     <Compile Include="MountedRecoilTests.cs" />
     <Compile Include="GunnerSkillTests.cs" />
@@ -34,5 +35,6 @@
     <Compile Include="AmmoBurnRulesTests.cs" />
     <Compile Include="ShellingRulesTests.cs" />
     <Compile Include="CIWSRulesTests.cs" />
+    <Compile Include="SmokePackageThrottleTests.cs" />
   </ItemGroup>
 </Project>

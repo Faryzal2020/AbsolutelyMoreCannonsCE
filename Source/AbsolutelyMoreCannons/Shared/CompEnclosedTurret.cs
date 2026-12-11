@@ -52,8 +52,8 @@ namespace AbsolutelyMoreCannons
 
                     yield return new Command_Action
                     {
-                        defaultLabel = Props.dismountGizmoLabel,
-                        defaultDesc = Props.dismountGizmoDesc,
+                        defaultLabel = Props.dismountGizmoLabel ?? "AMC_Dismount_Label".Translate().ToString(),
+                        defaultDesc = Props.dismountGizmoDesc ?? "AMC_Dismount_Desc".Translate().ToString(),
                         icon = iconTex,
                         action = () => EjectOperator(operatorPawn)
                     };

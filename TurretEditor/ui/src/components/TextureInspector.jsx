@@ -1,6 +1,10 @@
 import React from 'react';
+import { api } from '../api.js';
 import { Button, Icon, Pill } from './ui.jsx';
 import { openTopOverlay, parseVec3, rotateVecXZ } from '../openTopOverlay.js';
+import {
+  casingOverlay, spawnCasing, stepCasing, casingAlpha, addCasing, DEFAULT_CASING_FLECK,
+} from '../casingOverlay.js';
 
 const SUBFOLDER_ORDER = [
   'Autocannons',
@@ -141,7 +145,16 @@ const DEFAULT_LAYERS = {
   smokeMuzzle: true,
   smokeHeat: true,
   smokeShockwave: true,
+  casings: true,
 };
+
+// Casing ejection overlay (rose; no other overlay uses it) and the stand-in for a casing sprite that is
+// loading or missing.
+const CASING_COLOR = '#fb7185';
+const CASING_SWATCH = '#e11d48';
+const CASING_BRASS = '#c9a227';
+
+const casingTextureUrl = (texPath) => (texPath ? `/api/texture?texPath=${encodeURIComponent(texPath)}` : null);
 
 export default function TextureInspector({ turrets, onEdit }) {
   const [sidebarSearch, setSidebarSearch] = React.useState('');
@@ -155,6 +168,10 @@ export default function TextureInspector({ turrets, onEdit }) {
   const [pan, setPan] = React.useState({ x: 0, y: 0 });
   const [darkBg, setDarkBg] = React.useState(true);
   const [burstUiState, setBurstUiState] = React.useState({ active: false, shotsFired: 0, totalShots: 0 });
+  // GET /api/casings: turret defName -> casing view (null until loaded), and the ammo whose casing is animated
+  const [casings, setCasings] = React.useState(null);
+  const [casingsError, setCasingsError] = React.useState('');
+  const [casingAmmoDef, setCasingAmmoDef] = React.useState('');
 
   const canvasRef = React.useRef(null);
   const imageCacheRef = React.useRef(new Map());
@@ -179,6 +196,7 @@ export default function TextureInspector({ turrets, onEdit }) {
     mfRow: 0,
     mfActiveIndex: -1,
     spinFrame: 0,
+    casings: [],
     lastTimestamp: 0,
     tickAccumulator: 0,
   });
@@ -287,6 +305,35 @@ export default function TextureInspector({ turrets, onEdit }) {
     return currentFileEntry.direct || currentFileEntry.indirect || null;
   }, [currentFileEntry, activeMode]);
 
+  // Casing data is derived on the server from the live turret & ammo records, so reload it when they change
+  React.useEffect(() => {
+    let cancelled = false;
+    api.casings()
+      .then((res) => {
+        if (cancelled) return;
+        setCasings(res.casings || {});
+        setCasingsError('');
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setCasings({});
+        setCasingsError(err.message);
+      });
+    return () => { cancelled = true; };
+  }, [turrets]);
+
+  // Casing view of the active turret/mode (null: none of its ammo drops casings, or not loaded yet)
+  const activeCasing = React.useMemo(() => {
+    const c = activeTurret && casings ? casings[activeTurret.defName] : null;
+    return c?.drops ? c : null;
+  }, [casings, activeTurret]);
+
+  // The ammo whose casing the burst simulation throws: the picked one, else the first
+  const casingAmmo = React.useMemo(() => {
+    if (!activeCasing) return null;
+    return activeCasing.ammo.find((a) => a.defName === casingAmmoDef) || activeCasing.ammo[0] || null;
+  }, [activeCasing, casingAmmoDef]);
+
   // Reset burst simulation when switching turret
   React.useEffect(() => {
     const sim = simRef.current;
@@ -297,6 +344,7 @@ export default function TextureInspector({ turrets, onEdit }) {
     sim.barrelFiringTicks = [];
     sim.mfTicksRemaining = 0;
     sim.spinFrame = 0;
+    sim.casings = [];
     setBurstUiState({ active: false, shotsFired: 0, totalShots: 0 });
   }, [activeTurret]);
 
@@ -325,6 +373,20 @@ export default function TextureInspector({ turrets, onEdit }) {
     img.src = url;
     return record;
   }, []);
+
+  // Preload the casing sprites of the active turret so the first simulated shot already has one
+  React.useEffect(() => {
+    for (const a of activeCasing?.ammo || []) getImage(casingTextureUrl(a.texPath));
+  }, [activeCasing, getImage]);
+
+  // Live inputs of the casing thrown per simulated shot, read by the simulation loop without restarting it
+  const casingSimRef = React.useRef({ on: false, casing: null, ammo: null, heading: 90 });
+  casingSimRef.current = {
+    on: Boolean(layers.casings && activeCasing && casingAmmo),
+    casing: activeCasing,
+    ammo: casingAmmo,
+    heading: rotation,
+  };
 
   // Preload textures for the active turret (including all rotary spin frames if spinning.enabled)
   const textureStatus = React.useMemo(() => {
@@ -477,6 +539,7 @@ export default function TextureInspector({ turrets, onEdit }) {
     sim.barrelFiringTicks = new Array(nBarrels).fill(0);
     sim.mfTicksRemaining = 0;
     sim.mfDuration = 6;
+    sim.casings = [];
     sim.lastTimestamp = performance.now();
     sim.tickAccumulator = 1; // Trigger immediate tick
 
@@ -493,6 +556,7 @@ export default function TextureInspector({ turrets, onEdit }) {
     sim.barrelFiringTicks = [];
     sim.mfTicksRemaining = 0;
     sim.spinFrame = 0;
+    sim.casings = [];
     setBurstUiState({ active: false, shotsFired: 0, totalShots: 0 });
     setImageTick((n) => n + 1);
   }, []);
@@ -547,6 +611,16 @@ export default function TextureInspector({ turrets, onEdit }) {
               sim.mfActiveIndex = -1; // all offsets
             }
           }
+
+          // Throw this shot's spent casing (Casings.ThrowFleck), aimed where the head points right now
+          const live = casingSimRef.current;
+          if (live.on) {
+            addCasing(sim.casings, {
+              ...spawnCasing(live.casing, live.heading),
+              fleck: live.ammo.fleck || DEFAULT_CASING_FLECK,
+              url: casingTextureUrl(live.ammo.texPath),
+            });
+          }
         } else {
           sim.ticksToNextShot--;
         }
@@ -589,7 +663,13 @@ export default function TextureInspector({ turrets, onEdit }) {
         sim.spinFrame = (sim.spinFrame + 0.5) % frameCount;
       }
 
-      if (!anyAnimating) {
+      // 5. Advance spent casings (flight, skid, rest) and drop the ones whose fleck life is over.
+      // They outlive the burst, so they keep the loop running but not the barrel spin above.
+      if (sim.casings.length > 0) {
+        sim.casings = sim.casings.filter((p) => stepCasing(p, p.fleck));
+      }
+
+      if (!anyAnimating && sim.casings.length === 0) {
         sim.active = false;
         sim.spinFrame = 0;
         setBurstUiState({ active: false, shotsFired: sim.shotsFired, totalShots: sim.totalShots });
@@ -973,6 +1053,37 @@ export default function TextureInspector({ turrets, onEdit }) {
       }
     }
 
+    // 7b. Spent casings of the burst simulation (flecks on MoteOverhead, above the turret top).
+    // Sprite size = fleck drawSize x thrown scale; fleck rotation is compass degrees, texture up = North.
+    if (layers.casings && sim.casings.length > 0) {
+      for (const p of sim.casings) {
+        const alpha = casingAlpha(p, p.fleck);
+        if (alpha <= 0) continue;
+        const pos = toScreen(p.x, p.z);
+        const wPx = p.fleck.drawSize[0] * p.scale * tilePx;
+        const hPx = p.fleck.drawSize[1] * p.scale * tilePx;
+        const rec = getImage(p.url);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(pos.x, pos.y);
+        ctx.rotate((p.rotation * Math.PI) / 180);
+        if (rec?.status === 'loaded' && rec.img) {
+          ctx.drawImage(rec.img, -wPx / 2, -hPx / 2, wPx, hPx);
+        } else {
+          // Sprite still loading or missing: a small brass rectangle
+          const rw = Math.max(3, wPx * 0.3);
+          const rh = Math.max(6, hPx * 0.7);
+          ctx.fillStyle = CASING_BRASS;
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.88)';
+          ctx.lineWidth = 1;
+          ctx.fillRect(-rw / 2, -rh / 2, rw, rh);
+          ctx.strokeRect(-rw / 2, -rh / 2, rw, rh);
+        }
+        ctx.restore();
+      }
+    }
+
     // Helper to draw a distinct X or O (circle) marker at world (wx, wz)
     const drawMarker = (wx, wz, color, label = '', sizePx = 7) => {
       const p = toScreen(wx, wz);
@@ -1201,6 +1312,75 @@ export default function TextureInspector({ turrets, onEdit }) {
       }
     }
 
+    // 11. Casing ejection (Casings.ThrowFleck): spawn point = centre + CasingOffset turned with the head,
+    // arrow = mean ejection direction x typical travel, fan = random spread out to the farthest travel.
+    // Canvas angle = compass angle - 90°.
+    const casingGeo = layers.casings ? casingOverlay(activeCasing, rotation) : null;
+    if (casingGeo) {
+      const from = toScreen(casingGeo.spawn.x, casingGeo.spawn.z);
+      const tip = toScreen(casingGeo.tip.x, casingGeo.tip.z);
+      const reachPx = casingGeo.distance.max * tilePx;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.16)';
+      ctx.strokeStyle = 'rgba(251, 113, 133, 0.6)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      if (casingGeo.fan.toDeg - casingGeo.fan.fromDeg >= 360) {
+        ctx.arc(from.x, from.y, reachPx, 0, Math.PI * 2);
+      } else {
+        const a1 = ((casingGeo.fan.fromDeg - 90) * Math.PI) / 180;
+        const a2 = ((casingGeo.fan.toDeg - 90) * Math.PI) / 180;
+        ctx.moveTo(from.x, from.y);
+        ctx.arc(from.x, from.y, reachPx, a1, a2, false);
+        ctx.closePath();
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      // Random spawn box (CasingOffsetRandomRange)
+      if (casingGeo.jitter) {
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        casingGeo.jitter.forEach((corner, i) => {
+          const c = toScreen(corner.x, corner.z);
+          if (i === 0) ctx.moveTo(c.x, c.y);
+          else ctx.lineTo(c.x, c.y);
+        });
+        ctx.closePath();
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Arrow with the same dark halo as the markers
+      const arrowAngle = Math.atan2(tip.y - from.y, tip.x - from.x);
+      const headPx = 8;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const [lineWidth, strokeStyle] of [[4.2, 'rgba(15, 23, 42, 0.88)'], [2.2, CASING_COLOR]]) {
+        ctx.lineWidth = lineWidth;
+        ctx.strokeStyle = strokeStyle;
+        ctx.beginPath();
+        ctx.moveTo(from.x, from.y);
+        ctx.lineTo(tip.x, tip.y);
+        ctx.moveTo(tip.x - headPx * Math.cos(arrowAngle - 0.45), tip.y - headPx * Math.sin(arrowAngle - 0.45));
+        ctx.lineTo(tip.x, tip.y);
+        ctx.lineTo(tip.x - headPx * Math.cos(arrowAngle + 0.45), tip.y - headPx * Math.sin(arrowAngle + 0.45));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      drawMarker(
+        casingGeo.spawn.x,
+        casingGeo.spawn.z,
+        CASING_COLOR,
+        casingGeo.noGunDraw
+          ? 'Casing (centre)'
+          : `Casing (${activeCasing.offset[0]},${activeCasing.offset[1]}) ${activeCasing.angleOffset}°`,
+        6,
+      );
+    }
+
     // Center origin crosshair (0, 0)
     ctx.save();
     ctx.fillStyle = '#ffffff';
@@ -1213,7 +1393,7 @@ export default function TextureInspector({ turrets, onEdit }) {
     ctx.restore();
 
     ctx.restore();
-  }, [activeTurret, sceneMeta, textureStatus, rotation, layers, markerShape, zoom, pan, darkBg, imageTick]);
+  }, [activeTurret, sceneMeta, textureStatus, activeCasing, getImage, rotation, layers, markerShape, zoom, pan, darkBg, imageTick]);
 
   // Re-render on window resize
   React.useEffect(() => {
@@ -1264,6 +1444,37 @@ export default function TextureInspector({ turrets, onEdit }) {
 
   const hasDualModes = Boolean(currentFileEntry?.direct && currentFileEntry?.indirect);
   const markerGlyph = markerShape === 'O' ? '◯' : '✕';
+
+  // Casing-dropping ammo of the active turret, grouped by the fleck (sprite) it throws
+  const casingFleckGroups = [];
+  for (const a of activeCasing?.ammo || []) {
+    let group = casingFleckGroups.find((g) => g.moteDef === a.moteDef);
+    if (!group) {
+      group = { moteDef: a.moteDef, texPath: a.texPath, found: Boolean(a.fleck?.found), labels: [] };
+      casingFleckGroups.push(group);
+    }
+    group.labels.push(a.label);
+  }
+  // The random ranges of the GunDrawExtension that are in effect: the angle, speed and air-time ranges need
+  // AdvancedCasingVariables (and a minimum above 0 for the last two); the spawn jitter needs a CasingOffset
+  const casingRangeNote = activeCasing?.hasGunDraw
+    ? [
+      activeCasing.advanced && activeCasing.angleOffsetRange.some((n) => n !== 0)
+        ? `angle ${activeCasing.angleOffsetRange.join('~')}°` : '',
+      activeCasing.advanced && activeCasing.speedOverrideRange[0] > 0
+        ? `speed ${activeCasing.speedOverrideRange.join('~')}` : '',
+      activeCasing.advanced && activeCasing.lifeTimeOverrideRange[0] > 0
+        ? `air time ${activeCasing.lifeTimeOverrideRange.join('~')}s` : '',
+      activeCasing.offset.some((n) => n !== 0) && activeCasing.offsetRandomRange.some((n) => n !== 0)
+        ? `offset ±(${activeCasing.offsetRandomRange.join(',')})` : '',
+    ].filter(Boolean).join(' ')
+    : '';
+  let casingLayerTitle = 'No ammo of this turret drops casings';
+  if (casingsError) casingLayerTitle = `Casing data unavailable: ${casingsError}`;
+  else if (!casings) casingLayerTitle = 'Loading casing data…';
+  else if (activeCasing) {
+    casingLayerTitle = `${activeCasing.ammo.length} of ${activeCasing.ammoCount} ammo types in ${activeCasing.ammoSet} drop casings`;
+  }
 
   return (
     <div className="tex-inspector-layout">
@@ -1685,6 +1896,21 @@ export default function TextureInspector({ turrets, onEdit }) {
                   {markerGlyph} Shockwave
                 </span>
               </label>
+
+              <label
+                className={`tex-check${!activeCasing ? ' disabled' : ''}`}
+                title={casingLayerTitle}
+              >
+                <input
+                  type="checkbox"
+                  checked={layers.casings}
+                  disabled={!activeCasing}
+                  onChange={() => toggleLayer('casings')}
+                />
+                <span className="tex-marker-swatch" style={{ color: CASING_SWATCH }}>
+                  {markerGlyph} Casing ejection
+                </span>
+              </label>
             </div>
 
             {/* Interactive Canvas Viewport */}
@@ -1735,6 +1961,43 @@ export default function TextureInspector({ turrets, onEdit }) {
                   <span className="mono muted">
                     size={activeTurret.muzzleFlash.drawSize} offsets=[{activeTurret.muzzleFlash.offsets.join(', ')}]
                   </span>
+                </div>
+              )}
+              {activeCasing && (
+                <div className="tex-meta-item" style={{ flexWrap: 'wrap' }}>
+                  <span className="muted">Casings:</span>{' '}
+                  {casingFleckGroups.map((g) => (
+                    <span key={g.moteDef} title={g.found ? g.texPath : `No FleckDef ${g.moteDef} in this mod's XML`}>
+                      <strong className="mono">{g.moteDef}</strong>{' '}
+                      <span className="mono muted">
+                        ({g.labels.join(', ')}){g.found ? '' : ' fleck def not found'}
+                      </span>
+                    </span>
+                  ))}
+                  {activeCasing.ammo.length < activeCasing.ammoCount && (
+                    <span className="mono muted">
+                      {activeCasing.ammo.length}/{activeCasing.ammoCount} ammo types
+                    </span>
+                  )}
+                  <span className="mono muted">
+                    {activeCasing.hasGunDraw
+                      ? `· offset=(${activeCasing.offset[0]},${activeCasing.offset[1]}) angleOffset=${activeCasing.angleOffset}°`
+                      : '· no GunDrawExtension: ejects from the turret centre'}
+                    {' '}· recoil={activeCasing.recoil}
+                    {casingRangeNote ? ` · random: ${casingRangeNote}` : ''}
+                  </span>
+                  {casingFleckGroups.length > 1 && (
+                    <select
+                      value={casingAmmo?.defName || ''}
+                      onChange={(e) => setCasingAmmoDef(e.target.value)}
+                      title="Ammo whose casing the burst simulation throws"
+                      style={{ fontSize: 11.5, padding: '1px 4px' }}
+                    >
+                      {activeCasing.ammo.map((a) => (
+                        <option key={a.defName} value={a.defName}>{a.label} · {a.moteDef}</option>
+                      ))}
+                    </select>
+                  )}
                 </div>
               )}
               {hasDualModes && (

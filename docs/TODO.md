@@ -4,7 +4,7 @@ Problems found during the dual-mode work that are not yet done or settled. Archi
 [docs/archive/TODO-done.md](archive/TODO-done.md) (closed/fixed) and
 [docs/archive/TODO-settled.md](archive/TODO-settled.md) (owner-decided, kept, or documented as no action).
 
-Pending: 74 items (2026-12-10 split; 7 implemented and 1 settled added to the archive; 2026-12-11: item 147 added and closed, item 148 added).
+Pending: 77 items (2026-12-10 split; 7 implemented and 1 settled added to the archive; 2026-12-11: item 147 added and closed, items 148, 149, 151 and 152 added, item 150 added and closed).
 
 Implemented on `feature/todo-implementation` but still pending a dedicated in-game case: TODO 19, 37, 38, 47, 66, 116, 118, 119, 145b, 146.
 
@@ -212,6 +212,18 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 - **What a player would see:** with CE, when a burst is moved to another target without the turret's own target moving (CE's own retarget to a target within 3 cells does that), the barrel keeps pointing at the first target while the shots go to the second.
 - **Not known:** whether the new traverse is meant to follow the turret's target only. If it is, the check should become a fact; if not, the shared step should follow the verb's target during a burst, as the kernel's does.
 - **Until decided:** the case fails in CE mode in every run. It is not in `DevTools/test/known_flaky.json` (it does not fail by chance).
+
+### 151. With CE, `ref-airburst` fails most runs: some direct-fire airburst shells fly past the held hostile without bursting (check `airburstProximity`)
+
+- **Seen:** 2026-12-11, `node DevTools/test/check.mjs --full` on `testing` at `3a67393` plus the working tree, game 1.7.5036, CE mode only (without CE the case passed). Then run by itself against one CE game: 4 of 4 failed with that day's DLL and 4 of 4 with the DLL committed in `3a67393`, so it is not from the 2026-12-11 changes; one single run with the committed DLL in a fresh game passed.
+- **Evidence:** of the 10 shells of `Turret_76mmOtomelaraC_Base` at a hostile held 40 cells north, 1 to 4 end 74 to 144 cells past it instead of 4.2 cells short of it (`facts.hostile.burstDistances`, e.g. `[4.2, 4.2, 4.2, 4.2, 144.19, 74.19, 4.2, 4.2, 76.99, 4.2]`); which shells differs from run to run, and once all 10 burst but 22 fragments a shell were counted where the spec gives 20. The fragments of the shells that do burst are exact.
+- **Not known:** why. A guess, not checked: an earlier shell's explosive fragments down the hostile, and the CE-mode fuse (`Shared/ProjectileCE_Airburst.cs`) leaves a downed pawn out, so the next shells have nothing to burst for until it is up again. The shell has thrown `Airburst_Fragment_Explosive` since 2026-12-10 (TODO 147).
+- **Until decided:** the case fails in CE mode in most runs. It is not in `DevTools/test/known_flaky.json`.
+
+### 152. The harness's `object_commands.mjs` test once read a turret's target back as null right after setting it
+
+- **Seen:** 2026-12-11, in `check.mjs --full` (step "harness tests"): `read_object failed: path segment 'thingIDNumber': the value before it is null` at `runner/tests/object_commands.mjs:83`, straight after `set_member currentTargetInt` to a new hostile Drifter. Run by itself afterwards it passed in both modes.
+- **Likely:** the fresh game was running between the two calls (TODO 53) and the turret dropped the target in a tick of its own.
 
 ## Possible mod bugs
 
@@ -559,3 +571,10 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 - **Idea:** when the kernel gets its own target choice (phase 4 Task 9), decide whether its prioritize-closest finder asks the gunner or the turret, and keep it the same as CE's; the `view-transfer` case keeps working either way since it turns prioritize closest off.
 
 - **Task 9 (2026-12-05):** the kernel keeps CE's behaviour: while prioritize closest decides, the same comp chooses from the turret's own position (`CompTurretPrioritizeClosest.TryEvaluateSmartTarget`, the turret as searcher); with it off, the kernel's search (`Standalone/Targeting/TurretTargeting.cs`) uses vanilla's searcher, the gunner of a manned turret, through vanilla's own `TargSearcher` (so view transfer applies). Whether the comp should ask the gunner stays open, for both modes.
+
+### 149. TurretEditor: 11 of its own tests fail against today's XML
+
+- **Seen:** 2026-12-11, `npm test` in `TurretEditor/` on commit 3a67393 plus the working tree (179 tests, 163 pass, 16 fail: 11 cases and their 5 suites). The same 11 fail with the editor's code of that commit, so they did not come from the casing visualizer added that day.
+- **Evidence:** the cases pin values of the turret XML that have changed since: `editing.test.js` ("weapon-def fields are written…", "nested modExtension and comp values…"), `mcp-building-comps.test.js` ("previously invisible extensions are extracted"), `mcp-weapon-comps.test.js` (three cases), `open-top-content.test.js` (both; e.g. `Turret_127mmSKC34_Base meleeProtection must be 0, got 0.5`), `variant-sync.test.js` (three cases).
+- **Idea:** make the cases read the value they expect from the XML (or from a fixture copy), so a rebalance does not break them.
+

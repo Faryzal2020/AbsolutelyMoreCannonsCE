@@ -35,7 +35,7 @@ namespace AbsolutelyMoreCannons
         /// </summary>
         public override string SettingsCategory()
         {
-            return "Absolutely More Cannons 2";
+            return "AMC_Settings_Category".Translate();
         }
 
         /// <summary>

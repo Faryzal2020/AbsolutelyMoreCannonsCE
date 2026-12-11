@@ -379,7 +379,7 @@ namespace AbsolutelyMoreCannons
             }
 
             WeatherDef curWeather = parent.Map.weatherManager?.curWeather;
-            string weatherLabel = curWeather?.label ?? "weather";
+            string weatherLabel = curWeather?.label ?? "AMC_Fabricator_FallbackWeather".Translate().ToString();
             if (curWeather != null && (curWeather.rainRate > 0.01f || curWeather.snowRate > 0.01f || curWeather.windSpeedFactor > 1.5f))
             {
                 tags.Add(FabricatorSituationTag.BadWeather);
@@ -403,10 +403,10 @@ namespace AbsolutelyMoreCannons
                 tags.Add(FabricatorSituationTag.NightTime);
             }
 
-            string ammoLabel = ammoCapacitorComp?.ActiveTicket?.ProducedAmmoDef?.label ?? "ammunition";
-            string moduleLabel = ammoCapacitorComp?.InstalledModule?.LabelShort ?? "module";
+            string ammoLabel = ammoCapacitorComp?.ActiveTicket?.ProducedAmmoDef?.label ?? "AMC_Fabricator_FallbackAmmo".Translate().ToString();
+            string moduleLabel = ammoCapacitorComp?.InstalledModule?.LabelShort ?? "AMC_Fabricator_FallbackModule".Translate().ToString();
             int upgLevel = ammoCapacitorComp?.upgradeLevel ?? 0;
-            string upgLabel = ammoCapacitorComp?.CurrentUpgradeDef?.label ?? $"Tier {upgLevel}";
+            string upgLabel = ammoCapacitorComp?.CurrentUpgradeDef?.label ?? "AMC_Fabricator_FallbackUpgrade".TranslateExact(upgLevel);
 
             return new SituationContext
             {
@@ -421,7 +421,7 @@ namespace AbsolutelyMoreCannons
                 hostilesPresent = cachedHostilesPresent,
                 nearbyCorpseLabel = cachedNearbyCorpseLabel,
                 colonyWealth = cachedColonyWealth,
-                newColonistLabel = pendingNewColonistName ?? "rookie",
+                newColonistLabel = pendingNewColonistName ?? "AMC_Fabricator_FallbackNewColonist".Translate().ToString(),
                 trackedWeaponLabel = trackedWeaponLabel,
                 trackedCraftSkill = trackedCraftSkill,
                 trackedMoodPct = trackedMoodPct,
@@ -600,7 +600,7 @@ namespace AbsolutelyMoreCannons
             string result = template;
             if (result.Contains("{PAWN}"))
             {
-                string pawnName = ctx.trackedPawn != null ? ctx.trackedPawn.LabelShort : "colonist";
+                string pawnName = ctx.trackedPawn != null ? ctx.trackedPawn.LabelShort : "AMC_Fabricator_FallbackPawn".Translate().ToString();
                 result = result.Replace("{PAWN}", pawnName);
             }
             if (result.Contains("{AMMO}"))
@@ -617,7 +617,7 @@ namespace AbsolutelyMoreCannons
             }
             if (result.Contains("{CORPSE}"))
             {
-                result = result.Replace("{CORPSE}", ctx.nearbyCorpseLabel ?? "that body");
+                result = result.Replace("{CORPSE}", ctx.nearbyCorpseLabel ?? "AMC_Fabricator_FallbackCorpse".Translate().ToString());
             }
             if (result.Contains("{WEALTH}"))
             {
@@ -625,11 +625,11 @@ namespace AbsolutelyMoreCannons
             }
             if (result.Contains("{NEW_COLONIST}"))
             {
-                result = result.Replace("{NEW_COLONIST}", ctx.newColonistLabel ?? "rookie");
+                result = result.Replace("{NEW_COLONIST}", ctx.newColonistLabel ?? "AMC_Fabricator_FallbackNewColonist".Translate().ToString());
             }
             if (result.Contains("{WEAPON}"))
             {
-                result = result.Replace("{WEAPON}", ctx.trackedWeaponLabel ?? "weapon");
+                result = result.Replace("{WEAPON}", ctx.trackedWeaponLabel ?? "AMC_Fabricator_FallbackWeapon".Translate().ToString());
             }
             if (result.Contains("{CRAFT_SKILL}"))
             {
@@ -641,7 +641,7 @@ namespace AbsolutelyMoreCannons
             }
             if (result.Contains("{WEATHER}"))
             {
-                result = result.Replace("{WEATHER}", ctx.weatherLabel ?? "weather");
+                result = result.Replace("{WEATHER}", ctx.weatherLabel ?? "AMC_Fabricator_FallbackWeather".Translate().ToString());
             }
             if (result.Contains("{TEMP}"))
             {
@@ -665,7 +665,7 @@ namespace AbsolutelyMoreCannons
             }
             if (result.Contains("{TURRET}"))
             {
-                result = result.Replace("{TURRET}", ctx.nearbyTurretLabel ?? "turret");
+                result = result.Replace("{TURRET}", ctx.nearbyTurretLabel ?? "AMC_Fabricator_FallbackTurret".Translate().ToString());
             }
             return result;
         }
@@ -787,14 +787,14 @@ namespace AbsolutelyMoreCannons
             {
                 yield return new Command_Action
                 {
-                    defaultLabel = "Dev: Trigger AI Thought",
-                    defaultDesc = "Forces the Ammo Fabricator to evaluate situational weights and emit a thought bubble.",
+                    defaultLabel = "AMC_Fabricator_DevTriggerThought".Translate(),
+                    defaultDesc = "AMC_Fabricator_DevTriggerThoughtDesc".Translate(),
                     action = () =>
                     {
                         bool emitted = TryEmitThought(eventTagFilter: null, ignoreGlobalCooldown: true, logDebugWeights: true);
                         if (!emitted)
                         {
-                            Messages.Message("No eligible FabricatorTopicDef matched current state.", MessageTypeDefOf.RejectInput, historical: false);
+                            Messages.Message("AMC_Fabricator_DevNoTopic".Translate(), MessageTypeDefOf.RejectInput, historical: false);
                         }
                     }
                 };

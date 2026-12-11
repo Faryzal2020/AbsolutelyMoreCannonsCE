@@ -844,8 +844,8 @@ namespace AbsolutelyMoreCannons
 
             yield return new Command_Toggle
             {
-                defaultLabel = sprayDisciplineEnabled ? "Continuous Firing: ON" : "Continuous Firing: OFF",
-                defaultDesc = $"When enabled, the rotary gunner will hold the trigger continuously and dynamically switch targets mid-burst after firing {ShotsPerTarget} rounds (or when a target is downed) as long as standing hostiles remain within a {CycleConeDegrees}° visual cone.\n\nAdaptive Armor Check: If a target loses less than {MinEffectiveHealthDrop * 100f:F0}% health after {IneffectiveTimeSeconds:F1}s ({IneffectiveMinShots}+ rounds), the gunner switches to other valid targets or ceases fire for {IneffectiveCooldownSeconds:F0}s to save ammunition.",
+                defaultLabel = (sprayDisciplineEnabled ? "AMC_ContinuousFiring_LabelOn" : "AMC_ContinuousFiring_LabelOff").Translate(),
+                defaultDesc = "AMC_ContinuousFiring_Desc".TranslateExact(ShotsPerTarget, CycleConeDegrees, (MinEffectiveHealthDrop * 100f).ToString("F0"), IneffectiveTimeSeconds.ToString("F1"), IneffectiveMinShots, IneffectiveCooldownSeconds.ToString("F0")),
                 icon = icon,
                 isActive = () => sprayDisciplineEnabled,
                 toggleAction = () =>

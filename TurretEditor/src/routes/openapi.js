@@ -86,6 +86,21 @@ export function openApiSpec() {
           responses: { 200: ok('Reverted record') },
         },
       },
+      '/api/turrets/{defName}/casing': {
+        get: {
+          tags: ['turrets'],
+          summary: 'Spent-casing view of one turret: the ammo of its AmmoSet that drops casings, each casing fleck and its texPath, and the gun\'s GunDrawExtension casing fields',
+          parameters: [{ name: 'defName', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: ok('Casing view (derived, read-only)'), 404: ok('Unknown def') },
+        },
+      },
+      '/api/casings': {
+        get: {
+          tags: ['turrets'],
+          summary: 'Spent-casing view of every turret, keyed by defName (used by the Texture Inspector)',
+          responses: { 200: ok('Casing views and how many turrets drop casings') },
+        },
+      },
       '/api/revert-all': {
         post: { tags: ['turrets'], summary: 'Discard all pending edits', responses: { 200: ok('Revert count') } },
       },

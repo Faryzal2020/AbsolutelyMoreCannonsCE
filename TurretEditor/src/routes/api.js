@@ -18,6 +18,7 @@ import {
 import {
   listMenuIcons, updateMenuIconConfigs, exportMenuIcons,
 } from '../services/menuIconService.js';
+import { listCasings, getCasing } from '../services/casingService.js';
 import { buildSheet, toCsv, toWorkbook, describeColumns, exportMeta, DATASETS } from '../services/exportService.js';
 import { FIELDS, COMPONENT_TOGGLES } from '../xml/fieldMap.js';
 import { openApiSpec } from './openapi.js';
@@ -82,6 +83,20 @@ export default async function apiRoutes(fastify, { db }) {
   });
 
   fastify.post('/api/revert-all', async () => ({ ok: true, reverted: revertAll(db) }));
+
+  // --- spent casings (Texture Inspector), derived and read-only ----------
+  fastify.get('/api/casings', async () => {
+    const casings = listCasings(db);
+    const all = Object.values(casings);
+    return { ok: true, count: all.length, withCasings: all.filter((c) => c.drops).length, casings };
+  });
+
+  fastify.get('/api/turrets/:defName/casing', async (request, reply) => {
+    const casing = getCasing(db, request.params.defName);
+    return casing
+      ? { ok: true, defName: request.params.defName, casing }
+      : notFound(reply, `Unknown def: ${request.params.defName}`);
+  });
 
   // --- ammunition endpoints ---------------------------------------------
   fastify.get('/api/ammo', async (request) => {

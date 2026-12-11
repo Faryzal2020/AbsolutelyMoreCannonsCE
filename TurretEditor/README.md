@@ -83,6 +83,8 @@ a browser. `GET /api/openapi.json` returns a full OpenAPI 3.1 description.
 | `PUT` | `/api/turrets/:defName` | Patch a record (nested objects deep-merge, arrays replace) |
 | `POST` | `/api/turrets/:defName/revert` | Discard edits for one turret |
 | `POST` | `/api/revert-all` | Discard all pending edits |
+| `GET` | `/api/turrets/:defName/casing` | Spent-casing view of one turret: casing-dropping ammo, casing fleck and texture, ejection offset (derived, read-only) |
+| `GET` | `/api/casings` | The same view for every turret, keyed by `defName` |
 | `POST` | `/api/restore` | Replace live state from a snapshot |
 | `GET` | `/api/diffs` | Unified JSON diff, database vs disk |
 | `GET` | `/api/diffs/:defName/xml` | Side-by-side original and pending XML |

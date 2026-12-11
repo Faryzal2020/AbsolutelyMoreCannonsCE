@@ -4,7 +4,7 @@ Moved out of [docs/TODO.md](../TODO.md) on 2026-12-10. These items are closed or
 and are cited by plans and commits. Pending work is in [docs/TODO.md](../TODO.md); owner-settled decisions are in
 [docs/archive/TODO-settled.md](TODO-settled.md).
 
-Count: 57 items.
+Count: 58 items.
 
 ## Before release
 
@@ -488,3 +488,10 @@ Count: 57 items.
   - `combat:explosion-not-ours`: the check compared the ratio of vanilla's wall damage to AMC's with fixed bands (2x, 4x); the 2026-12-10 damage changes moved AMC's number. The check now states mechanics only (every shell damages the wall; vanilla's is the same before and after AMC's; AMC's two agree); the ratio is a fact.
   - `combat:traverse-mid-burst` without CE: **a bug in the mod, fixed.** `Shared/HarmonyPatches_TurretViewTransfer.cs` `CustomLineOfSight` judged the end cell of a sight line, which vanilla's `GenSight.LineOfSight` does not. Since 2026-12-10 (`e62b480`), when every AMC turret got the view-transfer comp, no AMC turret could fire at a wall or any other thing that fills its cell without CE: it warmed up, began its burst, was refused, and warmed up again for ever. The walk now skips the end cell. The same case's failure with CE is another matter: [TODO 148](../TODO.md).
 - **Also on 2026-12-11** (the owner's rule that numbers are results, not verdicts; `AGENTS.md`): `combat_scenario.mjs` no longer fails a case for a number outside its band of CE's recorded one (it lists it in `facts.differsFromCe`; only a number CE has above zero that reads zero here fails), and `modes_scenario.mjs` records its timings beside CE's (`facts.comparedWithCe`) instead of checking them.
+
+### 150. With CE the mod logged 11 XML errors at load: AMC's casing flecks named a parent that exists only without CE (closed 2026-12-11)
+
+- **Seen:** 2026-12-11, `node DevTools/test/check.mjs` on `testing` at `3a67393` plus the working tree, game 1.7.5036: load check `ce-right-order` "unexpected errors: expected 0, got 11", and the CE test maps could not be built, so no CE case ran.
+- **Cause:** the 11 `AMC_Casing_*` flecks added to `Common/Defs/Effects/AMC_Effects.xml` in `3a67393` had `ParentName="AMC_StandIn_CasingFleckBase"`, which is defined in `Standalone/Defs/StandIns/Effects.xml` and so is not loaded with Combat Extended ("Could not find parent node"). With CE those flecks had no fleck system and no casing was drawn.
+- **What was done:** `AMC_Effects.xml` now defines its own abstract `AMC_CasingFleckBase` (thrown fleck, no acceleration, turned along its flight: the stand-in base's values) and the 11 flecks inherit it. Both CE load checks pass again; Standalone behaviour is unchanged.
+

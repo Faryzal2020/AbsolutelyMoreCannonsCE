@@ -80,20 +80,20 @@ namespace AbsolutelyMoreCannons
             if (LoadedFCSItem != null)
             {
                 gizmoIcon = LoadedFCSItem.def.uiIcon.OrMissing();
-                label = $"FCS: {LoadedFCSItem.def.label}";
-                desc = $"Currently loaded: {LoadedFCSItem.def.label}.\nClick to select a different module or eject the current one.";
+                label = "AMC_FCS_LabelLoaded".TranslateExact(LoadedFCSItem.def.label);
+                desc = "AMC_FCS_DescLoaded".TranslateExact(LoadedFCSItem.def.label);
             }
             else if (targetFCSDef != null)
             {
                 gizmoIcon = targetFCSDef.uiIcon.OrMissing();
-                label = $"Set FCS: {targetFCSDef.label}";
-                desc = $"Waiting for colonist to haul and load {targetFCSDef.label}.\nClick to change selection or cancel.";
+                label = "AMC_FCS_LabelPending".TranslateExact(targetFCSDef.label);
+                desc = "AMC_FCS_DescPending".TranslateExact(targetFCSDef.label);
             }
             else
             {
                 gizmoIcon = ContentFinder<Texture2D>.Get("UI/Commands/LoadFCS", false) ?? AMCTextures.Missing;
-                label = "Load FCS";
-                desc = "No Fire Control System loaded! Turret is inoperable.\nClick to select an FCS module for colonists to install.";
+                label = "AMC_FCS_LabelEmpty".Translate();
+                desc = "AMC_FCS_DescEmpty".Translate();
             }
 
             yield return new Command_Action
@@ -114,14 +114,14 @@ namespace AbsolutelyMoreCannons
             {
                 Texture2D ejectIcon = ContentFinder<Texture2D>.Get("UI/Commands/EjectFCS", false) ?? AMCTextures.Missing;
                 options.Add(new FloatMenuOption(
-                    "Unload / Clear FCS Target",
+                    "AMC_FCS_MenuUnload".Translate(),
                     () =>
                     {
                         targetFCSDef = null;
                         if (HasFCS && parent.Map != null)
                         {
                             innerContainer.TryDropAll(parent.Position, parent.Map, ThingPlaceMode.Near);
-                            Messages.Message($"Ejected Fire Control System from {parent.LabelCap}.", parent, MessageTypeDefOf.NeutralEvent);
+                            Messages.Message("AMC_FCS_Ejected".TranslateExact(parent.LabelCap), parent, MessageTypeDefOf.NeutralEvent);
                         }
                     },
                     ejectIcon,
@@ -143,8 +143,8 @@ namespace AbsolutelyMoreCannons
                 if (fcsDef == null) continue;
 
                 int mapCount = (map != null) ? map.resourceCounter.GetCount(fcsDef) : 0;
-                string statusText = mapCount > 0 ? $"Available on map: {mapCount}" : "None available on map";
-                string optionLabel = $"{fcsDef.LabelCap} ({statusText})";
+                string statusText = mapCount > 0 ? "AMC_FCS_MenuAvailable".TranslateExact(mapCount) : "AMC_FCS_MenuNoneAvailable".Translate().ToString();
+                string optionLabel = "AMC_FCS_MenuOption".TranslateExact(fcsDef.LabelCap, statusText);
 
                 options.Add(new FloatMenuOption(
                     optionLabel,
@@ -156,7 +156,7 @@ namespace AbsolutelyMoreCannons
                         {
                             innerContainer.TryDropAll(parent.Position, map, ThingPlaceMode.Near);
                         }
-                        Messages.Message($"Assigned {fcsDef.LabelCap} to {parent.LabelCap}. Colonists will haul and install it.", parent, MessageTypeDefOf.NeutralEvent);
+                        Messages.Message("AMC_FCS_Assigned".TranslateExact(fcsDef.LabelCap, parent.LabelCap), parent, MessageTypeDefOf.NeutralEvent);
                     },
                     fcsDef.uiIcon,
                     Color.white
@@ -165,7 +165,7 @@ namespace AbsolutelyMoreCannons
 
             if (options.Count == 0)
             {
-                options.Add(new FloatMenuOption("No FCS items found in database", null));
+                options.Add(new FloatMenuOption("AMC_FCS_MenuNoItems".Translate(), null));
             }
 
             Find.WindowStack.Add(new FloatMenu(options));
@@ -177,31 +177,31 @@ namespace AbsolutelyMoreCannons
             {
                 if (targetFCSDef != null)
                 {
-                    return $"FCS Required: {targetFCSDef.LabelCap} (Awaiting haul)\n<color=red>INOPERABLE: Missing FCS</color>";
+                    return "AMC_FCS_InspectAwaitingHaul".TranslateExact(targetFCSDef.LabelCap);
                 }
-                return "<color=red><b>INOPERABLE:</b> Missing Fire Control System (FCS)</color>";
+                return "AMC_FCS_InspectMissing".Translate();
             }
 
-            string result = $"FCS Loaded: {LoadedFCSItem.def.LabelCap}";
+            string result = "AMC_FCS_InspectLoaded".TranslateExact(LoadedFCSItem.def.LabelCap);
             var stats = ActiveStats;
             if (stats != null)
             {
-                result += $"\n  Sway: {(1f - stats.swayMultiplier) * 100f:F0}% reduction";
-                result += $"\n  Spread: {(1f - stats.spreadMultiplier) * 100f:F0}% reduction";
-                result += $"\n  Recoil: {(1f - stats.recoilMultiplier) * 100f:F0}% reduction";
+                result += "\n  " + "AMC_FCS_InspectSway".TranslateExact(((1f - stats.swayMultiplier) * 100f).ToString("F0"));
+                result += "\n  " + "AMC_FCS_InspectSpread".TranslateExact(((1f - stats.spreadMultiplier) * 100f).ToString("F0"));
+                result += "\n  " + "AMC_FCS_InspectRecoil".TranslateExact(((1f - stats.recoilMultiplier) * 100f).ToString("F0"));
                 if (stats.aimTimeMultiplier != 1.0f)
                 {
-                    result += $"\n  Warm-up: {(1f - stats.aimTimeMultiplier) * 100f:F0}% shorter";
+                    result += "\n  " + "AMC_FCS_InspectWarmup".TranslateExact(((1f - stats.aimTimeMultiplier) * 100f).ToString("F0"));
                 }
                 if (stats.cooldownMultiplier != 1.0f)
                 {
                     // Signed: "-25%" for 0.75 (a shorter pause), "+20%" for 1.2 (a longer one).
                     int cooldownPercent = (int)System.Math.Round((stats.cooldownMultiplier - 1f) * 100f, System.MidpointRounding.AwayFromZero);
-                    result += $"\n  Burst cooldown: {(cooldownPercent > 0 ? "+" : "")}{cooldownPercent}%";
+                    result += "\n  " + "AMC_FCS_InspectCooldown".TranslateExact((cooldownPercent > 0 ? "+" : "") + cooldownPercent);
                 }
                 if (stats.trackingAbility)
                 {
-                    result += "\n  Tracking: Continuous Mid-Burst Active";
+                    result += "\n  " + "AMC_FCS_InspectTracking".Translate();
                 }
             }
             return result;

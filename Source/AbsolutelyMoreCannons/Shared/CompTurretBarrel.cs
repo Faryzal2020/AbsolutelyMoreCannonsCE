@@ -188,8 +188,8 @@ namespace AbsolutelyMoreCannons
             {
                 yield return new Command_Action
                 {
-                    defaultLabel = $"RPM: {GetMaxRPM()}",
-                    defaultDesc = "Toggle fire rate (RPM). Higher RPM means faster firing but checks ammunition faster.",
+                    defaultLabel = "AMC_RPM_Label".TranslateExact(GetMaxRPM()),
+                    defaultDesc = "AMC_RPM_Desc".Translate(),
                     icon = ContentFinder<Texture2D>.Get($"UI/Buttons/AMC_maxRPM_{GetMaxRPM()}", true) ?? AMCTextures.Missing,
                     action = () =>
                     {
@@ -203,32 +203,53 @@ namespace AbsolutelyMoreCannons
                 };
             }
 
-            // Burst Count Gizmo: only in a burst mode (the plan's Item 4; CE's Auto or Burst, the kernel's AutoFire).
-            if (Extension.selectableBurstCounts != null && Extension.selectableBurstCounts.Count > 1 && BurstFireMode())
+            // Burst Count Gizmo: always shown; it only works in a burst mode (the plan's Item 4; CE's Auto or Burst, the
+            // kernel's AutoFire) and with Continuous Firing off. Outside those it stays in place, disabled, with the reason.
+            if (Extension.selectableBurstCounts != null && Extension.selectableBurstCounts.Count > 1)
             {
                 var sprayComp = parent?.TryGetComp<CompTurretSprayDiscipline>();
-                bool lockedByContinuousFiring = sprayComp != null && sprayComp.sprayDisciplineEnabled;
 
                 var burstCmd = new Command_Action
                 {
-                    defaultLabel = $"Burst: {GetCurrentBurstCount()}",
-                    defaultDesc = "Select burst shot count.",
+                    defaultLabel = "AMC_BurstCount_Label".Translate(GetCurrentBurstCount()),
+                    defaultDesc = "AMC_BurstCount_Desc".Translate(),
                     icon = ContentFinder<Texture2D>.Get($"UI/Buttons/AMC_burstCount_{GetCurrentBurstCount()}", true) ?? AMCTextures.Missing,
                     action = () =>
                     {
-                        if (sprayComp != null && sprayComp.sprayDisciplineEnabled)
+                        if (BurstCountLockReason() != null)
                             return;
                         selectedBurstCountIndex = (selectedBurstCountIndex + 1) % Extension.selectableBurstCounts.Count;
                     }
                 };
 
-                if (lockedByContinuousFiring)
+                string lockReason = BurstCountLockReason();
+                if (lockReason != null)
                 {
-                    burstCmd.Disable("Disabled while Continuous Firing is active.");
+                    burstCmd.Disable(lockReason.Translate());
                 }
 
                 yield return burstCmd;
             }
+        }
+
+        /// <summary>
+        /// The key of the reason the burst count cannot be changed now, or null when it can: the gun is not in a burst
+        /// fire mode, or Continuous Firing holds the burst.
+        /// </summary>
+        public string BurstCountLockReason()
+        {
+            if (!BurstFireMode())
+            {
+                return "AMC_BurstCount_DisabledFireMode";
+            }
+
+            var sprayComp = parent?.TryGetComp<CompTurretSprayDiscipline>();
+            if (sprayComp != null && sprayComp.sprayDisciplineEnabled)
+            {
+                return "AMC_BurstCount_DisabledContinuousFiring";
+            }
+
+            return null;
         }
 
 

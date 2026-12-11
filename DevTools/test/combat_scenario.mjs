@@ -2873,7 +2873,9 @@ async function fragmentsPerformance(h, { mode, name, need }) {
 // come down (its `destination`, read in flight: the altitude fuse bursts over its landing point); with CE it bursts on
 // the way down at 15 cells high, short of it (a fact: burstDistance). Until phase 5 Task 15 the case launched the shell
 // with launch_projectile at OVERHEAD_SPEED (withShellSpeed): without CE an overhead shell flew at its XML speed, 0, and
-// arrived unarmed, a dud (docs/TODO.md 123, closed by Task 15: the charge is its speed now).
+// arrived unarmed, a dud (docs/TODO.md 123, closed by Task 15: the charge is its speed now). Without CE also
+// burstMoteDrawnAsTheBaseGameDrawsIt: the burst's flash mote, AMC's stand-in, which draws the base game's flash texture,
+// has the shader of the base game's own ExplosionFlash fleck (it showed as a dark square without it).
 const ALTITUDE_SHELL = 'Bullet_76mmOtomelaraC_indirect_Airburst';
 const ALTITUDE_SHELLS = sized(3);
 const ALTITUDE_DISTANCE = 30;
@@ -2886,6 +2888,14 @@ async function altitudeSetup(h, mode) {
   await openArea(h, c, 5);
   await openLine(h, from, c, 0);
   return { s, c, from };
+}
+// The airburst's flash mote and the base-game fleck that draws the same texture: {texPath, shader, baseGameTexPath,
+// baseGameShader, sameTexture}.
+async function burstMoteShader(h) {
+  const g = async (args) => (await h.call('def_dump', { depth: 3, ...args }).catch(() => null))?.tree?.graphicData ?? null;
+  const mote = await g({ defName: 'Mote_BigExplode' });
+  const base = await g({ defName: 'ExplosionFlash', type: 'FleckDef' });
+  return { texPath: mote?.texPath ?? null, shader: mote?.shaderType ?? null, baseGameTexPath: base?.texPath ?? null, baseGameShader: base?.shaderType ?? null, sameTexture: !!mote?.texPath && mote.texPath === base?.texPath };
 }
 async function airburstAltitude(h, { mode, name, need }) {
   const s = await range(h, mode);
@@ -2939,8 +2949,12 @@ async function airburstAltitude(h, { mode, name, need }) {
     discPawnsHit: hit.size >= 1,
   };
   if (mode !== 'ce') checks.burstAtDestination = per.length > 0 && per.every((p) => p.fromDestination !== null && p.fromDestination <= 1);
+  // The burst's flash (Mote_BigExplode; without CE AMC's stand-in, which draws a base-game texture): drawn with the
+  // shader the base game draws that texture with. With another shader the texture's black shows as a dark square.
+  const burstMote = await burstMoteShader(h);
+  if (mode !== 'ce') checks.burstMoteDrawnAsTheBaseGameDrawsIt = burstMote.sameTexture ? burstMote.shader !== null && burstMote.shader === burstMote.baseGameShader : burstMote.shader !== null;
   for (const id of pawns) await h.call('destroy_thing', { id }).catch(() => {});
-  return { checks, facts: { shell: ALTITUDE_SHELL, turret: OTO_INDIRECT, distance: ALTITUDE_DISTANCE, extension: ext, byDef, pawnsHit: hit.size, fragmentDamageEvents: dmg.length, shells: per } };
+  return { checks, facts: { shell: ALTITUDE_SHELL, turret: OTO_INDIRECT, distance: ALTITUDE_DISTANCE, extension: ext, byDef, pawnsHit: hit.size, fragmentDamageEvents: dmg.length, burstMote, shells: per } };
 }
 
 // airburst-save-load (plain, without CE: with CE a shell saved mid-flight is destroyed on its first tick after the load,

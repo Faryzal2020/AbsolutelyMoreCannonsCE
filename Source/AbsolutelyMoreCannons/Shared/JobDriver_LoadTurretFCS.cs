@@ -66,7 +66,7 @@ namespace AbsolutelyMoreCannons
                     Thing carried = pawn.carryTracker.CarriedThing;
                     pawn.carryTracker.innerContainer.TryTransferToContainer(carried, comp.GetDirectlyHeldThings(), 1);
                     comp.targetFCSDef = null;
-                    Messages.Message($"{pawn.LabelCap} successfully loaded {carried.LabelCap} into {Turret.LabelCap}.", Turret, MessageTypeDefOf.PositiveEvent);
+                    Messages.Message("AMC_FCS_LoadedByPawn".TranslateExact(pawn.LabelCap, carried.LabelCap, Turret.LabelCap), Turret, MessageTypeDefOf.PositiveEvent);
                 }
             });
             yield return depositToil;

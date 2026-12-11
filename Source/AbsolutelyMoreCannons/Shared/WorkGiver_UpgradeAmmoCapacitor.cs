@@ -24,7 +24,7 @@ namespace AbsolutelyMoreCannons
             int pawnSkill = pawn.skills?.GetSkill(SkillDefOf.Crafting)?.Level ?? 0;
             if (pawnSkill < minSkill)
             {
-                JobFailReason.Is($"Requires Crafting skill {minSkill} (Pawn has {pawnSkill})");
+                JobFailReason.Is("AMC_Capacitor_UpgradeNeedsSkill".TranslateExact(minSkill, pawnSkill));
                 return false;
             }
 

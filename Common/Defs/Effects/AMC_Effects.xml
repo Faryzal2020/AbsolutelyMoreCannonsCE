@@ -196,7 +196,16 @@
     </children>
   </EffecterDef>
 
-	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+	<!-- The base of AMC's own casing flecks, in both modes (Combat Extended's CE_CasingFleckBase exists only with
+	     it, and AMC's stand-in base only without it). No acceleration: in fleck space z is the map's north-south
+	     axis, so Combat Extended's (0,0,-5) is a southward push, not gravity. -->
+	<FleckDef ParentName="FleckBase" Name="AMC_CasingFleckBase" Abstract="True">
+		<fleckSystemClass>FleckSystemThrown</fleckSystemClass>
+		<acceleration>(0,0,0)</acceleration>
+		<rotateTowardsMoveDirection>true</rotateTowardsMoveDirection>
+	</FleckDef>
+
+	<FleckDef ParentName="AMC_CasingFleckBase">
 		<defName>AMC_Casing_20mm</defName>
 		<graphicData>
 			<texPath>Things/Mote/AMC_Casing_Medium</texPath>
@@ -209,7 +218,7 @@
 		<collide>true</collide>
 	</FleckDef>
 
-	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+	<FleckDef ParentName="AMC_CasingFleckBase">
 		<defName>AMC_Casing_30mm_Rotated90</defName>
 		<graphicData>
 			<texPath>Things/Mote/AMC_Casing_Medium</texPath>
@@ -223,7 +232,7 @@
     <rotateTowardsMoveDirectionExtraAngle>90</rotateTowardsMoveDirectionExtraAngle>
 	</FleckDef>
 
-	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+	<FleckDef ParentName="AMC_CasingFleckBase">
 		<defName>AMC_Casing_30mm</defName>
 		<graphicData>
 			<texPath>Things/Mote/AMC_Casing_Medium</texPath>
@@ -236,7 +245,7 @@
 		<collide>true</collide>
 	</FleckDef>
 
-	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+	<FleckDef ParentName="AMC_CasingFleckBase">
 		<defName>AMC_Casing_40mm</defName>
 		<graphicData>
 			<texPath>Things/Mote/AMC_Casing_Coned</texPath>
@@ -249,7 +258,7 @@
 		<collide>true</collide>
 	</FleckDef>
 
-	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+	<FleckDef ParentName="AMC_CasingFleckBase">
 		<defName>AMC_Casing_57mm</defName>
 		<graphicData>
 			<texPath>Things/Mote/AMC_Casing_Coned</texPath>
@@ -263,7 +272,7 @@
     <rotateTowardsMoveDirectionExtraAngle>270</rotateTowardsMoveDirectionExtraAngle>
 	</FleckDef>
 
-	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+	<FleckDef ParentName="AMC_CasingFleckBase">
 		<defName>AMC_Casing_75mm</defName>
 		<graphicData>
 			<texPath>Things/Mote/AMC_Casing_Coned_HD</texPath>
@@ -277,7 +286,7 @@
     <rotateTowardsMoveDirectionExtraAngle>270</rotateTowardsMoveDirectionExtraAngle>
 	</FleckDef>
 
-	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+	<FleckDef ParentName="AMC_CasingFleckBase">
 		<defName>AMC_Casing_88mm</defName>
 		<graphicData>
 			<texPath>Things/Mote/AMC_Casing_Coned_HD</texPath>
@@ -291,7 +300,7 @@
     <rotateTowardsMoveDirectionExtraAngle>270</rotateTowardsMoveDirectionExtraAngle>
 	</FleckDef>
 
-	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+	<FleckDef ParentName="AMC_CasingFleckBase">
 		<defName>AMC_Casing_100mm</defName>
 		<graphicData>
 			<texPath>Things/Mote/AMC_Casing_Coned_HD</texPath>
@@ -305,7 +314,7 @@
     <rotateTowardsMoveDirectionExtraAngle>270</rotateTowardsMoveDirectionExtraAngle>
 	</FleckDef>
 
-	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+	<FleckDef ParentName="AMC_CasingFleckBase">
 		<defName>AMC_Casing_128mm</defName>
 		<graphicData>
 			<texPath>Things/Mote/AMC_Casing_Coned_HD</texPath>
@@ -319,7 +328,7 @@
     <rotateTowardsMoveDirectionExtraAngle>270</rotateTowardsMoveDirectionExtraAngle>
 	</FleckDef>
 
-	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+	<FleckDef ParentName="AMC_CasingFleckBase">
 		<defName>AMC_Casing_Coned</defName>
 		<graphicData>
 			<texPath>Things/Mote/AMC_Casing_Coned</texPath>
@@ -331,7 +340,7 @@
 		<collide>true</collide>
 	</FleckDef>
 
-	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+	<FleckDef ParentName="AMC_CasingFleckBase">
 		<defName>AMC_Casing_Long</defName>
 		<graphicData>
 			<texPath>Things/Mote/AMC_Casing_Long</texPath>

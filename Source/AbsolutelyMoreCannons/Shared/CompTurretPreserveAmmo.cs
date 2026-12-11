@@ -65,8 +65,8 @@ namespace AbsolutelyMoreCannons
 
             var toggleCmd = new Command_Toggle
             {
-                defaultLabel = preserveAmmo ? "Preserve Ammo: ON" : "Preserve Ammo: OFF",
-                defaultDesc = "When enabled, the turret will immediately abort burst fire when its target is downed (unless another standing target is in line of fire), saving ammunition.",
+                defaultLabel = (preserveAmmo ? "AMC_PreserveAmmo_LabelOn" : "AMC_PreserveAmmo_LabelOff").Translate(),
+                defaultDesc = "AMC_PreserveAmmo_Desc".Translate(),
                 icon = icon,
                 isActive = () => preserveAmmo,
                 toggleAction = () =>
@@ -85,7 +85,7 @@ namespace AbsolutelyMoreCannons
 
             if (lockedByContinuousFiring)
             {
-                toggleCmd.Disable("Disabled while Continuous Firing is active.");
+                toggleCmd.Disable("AMC_PreserveAmmo_DisabledContinuousFiring".Translate());
             }
 
             yield return toggleCmd;

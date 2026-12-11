@@ -354,12 +354,12 @@ namespace AbsolutelyMoreCannons
             var next = NextUpgradeDef;
             if (next == null)
             {
-                message = "Maximum upgrade level reached.";
+                message = "AMC_Capacitor_UpgradeMaxReached".Translate();
                 return false;
             }
             if (isUpgrading)
             {
-                message = "An upgrade is already in progress.";
+                message = "AMC_Capacitor_UpgradeInProgress".Translate();
                 return false;
             }
 
@@ -370,7 +370,7 @@ namespace AbsolutelyMoreCannons
 
             upgradeWorkDone = 0f;
             isUpgrading = true;
-            message = $"Started upgrade to Level {upgradeLevel + 1} ({next.label}). Machine paused while colonists deliver materials and perform the upgrade.";
+            message = "AMC_Capacitor_UpgradeStarted".TranslateExact(upgradeLevel + 1, next.label);
             return true;
         }
 
@@ -432,8 +432,11 @@ namespace AbsolutelyMoreCannons
             upgradeDeliveredAmounts?.Clear();
             upgradeLevel++;
 
-            string workerStr = worker != null ? $" by {worker.LabelShort}" : "";
-            Messages.Message($"{parent.LabelCap} upgraded to Level {upgradeLevel} ({next?.label ?? "Max"}){workerStr}!", parent, MessageTypeDefOf.PositiveEvent);
+            string levelLabel = next?.label ?? "AMC_Capacitor_UpgradeLabelMax".Translate().ToString();
+            string upgradedText = worker != null
+                ? "AMC_Capacitor_UpgradedBy".TranslateExact(parent.LabelCap, upgradeLevel, levelLabel, worker.LabelShort)
+                : "AMC_Capacitor_Upgraded".TranslateExact(parent.LabelCap, upgradeLevel, levelLabel);
+            Messages.Message(upgradedText, parent, MessageTypeDefOf.PositiveEvent);
         }
 
         public void EjectInstalledModule()
@@ -757,7 +760,7 @@ namespace AbsolutelyMoreCannons
                     CapacitorMaterialEntry reqEntry = GetMaterialEntry(reqDef);
                     if (!allowSubstitution || reqEntry == null || !reqEntry.canSubstitute || reqEntry.equivalenceValue <= 0f)
                     {
-                        missingReason = $"Missing {deficit}x {reqDef.LabelCap}";
+                        missingReason = "AMC_Capacitor_Missing".TranslateExact(deficit, reqDef.LabelCap);
                         return false;
                     }
 
@@ -789,7 +792,7 @@ namespace AbsolutelyMoreCannons
                     if (remainingBaseValueNeeded > 0.001f)
                     {
                         int stillMissingDirect = Mathf.CeilToInt(remainingBaseValueNeeded / reqEntry.equivalenceValue);
-                        missingReason = $"Missing {stillMissingDirect}x {reqDef.LabelCap} (or substitute)";
+                        missingReason = "AMC_Capacitor_MissingOrSubstitute".TranslateExact(stillMissingDirect, reqDef.LabelCap);
                         return false;
                     }
                 }
@@ -1050,18 +1053,18 @@ namespace AbsolutelyMoreCannons
             {
                 if (!AreUpgradeMaterialsSatisfied)
                 {
-                    var missingList = GetMissingUpgradeMaterials().Select(c => $"{c.count}x {c.thingDef.LabelCap}");
-                    status = $"Status: Upgrading to Lv.{upgradeLevel + 1} (Awaiting delivery: {string.Join(", ", missingList)})";
+                    var missingList = GetMissingUpgradeMaterials().Select(c => "AMC_Capacitor_CountOf".TranslateExact(c.count, c.thingDef.LabelCap));
+                    status = "AMC_Capacitor_StatusAwaitingDelivery".TranslateExact(upgradeLevel + 1, string.Join(", ", missingList));
                 }
                 else
                 {
                     float upgPct = Mathf.Clamp01(upgradeWorkDone / UpgradeWorkTotal) * 100f;
-                    status = $"Status: Upgrading to Lv.{upgradeLevel + 1} (Requires Crafter Skill {UpgradeMinCraftingSkill}+ | Work: {upgPct:F0}%)";
+                    status = "AMC_Capacitor_StatusUpgrading".TranslateExact(upgradeLevel + 1, UpgradeMinCraftingSkill, upgPct.ToString("F0"));
                 }
             }
             else if (!IsPoweredAndActive)
             {
-                status = "Status: Offline (Unpowered or Switched Off)";
+                status = "AMC_Capacitor_StatusOffline".Translate();
             }
             else
             {
@@ -1070,27 +1073,27 @@ namespace AbsolutelyMoreCannons
                 {
                     float pct = (active.workProgress / active.TotalWorkAmount) * 100f;
                     float effSpeed = GetEffectiveWorkSpeed(active.ProducedAmmoDef);
-                    status = $"Crafting: {active.ProducedAmmoDef?.LabelCap ?? active.recipe.LabelCap} ({pct:F0}% | Speed: {effSpeed:0.#}x)";
+                    status = "AMC_Capacitor_StatusCrafting".TranslateExact(active.ProducedAmmoDef?.LabelCap ?? active.recipe.LabelCap, pct.ToString("F0"), effSpeed.ToString("0.#"));
                 }
                 else if (tickets != null && tickets.Any(t => ShouldTicketRun(t)))
                 {
-                    status = "Status: Waiting for capacitor materials";
+                    status = "AMC_Capacitor_StatusWaitingMaterials".Translate();
                 }
                 else
                 {
-                    status = "Status: Idle";
+                    status = "AMC_Capacitor_StatusIdle".Translate();
                 }
             }
 
-            string subStr = allowSubstitution ? "Enabled" : "Disabled";
+            string subStr = (allowSubstitution ? "AMC_Capacitor_Enabled" : "AMC_Capacitor_Disabled").Translate();
             string upgStr = upgradeLevel > 0
-                ? $"Lv.{upgradeLevel} (+{(CurrentUpgradeSpeedMultiplier - 1f) * 100f:F0}% Spd, {CurrentRebateChance * 100f:F0}% chance for {CurrentRebatePercent * 100f:F0}% Rebate)"
-                : "Lv.0 (Base)";
+                ? "AMC_Capacitor_InspectUpgradeLevel".TranslateExact(upgradeLevel, ((CurrentUpgradeSpeedMultiplier - 1f) * 100f).ToString("F0"), (CurrentRebateChance * 100f).ToString("F0"), (CurrentRebatePercent * 100f).ToString("F0"))
+                : "AMC_Capacitor_InspectUpgradeBase".Translate().ToString();
             string modStr = HasModule
                 ? InstalledModule.def.LabelCap.ToString()
-                : (targetModuleDef != null ? $"Awaiting {targetModuleDef.LabelCap}" : "None");
+                : (targetModuleDef != null ? "AMC_Capacitor_InspectModuleAwaiting".TranslateExact(targetModuleDef.LabelCap) : "AMC_Capacitor_InspectModuleNone".Translate().ToString());
 
-            return $"{status}\nActive Tickets: {tickets?.Count ?? 0} | Substitution: {subStr}\nUpgrade: {upgStr} | Module: {modStr}";
+            return "AMC_Capacitor_Inspect".TranslateExact(status, tickets?.Count ?? 0, subStr, upgStr, modStr);
         }
     }
 }

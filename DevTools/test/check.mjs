@@ -340,6 +340,9 @@ try {
     for (const b of breaks) console.log(`FAIL ${b}`);
     if (breaks.length) stopped ||= `${breaks.length} source rule(s) broken (see above)`;
     else console.log('source rules: ok (no Combat Extended name where both modes share code)');
+    // Every keyed text the code names is in AMC_Keys.xml, and none in the file is unused (keyed_check.mjs prints the rest).
+    const keyed = await runNode([path.join(HERE, 'keyed_check.mjs')]);
+    if (keyed.status !== 0) stopped ||= 'keyed texts check failed (see above)';
   }
   if (!stopped) {
     if (!skip.has('load')) { step('load checks'); await loadChecks(); }

@@ -65,14 +65,14 @@ namespace AbsolutelyMoreCannons
         public bool centerPawnName = true;
 
         /// <summary>
-        /// Label for the dismount gizmo button.
+        /// Label for the dismount gizmo button. Not set in XML: the keyed text AMC_Dismount_Label ("Dismount Turret").
         /// </summary>
-        public string dismountGizmoLabel = "Dismount Turret";
+        public string dismountGizmoLabel;
 
         /// <summary>
-        /// Tooltip description for the dismount gizmo button.
+        /// Tooltip description for the dismount gizmo button. Not set in XML: the keyed text AMC_Dismount_Desc.
         /// </summary>
-        public string dismountGizmoDesc = "Orders the operator to come out from the turret and clears their prioritized work.";
+        public string dismountGizmoDesc;
 
         /// <summary>
         /// Icon path for the dismount gizmo button (relative to Textures/).

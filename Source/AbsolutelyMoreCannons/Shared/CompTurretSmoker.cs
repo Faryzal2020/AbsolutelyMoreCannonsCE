@@ -23,6 +23,16 @@ namespace AbsolutelyMoreCannons
         private int ticksSinceLastShot = 0;
         private int lastMuzzleSmokeSpawn = -999999; // For throttling (negative muzzleSpawnDuration)
 
+        // This turret's limit of 1200 smoke packages a minute, one for each kind (SmokePackageThrottle). Not saved: a
+        // load only lets the first package after it through.
+        private SmokePackageThrottle muzzleThrottle;
+        private SmokePackageThrottle shockwaveThrottle;
+
+        // Counts since the turret spawned, for tests: shots reported to OnFired and the packages let through.
+        private int shotsSeen;
+        private int muzzlePackages;
+        private int shockwavePackages;
+
         /// <summary>
         /// Public accessor for current burst heat - used for mode swap heat transfer
         /// </summary>
@@ -86,15 +96,20 @@ namespace AbsolutelyMoreCannons
                 AMCLogger.LogTurretSmoke(
                     $"{parent.def.defName} fired - Heat: {currentBurstHeat:F1}/{Props.heatThreshold}");
 
-                // Queue muzzle smoke spawn
-                if (Props.muzzleEnabled)
+                shotsSeen++;
+                int tick = Find.TickManager.TicksGame;
+
+                // Queue muzzle smoke spawn (at most 1200 packages a minute from this turret)
+                if (Props.muzzleEnabled && muzzleThrottle.TryTake(tick))
                 {
+                    muzzlePackages++;
                     QueueMuzzleSmoke(turretRotation);
                 }
 
-                // Spawn shockwave smoke immediately
-                if (Props.shockwaveEnabled)
+                // Spawn shockwave smoke immediately (at most 1200 packages a minute from this turret)
+                if (Props.shockwaveEnabled && shockwaveThrottle.TryTake(tick))
                 {
+                    shockwavePackages++;
                     SpawnShockwaveSmoke(turretRotation);
                 }
             }
