@@ -209,9 +209,10 @@
 		<modExtensions>
 			<li Class="CombatExtended.GunDrawExtension">
 				<CasingOffset>0,-0.5</CasingOffset>
-				<CasingAngleOffset>0</CasingAngleOffset>
+				<CasingAngleOffset>90</CasingAngleOffset>
 				<AdvancedCasingVariables>true</AdvancedCasingVariables>
 				<CasingRotationRandomRange>0</CasingRotationRandomRange>
+				<CasingSpeedOverrideRange>2~3</CasingSpeedOverrideRange>
 			</li>
 			<li Class="AbsolutelyMoreCannons.TurretClampingExtension">
 				<maxVerticalDeviation>2</maxVerticalDeviation>

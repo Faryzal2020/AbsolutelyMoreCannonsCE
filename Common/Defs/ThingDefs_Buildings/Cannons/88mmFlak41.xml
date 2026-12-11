@@ -216,6 +216,9 @@
 			<li Class="CombatExtended.GunDrawExtension">
 				<CasingOffset>0,-1</CasingOffset>
 				<CasingAngleOffset>90</CasingAngleOffset>
+				<AdvancedCasingVariables>true</AdvancedCasingVariables>
+				<CasingRotationRandomRange>0</CasingRotationRandomRange>
+				<CasingSpeedOverrideRange>2~3</CasingSpeedOverrideRange>
 			</li>
 			<li Class="AbsolutelyMoreCannons.TurretClampingExtension">
 				<maxVerticalDeviation>2</maxVerticalDeviation>

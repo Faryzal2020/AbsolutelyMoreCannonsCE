@@ -186,7 +186,7 @@
 				<hasStandardCommand>true</hasStandardCommand>
 				<defaultProjectile>Bullet_30x165mm_HE</defaultProjectile>
 				<warmupTime>0.5</warmupTime>
-        		<minRange>3</minRange>
+        		<minRange>4</minRange>
 				<range>70</range>
 				<soundCast>Sound_BMP2</soundCast>
 				<soundCastTail>GunTail_Heavy</soundCastTail>

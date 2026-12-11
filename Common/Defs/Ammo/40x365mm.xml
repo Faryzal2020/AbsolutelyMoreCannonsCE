@@ -87,7 +87,7 @@
 		<projectile Class="CombatExtended.ProjectilePropertiesCE">
 			<flyOverhead>false</flyOverhead>
 			<dropsCasings>true</dropsCasings>
-			<casingMoteDefname>Fleck_BigShell</casingMoteDefname>
+			<casingMoteDefname>AMC_Casing_40mm</casingMoteDefname>
 			<soundImpactAnticipate>AMC_Directfire_PreImpact</soundImpactAnticipate>
 		</projectile>
 	</ThingDef>

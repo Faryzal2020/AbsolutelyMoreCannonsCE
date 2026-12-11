@@ -33,6 +33,8 @@
 			<armorPenetrationBlunt>1029.080</armorPenetrationBlunt>
 			<speed>109</speed>
 			<castShadow>false</castShadow> <!-- Disable shadow -->
+			<dropsCasings>true</dropsCasings>
+			<casingMoteDefname>AMC_Casing_20mm</casingMoteDefname>
 		</projectile>
 	</ThingDef>
 

@@ -195,5 +195,152 @@
       </li>
     </children>
   </EffecterDef>
+
+	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+		<defName>AMC_Casing_20mm</defName>
+		<graphicData>
+			<texPath>Things/Mote/AMC_Casing_Medium</texPath>
+			<drawSize>(0.8, 0.8)</drawSize>
+			<renderInstanced>true</renderInstanced>
+		</graphicData>
+		<altitudeLayer>MoteOverhead</altitudeLayer>
+		<solidTime>3.0</solidTime>
+		<fadeOutTime>0.2</fadeOutTime>
+		<collide>true</collide>
+	</FleckDef>
+
+	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+		<defName>AMC_Casing_30mm_Rotated90</defName>
+		<graphicData>
+			<texPath>Things/Mote/AMC_Casing_Medium</texPath>
+			<drawSize>(1, 1)</drawSize>
+			<renderInstanced>true</renderInstanced>
+		</graphicData>
+		<altitudeLayer>MoteOverhead</altitudeLayer>
+		<solidTime>3.0</solidTime>
+		<fadeOutTime>0.2</fadeOutTime>
+		<collide>true</collide>
+    <rotateTowardsMoveDirectionExtraAngle>90</rotateTowardsMoveDirectionExtraAngle>
+	</FleckDef>
+
+	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+		<defName>AMC_Casing_30mm</defName>
+		<graphicData>
+			<texPath>Things/Mote/AMC_Casing_Medium</texPath>
+			<drawSize>(1, 1)</drawSize>
+			<renderInstanced>true</renderInstanced>
+		</graphicData>
+		<altitudeLayer>MoteOverhead</altitudeLayer>
+		<solidTime>3.0</solidTime>
+		<fadeOutTime>0.2</fadeOutTime>
+		<collide>true</collide>
+	</FleckDef>
+
+	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+		<defName>AMC_Casing_40mm</defName>
+		<graphicData>
+			<texPath>Things/Mote/AMC_Casing_Coned</texPath>
+			<drawSize>(1.2, 1.2)</drawSize>
+			<renderInstanced>true</renderInstanced>
+		</graphicData>
+		<altitudeLayer>MoteOverhead</altitudeLayer>
+		<solidTime>3.0</solidTime>
+		<fadeOutTime>0.2</fadeOutTime>
+		<collide>true</collide>
+	</FleckDef>
+
+	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+		<defName>AMC_Casing_57mm</defName>
+		<graphicData>
+			<texPath>Things/Mote/AMC_Casing_Coned</texPath>
+			<drawSize>(1.5, 1.5)</drawSize>
+			<renderInstanced>true</renderInstanced>
+		</graphicData>
+		<altitudeLayer>MoteOverhead</altitudeLayer>
+		<solidTime>3.0</solidTime>
+		<fadeOutTime>0.2</fadeOutTime>
+		<collide>true</collide>
+    <rotateTowardsMoveDirectionExtraAngle>270</rotateTowardsMoveDirectionExtraAngle>
+	</FleckDef>
+
+	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+		<defName>AMC_Casing_75mm</defName>
+		<graphicData>
+			<texPath>Things/Mote/AMC_Casing_Coned_HD</texPath>
+			<drawSize>(2, 2)</drawSize>
+			<renderInstanced>true</renderInstanced>
+		</graphicData>
+		<altitudeLayer>MoteOverhead</altitudeLayer>
+		<solidTime>3.0</solidTime>
+		<fadeOutTime>0.2</fadeOutTime>
+		<collide>true</collide>
+    <rotateTowardsMoveDirectionExtraAngle>270</rotateTowardsMoveDirectionExtraAngle>
+	</FleckDef>
+
+	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+		<defName>AMC_Casing_88mm</defName>
+		<graphicData>
+			<texPath>Things/Mote/AMC_Casing_Coned_HD</texPath>
+			<drawSize>(2.2, 2.2)</drawSize>
+			<renderInstanced>true</renderInstanced>
+		</graphicData>
+		<altitudeLayer>MoteOverhead</altitudeLayer>
+		<solidTime>3.0</solidTime>
+		<fadeOutTime>0.2</fadeOutTime>
+		<collide>true</collide>
+    <rotateTowardsMoveDirectionExtraAngle>270</rotateTowardsMoveDirectionExtraAngle>
+	</FleckDef>
+
+	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+		<defName>AMC_Casing_100mm</defName>
+		<graphicData>
+			<texPath>Things/Mote/AMC_Casing_Coned_HD</texPath>
+			<drawSize>(2.4, 2.4)</drawSize>
+			<renderInstanced>true</renderInstanced>
+		</graphicData>
+		<altitudeLayer>MoteOverhead</altitudeLayer>
+		<solidTime>3.0</solidTime>
+		<fadeOutTime>0.2</fadeOutTime>
+		<collide>true</collide>
+    <rotateTowardsMoveDirectionExtraAngle>270</rotateTowardsMoveDirectionExtraAngle>
+	</FleckDef>
+
+	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+		<defName>AMC_Casing_128mm</defName>
+		<graphicData>
+			<texPath>Things/Mote/AMC_Casing_Coned_HD</texPath>
+			<drawSize>(2.6, 2.6)</drawSize>
+			<renderInstanced>true</renderInstanced>
+		</graphicData>
+		<altitudeLayer>MoteOverhead</altitudeLayer>
+		<solidTime>3.0</solidTime>
+		<fadeOutTime>0.2</fadeOutTime>
+		<collide>true</collide>
+    <rotateTowardsMoveDirectionExtraAngle>270</rotateTowardsMoveDirectionExtraAngle>
+	</FleckDef>
+
+	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+		<defName>AMC_Casing_Coned</defName>
+		<graphicData>
+			<texPath>Things/Mote/AMC_Casing_Coned</texPath>
+			<renderInstanced>true</renderInstanced>
+		</graphicData>
+		<altitudeLayer>MoteOverhead</altitudeLayer>
+		<solidTime>3.0</solidTime>
+		<fadeOutTime>0.2</fadeOutTime>
+		<collide>true</collide>
+	</FleckDef>
+
+	<FleckDef ParentName="AMC_StandIn_CasingFleckBase">
+		<defName>AMC_Casing_Long</defName>
+		<graphicData>
+			<texPath>Things/Mote/AMC_Casing_Long</texPath>
+			<renderInstanced>true</renderInstanced>
+		</graphicData>
+		<altitudeLayer>MoteOverhead</altitudeLayer>
+		<solidTime>3.0</solidTime>
+		<fadeOutTime>0.2</fadeOutTime>
+		<collide>true</collide>
+	</FleckDef>
   
 </Defs>

@@ -188,7 +188,7 @@
 				<hasStandardCommand>true</hasStandardCommand>
 				<defaultProjectile>Bullet_30x184mm_HE</defaultProjectile>
 				<warmupTime>0.5</warmupTime>
-        		<minRange>3</minRange>
+        		<minRange>4</minRange>
 				<range>70</range>
 				<soundCast>Sound_Kugelblitz</soundCast>
 				<soundCastTail>GunTail_Heavy</soundCastTail>
@@ -232,7 +232,7 @@
 				<allowFullAuto>true</allowFullAuto>
 			</li>
 			<li Class="CombatExtended.GunDrawExtension">
-				<CasingOffset>0.2,1.5</CasingOffset>
+				<CasingOffset>0.2,1.4</CasingOffset>
 				<CasingAngleOffset>0</CasingAngleOffset>
 				<AdvancedCasingVariables>true</AdvancedCasingVariables>
 				<CasingRotationRandomRange>0</CasingRotationRandomRange>
