@@ -73,8 +73,8 @@ export const SCRIPTS = {
   fabricator: {
     file: 'fabricator_scenario.mjs', kind: 'single', extra: '-AmcDevBridge',
     cases: {
-      standalone: ['cycle', 'recipe-list', 'standin-cycle', 'hauled-input', 'reload-cycle'],
-      ce: ['cycle', 'recipe-list', 'hauled-input', 'reload-cycle'],
+      standalone: ['cycle', 'recipe-list', 'standin-cycle', 'hauled-input', 'speed-module', 'module-trade', 'reload-cycle'],
+      ce: ['cycle', 'recipe-list', 'hauled-input', 'speed-module', 'module-trade', 'reload-cycle'],
     },
   },
 };

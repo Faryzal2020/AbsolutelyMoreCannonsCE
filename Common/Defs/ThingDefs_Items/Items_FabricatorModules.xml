@@ -2,6 +2,7 @@
 <Defs>
 
   <!-- ==================== BASE FABRICATOR MODULE ITEM ==================== -->
+  <!-- No recipe makes a module: they come from traders only (trade tag ExoticMisc, the base game's exotic goods stock). -->
   <ThingDef Name="AMC_FabricatorModuleBase" ParentName="ResourceBase" Abstract="True">
     <techLevel>Industrial</techLevel>
     <thingClass>ThingWithComps</thingClass>
@@ -36,7 +37,7 @@
     </graphicData>
     <techLevel>Industrial</techLevel>
     <statBases>
-      <MarketValue>450</MarketValue>
+      <MarketValue>3000</MarketValue>
       <Mass>2.5</Mass>
     </statBases>
     <modExtensions>
@@ -50,64 +51,6 @@
     </modExtensions>
   </ThingDef>
 
-  <RecipeDef>
-    <defName>AMC_Make_Module_CannonFocus</defName>
-    <label>make Cannon Focus Mod</label>
-    <description>Craft a Cannon Focus Mod for the Automated Ammo Fabricator.</description>
-    <jobString>Crafting Cannon Focus Mod.</jobString>
-    <workAmount>5000</workAmount>
-    <workSpeedStat>WorkSpeedGlobal</workSpeedStat>
-    <workSkill>Crafting</workSkill>
-    <effectWorking>Smith</effectWorking>
-    <soundWorking>Recipe_Machining</soundWorking>
-    <researchPrerequisite>Machining</researchPrerequisite>
-    <skillRequirements>
-      <Crafting>6</Crafting>
-    </skillRequirements>
-    <ingredients>
-      <li>
-        <filter>
-          <thingDefs>
-            <li>Steel</li>
-          </thingDefs>
-        </filter>
-        <count>75</count>
-      </li>
-      <li>
-        <filter>
-          <thingDefs>
-            <li>Plasteel</li>
-          </thingDefs>
-        </filter>
-        <count>15</count>
-      </li>
-      <li>
-        <filter>
-          <thingDefs>
-            <li>ComponentIndustrial</li>
-          </thingDefs>
-        </filter>
-        <count>4</count>
-      </li>
-    </ingredients>
-    <fixedIngredientFilter>
-      <thingDefs>
-        <li>Steel</li>
-        <li>Plasteel</li>
-        <li>ComponentIndustrial</li>
-      </thingDefs>
-    </fixedIngredientFilter>
-    <products>
-      <AMC_Module_CannonFocus>1</AMC_Module_CannonFocus>
-    </products>
-    <recipeUsers>
-      <li>FabricationBench</li>
-      <li>TableMachining</li>
-      <li>CNCmachine</li>
-      <li MayRequire="AMandRP10.ND">ArtilleryMachining</li>
-    </recipeUsers>
-  </RecipeDef>
-
   <!-- ==================== SPACE OPTIMIZER MOD (+50% CAPACITOR STORAGE) ==================== -->
   <ThingDef ParentName="AMC_FabricatorModuleBase">
     <defName>AMC_Module_SpaceOptimizer</defName>
@@ -119,7 +62,7 @@
     </graphicData>
     <techLevel>Industrial</techLevel>
     <statBases>
-      <MarketValue>450</MarketValue>
+      <MarketValue>3000</MarketValue>
       <Mass>2.5</Mass>
     </statBases>
     <modExtensions>
@@ -131,62 +74,28 @@
     </modExtensions>
   </ThingDef>
 
-  <RecipeDef>
-    <defName>AMC_Make_Module_SpaceOptimizer</defName>
-    <label>make Space Optimizer Mod</label>
-    <description>Craft a Space Optimizer Mod for the Automated Ammo Fabricator.</description>
-    <jobString>Crafting Space Optimizer Mod.</jobString>
-    <workAmount>5000</workAmount>
-    <workSpeedStat>WorkSpeedGlobal</workSpeedStat>
-    <workSkill>Crafting</workSkill>
-    <effectWorking>Smith</effectWorking>
-    <soundWorking>Recipe_Machining</soundWorking>
-    <researchPrerequisite>Machining</researchPrerequisite>
-    <skillRequirements>
-      <Crafting>6</Crafting>
-    </skillRequirements>
-    <ingredients>
-      <li>
-        <filter>
-          <thingDefs>
-            <li>Steel</li>
-          </thingDefs>
-        </filter>
-        <count>100</count>
+  <!-- ==================== PROCESSING SPEED MOD (+50% CRAFTING SPEED FOR ALL AMMO, -20% CAPACITOR STORAGE) ==================== -->
+  <ThingDef ParentName="AMC_FabricatorModuleBase">
+    <defName>AMC_Module_ProcessingSpeed</defName>
+    <label>Processing Speed Mod</label>
+    <description>An overclocked feed drive and high-throughput press module for the Automated Ammo Fabricator. Increases crafting speed for all ammunition by +50%. Its oversized drive takes up hopper space, reducing total internal material capacitor storage capacity by -20%.</description>
+    <graphicData>
+      <texPath>Things/Item/Module/Mod_Speed</texPath>
+      <graphicClass>Graphic_Single</graphicClass>
+    </graphicData>
+    <techLevel>Industrial</techLevel>
+    <statBases>
+      <MarketValue>3000</MarketValue>
+      <Mass>2.5</Mass>
+    </statBases>
+    <modExtensions>
+      <li Class="AbsolutelyMoreCannons.FabricatorModuleExtension">
+        <!-- The same multiplier for matching and other ammunition: every caliber is crafted faster. -->
+        <matchedSpeedMultiplier>1.5</matchedSpeedMultiplier>
+        <otherSpeedMultiplier>1.5</otherSpeedMultiplier>
+        <storageMultiplier>0.80</storageMultiplier>
       </li>
-      <li>
-        <filter>
-          <thingDefs>
-            <li>Plasteel</li>
-          </thingDefs>
-        </filter>
-        <count>20</count>
-      </li>
-      <li>
-        <filter>
-          <thingDefs>
-            <li>ComponentIndustrial</li>
-          </thingDefs>
-        </filter>
-        <count>4</count>
-      </li>
-    </ingredients>
-    <fixedIngredientFilter>
-      <thingDefs>
-        <li>Steel</li>
-        <li>Plasteel</li>
-        <li>ComponentIndustrial</li>
-      </thingDefs>
-    </fixedIngredientFilter>
-    <products>
-      <AMC_Module_SpaceOptimizer>1</AMC_Module_SpaceOptimizer>
-    </products>
-    <recipeUsers>
-      <li>FabricationBench</li>
-      <li>TableMachining</li>
-      <li>CNCmachine</li>
-      <li MayRequire="AMandRP10.ND">ArtilleryMachining</li>
-    </recipeUsers>
-  </RecipeDef>
+    </modExtensions>
+  </ThingDef>
 
 </Defs>

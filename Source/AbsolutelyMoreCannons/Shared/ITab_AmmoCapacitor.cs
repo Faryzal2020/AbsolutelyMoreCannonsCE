@@ -496,7 +496,7 @@ namespace AbsolutelyMoreCannons
             float modBonusPct = (comp.CurrentModuleStorageMultiplier - 1f) * 100f;
             TooltipHandler.TipRegion(storageBarRect,
                 "AMC_Capacitor_TabStorageTip".TranslateExact(allocated, maxStorage, comp.TotalStoredMaterials, comp.RemainingUnallocatedStorage,
-                    comp.Props.baseMaxStorage, upgBonusPct.ToString("F0"), modBonusPct.ToString("F0")));
+                    comp.Props.baseMaxStorage, upgBonusPct.ToString("F0"), (modBonusPct >= 0f ? "+" : "") + modBonusPct.ToString("F0")));
         }
 
         private void DrawCapacitorRow(Rect row, CompAmmoCapacitor comp, CapacitorMaterialEntry entry)

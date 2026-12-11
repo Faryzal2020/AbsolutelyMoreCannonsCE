@@ -97,6 +97,8 @@ namespace AbsolutelyMoreCannons
                         {
                             pawn.carryTracker.innerContainer.TryTransferToContainer(carried, comp.GetDirectlyHeldThings(), 1);
                             comp.targetModuleDef = null;
+                            // A module can lower the storage: the targets must fit the new maximum.
+                            comp.ClampAllocationsToMaxStorage();
                             Messages.Message("AMC_Capacitor_ModuleInstalled".TranslateExact(pawn.LabelCap, carried.LabelCap, Machine.LabelCap), Machine, MessageTypeDefOf.PositiveEvent);
                         }
                         if (pawn.carryTracker.CarriedThing != null)

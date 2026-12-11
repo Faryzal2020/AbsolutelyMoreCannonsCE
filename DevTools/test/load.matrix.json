@@ -687,7 +687,7 @@
             "min": 432
           },
           "parRecipeDefs.count": {
-            "min": 69
+            "min": 67
           },
           "parResearchDefs.count": {
             "min": 59
@@ -696,10 +696,10 @@
             "min": 47
           },
           "benchCNC.count": {
-            "min": 70
+            "min": 68
           },
           "benchTable.count": {
-            "min": 102
+            "min": 100
           },
           "benchCNC.recipes": {
             "contains": "\"MakeAmmo_30x173mmNATO_Sabot\""
@@ -1043,19 +1043,19 @@
           "reload.reloaded": true,
           "translated.entries.length": 2,
           "benchCNCBefore.count": {
-            "min": 70
+            "min": 68
           },
           "benchTableBefore.count": {
-            "min": 102
+            "min": 100
           },
           "parRecipeDefs.count": {
-            "min": 69
+            "min": 67
           },
           "benchCNC.count": {
-            "min": 70
+            "min": 68
           },
           "benchTable.count": {
-            "min": 102
+            "min": 100
           },
           "benchCNC.recipes": {
             "contains": "\"MakeAmmo_30x173mmNATO_Sabot\""
@@ -1502,7 +1502,7 @@
             "min": 410
           },
           "parRecipeDefs.count": {
-            "min": 61
+            "min": 59
           },
           "parResearchDefs.count": {
             "min": 58
@@ -1511,10 +1511,10 @@
             "min": 46
           },
           "benchCNC.count": {
-            "min": 62
+            "min": 60
           },
           "benchTable.count": {
-            "min": 131
+            "min": 129
           },
           "dumpAmmo20x138AP.tree.tradeability": "All",
           "dumpAmmo152HE.tree.tradeability": "All",

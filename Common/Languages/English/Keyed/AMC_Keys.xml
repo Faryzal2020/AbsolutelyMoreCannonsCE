@@ -262,7 +262,7 @@
   <AMC_Capacitor_TabAllowSubstitutionTip>When enabled, if a recipe runs out of its primary material (e.g. Steel or FSX), the machine will substitute other stored materials in the same category using their equivalence ratio (e.g. Plasteel or Chemfuel).</AMC_Capacitor_TabAllowSubstitutionTip>
   <AMC_Capacitor_TabProjectileMaterials>Projectile &amp; Component Materials</AMC_Capacitor_TabProjectileMaterials>
   <AMC_Capacitor_TabFuelMaterials>Fuel &amp; Propellant Materials</AMC_Capacitor_TabFuelMaterials>
-  <AMC_Capacitor_TabStorageTip>Total Internal Storage Allocation: {0} / {1}\nCurrently Stored in Capacitors: {2} / {1}\nUnallocated Capacity Remaining: {3}\n\nBase Capacity: {4}\nUpgrade Tier Bonus: +{5}%\nModule Bonus: +{6}%</AMC_Capacitor_TabStorageTip>
+  <AMC_Capacitor_TabStorageTip>Total Internal Storage Allocation: {0} / {1}\nCurrently Stored in Capacitors: {2} / {1}\nUnallocated Capacity Remaining: {3}\n\nBase Capacity: {4}\nUpgrade Tier Bonus: +{5}%\nModule Bonus: {6}%</AMC_Capacitor_TabStorageTip>
   <AMC_Capacitor_TabEquivalence>(Eq: {0}x)</AMC_Capacitor_TabEquivalence>
   <AMC_Capacitor_TabHauling>(Hauling)</AMC_Capacitor_TabHauling>
   <AMC_Capacitor_TabDecreaseTip>Decrease target by {0}.\nIf stored exceeds new target, excess drops adjacent to machine.</AMC_Capacitor_TabDecreaseTip>
@@ -273,7 +273,7 @@
   <AMC_Capacitor_UpgradesBaseTier>Standard Factory Configuration</AMC_Capacitor_UpgradesBaseTier>
   <AMC_Capacitor_UpgradesRebate>{0}% chance to refund {1}% of recipe material cost</AMC_Capacitor_UpgradesRebate>
   <AMC_Capacitor_UpgradesRebateNone>None (0% chance)</AMC_Capacitor_UpgradesRebateNone>
-  <AMC_Capacitor_UpgradesSummary>&lt;b&gt;Current Tier:&lt;/b&gt; {0}\n&lt;b&gt;Base Work Speed:&lt;/b&gt; {1}x (+{2}%)  |  &lt;b&gt;Max Storage:&lt;/b&gt; {3} (+{4}%)\n&lt;b&gt;Material Rebate:&lt;/b&gt; {5}</AMC_Capacitor_UpgradesSummary>
+  <AMC_Capacitor_UpgradesSummary>&lt;b&gt;Current Tier:&lt;/b&gt; {0}\n&lt;b&gt;Base Work Speed:&lt;/b&gt; {1}x (+{2}%)  |  &lt;b&gt;Max Storage:&lt;/b&gt; {3} ({4}%)\n&lt;b&gt;Material Rebate:&lt;/b&gt; {5}</AMC_Capacitor_UpgradesSummary>
   <AMC_Capacitor_UpgradesSummaryTip>Active machine performance stats from unlocked Upgrade Tiers and Installed Modules.\n\n- Base Work Speed: Autonomous work ticks progressed per game tick when powered.\n- Max Storage: Maximum combined material capacity across all internal capacitors.\n- Material Rebate: On every completed ammo batch, rolls the Rebate Chance; if triggered, returns the Rebate % of the recipe's ingredient costs back into the internal capacitors.</AMC_Capacitor_UpgradesSummaryTip>
   <AMC_Capacitor_UpgradesTagUnlocked>[UNLOCKED]</AMC_Capacitor_UpgradesTagUnlocked>
   <AMC_Capacitor_UpgradesTagUpgrading>[UPGRADING IN PROGRESS]</AMC_Capacitor_UpgradesTagUpgrading>
@@ -302,20 +302,23 @@
   <AMC_Capacitor_ModuleEject>Eject Installed Module</AMC_Capacitor_ModuleEject>
   <AMC_Capacitor_ModuleEjected>Ejected specialization module from {0}.</AMC_Capacitor_ModuleEjected>
   <AMC_Capacitor_ModulePending>&lt;b&gt;Pending Haul:&lt;/b&gt; &lt;color=#FFCC66&gt;{0}&lt;/color&gt;\nWaiting for a colonist to haul and install this module.</AMC_Capacitor_ModulePending>
-  <AMC_Capacitor_ModuleCancel>Cancel Module Installation</AMC_Capacitor_ModuleCancel>
-  <AMC_Capacitor_ModuleNone>&lt;b&gt;No Specialization Module Installed&lt;/b&gt;\nSelect a module below to assign a colonist to haul and install it into the fabricator.</AMC_Capacitor_ModuleNone>
+  <AMC_Capacitor_ModuleCancel>Cancel</AMC_Capacitor_ModuleCancel>
+  <AMC_Capacitor_ModuleNone>&lt;b&gt;No Module Installed&lt;/b&gt;</AMC_Capacitor_ModuleNone>
   <AMC_Capacitor_ModuleAvailable>Available Fabricator Modules</AMC_Capacitor_ModuleAvailable>
   <AMC_Capacitor_ModuleRow>&lt;b&gt;{0}&lt;/b&gt; (On map: {1})</AMC_Capacitor_ModuleRow>
   <AMC_Capacitor_ModuleRowTip>{0}\n\n{1}\n\nEffects:\n{2}</AMC_Capacitor_ModuleRowTip>
-  <AMC_Capacitor_ModuleButtonInstalled>Currently Installed</AMC_Capacitor_ModuleButtonInstalled>
-  <AMC_Capacitor_ModuleButtonQueued>Queued for Colonist Hauling...</AMC_Capacitor_ModuleButtonQueued>
-  <AMC_Capacitor_ModuleButtonAssign>Assign Module for Installation</AMC_Capacitor_ModuleButtonAssign>
-  <AMC_Capacitor_ModuleButtonAssignNone>Assign Module (None in Stockpile)</AMC_Capacitor_ModuleButtonAssignNone>
+  <AMC_Capacitor_ModuleButtonInstalled>Installed</AMC_Capacitor_ModuleButtonInstalled>
+  <AMC_Capacitor_ModuleButtonQueued>Hauling..</AMC_Capacitor_ModuleButtonQueued>
+  <AMC_Capacitor_ModuleButtonAssign>Install</AMC_Capacitor_ModuleButtonAssign>
+  <AMC_Capacitor_ModuleButtonAssignNoneTip>None in a stockpile yet. A colonist will haul and install one when it is available.</AMC_Capacitor_ModuleButtonAssignNoneTip>
   <AMC_Capacitor_ModuleAssigned>Assigned {0} to {1}. Colonists will haul and install it.</AMC_Capacitor_ModuleAssigned>
   <AMC_Capacitor_ModuleFaster>+{0}% faster</AMC_Capacitor_ModuleFaster>
   <AMC_Capacitor_ModuleSlower>{0}% slower</AMC_Capacitor_ModuleSlower>
   <AMC_Capacitor_ModuleSpeedEffect>{0} ({1}~{2}mm): &lt;color=#88FF88&gt;{3}&lt;/color&gt;\nOther Calibers: &lt;color=#FF9988&gt;{4}&lt;/color&gt;</AMC_Capacitor_ModuleSpeedEffect>
+  <AMC_Capacitor_ModuleSpeedEffectAll>All Ammo: &lt;color=#88FF88&gt;{0}&lt;/color&gt;</AMC_Capacitor_ModuleSpeedEffectAll>
+  <AMC_Capacitor_ModuleSpeedEffectAllSlower>All Ammo: &lt;color=#FF9988&gt;{0}&lt;/color&gt;</AMC_Capacitor_ModuleSpeedEffectAllSlower>
   <AMC_Capacitor_ModuleStorageEffect>Capacitor Storage Capacity: &lt;color=#88FF88&gt;{0}&lt;/color&gt;</AMC_Capacitor_ModuleStorageEffect>
+  <AMC_Capacitor_ModuleStorageEffectLess>Capacitor Storage Capacity: &lt;color=#FF9988&gt;{0}&lt;/color&gt;</AMC_Capacitor_ModuleStorageEffectLess>
   <AMC_Capacitor_ModuleRebateEffect>Material Rebate: &lt;color=#88FF88&gt;+{0}% chance / +{1}% return&lt;/color&gt;</AMC_Capacitor_ModuleRebateEffect>
   <AMC_Capacitor_CaliberTier_Small>Small</AMC_Capacitor_CaliberTier_Small>
   <AMC_Capacitor_CaliberTier_Medium>Medium</AMC_Capacitor_CaliberTier_Medium>

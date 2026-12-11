@@ -463,6 +463,8 @@ namespace AbsolutelyMoreCannons
             if (single.Spawned) single.DeSpawn();
             GetDirectlyHeldThings().TryAdd(single);
             targetModuleDef = null;
+            // A module can lower the storage: the targets must fit the new maximum.
+            ClampAllocationsToMaxStorage();
         }
 
         public static List<RecipeDef> AllAmmoRecipes

@@ -19,7 +19,7 @@ namespace AbsolutelyMoreCannons
 
         public ITab_AmmoCapacitorUpgrades()
         {
-            size = new Vector2(820f, 520f);
+            size = new Vector2(852f, 520f);
             labelKey = "AMC_TabAmmoCapacitorUpgrades";
             tutorTag = "AmmoCapacitorUpgrades";
         }
@@ -44,7 +44,8 @@ namespace AbsolutelyMoreCannons
             Rect mainRect = new Rect(0f, 0f, size.x, size.y).ContractedBy(10f);
 
             float spacing = 10f;
-            float leftWidth = (mainRect.width - spacing) * 0.52f;
+            // Both panels have the same width.
+            float leftWidth = (mainRect.width - spacing) * 0.5f;
             float rightWidth = mainRect.width - leftWidth - spacing;
 
             Rect leftRect = new Rect(mainRect.x, mainRect.y + 18f, leftWidth, mainRect.height - 18f);
@@ -81,7 +82,7 @@ namespace AbsolutelyMoreCannons
                 : "AMC_Capacitor_UpgradesRebateNone".Translate().ToString();
             Widgets.Label(sumInner,
                 "AMC_Capacitor_UpgradesSummary".TranslateExact(lvLabel, (comp.Props.workSpeedFactor * curSpeedMult).ToString("0.##"), ((curSpeedMult - 1f) * 100f).ToString("F0"),
-                    comp.MaxTotalStorage, ((comp.CombinedStorageMultiplier - 1f) * 100f).ToString("F0"), rebateSummary));
+                    comp.MaxTotalStorage, SignedPercent(comp.CombinedStorageMultiplier), rebateSummary));
             Text.Font = GameFont.Small;
             TooltipHandler.TipRegion(summaryRect,
                 "AMC_Capacitor_UpgradesSummaryTip".Translate().ToString());
@@ -253,8 +254,10 @@ namespace AbsolutelyMoreCannons
             else
             {
                 GUI.color = Color.gray;
-                Widgets.Label(sInner,
+                Text.Anchor = TextAnchor.MiddleCenter;
+                Widgets.Label(slotRect,
                     "AMC_Capacitor_ModuleNone".Translate());
+                Text.Anchor = TextAnchor.UpperLeft;
                 GUI.color = Color.white;
             }
 
@@ -264,7 +267,10 @@ namespace AbsolutelyMoreCannons
 
             Rect modListOut = new Rect(inner.x, slotRect.yMax + 34f, inner.width, inner.height - slotRect.height - 64f);
             List<ThingDef> allModules = CompAmmoCapacitor.AllModuleDefs;
-            float modCardH = 104f;
+            float modCardH = 88f;
+            const float rowPad = 4f;
+            const float btnW = 80f;
+            const float btnH = 28f;
             Rect modView = new Rect(0f, 0f, modListOut.width - 16f, Mathf.Max(1, allModules.Count) * (modCardH + 6f));
 
             Widgets.BeginScrollView(modListOut, ref moduleScrollPos, modView);
@@ -279,14 +285,20 @@ namespace AbsolutelyMoreCannons
 
                 Widgets.DrawBoxSolidWithOutline(row, (isInstalled || isTargeted) ? ActiveModuleColor : CardBgColor, Color.gray);
                 Widgets.DrawHighlightIfMouseover(row);
-                Rect rInner = row.ContractedBy(6f);
+                Rect rInner = row.ContractedBy(rowPad);
 
-                DrawDefIcon(new Rect(rInner.x, rInner.y + 4f, 34f, 34f), mDef);
-                Widgets.InfoCardButton(rInner.x + 36f, rInner.y + 6f, mDef);
+                // The image is as tall as the row.
+                Rect iconRect = new Rect(rInner.x, rInner.y, rInner.height, rInner.height);
+                DrawDefIcon(iconRect, mDef);
+
+                // Right column: the info card at the top, the button centred on the row.
+                Rect assignBtn = new Rect(rInner.xMax - btnW, rInner.y + (rInner.height - btnH) / 2f, btnW, btnH);
+                Widgets.InfoCardButton(rInner.xMax - 24f, rInner.y, mDef);
 
                 int mapCount = map != null ? map.resourceCounter.GetCount(mDef) : 0;
+                float textX = iconRect.xMax + 8f;
                 Text.Font = GameFont.Tiny;
-                Widgets.Label(new Rect(rInner.x + 62f, rInner.y, rInner.width - 62f, 62f),
+                Widgets.Label(new Rect(textX, rInner.y, assignBtn.x - 8f - textX, rInner.height),
                     "AMC_Capacitor_ModuleRow".TranslateExact(mDef.LabelCap, mapCount) + "\n" +
                     GetModuleEffectSummary(mDef));
                 Text.Font = GameFont.Small;
@@ -294,7 +306,6 @@ namespace AbsolutelyMoreCannons
                 TooltipHandler.TipRegion(row,
                     "AMC_Capacitor_ModuleRowTip".TranslateExact(mDef.LabelCap, mDef.description, GetModuleEffectSummary(mDef)));
 
-                Rect assignBtn = new Rect(rInner.x, rInner.yMax - 24f, rInner.width, 22f);
                 if (isInstalled)
                 {
                     GUI.enabled = false;
@@ -309,7 +320,11 @@ namespace AbsolutelyMoreCannons
                 }
                 else
                 {
-                    if (Widgets.ButtonText(assignBtn, (mapCount > 0 ? "AMC_Capacitor_ModuleButtonAssign" : "AMC_Capacitor_ModuleButtonAssignNone").Translate()))
+                    if (mapCount <= 0)
+                    {
+                        TooltipHandler.TipRegion(assignBtn, "AMC_Capacitor_ModuleButtonAssignNoneTip".Translate().ToString());
+                    }
+                    if (Widgets.ButtonText(assignBtn, "AMC_Capacitor_ModuleButtonAssign".Translate()))
                     {
                         comp.targetModuleDef = mDef;
                         if (comp.HasModule && comp.InstalledModule.def != mDef)
@@ -329,7 +344,17 @@ namespace AbsolutelyMoreCannons
             if (ext == null) return moduleDef?.description ?? "";
 
             List<string> parts = new List<string>();
-            if (Mathf.Abs(ext.matchedSpeedMultiplier - 1f) > 0.001f || Mathf.Abs(ext.otherSpeedMultiplier - 1f) > 0.001f)
+            if (Mathf.Abs(ext.matchedSpeedMultiplier - ext.otherSpeedMultiplier) <= 0.001f)
+            {
+                // The same change for every caliber: one line, no caliber range.
+                if (ext.matchedSpeedMultiplier > 1.001f)
+                    parts.Add("AMC_Capacitor_ModuleSpeedEffectAll".TranslateExact(
+                        "AMC_Capacitor_ModuleFaster".TranslateExact(((ext.matchedSpeedMultiplier - 1f) * 100f).ToString("F0"))));
+                else if (ext.matchedSpeedMultiplier < 0.999f)
+                    parts.Add("AMC_Capacitor_ModuleSpeedEffectAllSlower".TranslateExact(
+                        "AMC_Capacitor_ModuleSlower".TranslateExact(((1f - ext.matchedSpeedMultiplier) * 100f).ToString("F0"))));
+            }
+            else
             {
                 string matchSign = ext.matchedSpeedMultiplier >= 1f
                     ? "AMC_Capacitor_ModuleFaster".TranslateExact(((ext.matchedSpeedMultiplier - 1f) * 100f).ToString("F0"))
@@ -342,10 +367,8 @@ namespace AbsolutelyMoreCannons
 
             if (Mathf.Abs(ext.storageMultiplier - 1f) > 0.001f)
             {
-                string storSign = ext.storageMultiplier >= 1f
-                    ? $"+{(ext.storageMultiplier - 1f) * 100f:F0}%"
-                    : $"{(ext.storageMultiplier - 1f) * 100f:F0}%";
-                parts.Add("AMC_Capacitor_ModuleStorageEffect".TranslateExact(storSign));
+                string storSign = SignedPercent(ext.storageMultiplier) + "%";
+                parts.Add((ext.storageMultiplier >= 1f ? "AMC_Capacitor_ModuleStorageEffect" : "AMC_Capacitor_ModuleStorageEffectLess").TranslateExact(storSign));
             }
 
             if (ext.extraRebateChance > 0.001f || ext.extraRebatePercent > 0.001f)
@@ -354,6 +377,13 @@ namespace AbsolutelyMoreCannons
             }
 
             return parts.Count > 0 ? string.Join("\n", parts) : (moduleDef?.description ?? "");
+        }
+
+        /// <summary>A multiplier as a percent change with its sign and no "%": 1.5 gives "+50", 0.8 gives "-20".</summary>
+        private static string SignedPercent(float multiplier)
+        {
+            int pct = Mathf.RoundToInt((multiplier - 1f) * 100f);
+            return (pct >= 0 ? "+" : "") + pct.ToString();
         }
 
         private static void DrawDefIcon(Rect rect, ThingDef def)

@@ -4,7 +4,7 @@ Problems found during the dual-mode work that are not yet done or settled. Archi
 [docs/archive/TODO-done.md](archive/TODO-done.md) (closed/fixed) and
 [docs/archive/TODO-settled.md](archive/TODO-settled.md) (owner-decided, kept, or documented as no action).
 
-Pending: 77 items (2026-12-10 split; 7 implemented and 1 settled added to the archive; 2026-12-11: item 147 added and closed, items 148, 149, 151 and 152 added, item 150 added and closed).
+Pending: 78 items (2026-12-10 split; 7 implemented and 1 settled added to the archive; 2026-12-11: item 147 added and closed, items 148, 149, 151 and 152 added, item 150 added and closed; 2026-12-12: item 153 added).
 
 Implemented on `feature/todo-implementation` but still pending a dedicated in-game case: TODO 19, 37, 38, 47, 66, 116, 118, 119, 145b, 146.
 
@@ -224,6 +224,12 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 
 - **Seen:** 2026-12-11, in `check.mjs --full` (step "harness tests"): `read_object failed: path segment 'thingIDNumber': the value before it is null` at `runner/tests/object_commands.mjs:83`, straight after `set_member currentTargetInt` to a new hostile Drifter. Run by itself afterwards it passed in both modes.
 - **Likely:** the fresh game was running between the two calls (TODO 53) and the turret dropped the target in a tick of its own.
+
+### 153. `check.mjs` stops at the keyed texts check: 186 keys of `AMC_Keys.xml` are used nowhere in the code
+
+- **Seen:** 2026-12-12, on commit a6b8688 with nothing changed: `node DevTools/test/keyed_check.mjs` ends "186 problem(s) (0 in the file, 0 missing key(s), 186 unused key(s))": 172 keys `AMC_CE_*`, 7 `AMC_ContinuousFiring_*` and 7 `AMC_PrioritizeClosest_*`. They came into the file with commit 573fd8b (2026-12-11); no `.cs` file names them.
+- **Effect:** `check.mjs` stops at its step "unit tests and source rules", before the load checks, the smoke and the cases. Until this is settled the later steps only run with `--skip=unit` (the unit tests themselves pass).
+- **To decide:** whether the code is to use these keys (the texts shown only with Combat Extended were left hardcoded by the owner's decision of 2026-12-11) or the keys are to leave the file.
 
 ## Possible mod bugs
 
