@@ -2,11 +2,11 @@
 // Prepared ranges: cleared test maps, built once per mode into a git-ignored cache and loaded by every case instead of a
 // random quicktest map (standalone_fire.mjs loadRange).
 //
-//   node DevTools/dualmode/ranges.mjs --mode=<ce|standalone> [--force] [--port=18620]
-//   node DevTools/dualmode/ranges.mjs --mode=<ce|standalone> --self-test [--port=18620] [--out=<dir>]
+//   node DevTools/test/ranges.mjs --mode=<ce|standalone> [--force] [--port=18620]
+//   node DevTools/test/ranges.mjs --mode=<ce|standalone> --self-test [--port=18620] [--out=<dir>]
 //
 // The generator launches one game of that mode, builds each range below on a 250x250 quicktest map, saves it with
-// save_game and copies the save to DevTools/dualmode/.ranges/<mode>/<key>/<name>.rws, with its manifest <name>.json
+// save_game and copies the save to DevTools/test/.ranges/<mode>/<key>/<name>.rws, with its manifest <name>.json
 // beside it, then quits. <key> is the first 16 hex digits of a SHA-256 over the contents (not the times) of the game's
 // Version.txt, Combat Extended's DLL (CE mode only), Payload/<CE|Standalone>/AbsolutelyMoreCannons.dll, Assemblies/*.dll,
 // the harness DLL, this file and ranges_cache.mjs (which holds the cache's code). With every range of the current key in the cache it does nothing (prints

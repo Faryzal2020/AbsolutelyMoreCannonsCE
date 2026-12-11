@@ -1,8 +1,8 @@
 # Phase 5 combat model: parity with Combat Extended
 
-Written by `node DevTools/dualmode/parity_report.mjs` on 2026-12-07, AMC aec7315, Combat Extended 16.7.4.0. CE side: the recorded reference, and CE measured again in this run. Run time: without CE 250 s, CE 240 s.
+Written by `node DevTools/test/parity_report.mjs` on 2026-12-07, AMC aec7315, Combat Extended 16.7.4.0. CE side: the recorded reference, and CE measured again in this run. Run time: without CE 250 s, CE 240 s.
 
-What this is: the gate (`run_phase5.sh`) fails only for an error or a mechanic that does not work as described. This report sets the statistics of each mechanic without CE beside CE's, at full sample sizes. A difference is not a failure: the owner judges it. "Old band" is the pass band the number had before 2026-12-07; where a number is outside it, a line under the table says what a player would see. Deterministic numbers (tick counts, exact counts, a blast at a fixed distance: e.g. ref-speed, ref-traverse, damage-buildings, the Bomb numbers of ref-explosion) are not in these tables: the gate compares them with CE's and fails outside their band; the last section shows them, measured without CE in this run. "CE (this run)" shows CE measured again beside its recorded reference, so CE's own run-to-run spread can be seen.
+What this is: `check.mjs` fails only for an error or a mechanic that does not work as described. This report sets the statistics of each mechanic without CE beside CE's, at full sample sizes. A difference is not a failure: the owner judges it. "Old band" is the pass band the number had before 2026-12-07; where a number is outside it, a line under the table says what a player would see. Deterministic numbers (tick counts, exact counts, a blast at a fixed distance: e.g. ref-speed, ref-traverse, damage-buildings, the Bomb numbers of ref-explosion) are not in these tables: the gate compares them with CE's and fails outside their band; the last section shows them, measured without CE in this run. "CE (this run)" shows CE measured again beside its recorded reference, so CE's own run-to-run spread can be seen.
 
 ## Accuracy (Task 10)
 
@@ -432,7 +432,7 @@ without CE: functional checks pass, 100 trials; CE reference 8 of 20, recorded 2
 
 ## Numbers compared exactly in the gate
 
-These numbers do not depend on chance (tick counts, a blast at a fixed distance, damage per hit, exact counts): the gate (`run_phase5.sh`) compares each with CE's recorded reference in every run and fails outside the band shown. Here they are measured without CE in the same run as the tables above.
+These numbers do not depend on chance (tick counts, a blast at a fixed distance, damage per hit, exact counts): `check.mjs` compares each with CE's recorded reference in every run and fails outside the band shown. Here they are measured without CE in the same run as the tables above.
 
 ### Flight (Task 9)
 

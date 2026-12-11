@@ -2,7 +2,7 @@
 // Autoloaders feed turrets, checked in-game through RimTestHarness against an already running game of either mode
 // (Combat Extended or AMC Standalone): the same cases describe CE's behaviour and the Standalone kernel's.
 //
-//   node DevTools/dualmode/autoloader_scenario.mjs --port=18620 --case=feeds
+//   node DevTools/test/autoloader_scenario.mjs --port=18620 --case=feeds
 //
 // Conventions as in reload_scenario.mjs (whose helpers this script imports): every case starts from a prepared range of
 // the game's mode, `flat` (its colonists drafted), or `colony` for colonist-fills (whose hauler is the range's first;

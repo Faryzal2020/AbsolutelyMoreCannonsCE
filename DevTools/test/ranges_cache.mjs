@@ -7,7 +7,7 @@
 //
 // The key of a mode is the first 16 hex digits of a SHA-256 over the contents (not the times) of the game's
 // Version.txt, Combat Extended's DLL (CE mode only), Payload/<CE|Standalone>/AbsolutelyMoreCannons.dll,
-// Assemblies/*.dll, the harness DLL, ranges.mjs and this file. The cache: DevTools/dualmode/.ranges/<mode>/<key>/,
+// Assemblies/*.dll, the harness DLL, ranges.mjs and this file. The cache: DevTools/test/.ranges/<mode>/<key>/,
 // holding <range>.rws and <range>.json per range.
 
 import fs from 'node:fs';
@@ -32,7 +32,9 @@ const PAYLOAD = { ce: 'CE', standalone: 'Standalone' };
 export class CacheError extends Error {}
 
 function keyFiles(mode) {
-  const files = [path.join(RW, 'Version.txt')];
+  // The game keeps Version.txt beside the executable's folder or, on macOS since 1.7.5036, inside RimWorld.app.
+  const version = [path.join(RW, 'Version.txt'), path.join(RW, 'RimWorld.app', 'Version.txt')].find((f) => fs.existsSync(f)) ?? path.join(RW, 'Version.txt');
+  const files = [version];
   if (mode === 'ce') files.push(CE_DLL);
   files.push(path.join(AMC, 'Payload', PAYLOAD[mode], 'AbsolutelyMoreCannons.dll'));
   const asm = path.join(AMC, 'Assemblies');
@@ -64,7 +66,7 @@ export function cacheState(mode) {
 export function cachedManifest(mode, name) {
   if (!RANGES.includes(name)) throw new CacheError(`unknown range ${name}; one of ${RANGES.join(', ')}`);
   const st = cacheState(mode);
-  if (!st.ready) throw new CacheError(`no ${mode} ranges for key ${st.key} (missing ${st.missing.join(', ')}): run node DevTools/dualmode/ranges.mjs --mode=${mode} first (it launches its own game)`);
+  if (!st.ready) throw new CacheError(`no ${mode} ranges for key ${st.key} (missing ${st.missing.join(', ')}): run node DevTools/test/ranges.mjs --mode=${mode} first (it launches its own game)`);
   return JSON.parse(fs.readFileSync(path.join(st.dir, `${name}.json`), 'utf8'));
 }
 

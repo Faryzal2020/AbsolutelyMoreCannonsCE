@@ -4,7 +4,7 @@ Problems found during the dual-mode work that are not yet done or settled. Archi
 [docs/archive/TODO-done.md](archive/TODO-done.md) (closed/fixed) and
 [docs/archive/TODO-settled.md](archive/TODO-settled.md) (owner-decided, kept, or documented as no action).
 
-Pending: 73 items (2026-12-10 split; 7 implemented and 1 settled added to the archive).
+Pending: 74 items (2026-12-10 split; 7 implemented and 1 settled added to the archive; 2026-12-11: item 147 added and closed, item 148 added).
 
 Implemented on `feature/todo-implementation` but still pending a dedicated in-game case: TODO 19, 37, 38, 47, 66, 116, 118, 119, 145b, 146.
 
@@ -15,14 +15,20 @@ number. Implementations for the items below are in [implementation_plan.md](impl
 Not on this list: the checks only the owner can do (Windows `Build.bat`, the refusal dialog in a windowed game,
 the Options listing). Those are in the "Outcome" section of [the phase 1 plan](archive/superpowers/plans/2026-12-04-dual-mode-phase1-loader.md).
 
-## Tests and the phase 1 gate
+## Tests
+
+> **2026-12-11:** the phase scripts (`run_phase1.sh` … `run_phase7.mjs`) and their matrices are gone. The entries
+> below name them as they were when the entry was written. Today: `DevTools/test/check.mjs` checks a change,
+> `DevTools/test/compare_ce.mjs` compares with Combat Extended, `DevTools/test/load.matrix.json` holds the load
+> checks. The open-top scenarios of items 1–4 now run only in `compare_ce.mjs` (part `scenarios`), which marks a
+> flip of `front`, `rear` or `seat` as chance instead of failing.
 
 ### 1. Open-top `front` case fails about a third of runs
 
-- **Seen:** 2026-12-04, game 1.7.5028, `DevTools/open_top_scenario.mjs --turret=Turret_20mmFlak38_Base --case=front`.
+- **Seen:** 2026-12-04, game 1.7.5028, `DevTools/test/open_top_scenario.mjs --turret=Turret_20mmFlak38_Base --case=front`.
 - **Evidence:** real failures per valid run: 11/28 on merged `testing` (570b588), 9/27 on ec48da5 (old layout, no loader), 4/17 on b2a99ba (old layout, no loader). Same rate with and without the loader.
 - **What happens:** the shooter's first shots hit the gunner's head above the shield, the gunner goes down, shooting ends, and no round ever reaches the shield. The test needs at least one shield or hull hit, so it reports `pass:false` with `stops: 0, onTurret: 0, belowShield: 0`.
-- **Effect:** `DevTools/dualmode/run_phase1.sh` fails at the scenario step roughly this often. It does not retry this case.
+- **Effect:** `DevTools/test/run_phase1.sh` fails at the scenario step roughly this often. It does not retry this case.
 - **Not known:** whether the game update from 1.7.5026 raised the rate, or earlier green runs were luck.
 - **Ideas:** retry or class as inconclusive when no round reached the shield; or make the gunner unkillable for the test; or aim at the shield height.
 
@@ -41,8 +47,8 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 
 ### 4. Open-top `seat` case usually fails, and sometimes passes
 
-- **Seen:** phase 1, on the build from before any dual-mode change; still `pass:false` on 2026-12-04; the recorded baseline (`DevTools/dualmode/baseline/scenarios.jsonl`) has it as a failure.
-- **Pass condition** (`DevTools/open_top_scenario.mjs`, case `seat`): at least one hit on the gunner lands on the seat, i.e. within 0.5 cells of the seat point and nearer to it than to the turret's centre.
+- **Seen:** phase 1, on the build from before any dual-mode change; still `pass:false` on 2026-12-04; the recorded baseline (`DevTools/test/baseline/scenarios.jsonl`) has it as a failure.
+- **Pass condition** (`DevTools/test/open_top_scenario.mjs`, case `seat`): at least one hit on the gunner lands on the seat, i.e. within 0.5 cells of the seat point and nearer to it than to the turret's centre.
 - **2026-12-05, five recorded full gate runs of phase 3:** in four the case failed with 0 of 3, 5, 2 and 2 gunner hits near the seat; in one (a controller's run on `e7e2b13`) it passed with 1 of 3. So it is a probabilistic test whose baseline is "fail": 1 pass in 5 runs. `open_top_scenario.mjs` and the CE payload did not change in phase 3.
 - **Gate:** since 2026-12-05 `run_phase3.sh` step 9 tolerates a flip of this case (printed as known flaky with a pointer here), like `front` and `rear` (items 1, 2). `run_phase2.sh` did not (both gates are retired since phase 4; `run_phase4.sh` keeps the tolerance).
 - **Not known:** whether the seat mechanic or the test's threshold (0.5 cells) is wrong.
@@ -54,7 +60,7 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 
 ### 7. Small gaps in the gate
 
-- `phase1.matrix.json` uses a forward-slash path in one `contains` check, which fails on Windows.
+- ~~`phase1.matrix.json` uses a forward-slash path in one `contains` check, which fails on Windows.~~ Gone with that file (2026-12-11); `load.matrix.json` has no such path.
 - Its `wins contains Dialog_MessageBox` check would also pass for another mod's dialog.
 - No in-game case for Combat Extended under a `_steam` id (unit-tested only).
 - The recorded baselines were taken on game 1.7.5026; the game is now 1.7.5028.
@@ -66,6 +72,8 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 - **The game check matches only this install's game:** `game_running` (since 2026-12-05) matches the game executable next to this `Mods/` folder at the start of a command line. A game started from another copy of RimWorld is not seen; the gate's launch would then fail loudly on the port (the runner launches only this install's game). Idea: also look at the port, if it ever matters.
 - **Phase 4 (2026-12-05):** `run_phase3.sh` is superseded by `run_phase4.sh` and now only says so (its old body is in git history). `run_phase4.sh` keeps phase 3's step numbers 1-9 (so this file's references to `run_phase3.sh` steps 5, 7 and 9 apply to it), refuses an output folder that is not empty (the first limit above no longer arises), and fails at once, without waiting, when a game of this install is running when it starts. The second limit stands.
 - **The harness the gate runs against is not checked (2026-12-06, phase 4 final review):** the gate prints RimTestHarness's commit but, unlike AMC's payloads (step 1 rebuilds them and refuses a difference from the commit), does not check that the harness tree is clean or that its DLL (`Assemblies/RimTestHarness.dll`) is not older than its sources. A gate run against uncommitted or unbuilt harness changes would print GREEN for a harness no commit holds. Idea: print the harness's commit with its status in the header, and refuse a dirty harness tree or a harness DLL older than any file under its `Source/`.
+
+- **2026-12-11:** the gate scripts are replaced by `DevTools/test/check.mjs`. It refuses an output folder that is not empty, so the first limit is gone. The other two still hold: it sees only a game of this install (`lib.mjs` `isGameRunning`), and it does not check that the harness tree is clean or its DLL current.
 
 ### 27. Reload behaviour with no automated test (Standalone)
 
@@ -194,6 +202,16 @@ the Options listing). Those are in the "Outcome" section of [the phase 1 plan](a
 - **Seen:** 2026-12-08, the re-review of the phase 5 fix wave and the first final gate run after it.
 - **Evidence:** `run_phase5.sh` step 8 tolerates flips of `open_top front`, `rear` and `seat` (TODO 1, 2 and 4 are the checks). The fix wave capped the tolerance at one flip a run; the first full gate run after it failed on that cap alone, every other step green: `seat` passed (about 1 run in 5) and `front` failed (about 1 run in 3) in the same run, which those rates allow in about 1 run in 15. The CE build had not changed (its hash is pinned), so it was chance, and the cap was set to two the same day: the gate fails only when all three flip (about 1 run in 200). Separately, the comment above `flight-ground-cell`'s `landsNear` check in `combat_scenario.mjs` gives an aimed gunner's up/down deviation at 40 cells as about 0.15 cells; the case's own landings (within 0.4 cells) put it near 0.01. The check's 10-cell bound does not depend on it.
 - **Idea:** make the three checks sound (TODO 1, 2, 4) and remove the tolerance altogether. Correct the comment when the file is next edited.
+- **2026-12-11:** the tolerance went with `run_phase5.sh`. `check.mjs` does not run the three checks; `compare_ce.mjs` runs them and marks a flip as chance. The wrong number in the case's comment is still to correct.
+
+### 148. With CE: the turret top does not follow a burst whose own target moved (`traverse-mid-burst`, check `verbOnlyFollowsTheBurst`)
+
+- **Seen:** 2026-12-11, `node DevTools/test/check.mjs --case=combat:traverse-mid-burst` on game 1.7.5036, CE mode only; the same check failed in the full run earlier that day. Without CE the case passes.
+- **Evidence:** the case's third run moves only the verb's target to a second wall 30 degrees aside after the burst's first shot (the turret's current and forced target stay on the first wall). With CE the later shots are launched at the second wall, but the top stays at 0 degrees (`facts.verbOnly.shots`: rot 0.002, 0.002, 0.002; `topMovedInBurst` 0). Without CE the top turns to 29.98 degrees. The case's two other runs (both targets moved; tracking off) pass in both modes.
+- **Since when:** it passed in both modes on 2026-12-08. `Shared/TurretTrackingUtility.cs` changed on 2026-12-09 and 2026-12-10 (the inertial traverse, the target's angular speed); the shared step reads `turret.CurrentTarget`.
+- **What a player would see:** with CE, when a burst is moved to another target without the turret's own target moving (CE's own retarget to a target within 3 cells does that), the barrel keeps pointing at the first target while the shots go to the second.
+- **Not known:** whether the new traverse is meant to follow the turret's target only. If it is, the check should become a fact; if not, the shared step should follow the verb's target during a burst, as the kernel's does.
+- **Until decided:** the case fails in CE mode in every run. It is not in `DevTools/test/known_flaky.json` (it does not fail by chance).
 
 ## Possible mod bugs
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// The phase 5 combat model, measured in-game through RimTestHarness in either mode. CE mode is the reference: its
+// The combat model, measured in-game through RimTestHarness in either mode. CE mode is the reference: its
 // numbers are recorded into baseline/combat.ce.json. A case FAILS only for an error or for a mechanic that does not work
 // as described; how near a random statistic comes to CE's is a report (the parity run), not a failure (the owner's
 // direction of 2026-12-07: "'Fail' is an error or non functioning function").
 //
-//   node DevTools/dualmode/combat_scenario.mjs --mode=<ce|standalone> --case=<name>[,<name>...|all] [--out=<dir>]
+//   node DevTools/test/combat_scenario.mjs --mode=<ce|standalone> --case=<name>[,<name>...|all] [--out=<dir>]
 //        [--port=<port>] [--parity | --record-reference]
 //
 // Command line, retries and output are feature_scenario.mjs's (runCli, runCase): one JSON line per case
@@ -15,8 +15,10 @@
 //   functional  pass/fail in every run: the mechanic happened and as described (a shot left, a shell burst, fragments
 //               flew, a turret turned before it fired, a guided round hit what it steered at), an edge case did not
 //               throw, a save and its load agree, every shot asked for was measured (allCounted), no new error was
-//               logged (noErrors); and every deterministic number (a tick count, an exact count, a def's value, a
-//               blast at a fixed distance) against CE's reference within its band (nearCe), which chance cannot move.
+//               logged (noErrors). A number is never a verdict (AGENTS.md): each deterministic number (a tick count,
+//               an exact count, a def's value, a blast at a fixed distance) is set beside CE's reference and, outside
+//               its band, listed in facts.differsFromCe; only a number CE has above zero that reads zero here fails
+//               (somethingWhereCeHasIt: the mechanic did nothing).
 //               A functional check on a random sample is set so that a working build cannot cross it by chance at
 //               the gate's size (a bound a factor of 2 or more away, "the spread is above 0 and under 10 cells"), and
 //               so that the defect it guards does cross it.
@@ -26,10 +28,10 @@
 //               `pass`. It is compared in a full-sized run only (--parity); a gate-sized run says "small sample, not
 //               compared" and keeps the numbers in facts.values.
 //
-// Run sizes. A gate-sized run (no option: what run_phase5.sh runs, full or --quick) fires every random sample at its gate
+// Run sizes. A gate-sized run (no option: what check.mjs runs) fires every random sample at its gate
 // size, about 10-30 shots, shells or trials (sized(full, gate) at each count); deterministic cases keep their size.
 // --parity fires the full size (the size the references were recorded at) and compares the parity numbers: it is not
-// part of the gate; parity_report.mjs runs it in both modes and writes docs/parity/phase5-combat.md. --record-reference
+// part of check.mjs; parity_report.mjs runs it in both modes and writes docs/parity/phase5-combat.md. --record-reference
 // (CE mode only, full size) measures and writes each case's numbers into baseline/combat.ce.json under its name, with
 // the date, the AMC commit and Combat Extended's version; it records only a run whose functional checks all hold
 // (facts.notRecorded names what failed). A gate run never records. Without --record-reference a case reads its
@@ -40,16 +42,20 @@
 // gate does not run it there; `--case=all` without CE names it on stderr as pending; named explicitly it runs (and fails
 // while it is pending). A statistic outside its band is never a reason to be pending.
 //
-// How to add a case (Tasks 17-19 and later):
+// How to add a case:
 //   - plainCase(name, measure) for a case with no CE numbers, combatCase(name, measure, bandOf) for one with; register it
-//     in TABLE with its modes and area, and add it to run_phase5.sh's QUICK_AREAS line of its area.
+//     in TABLE with its modes and area (check.mjs finds it there: --area=<area> or --case=combat:<name>).
 //   - measure(h, {mode, name, need}) returns {values, facts, checks, parity}. `checks` are functional: each one states
 //     what the mechanic must do and fails when it does not (and only then); it may test a random sample only against a
 //     bound a working build cannot reach by chance at the gate size. `parity` holds statistics compared with CE or
 //     reported; list each name in PARITY_CHECKS as [<the case's name>, what it compares] (sortChecks refuses an unlisted
 //     one, or one listed under another case). Call need(what, wanted, got) for every shot, hit or shell the case asks for.
-//   - every number of `values` gets a band in TABLE with its kind: det(band) when chance cannot move it (it then fails
-//     the case outside the band, in every run), par(band) when it is a statistic of a random sample (parity only).
+//   - every number of `values` gets a band in TABLE with its kind: det(band) when chance cannot move it (outside the
+//     band it is listed in facts.differsFromCe in every run; it does not fail the case), par(band) when it is a
+//     statistic of a random sample (parity only).
+//   - a check never compares a tuning number (damage, penetration, spread, a chance, a ratio of two damages) with a
+//     fixed value or a band: put the number in facts, and check only that it is there (above zero) or that it relates
+//     to another as the rule says (more, less, not the same).
 //   - size every random sample with sized(full, gate): the full size is what --parity and --record-reference fire (pick
 //     it so the parity number is steady: hundreds of shots for a spread or a share); the gate size is about 10-30 (one or
 //     a few bursts, a few shells), enough for the functional checks to see the mechanic. A count that is not a random
@@ -66,7 +72,7 @@
 // A shortfall (a turret that stops firing, a round that never hits) is a failure, not a setup error to retry.
 //
 // Every case starts from the prepared `flat` range of its mode (standalone_fire.mjs loadRange; build it first with
-// `node DevTools/dualmode/ranges.mjs --mode=<mode>`), drafts the range's colonists where they stand, and destroys every
+// `node DevTools/test/ranges.mjs --mode=<mode>`), drafts the range's colonists where they stand, and destroys every
 // range colonist it does not use (dropColonists), so a case may run longer than the game's 10000-tick auto-undraft. A
 // case that measures several set-ups loads the range again for each. Turrets are the player's, powered, with an FCS
 // when they take one, a full magazine refilled while they fire, preserve ammo and spray discipline off; a manned turret
@@ -284,7 +290,8 @@
 //                        (onePerShot, exact), each within 2 cells of the footprint (nearTurret) and at the gun's
 //                        CasingOffset turned with the top, within 0.25 cells (atCasingOffset).
 //   casings-filth        (plain, without CE: CE's chance is fixed) the Flak 38, 10 shots with the kernel's
-//                        Casings.FilthChance forced to 1 (put back and read back): casing filth appears (filthAppears),
+//                        Casings.FilthChance forced to 1 (put back and read back) and, when its round names no casing
+//                        filth, one named for the run (put back): casing filth appears (filthAppears),
 //                        only on cells beside the footprint (besideTurret), its thickness at least half the shots
 //                        (filthWhenForced). The count at the normal chance (0.1) is ref-casings' filthPerShot (parity).
 //   casings-none         (plain, both modes) the Flak 38's round with its def's dropsCasings set false for the run (put
@@ -349,10 +356,10 @@
 //   explosion-nuclear-shake (plain) the 406 mm nuclear shell's explosion carries screenShakeFactor 8 (explosionNuclearShake).
 //   explosion-killed-corpse (plain, without CE) the 100 mm APHE whose hit kills a downed man: no Bomb damage on his corpse from its
 //                        comp's blast (killedCorpseNotBlasted; Task 14 fix round 1).
-//   explosion-not-ours   (plain, without CE) a vanilla shell made the 76 mm HE's twin and the 76 mm HE on the same wall:
-//                        vanilla's keeps the Wall's Bomb x2 (2x AMC's) and Bullet's building factor 1 (4x AMC's), shells
-//                        in the order vanilla, AMC, AMC, vanilla (explosionNotOurs). With the kernel's rules made to reach
-//                        every explosion (a throwaway build) both ratios read 1.
+//   explosion-not-ours   (plain, without CE) a vanilla shell made the 76 mm HE's twin and the 76 mm HE on the same wall,
+//                        shells in the order vanilla, AMC, AMC, vanilla, as Bomb and as Bullet: all four damage the wall,
+//                        vanilla's deals the same before and after AMC's (nothing of AMC's rules leaks to it), AMC's two
+//                        deal the same. The ratio of vanilla's to AMC's is a fact, not a check (the tuning sets it).
 //   explosion-bullet-blast (compared with CE, band +-30%) the 106 mm HEAT's own Bullet-type blast on a wall: CE's Bullet
 //                        building factor 0.25 reaches it (explosionBulletBlast).
 // Overhead shells (XML speed 0) are launched at OVERHEAD_SPEED for the case (withShellSpeed): launch_projectile has no
@@ -553,10 +560,10 @@ const TARGET_KIND = 'Drifter';
 const HOLD = 1000000;
 // Where a case's turret stands (offset from the range's centre, x east, z north) and its target direction.
 const SPOT = { x: -30, z: -60 };
-// The run's size (see the header: "Run sizes"). A gate-sized run (no option; what run_phase5.sh runs) fires each random
+// The run's size (see the header: "Run sizes"). A gate-sized run (no option; what check.mjs runs) fires each random
 // sample at its gate size; --parity and --record-reference fire the full size, the size the references were recorded
 // at. The size is read from the command line when the module loads, so the counts below are constants of the run (an
-// importer, such as run_phase5.sh reading CASES, gets the gate sizes). sized(full, gate): gate defaults to full, for a
+// importer, such as check.mjs reading CASES, gets the gate sizes). sized(full, gate): gate defaults to full, for a
 // count that is not a random sample (a deterministic case keeps its size).
 const FULL = process.argv.slice(2).some((a) => a === '--parity' || a === '--record-reference');
 const sized = (full, gate = full) => (FULL ? full : gate);
@@ -576,7 +583,7 @@ async function frames(h, n = FRAMES) { for (let i = 0; i < n; i++) await h.call(
 
 // Bands: how a number measured is compared with its reference, and of which kind the comparison is (the header's "Two
 // kinds of check"). det(): a deterministic number (a tick count, an exact count, a def's value, damage at a fixed
-// distance): compared in every run and pass/fail (the frame's check nearCe). par(): a statistic of a random sample:
+// distance): compared in every run and listed in facts.differsFromCe when outside (never pass/fail). par(): a statistic of a random sample:
 // compared only in a full-sized run, written to facts.parity, never pass/fail.
 const det = (b) => ({ ...b, kind: 'deterministic' });
 const par = (b) => ({ ...b, kind: 'parity' });
@@ -603,7 +610,7 @@ function readReference() {
 }
 function recordReference(name, values) {
   const ref = readReference();
-  ref.note = 'CE-mode reference numbers of DevTools/dualmode/combat_scenario.mjs (phase 5); recorded with --mode=ce --record-reference. amcCommit is the HEAD commit a case was recorded on (the script may have been uncommitted then).';
+  ref.note = 'CE-mode reference numbers of DevTools/test/combat_scenario.mjs; recorded with --mode=ce --record-reference. amcCommit is the HEAD commit a case was recorded on (the script may have been uncommitted then).';
   ref.cases = ref.cases ?? {};
   ref.cases[name] = { recorded: new Date().toISOString().slice(0, 10), amcCommit: gitCommit(), ceVersion: ceVersion(), values };
   const sorted = Object.fromEntries(Object.keys(ref.cases).sort().map((k) => [k, ref.cases[k]]));
@@ -1112,7 +1119,7 @@ function parityFacts(rows, own) {
 /**
  * One case compared with CE's numbers (baseline/combat.ce.json): runs `measure(h, ctx)`, which returns {values, facts,
  * checks, parity}, then records (--record-reference) or compares. `bandOf(key, mode)` gives each number's band and its
- * kind (det(): pass/fail in every run, check nearCe; par(): facts.parity, compared in a full-sized run only). A case
+ * kind (det(): compared in every run, facts.differsFromCe; par(): facts.parity, compared in a full-sized run only). A case
  * result as feature_scenario.mjs's caseResult: {case, backend, pass, details: {checks, facts, errors}}.
  */
 function combatCase(name, measure, bandOf, { refFrom = null } = {}) {
@@ -1154,12 +1161,18 @@ function combatCase(name, measure, bandOf, { refFrom = null } = {}) {
       const refValues = refFrom ? Object.fromEntries(Object.entries(flatten(ref.values)).filter(([k]) => k in flatten(values))) : ref.values;
       rows = compare(values, refValues, (k) => bandOf(k, mode));
       const exact = rows.filter((r) => r.kind === 'deterministic');
-      if (exact.length) checks.nearCe = exact.every((r) => r.ok);
+      // Numbers are results, not verdicts (AGENTS.md): a number outside its band of CE's is listed in
+      // facts.differsFromCe (and in facts.compare, with both values) for a person to read, and does not fail the case.
+      // What does fail is a mechanic that did nothing: a number CE's reference has above zero that reads zero, or not
+      // at all, here (somethingWhereCeHasIt). A band that allows it (none, atMost, or zero inside the band) passes.
+      const outside = exact.filter((r) => !r.ok);
+      if (outside.length) facts.differsFromCe = outside.map((r) => r.key);
+      const nothing = outside.filter((r) => Number.isFinite(r.reference) && r.reference > 0 && !(Number.isFinite(r.measured) && r.measured > 0));
+      if (exact.length) checks.somethingWhereCeHasIt = nothing.length === 0;
+      if (nothing.length) facts.nothingWhereCeHasIt = nothing.map((r) => r.key);
     } else if (Object.keys(flatten(values)).some((k) => bandOf(k, mode).kind === 'deterministic')) {
-      // A deterministic number has nothing to be compared with: the case fails until its reference is recorded. A case
-      // whose numbers are all parity runs its functional checks without one.
-      checks.ceReference = false;
-      facts.error = `no CE reference, record it first (--mode=ce --case=${refFrom ?? name} --record-reference)`;
+      // No reference recorded: nothing to set the numbers beside. They are still in facts.values.
+      facts.note = `no CE reference recorded (--mode=ce --case=${refFrom ?? name} --record-reference): the numbers are not compared`;
     }
     const exactRows = rows ? rows.filter((r) => r.kind === 'deterministic') : null;
     const parityRows = rows ? rows.filter((r) => r.kind === 'parity') : null;
@@ -2374,19 +2387,20 @@ async function explosionOverheadAp(h, { mode, name, need }) {
 // not AMC's keeps vanilla's damage to a wall. Vanilla's mortar shell Bullet_Shell_HighExplosive (a vanilla
 // Projectile_Explosive) is made the 76 mm HE's twin for the case (withDefFields: damageAmountBase 132, explosionRadius 2.5,
 // explosionDamageFalloff on, put back after) and both burst on the same ground cell, a granite wall (hit points raised) 1
-// cell east of it; each shell's damage to the wall is read alone. Bomb part: the vanilla shell deals the wall twice what
-// Bullet_76mmOtomelaraC_HE deals (vanilla's Wall Bomb x2 kept for it; AMC's takes explosionWallMultiplier 1): each
-// vanilla/AMC ratio in 1.9-2.1 (both see 132 x (1 - 0.8/2.5) = 89.76 at the wall, rounded at random to 89 or 90 and,
-// for AMC's, again at the halving, so a ratio lies in 712/360-720/352 = 1.98-2.05). Bullet part, both shells' damageDef set
-// to Bullet for the run: vanilla's deals four times AMC's (CE's Bullet building factor, bulletBuildingDamageFactor 0.25,
-// reaches AMC's explosion only): each ratio in 3.7-4.3 (89-90 against 22-23). Shells in the order vanilla, AMC, AMC,
-// vanilla, so a mark that leaked from one explosion to the next would fail a pair either way round.
+// cell east of it; each shell's damage to the wall is read alone, once with both shells' damage type Bomb and once
+// Bullet. Shells in the order vanilla, AMC, AMC, vanilla.
+// Checked (mechanics only; no damage number is a verdict, AGENTS.md): every shell bursts on the same cell and damages the
+// wall (<part>AllDamageTheWall); the vanilla shell deals the same before AMC's two and after them, within rounding
+// (<part>VanillaSteady: a mark that leaked from AMC's explosion to the next would change the last one); AMC's two deal the
+// same (<part>AmcSteady). How much more or less vanilla's deals than AMC's is the tuning's business (the wall and building
+// factors of AMC_CombatTuning): it is in facts.<part>.ratios for a person to read.
 const VANILLA_SHELL = 'Bullet_Shell_HighExplosive';
 const TWIN_SHELL = 'Bullet_76mmOtomelaraC_HE';
 async function explosionNotOurs(h, { mode, name, need }) {
   const checks = {};
   const facts = {};
-  for (const [part, damageDef, band] of [['bomb', 'Bomb', [1.9, 2.1]], ['bullet', 'Bullet', [3.7, 4.3]]]) {
+  const same = (a, b) => a > 0 && b > 0 && Math.abs(a - b) <= Math.max(2, 0.05 * Math.max(a, b));
+  for (const [part, damageDef] of [['bomb', 'Bomb'], ['bullet', 'Bullet']]) {
     const s = await range(h, mode);
     await dropColonists(h, s.m, []);
     const c = rangeCell(s.m, SPOT);
@@ -2420,8 +2434,10 @@ async function explosionNotOurs(h, { mode, name, need }) {
     const [v1, a1, a2, v2] = shells;
     const ratios = [v1.wall / a1.wall, v2.wall / a2.wall].map((x) => round(x, 3));
     const sameBurst = shells.every((x) => x.burst && x.burst.x === shells[0].burst.x && x.burst.z === shells[0].burst.z && x.burst.def === damageDef);
-    checks[`${part}VanillaVsAmc`] = sameBurst && ratios.every((x) => Number.isFinite(x) && x >= band[0] && x <= band[1]);
-    facts[part] = { shells, ratios, band, sameBurst };
+    checks[`${part}AllDamageTheWall`] = sameBurst && shells.every((x) => x.wall > 0);
+    checks[`${part}VanillaSteady`] = same(v1.wall, v2.wall);
+    checks[`${part}AmcSteady`] = same(a1.wall, a2.wall);
+    facts[part] = { shells, ratios, vanillaOverAmc: 'facts only: set by the tuning', sameBurst };
   }
   return { checks, facts };
 }
@@ -5292,7 +5308,17 @@ async function casingOffsetOf(h, turretDef) {
 // (besideTurret), and the filth's thickness adds up to at least half the shots (filthWhenForced: at the kernel's 0.1 ten
 // shots leave about 1; a cell takes at most 5, so it is not required to equal them). The number a shot at the normal
 // chance is ref-casings' filthPerShot (parity).
+// No AMC round names a casing filth since 2026-12-09, so a round that names none is given one for the run
+// (CASING_FILTH_FOR_RUN, put back after): the mechanic checked is "a round that names a casing filth leaves it".
+const CASING_FILTH_FOR_RUN = 'Filth_RifleAmmoCasings_HighCal';
 async function casingsFilth(h, { mode, name, need }) {
+  const proj = 'Bullet_20x138mm_AP';
+  const named = (await casingDefs(h, proj)).filth;
+  if (named) return casingsFilthRun(h, { mode, name, need, named });
+  const s0 = await range(h, mode);
+  return withDefFields(h, [{ def: proj, path: 'def.projectile.casingFilthDefname', value: CASING_FILTH_FOR_RUN }], rangeCell(s0.m, SPOT), () => casingsFilthRun(h, { mode, name, need, named }));
+}
+async function casingsFilthRun(h, { mode, name, need, named }) {
   return withFilthChance(h, 1, async (old) => {
     const x = await casingsRun(h, mode, FLAK, 10, 24, name);
     needShots(need, 'flak38', x.r);
@@ -5305,7 +5331,7 @@ async function casingsFilth(h, { mode, name, need }) {
         besideTurret: things.length > 0 && things.every((t) => Number.isFinite(t.off) && t.off > 0 && t.off <= 1),
         filthWhenForced: thickness >= Math.ceil(x.launches.length / 2),
       },
-      facts: { chanceBefore: old, projectile: x.projectile, casing: x.cd, launches: x.launches.length, filthThings: things.length, thickness, things: things.slice(0, 20) },
+      facts: { chanceBefore: old, filthNamedByDef: named, projectile: x.projectile, casing: x.cd, launches: x.launches.length, filthThings: things.length, thickness, things: things.slice(0, 20) },
     };
   });
 }

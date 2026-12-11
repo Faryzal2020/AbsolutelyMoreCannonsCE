@@ -3,7 +3,7 @@
 // running game of either mode (Combat Extended or AMC Standalone): the same cases describe CE's behaviour and the
 // Standalone setup pass's (Standalone/Setup/AmmoSetup.cs).
 //
-//   node DevTools/dualmode/crafting_scenario.mjs --port=18620 --case=bench-bill
+//   node DevTools/test/crafting_scenario.mjs --port=18620 --case=bench-bill
 //
 // Conventions as in reload_scenario.mjs (whose helpers this script imports): a crafting case starts from the prepared
 // range `colony` of the game's mode, trader from `flat` (ranges.mjs); buildings belong to the player and are powered;

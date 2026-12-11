@@ -4,7 +4,7 @@
 // measured along the turret-centre -> target line) and cross-track error. A firing solution computed from the
 // wrong spawn point shows up as a systematic along-track bias (overshoot/undershoot), not as random spread.
 //
-//   node DevTools/firing_accuracy.mjs --port=18573 --turret=Turret_152mmMsta_indirect_Base --range=60 --ticks=6000
+//   node DevTools/test/firing_accuracy.mjs --port=18573 --turret=Turret_152mmMsta_indirect_Base --range=60 --ticks=6000
 //
 // Prints one JSON line: { turret, range, shots, meanAlong, medianAlong, meanCross, sdAlong, impacts[] }.
 

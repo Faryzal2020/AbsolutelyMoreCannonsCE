@@ -23,7 +23,7 @@
     "recordedOnTree": "f134c7d"
   },
   "note": "recordedOnTree is the HEAD commit a part was recorded on; the scenario script may have been uncommitted then",
-  "command": "node DevTools/dualmode/modes_scenario.mjs --mode=ce --case=first-shot-timing,burst-pacing,aim-after-turn,aim-distance --record-reference",
+  "command": "node DevTools/test/modes_scenario.mjs --mode=ce --case=first-shot-timing,burst-pacing,aim-after-turn,aim-distance --record-reference",
   "first-shot-timing": {
     "medians": {
       "Turret_U20mmFlak38_Base": {

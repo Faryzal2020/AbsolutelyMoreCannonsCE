@@ -1,5 +1,5 @@
 {
-  "note": "CE-mode reference numbers of DevTools/dualmode/combat_scenario.mjs (phase 5); recorded with --mode=ce --record-reference. amcCommit is the HEAD commit a case was recorded on (the script may have been uncommitted then).",
+  "note": "CE-mode reference numbers of DevTools/test/combat_scenario.mjs; recorded with --mode=ce --record-reference. amcCommit is the HEAD commit a case was recorded on (the script may have been uncommitted then).",
   "cases": {
     "aim-after-snapshot": {
       "recorded": "2026-12-06",

@@ -3,7 +3,7 @@
 // against an already running game of either mode (Combat Extended or AMC Standalone) through RimTestHarness (port 18620)
 // and AMC's own dev bridge (Shared/DevAgentBridge.cs, http://127.0.0.1:8765, started by every AMC payload).
 //
-//   node DevTools/dualmode/fabricator_scenario.mjs --port=18620 --case=cycle
+//   node DevTools/test/fabricator_scenario.mjs --port=18620 --case=cycle
 //
 // Conventions as in reload_scenario.mjs (whose helpers this script imports): every case starts from a prepared range of
 // the game's mode (ranges.mjs): `colony` for hauled-input (its hauler is the range's first; the other colonists are

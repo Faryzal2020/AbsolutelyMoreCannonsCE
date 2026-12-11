@@ -3,7 +3,7 @@
 // Standalone); CE mode is the reference. Same command line, retry rule and output as feature_scenario.mjs (whose
 // runCli and helpers it uses):
 //
-//   node DevTools/dualmode/targeting_scenario.mjs --mode=<ce|standalone> --case=<name>[,<name>...|all] [--out=<dir>]
+//   node DevTools/test/targeting_scenario.mjs --mode=<ce|standalone> --case=<name>[,<name>...|all] [--out=<dir>]
 //        [--port=<port>] [--parity | --record-reference]
 //
 // A case fails only for an error or a behaviour that does not work as described; the one comparison of a random sample
@@ -223,7 +223,7 @@
 //                  (docs/TODO.md 92).
 //
 // Every case starts from the prepared `flat` range of its mode (standalone_fire.mjs rangeGame; build the ranges first
-// with `node DevTools/dualmode/ranges.mjs --mode=<mode>`): the turret stands at feature_scenario.mjs's spot (30 west and
+// with `node DevTools/test/ranges.mjs --mode=<mode>`): the turret stands at feature_scenario.mjs's spot (30 west and
 // 60 south of the range's centre; finder-rules' overhead turret at the next spot), the positions above are fixed
 // offsets from it, never turned or searched for (rangeLayout only checks that they are open), and every held hostile is
 // of the Pirate faction (finder-rules' other faction excepted). No case needs a fresh quicktest game.
@@ -527,7 +527,7 @@ async function toggleOff({ port, mode }) {
     recorded = {
       aFirst, trials: TOGGLE_TRIALS, recorded: new Date().toISOString().slice(0, 10), recordedOnTree: gitCommit(),
       note: 'recordedOnTree is the HEAD commit the reference was recorded on; the scenario script may have been uncommitted then',
-      command: 'node DevTools/dualmode/targeting_scenario.mjs --mode=ce --case=toggle-off --record-reference',
+      command: 'node DevTools/test/targeting_scenario.mjs --mode=ce --case=toggle-off --record-reference',
     };
     fs.writeFileSync(REFERENCE, `${JSON.stringify(recorded, null, 2)}\n`);
   }

@@ -2,7 +2,7 @@
 // Every AMC turret fires, checked in-game through RimTestHarness against an already running game of either mode
 // (Combat Extended or AMC Standalone).
 //
-//   node DevTools/dualmode/turret_smoke.mjs --port=18620 --out=<file.jsonl> [--only=<def>] [--from=<i> --count=<n>]
+//   node DevTools/test/turret_smoke.mjs --port=18620 --out=<file.jsonl> [--only=<def>] [--from=<i> --count=<n>]
 //        [--resume] [--expect=56]
 //
 // Lists AMC's turret building defs from the game (`defs` of AMC's pack, then `def_dump` -> the ThingDefs with
@@ -23,7 +23,7 @@
 // noLaunchSnapshots is [{attempt, snapshot}] for every attempt that fired nothing (standalone_fire's noLaunchSnapshot).
 // Then a final summary line {summary: true, backend, total, passed, failed: [{turret, reason, stalled}], missing,
 // attempts: {n: count}, outcomes: {kind: count over every attempt}, noLaunch: [turrets that fired nothing in some
-// attempt], ceSuppressionRetried: [turrets with an attempt of outcome `ce-suppression-error`]}. run_phase5.sh limits
+// attempt], ceSuppressionRetried: [turrets with an attempt of outcome `ce-suppression-error`]}. check.mjs limits
 // how many turrets may need each kind of retry.
 //   --only=<def>         just that turret (comma-separated list allowed)
 //   --from=<i> --count=<n>  a slice of the sorted list (0-based)

@@ -53,5 +53,7 @@ DevTools/turret_editor.db-wal
 # Turret editor injection backups (local working state)
 *.xml.bak
 
-# Prepared test ranges (DevTools/dualmode/ranges.mjs): generated per mode, never committed
-DevTools/dualmode/.ranges/
+# Prepared test ranges (DevTools/test/ranges.mjs): generated per mode, never committed
+DevTools/test/.ranges/
+# The save data of a test game started with DevTools/test/game.mjs
+DevTools/test/.game/

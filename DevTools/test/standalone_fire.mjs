@@ -2,10 +2,10 @@
 // Firing from a magazine, checked in-game through RimTestHarness against an already running game of either mode
 // (Combat Extended or AMC Standalone).
 //
-//   node DevTools/dualmode/standalone_fire.mjs --port=18620 --turret=Turret_20mmFlak38_Base --case=fire [--ammo=<AmmoDef>]
+//   node DevTools/test/standalone_fire.mjs --port=18620 --turret=Turret_20mmFlak38_Base --case=fire [--ammo=<AmmoDef>]
 //
 // Cases (each starts from the prepared range `flat` of the game's mode, ranges.mjs; build it first with
-// `node DevTools/dualmode/ranges.mjs --mode=<ce|standalone>`, which needs no game of its mode running):
+// `node DevTools/test/ranges.mjs --mode=<ce|standalone>`, which needs no game of its mode running):
 //   fire             turret for the player with power (gunner if it has CompMannable, FCS if it takes one), full
 //                    magazine, a hostile pawn in front of it; up to 3000 ticks. Pass: >= 1 shot (a launch by the turret
 //                    or its gunner aimed at the pawn; CE's shell fragments are not shots), >= 1 of those shots ended (an
@@ -140,7 +140,7 @@ export async function freshGame(h) {
  * (ce | standalone), as freshGame starts a quicktest map. The cache is read through ranges_cache.mjs, which imports no
  * scenario script (so a case run from feature_scenario.mjs's command line can call this). The cached save is copied
  * into the running game's `<save data>/Saves/`, loaded with load_save (the harness pauses it on arrival), then the settings freshGame sets are set.
- * A missing or stale cache is a setup error (run `node DevTools/dualmode/ranges.mjs --mode=<mode>` first: it launches a
+ * A missing or stale cache is a setup error (run `node DevTools/test/ranges.mjs --mode=<mode>` first: it launches a
  * game of its own, so it cannot run while this one does). Returns the range's manifest (ranges.mjs), plus
  * `load: {ms, paused, tick}`: the time from load_save until the game was playable, and the state it arrived in.
  */
@@ -1068,7 +1068,7 @@ export const outcomeKind = (o) => String(o).split(':')[0];
  *     (`fail: … (no launch)`), not retried. AMC's kernel fired nothing in about 1 of 112 turret attempts in phases
  *     2-3, cause unknown (docs/TODO.md 30); CE's frequent no-shot of earlier runs was a gunner incapable of violence,
  *     gone since spawnGunner (docs/TODO.md 5). A gate that failed on a rare no-shot at random would teach nothing, so it
- *     retries once, records the snapshot and limits how many turrets may need it (run_phase5.sh);
+ *     retries once, records the snapshot and limits how many turrets may need it (check.mjs);
  *   - with `ceSuppressionRetry` (turret_smoke.mjs), a CE-mode result whose only failed check is noErrors and whose
  *     every new error is Combat Extended's suppression error (CE_SUPPRESSION_TRACE; docs/TODO.md 35) gets ONE retry
  *     the same way (`ce-suppression-error: …`); a second one is final, a failure. Without the option it is a failure.

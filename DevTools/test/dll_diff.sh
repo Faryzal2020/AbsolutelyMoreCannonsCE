@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Bounded diff of two builds of an AMC payload DLL (for a task allowed to change the CE payload):
+# What a code change did to a payload DLL: a bounded diff of two builds of it.
 #
-#   bash DevTools/dualmode/ce_payload_diff.sh <oldDll> <newDll>
+#   bash DevTools/test/dll_diff.sh <oldDll> <newDll>
 #
 # Decompiles both with ilspycmd into project folders (one .cs file per type) under a temporary directory it creates
 # and prints, then prints the types whose decompiled text differs, one per line: "changed <Type>", "only-old <Type>",
@@ -13,7 +13,7 @@
 set -u
 
 if [ $# -ne 2 ] || [ ! -f "$1" ] || [ ! -f "$2" ]; then
-  echo "usage: ce_payload_diff.sh <oldDll> <newDll>" >&2
+  echo "usage: dll_diff.sh <oldDll> <newDll>" >&2
   exit 2
 fi
 

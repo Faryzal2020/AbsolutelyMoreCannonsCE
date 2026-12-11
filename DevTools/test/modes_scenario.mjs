@@ -3,7 +3,7 @@
 // RimTestHarness in either mode (Combat Extended or AMC Standalone); CE mode is the reference. Same command line, retry
 // rule and output as feature_scenario.mjs (whose runCli and helpers it uses):
 //
-//   node DevTools/dualmode/modes_scenario.mjs --mode=<ce|standalone> --case=<name>[,<name>...|all] [--out=<dir>]
+//   node DevTools/test/modes_scenario.mjs --mode=<ce|standalone> --case=<name>[,<name>...|all] [--out=<dir>]
 //        [--port=<port>] [--record-reference]
 //
 // A turret's modes are read from its gun's fire-mode comp (CompFireModes: CE's with CE, the kernel's without): the
@@ -12,7 +12,7 @@
 // current mode: with CE, CE's labels (FIRE_LABELS_CE / AIM_LABELS_CE below); without CE, AMC's keys
 // AMC_Standalone_FireMode_<mode> and AMC_Standalone_AimMode_<mode> read from Common/Languages/English/Keyed/AMC_Keys.xml.
 // A click is `gizmo_click` by the command's index. Every case starts from the prepared `flat` range of its mode
-// (standalone_fire.mjs rangeGame, paused; build the ranges first with `node DevTools/dualmode/ranges.mjs --mode=<mode>`)
+// (standalone_fire.mjs rangeGame, paused; build the ranges first with `node DevTools/test/ranges.mjs --mode=<mode>`)
 // and puts its turrets at fixed cells of it (feature_scenario.mjs SPOTS: the first 30 west and 60 south of the range's
 // centre, a case's next turrets at the next spots), each target cell at a fixed offset north of its turret; nothing is
 // searched for. Hostile pawns and turrets are of the Pirate faction. The loops that tick one tick at a time and read
@@ -824,6 +824,11 @@ const median = (xs) => {
   return v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
 };
 const within = (a, b, tol) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= tol;
+// Numbers are results, not verdicts (AGENTS.md): a timing set beside Combat Extended's recorded one goes to
+// facts.comparedWithCe for a person to read, and never fails the case.
+function noteCe(facts, key, measured, reference, tol = TIMING_TOLERANCE) {
+  (facts.comparedWithCe ||= {})[key] = { measured, reference: reference ?? null, within: tol === 0 ? measured === reference : within(measured, reference, tol) };
+}
 
 function readTimingReference() {
   try { return JSON.parse(fs.readFileSync(TIMING_REFERENCE, 'utf8')); } catch { return null; }
@@ -836,7 +841,7 @@ function recordTimingReference(caseName, values) {
   const ref = readTimingReference() ?? {};
   ref[caseName] = { ...values, recorded: new Date().toISOString().slice(0, 10), recordedOnTree: gitCommit() };
   ref.note = 'recordedOnTree is the HEAD commit a part was recorded on; the scenario script may have been uncommitted then';
-  ref.command = 'node DevTools/dualmode/modes_scenario.mjs --mode=ce --case=first-shot-timing,burst-pacing,aim-after-turn,aim-distance --record-reference';
+  ref.command = 'node DevTools/test/modes_scenario.mjs --mode=ce --case=first-shot-timing,burst-pacing,aim-after-turn,aim-distance --record-reference';
   fs.writeFileSync(TIMING_REFERENCE, `${JSON.stringify(ref, null, 2)}\n`);
   return ref[caseName];
 }
@@ -1008,7 +1013,7 @@ async function firstShotTiming({ port, mode }) {
       checks[`${def}.freshAimedMinusSnapshotIsAimDelay`] = within(byMode.fresh.median - snap, aimDelayTicks(AIM_DISTANCE), AIM_TOLERANCE);
       checks[`${def}.turretLeftIdle`] = Object.values(byMode).every((m) => m.idle.every((x) => x !== null));
       if (ref) {
-        for (const k of ['fresh', 'Snapshot', 'AimedShot']) checks[`${def}.${k}NearCe`] = within(medians[def][k], ref.medians?.[def]?.[k], TIMING_TOLERANCE);
+        for (const k of ['fresh', 'Snapshot', 'AimedShot']) noteCe(facts, `${def}.${k}`, medians[def][k], ref.medians?.[def]?.[k]);
       }
       facts.turrets[def] = { cell: p.cell, dir: p.dir, gunner: p.gunner, numbers, byMode, freshAimedMinusSnapshot: byMode.fresh.median - snap, repeatAimedMinusSnapshot: byMode.AimedShot.median - snap };
     }
@@ -1063,9 +1068,9 @@ async function burstPacing({ port, mode }) {
       medians[def] = { toBegin, toLaunch, cooldownSet: median(gaps.map((g) => g.cooldownSet)) };
       checks[`${def}.fiveGaps`] = allGaps;
       if (ref) {
-        checks[`${def}.completeToBeginNearCe`] = within(toBegin, ref.medians?.[def]?.toBegin, TIMING_TOLERANCE);
-        checks[`${def}.completeToLaunchNearCe`] = within(toLaunch, ref.medians?.[def]?.toLaunch, TIMING_TOLERANCE);
-        checks[`${def}.sameCooldownAsCe`] = medians[def].cooldownSet === ref.medians?.[def]?.cooldownSet;
+        noteCe(facts, `${def}.completeToBegin`, toBegin, ref.medians?.[def]?.toBegin);
+        noteCe(facts, `${def}.completeToLaunch`, toLaunch, ref.medians?.[def]?.toLaunch);
+        noteCe(facts, `${def}.cooldownSet`, medians[def].cooldownSet, ref.medians?.[def]?.cooldownSet, 0);
       }
       facts.turrets[def] = { aimMode: aim, numbers, medians: medians[def], gaps, ticked, ...(stall ? { stall } : {}) };
     }
@@ -1374,7 +1379,7 @@ async function aimAfterTurn({ port, mode }) {
       await h.call('destroy_thing', { id: turretId }).catch(() => {});
       medians[def] = { large: byTurn.large.median, mid: byTurn.mid.median, small: byTurn.small.median };
       if (ref) {
-        for (const k of ['large', 'mid', 'small']) checks[`${def}.${k}TurnNearCe`] = within(medians[def][k], ref.medians?.[def]?.[k], TIMING_TOLERANCE);
+        for (const k of ['large', 'mid', 'small']) noteCe(facts, `${def}.${k}Turn`, medians[def][k], ref.medians?.[def]?.[k]);
       }
       checks[`${def}.everyTrialFired`] = Object.values(byTurn).every((m) => m.trials.every((t) => Number.isFinite(t.aim)));
       facts.turrets[def] = { cell: lay.cell, turned: lay.k, treesAllowed: lay.treesAllowed, a: aCell, b: bCell, bMid: midCell, bSmall: smallCell, aimDelayTicksB: aimDelayTicks(Math.hypot(TURN_B.x, TURN_B.z)), byTurn };
@@ -1410,7 +1415,7 @@ async function aimDistance({ port, mode }) {
       await h.call('telemetry_stop').catch(() => {});
       medians[distance] = median(trials);
       checks[`d${distance}.aimIsAimDelay`] = within(medians[distance], aimDelayTicks(distance), 2);
-      if (ref) checks[`d${distance}.nearCe`] = within(medians[distance], ref.medians?.[distance], TIMING_TOLERANCE);
+      if (ref) noteCe(facts, `d${distance}`, medians[distance], ref.medians?.[distance]);
       facts.distances[distance] = { median: medians[distance], aimDelayTicks: aimDelayTicks(distance), trials };
     }
     facts.ceReference = ref?.medians ?? null;

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // In-game scenario checks for open-top turret seats & gun shields, driven through RimTestHarness.
 //
-//   node DevTools/open_top_scenario.mjs --port=18573 --turret=Turret_20mmFlak38_Base --case=front
+//   node DevTools/test/open_top_scenario.mjs --port=18573 --turret=Turret_20mmFlak38_Base --case=front
 //
 // Cases: seat | front | rear | ap | he | ownfire | despawn | reload | enclosed
 // Prints one JSON line {case, turret, pass, details}; exit 0 on pass, 1 on fail, 2 on setup error.

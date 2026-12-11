@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Phase 7 CIWS interception & ground-fallback scenarios, measured in-game through RimTestHarness.
 //
-//   node DevTools/dualmode/ciws_scenario.mjs --mode=standalone --case=all [--out=<dir>] [--port=<port>]
+//   node DevTools/test/ciws_scenario.mjs --mode=standalone --case=all [--out=<dir>] [--port=<port>]
 
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -405,7 +405,7 @@ async function caseToggleDisableAndSave({ port, mode }) {
     await h.call('gizmo_click', { id: ciws.turretId, label: 'Intercept Projectiles' });
   }
 
-  const saveName = `amc_phase7_ciws_save_${mode}`;
+  const saveName = `amc_ciws_save_${mode}`;
   await h.call('save_game', { name: saveName });
   await h.call('load_save', { name: saveName });
   await waitPlaying(h, { intervalMs: 25 });

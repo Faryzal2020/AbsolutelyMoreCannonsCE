@@ -5,7 +5,8 @@ Notes:
 Mode:
 # NON-CE / Standalone
 ## Not implemented
-- 
+- When using airburst shells (tested using 76mm) on indirect mode, at the point where the shell explodes it spawns a black square that fades out like a smoke. i don't know whether if this is a fault in the shader or code or a missing texture.
+- When changing firemode from burst fire to single or full auto, currently it hides the 'burst selection' gizmo, i want it to not hide it but just disable it, just like how continuous firing mode would disable the burst selection gizmo.
 
 ## Implemented/Fixed by agent
 - **Damage and armour model (`TODO 115`, Item 1):** `ArmorRules` and an AMC-only `ArmorUtility.GetPostArmorDamage` resolver now give proportional sharp loss through each armour layer, CE's partial-penetration blunt hit, behind-armour trauma for stopped hits, overkill carried to the parent part, and a direct-HE blast spread over the struck part's parent and neighbours. `Bomb_Secondary` spreads the same way. Verified by `ref-armour`, `damage-secondary`, `damage-armour-rule` and `he-direct-spread`; full Phase 6 gate green.
@@ -33,7 +34,8 @@ Mode:
 - **Architect menu turret placement `[Error_1]` (`Shared/HarmonyPatches.cs`):** Updated `Prefix_PlaceWorker_ShowTurretRadius_AllowsPlacing` so CE-derived turret verbs (`Verb_ShootCE`, etc.) that vanilla `PlaceWorker_ShowTurretRadius.AllowsPlacing` fails to match never dereference a null `VerbProperties` when placing blueprints, safely drawing `<range>` and `<minRange>` highlights directly in the prefix.
 - **`TODO 137` — Cached reflection delegates & `CombatTuningDef` lookup (`Shared/CompAirburstFragments.cs`, `Shared/CompTurretAmmoCookOff.cs`, `Shared/CompProperties_TurretAmmoCookOff.cs`, `Standalone/Data/CombatTuningDef.cs`, `StandaloneBootstrap.cs`):** Cached all `Combat.Penetration` delegates in static fields (`!Backend.IsCE`) and cached `CombatTuningDef.Lookup()` with automatic reset across XML translation / play-data reloads.
 - **`TODO 39` — Per-map `ReloadablesRegistry` & fast `ShouldSkip` (`Standalone/Reload/ReloadablesRegistry.cs`, `WorkGiver_ReloadTurrets.cs`, `WorkGiver_ReloadAutoLoader.cs`, `Building_TurretGunCE.cs`, `Building_AutoloaderCE.cs`):** Maintained per-map lists of spawned Standalone turrets and autoloaders via `SpawnSetup`/`DeSpawn` and implemented fast `ShouldSkip` (while keeping right-click `forced` `JobFailReason` messages intact).
-- **`TODO 34` — `CompAmmoCapacitor` play-data reload cache reset (`Shared/CompAmmoCapacitor.cs`, `StandaloneBootstrap.cs`, `DevTools/dualmode/fabricator_scenario.mjs`):** Added `ThingDefOf.Steel` reference-sentinel invalidation (`EnsureCachesCurrent()` / `ClearStaticCaches()`) so `AllAmmoRecipes` and `AllModuleDefs` refresh automatically on in-process play-data reloads in both modes (`reload-cycle` verified).
+- **`TODO 34` — `CompAmmoCapacitor` play-data reload cache reset (`Shared/CompAmmoCapacitor.cs`, `StandaloneBootstrap.cs`, `DevTools/test/fabricator_scenario.mjs`):** Added `ThingDefOf.Steel` reference-sentinel invalidation (`EnsureCachesCurrent()` / `ClearStaticCaches()`) so `AllAmmoRecipes` and `AllModuleDefs` refresh automatically on in-process play-data reloads in both modes (`reload-cycle` verified).
+- **Turrets could not fire at walls (found by the tests, 2026-12-11; `TODO 147`):** since the view-transfer comp went onto every turret (2026-12-10), a turret ordered onto a wall, or any other thing that fills its cell, warmed up again and again and never fired. `Shared/HarmonyPatches_TurretViewTransfer.cs` `CustomLineOfSight` judged the target's own cell as a blocker; it now leaves the end cell out, as vanilla's line of sight does. Covered by `combat:traverse-mid-burst` (passes without CE).
 
 ## Confirmed working without issues
 - Enabling CE below AMC in the mod list shows the clean refusal Dialog_MessageBox on startup.

@@ -2,7 +2,7 @@
 // Colonists reload turrets, checked in-game through RimTestHarness against an already running game of either mode
 // (Combat Extended or AMC Standalone): the same cases describe CE's behaviour and the Standalone kernel's.
 //
-//   node DevTools/dualmode/reload_scenario.mjs --port=18620 --case=hauler-reloads
+//   node DevTools/test/reload_scenario.mjs --port=18620 --case=hauler-reloads
 //
 // Every case starts from a prepared range of the game's mode (ranges.mjs; standalone_fire.mjs attachedRange): `colony`
 // for a case whose colonists work (hauling, loading), `flat` for the others (gizmos-present, hostile-gunner, unload).

@@ -231,6 +231,13 @@ namespace AbsolutelyMoreCannons
                     continue;
                 }
 
+                // The end cell is not judged, as in vanilla's LineOfSight (which stops one cell short of it): a wall or
+                // another thing that fills its cell can be shot at. PointsOnLineOfSight yields the end cell too.
+                if (c == end)
+                {
+                    continue;
+                }
+
                 // Cells within the turret's footprint do not block view
                 if (ignoreRect.Contains(c))
                 {

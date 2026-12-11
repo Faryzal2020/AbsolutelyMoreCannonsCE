@@ -3,7 +3,7 @@
 // every case asserts the same facts in both modes (CE mode is the reference; where a number differs between the modes,
 // a case asserts the property, not the number).
 //
-//   node DevTools/dualmode/feature_scenario.mjs --mode=<ce|standalone> --case=<name>[,<name>...|all] [--out=<dir>]
+//   node DevTools/test/feature_scenario.mjs --mode=<ce|standalone> --case=<name>[,<name>...|all] [--out=<dir>]
 //        [--port=<port>]
 //
 // Without --port the script launches a headless game of that mode (RimTestHarness's runner, quicktest, on port 18620,
@@ -11,7 +11,7 @@
 // install is running. With --port it drives the game already running there (its backend must match --mode). Every case
 // starts from the prepared `flat` range of its mode (standalone_fire.mjs rangeGame: ranges.mjs's cleared 200x200 of
 // Concrete, loaded paused, dev mode, unlimited power, no storyteller, the range's colonists drafted where they stand;
-// build the ranges first with `node DevTools/dualmode/ranges.mjs --mode=<mode>`), and puts its things at fixed cells
+// build the ranges first with `node DevTools/test/ranges.mjs --mode=<mode>`), and puts its things at fixed cells
 // of it: a turret at RANGE_SPOT (30 west, 60 south of the range's centre) with its target straight north, a second
 // thing at the other SPOTS below. Exceptions, each said in its case: swap-rotation stays on a fresh quicktest game
 // (docs/TODO.md 99), muzzle-edge's map-edge runs clear a patch of their range's map edge for themselves, and settings
@@ -91,12 +91,12 @@
 //                  entry lies in the impact's cell. No new errors.
 //   nuclear        Turret_406mm2A3_indirect_Base (manned) fires Ammo_406mm2A3_Nuclear at the cell 60 cells east of the
 //                  range's centre, from 108 cells west of it (beyond the minimum range of 100), both on the range's
-//                  Concrete. Before the shot at least 40 stacks of wood are laid on open cells 8-14 cells from the
-//                  target (the thermal flash lights only cells holding something flammable, and Concrete is not: TODO
-//                  49); fewer is a setup error.
+//                  Concrete. Before the shot a wooden floor is laid 30 cells around the target (the thermal flash
+//                  lights only cells that can burn, a few hundred picked at random, and Concrete cannot: TODO 49);
+//                  it is cleared again once the fires are counted.
 //                  MapComponent_NuclearDetonationManager holds no event before the order and 1 active event once the
 //                  shell has landed; within its first 600 ticks Filth_Ash is seen within 55 cells of the cell, Fire
-//                  within 95 (the thermal radius) and Fire on at least one wood cell (the largest counts over samples
+//                  within 95 (the thermal radius) and Fire on the wooden floor (the largest counts over samples
 //                  10 ticks apart; the counts differ between the modes, so only their presence is asserted); the event
 //                  list is empty again within 19500 ticks (the def's fallout lasts 120 + 18000). No new errors.
 //   overlay        Turret_U20mmFlak38_Base, powered, empty magazine, no FCS item: TurretStatusOverlayDrawer's private
@@ -201,8 +201,8 @@
 //                  200x200 of its 250x250 map, so the case changes the range for itself: clear_area lays Concrete on a
 //                  13 x 7 patch at the middle of that map edge (no roof, thing or fog left on it; R-SPEED 2a thought a
 //                  range has no usable edge, but its map's edges are real map edges). Turret_30mmGAU8Avenger_Base,
-//                  manned, its centre 5 cells from the edge on that open ground, ordered onto the ground cell 4 cells towards the edge (over
-//                  its minimum range 3, under its 5.5 offset: the barrel tip is half a cell off the map), preserve ammo
+//                  manned, its centre 5 cells from the edge on that open ground, ordered onto the ground cell 4 cells towards the edge (under
+//                  its 5.5 offset: the barrel tip is half a cell off the map; a minimum range longer than 3 is shortened to 3 for the run and put back), preserve ammo
 //                  and spray discipline off meanwhile (put back and checked), for one whole burst, then the order
 //                  cleared and 60 ticks. The burst fires its full count (CompTurretBarrel's burst size). Every shot is spent and removed as with CE (CE destroys it on its first tick): its
 //                  first end event is a destroy within 2 ticks of its launch, it never impacts and is gone; no impact
@@ -1253,28 +1253,16 @@ const nukeEvents = async (h) => listOf(await read(h, 'mapComponent:MapComponent_
 const countNear = async (h, at, def) => (await h.call('things_near', { x: at.x, z: at.z, radius: NUKE_RADIUS, def })).things.length;
 const firesNear = async (h, at) => (await h.call('query_things', { defName: 'Fire', limit: 5000 })).things.filter((f) => Math.hypot(f.x - at.x, f.z - at.z) <= NUKE_FIRE_RADIUS).length;
 
-// The thermal flash starts fires only in cells holding something flammable (FireUtility.TryStartFireIn: the cell's
-// terrain flammability or a flammable non-pawn thing), with a chance falling off with distance (0.65 x (1 - d/95)^2 x
-// 0.35: about 0.17-0.19 at 8-14 cells). On bare sand or rock a whole map area can hold nothing that burns (TODO 49), so
-// the case lays NUKE_FUEL_CELLS stacks of wood on open cells 8-14 cells from the target first: the chance that none of
-// them catches is below 1e-4.
-const NUKE_FUEL = 'WoodLog';
-const NUKE_FUEL_CELLS = 48;
-const NUKE_FUEL_MIN = 40;
+// The thermal flash starts fires only in cells that can burn (FireUtility.TryStartFireIn: the cell's terrain
+// flammability or a flammable non-pawn thing), and since 2026-12-09 it tries a few hundred cells picked at random over
+// its whole radius, not every cell. The range's Concrete cannot burn (TODO 49), so the case lays a wooden floor
+// NUKE_FLOOR_HALF cells around the target first: dozens of the picked cells fall on it, and the chance that none
+// catches is negligible. The floor is cleared again once the fires have been counted, so they do not burn through
+// the 18000 ticks the event then runs.
+const NUKE_FLOOR = 'WoodPlankFloor';
+const NUKE_FLOOR_HALF = 30;
 const firesListNear = async (h, at) => (await h.call('query_things', { defName: 'Fire', limit: 5000 })).things.filter((f) => Math.hypot(f.x - at.x, f.z - at.z) <= NUKE_FIRE_RADIUS);
-
-async function placeNukeFuel(h, target) {
-  const placed = [];
-  for (let i = 0; i < NUKE_FUEL_CELLS * 2 && placed.length < NUKE_FUEL_CELLS; i++) {
-    const a = (i * 2 * Math.PI) / NUKE_FUEL_CELLS + (i >= NUKE_FUEL_CELLS ? Math.PI / NUKE_FUEL_CELLS : 0);
-    const d = 8 + (i % 4) * 2;
-    const c = { x: Math.round(target.x + d * Math.cos(a)), z: Math.round(target.z + d * Math.sin(a)) };
-    if (placed.some((p) => p.x === c.x && p.z === c.z) || !(await openCell(h, c))) continue;
-    const t = await h.call('spawn_thing', { defName: NUKE_FUEL, x: c.x, z: c.z, count: 50 }).catch(() => null);
-    if (t) placed.push(c);
-  }
-  return placed;
-}
+const nukeFloor = (target) => ({ x: target.x - NUKE_FLOOR_HALF, z: target.z - NUKE_FLOOR_HALF, w: 2 * NUKE_FLOOR_HALF + 1, h: 2 * NUKE_FLOOR_HALF + 1 });
 
 async function nuclear({ port, mode }) {
   const h = client(port);
@@ -1290,10 +1278,11 @@ async function nuclear({ port, mode }) {
   const m = await h.call('man_turret', { id: turret.id, pawnId: gunner.id, timeoutTicks: 2000 });
   if (!m.manned) throw new SetupError(`man_turret did not man ${NUKE_TURRET}: ${JSON.stringify(m)}`);
   await h.call('turret_ammo', { id: turret.id, ammoDef: NUKE_AMMO });
-  const fuel = await placeNukeFuel(h, target);
-  // Too few open cells around the target for the fuel (rough rock around it) is the map, not the mod: a setup error,
-  // retried on a fresh map (seen once with CE on 2026-12-05: 23 stacks placed on rough sandstone).
-  if (fuel.length < NUKE_FUEL_MIN) throw new SetupError(`nuclear: only ${fuel.length} of ${NUKE_FUEL_MIN} fuel stacks placed around (${target.x},${target.z}) (${(await h.call('cell_info', target)).terrain ?? '?'})`);
+  const floor = nukeFloor(target);
+  await h.call('clear_area', { ...floor, terrain: NUKE_FLOOR });
+  const floorLaid = (await h.call('cell_info', { x: target.x + 10, z: target.z })).terrain === NUKE_FLOOR;
+  if (!floorLaid) throw new SetupError(`nuclear: no ${NUKE_FLOOR} around (${target.x},${target.z}) after clear_area`);
+  const onFloor = (f) => f.x >= floor.x && f.x < floor.x + floor.w && f.z >= floor.z && f.z < floor.z + floor.h;
   await startTelemetry(h, 'nuclear');
   const cursor = await logCursor(h);
   const s = { turretId: turret.id, gunner: gunner.id, target: null, cursor };
@@ -1313,13 +1302,14 @@ async function nuclear({ port, mode }) {
   if (ev.launches.length === 0) return noLaunchResult(h, 'nuclear', status.backend, s, ticked, facts);
   // The blast's first effects (ash, fires) land while its waves spread; then the event runs to its end.
   const effects = [];
-  const fuelCells = new Set(fuel.map((c) => `${c.x},${c.z}`));
   for (let t = NUKE_SAMPLE; t <= NUKE_EFFECT_TICKS; t += NUKE_SAMPLE) {
     await h.tick(NUKE_SAMPLE);
     const fires = await firesListNear(h, target);
-    effects.push({ t, ash: await countNear(h, target, 'Filth_Ash'), fire: fires.length, fireOnFuel: fires.filter((f) => fuelCells.has(`${f.x},${f.z}`)).length });
+    effects.push({ t, ash: await countNear(h, target, 'Filth_Ash'), fire: fires.length, fireOnFuel: fires.filter(onFloor).length });
   }
   const peak = { ash: maxOf(effects.map((e) => e.ash)), fire: maxOf(effects.map((e) => e.fire)), fireOnFuel: maxOf(effects.map((e) => e.fireOnFuel)) };
+  // The fires are counted: the floor (and what burns on it) goes, so the wait for the event's end is not a map on fire.
+  await h.call('clear_area', { ...floor, terrain: 'Concrete' }).catch(() => {});
   let eventTicks = NUKE_EFFECT_TICKS;
   let eventsLeft = await nukeEvents(h);
   const t0 = Date.now();
@@ -1335,15 +1325,14 @@ async function nuclear({ port, mode }) {
     noEventBefore: before.events === 0,
     eventStarted: eventsAtStart === 1,
     ashNearTarget: peak.ash > 0,
-    fuelPlaced: fuel.length >= NUKE_FUEL_MIN,
+    fuelPlaced: floorLaid,
     fireNearTarget: peak.fire > 0,
-    // The thermal flash lights flammable things in its radius (FireUtility.TryStartFireIn needs a flammable thing or
-    // flammable terrain in the cell): some of the wood placed 8-14 cells out burns.
+    // The thermal flash lights what can burn in its radius: some of the wooden floor around the target burns.
     fireOnFuel: peak.fireOnFuel > 0,
     eventCompleted: eventsLeft === 0,
     noErrors: errors.length === 0,
   };
-  return caseResult('nuclear', status.backend, checks, { ...facts, fuelCells: fuel.length, impact, peak, effects: effects.filter((_, i) => i % 6 === 0), ticksToEventEnd: eventsLeft === 0 ? eventTicks : null, eventsLeft, eventWallSeconds: Math.round((Date.now() - t0) / 1000) }, errors, { launches: ev.launches.length });
+  return caseResult('nuclear', status.backend, checks, { ...facts, fuel: { terrain: NUKE_FLOOR, ...floor }, impact, peak, effects: effects.filter((_, i) => i % 6 === 0), ticksToEventEnd: eventsLeft === 0 ? eventTicks : null, eventsLeft, eventWallSeconds: Math.round((Date.now() - t0) / 1000) }, errors, { launches: ev.launches.length });
 }
 
 // ------------------------------------------------------------------ overlay
@@ -1812,13 +1801,15 @@ async function swapEmptyAway({ port, mode }) {
 
 // ------------------------------------------------------------------ sparks
 
-// CompScatteredSparks is on one def, Airburst_Fragment. In both modes the fragments come from the real 76 mm airburst
+// CompScatteredSparks is on the fragments an airburst shell throws (found by sparksFragment). In both modes the fragments come from the real 76 mm airburst
 // shell, Bullet_76mmOtomelaraC_Airburst (proximity fuse), fired by its manned turret with one round in the magazine at a
 // held hostile (a proximity fuse does not burst over empty ground; the indirect gun's altitude-fused shell does not fly
 // without CE until indirect fire is built, phase 5 Task 15). Without CE the control also launches one
 // Airburst_Fragment_Large at the ground 10 cells short of the target cell: the same impact effects
 // (EffectProjectileExtension, whose second entry names Fleck_SparkThrownFast too), no sparks comp.
-const SPARKS_FRAGMENT = 'Airburst_Fragment';
+// The fragment of the shell that carries the comp: found from the loaded defs at the start of the case (sparksFragment),
+// so that renaming a fragment or giving the shell another needs no edit here.
+let SPARKS_FRAGMENT = 'Airburst_Fragment';
 const SPARKS_PLAIN_FRAGMENT = 'Airburst_Fragment_Large';
 const SPARKS_TURRET = 'Turret_76mmOtomelaraC_Base';
 const SPARKS_AMMO = 'Ammo_76mmOtomelaraC_Airburst';
@@ -1831,6 +1822,17 @@ const SPARKS_FRAGMENT_LIMIT = 300;
 const SPARKS_ERROR = /^\[AMC\] Error throwing scattered sparks on impact/;
 const defName = (v) => String(v ?? '').split(':').pop();
 const classIs = (x, name) => String(x?.$class ?? '').split('.').pop() === name;
+
+// The first fragment def the airburst shell throws that has the sparks comp.
+async function sparksFragment(h) {
+  const comps = (await h.call('def_dump', { defName: SPARKS_SHELL, type: 'ThingDef', depth: 5 })).tree?.comps ?? [];
+  const names = comps.filter((c) => classIs(c, 'CompProperties_AirburstFragments')).flatMap((c) => listOf(c.fragments).map((f) => defName(f.thingDef)));
+  for (const n of names) {
+    const own = (await h.call('def_dump', { defName: n, type: 'ThingDef', depth: 3 })).tree?.comps ?? [];
+    if (own.some((c) => classIs(c, SPARKS_COMP))) return n;
+  }
+  throw new SetupError(`sparks: ${SPARKS_SHELL} throws no fragment with ${SPARKS_COMP} (it throws: ${names.join(', ') || 'none'})`);
+}
 
 // The comp's properties as loaded (def_dump of the fragment def).
 async function sparksProps(h) {
@@ -2025,6 +2027,7 @@ async function sparks({ port, mode }) {
   const rng = await rangeGame(h, mode);
   const status = await h.call('status');
   const ce = status.backend === 'CE';
+  SPARKS_FRAGMENT = await sparksFragment(h);
   const props = await sparksProps(h);
   let s = null;
   let from = null;
@@ -2590,8 +2593,24 @@ async function muzzleEdgeRun(h, mode, edge) {
   const tip = { x: p.centre.x + p.edge.d.x * props.offset, z: p.centre.z + p.edge.d.z * props.offset };
   const mag0 = await magOf(h, s.turretId);
   const burstSize = await read(h, compRoot(s.turretId, 'CompTurretBarrel'), 'GetCurrentBurstCount()');
-  // One whole burst (to its burst_complete), then the order is cleared.
-  const g = await atGroundCell(h, s, [], async () => oneBurst(h, s, async () => {}), p.cell);
+  // The order is EDGE_TARGET_DISTANCE cells from the centre, nearer than the barrel tip. A def whose minimum range does
+  // not allow that has it shortened for this run and put back (the case is about a muzzle off the map, whatever the
+  // def's minimum range is tuned to); facts.minRange says so.
+  const MIN_RANGE = 'AttackVerb.verbProps.minRange';
+  const minRange = Number(await read(h, `thing:${s.turretId}`, MIN_RANGE));
+  const shorten = Number.isFinite(minRange) && minRange > EDGE_TARGET_DISTANCE - 1;
+  if (shorten) await h.call('set_member', { root: `thing:${s.turretId}`, path: MIN_RANGE, value: EDGE_TARGET_DISTANCE - 1 });
+  let g;
+  try {
+    // One whole burst (to its burst_complete), then the order is cleared.
+    g = await atGroundCell(h, s, [], async () => oneBurst(h, s, async () => {}), p.cell);
+  } finally {
+    if (shorten) {
+      await h.call('set_member', { root: `thing:${s.turretId}`, path: MIN_RANGE, value: minRange });
+      const back = Number(await read(h, `thing:${s.turretId}`, MIN_RANGE));
+      if (back !== minRange) throw new Error(`muzzle-edge: the minimum range reads ${back} after the restore, not ${minRange}; it stays changed in this game`);
+    }
+  }
   await h.call('turret_order_attack', { id: s.turretId, clear: true }).catch(() => {});
   await h.tick(EDGE_SETTLE);
   const mag1 = await magOf(h, s.turretId);
@@ -2610,7 +2629,7 @@ async function muzzleEdgeRun(h, mode, edge) {
   await h.call('telemetry_stop').catch(() => {});
   return {
     s, cursor, errors, ticked: g.result.ticked,
-    facts: { edge: p.edge, centre: { x: round3(p.centre.x), z: round3(p.centre.z) }, cell: p.cell, tip: { x: round3(tip.x), z: round3(tip.z) }, tipOffMap: !(tip.x >= 0 && tip.z >= 0 && tip.x < m.x && tip.z < m.z), settingsRestored: g.restored, mag0, mag1, magDrop: mag0 - mag1, burstSize, burstComplete: g.result.completeTick !== null, launchesInBurst: inBurst, launches: shots.length, impactsNearCell: near.length, bursts, shots: shots.slice(0, 6), errors: errors.slice(0, 3) },
+    facts: { minRange: { def: minRange, forRun: shorten ? EDGE_TARGET_DISTANCE - 1 : minRange }, edge: p.edge, centre: { x: round3(p.centre.x), z: round3(p.centre.z) }, cell: p.cell, tip: { x: round3(tip.x), z: round3(tip.z) }, tipOffMap: !(tip.x >= 0 && tip.z >= 0 && tip.x < m.x && tip.z < m.z), settingsRestored: g.restored, mag0, mag1, magDrop: mag0 - mag1, burstSize, burstComplete: g.result.completeTick !== null, launchesInBurst: inBurst, launches: shots.length, impactsNearCell: near.length, bursts, shots: shots.slice(0, 6), errors: errors.slice(0, 3) },
   };
 }
 

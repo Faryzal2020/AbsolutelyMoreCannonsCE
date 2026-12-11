@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // The parity run: how near the combat model without CE comes to Combat Extended's numbers, mechanic by mechanic, written
-// as a report for the owner (docs/parity/phase5-combat.md). It is not part of the gate (run_phase5.sh): a gate case fails
+// as a report for the owner (docs/parity/phase5-combat.md). It is not part of check.mjs: a case there fails
 // only for an error or a mechanic that does not work; this compares the statistics (spreads, hit shares, mean damage,
 // fragment reach) at their full sample sizes, once per mechanic, after it is built.
 //
-//   node DevTools/dualmode/parity_report.mjs [--case=<name>[,<name>...]] [--ce=run|reference] [--out=<dir>]
+//   node DevTools/test/parity_report.mjs [--case=<name>[,<name>...]] [--ce=run|reference] [--out=<dir>]
 //        [--report=<file>] [--from=<dir>] [--list]
 //
 // It runs combat_scenario.mjs --parity (full size) on every case that carries parity numbers (a par() band on a number of
@@ -94,29 +94,29 @@ const MEASURED = {
 // The cases whose numbers the gate compares exactly with CE's reference, in the order of the last section, with the
 // mechanic each belongs to (Task 20). A case listed here and also carrying parity numbers is run once.
 const EXACT_CASES = [
-  ['Flight (Task 9)', ['ref-speed', 'flight-speed']],
-  ['Traverse (Task 11)', ['ref-traverse', 'aim-after-snapshot']],
-  ['Penetration and damage (Task 12)', ['damage-secondary', 'damage-buildings']],
-  ['Explosions (Task 13)', ['ref-no-damage-rounds', 'ref-explosion', 'explosion-overhead-ap', 'explosion-bullet-blast']],
-  ['Fragments and airburst (Task 14)', ['ref-fragments', 'ref-airburst']],
-  ['Indirect fire (Task 15)', ['ref-indirect']],
-  ['Casings (Task 18)', ['ref-casings']],
-  ['Ammo stacks that burn (Task 19)', ['ammo-detonate']],
+  ['Flight', ['ref-speed', 'flight-speed']],
+  ['Traverse', ['ref-traverse', 'aim-after-snapshot']],
+  ['Penetration and damage', ['damage-secondary', 'damage-buildings']],
+  ['Explosions', ['ref-no-damage-rounds', 'ref-explosion', 'explosion-overhead-ap', 'explosion-bullet-blast']],
+  ['Fragments and airburst', ['ref-fragments', 'ref-airburst']],
+  ['Indirect fire', ['ref-indirect']],
+  ['Casings', ['ref-casings']],
+  ['Ammo stacks that burn', ['ammo-detonate']],
 ];
 
 // The mechanic each case measures, in the report's order.
 const MECHANICS = [
-  ['Accuracy (Task 10)', ['ref-dispersion', 'ref-burst-pattern', 'ref-dark-rain', 'ref-spread-reduction']],
-  ['Flight (Task 9)', ['flight-cover-near-muzzle', 'flight-own-turret', 'flight-ground-cell']],
-  ['Penetration and damage (Task 12)', ['ref-armour']],
-  ['Explosions (Task 13)', ['ref-explosion']],
-  ['Fragments and airburst (Task 14)', ['ref-fragments', 'ref-airburst', 'fragments-hurt']],
-  ['Indirect fire (Task 15)', ['ref-indirect', 'indirect-night', 'indirect-range-error']],
-  ['The guided round (Task 16)', ['ref-guided']],
-  ['The open-top gun shield (Task 17)', ['shield-pawn-fire', 'ref-shield', 'shield-kernel-projectile']],
-  ['Casings (Task 18)', ['ref-casings']],
-  ['Ammo stacks that burn (Task 19)', ['ammo-detonate', 'ammo-cookoff']],
-  ['Target choice (phase 4 Task 9)', ['toggle-off']],
+  ['Accuracy', ['ref-dispersion', 'ref-burst-pattern', 'ref-dark-rain', 'ref-spread-reduction']],
+  ['Flight', ['flight-cover-near-muzzle', 'flight-own-turret', 'flight-ground-cell']],
+  ['Penetration and damage', ['ref-armour']],
+  ['Explosions', ['ref-explosion']],
+  ['Fragments and airburst', ['ref-fragments', 'ref-airburst', 'fragments-hurt']],
+  ['Indirect fire', ['ref-indirect', 'indirect-night', 'indirect-range-error']],
+  ['The guided round', ['ref-guided']],
+  ['The open-top gun shield', ['shield-pawn-fire', 'ref-shield', 'shield-kernel-projectile']],
+  ['Casings', ['ref-casings']],
+  ['Ammo stacks that burn', ['ammo-detonate', 'ammo-cookoff']],
+  ['Target choice', ['toggle-off']],
 ];
 
 function bandText(b) {
@@ -262,11 +262,11 @@ function writeReport(file, { reference, dir, ceRun, seconds, cases, exactNames }
   const lines = [];
   lines.push('# Phase 5 combat model: parity with Combat Extended');
   lines.push('');
-  lines.push(`Written by \`node DevTools/dualmode/parity_report.mjs\` on ${new Date().toISOString().slice(0, 10)}, AMC ${gitCommit()}, Combat Extended ${ceVersion ?? '?'}. ` +
+  lines.push(`Written by \`node DevTools/test/parity_report.mjs\` on ${new Date().toISOString().slice(0, 10)}, AMC ${gitCommit()}, Combat Extended ${ceVersion ?? '?'}. ` +
     `CE side: ${ceRun ? 'the recorded reference, and CE measured again in this run' : 'the recorded reference only'}. ` +
     `Run time: ${Object.entries(seconds).map(([k, v]) => `${k} ${v} s`).join(', ')}.`);
   lines.push('');
-  lines.push('What this is: the gate (`run_phase5.sh`) fails only for an error or a mechanic that does not work as described. ' +
+  lines.push('What this is: `check.mjs` fails only for an error or a mechanic that does not work as described. ' +
     'This report sets the statistics of each mechanic without CE beside CE\'s, at full sample sizes. A difference is not a failure: ' +
     'the owner judges it. "Old band" is the pass band the number had before 2026-12-07; where a number is outside it, a line under the ' +
     'table says what a player would see. Deterministic numbers (tick counts, exact counts, a blast at a fixed distance: e.g. ref-speed, ' +
@@ -286,8 +286,8 @@ function writeReport(file, { reference, dir, ceRun, seconds, cases, exactNames }
   const exact = EXACT_CASES.map(([title, names]) => [title, names.filter((n) => exactNames.includes(n))]).filter(([, names]) => names.length);
   if (exact.length) {
     lines.push('## Numbers compared exactly in the gate', '');
-    lines.push('These numbers do not depend on chance (tick counts, a blast at a fixed distance, damage per hit, exact counts): the gate (`run_phase5.sh`) ' +
-      'compares each with CE\'s recorded reference in every run and fails outside the band shown. Here they are measured without CE in the same run as the tables above.', '');
+    lines.push('These numbers do not depend on chance (tick counts, a blast at a fixed distance, damage per hit, exact counts): `check.mjs` ' +
+      'sets each beside CE\'s recorded reference in every run and lists it (facts.differsFromCe) when it is outside the band shown; that does not fail a case. Here they are measured without CE in the same run as the tables above.', '');
     for (const [title, names] of exact) {
       lines.push(`### ${title}`, '');
       for (const n of names) lines.push(...exactTable(n, reference, dir).map((l) => (l.startsWith('### ') ? `#${l}` : l)));

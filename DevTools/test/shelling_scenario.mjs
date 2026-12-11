@@ -2,7 +2,7 @@
 // Phase 6 cross-map shelling, measured in-game through RimTestHarness in either mode (Combat Extended or AMC
 // Standalone). CE mode is the reference (--record-reference writes baseline/shelling.ce.json).
 //
-//   node DevTools/dualmode/shelling_scenario.mjs --mode=<ce|standalone> --case=<name|all> [--out=<dir>]
+//   node DevTools/test/shelling_scenario.mjs --mode=<ce|standalone> --case=<name|all> [--out=<dir>]
 //        [--port=<port>] [--record-reference]
 
 import { execFile, execFileSync } from 'node:child_process';
@@ -617,7 +617,7 @@ async function caseSaveLoad({ port, mode, recordRef }) {
   await h.call('tick', { n: 5 });
   const beforeSave = await h.call('world_traveling_shells');
 
-  const saveName = `amc_phase6_saveload_${mode}`;
+  const saveName = `amc_shelling_saveload_${mode}`;
   await h.call('save_game', { name: saveName });
   await h.call('load_save', { name: saveName });
   await waitPlaying(h, { intervalMs: 25 });

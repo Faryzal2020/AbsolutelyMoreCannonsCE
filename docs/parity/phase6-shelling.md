@@ -1,6 +1,6 @@
 # Phase 6 cross-map shelling: parity with Combat Extended
 
-Measured live through `node DevTools/dualmode/shelling_scenario.mjs` on 2026-12-08 (AMC branch `feature/dual-mode-phase6`). Both modes passed **8/8 cases** with **0 errors**.
+Measured live through `node DevTools/test/shelling_scenario.mjs` on 2026-12-08 (AMC branch `feature/dual-mode-phase6`). Both modes passed **8/8 cases** with **0 errors**.
 
 ## Summary comparison
 

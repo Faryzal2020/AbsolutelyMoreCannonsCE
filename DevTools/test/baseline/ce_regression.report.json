@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-05T08:17:08.234Z",
+  "startedAt": "2026-12-11T08:13:42.673Z",
   "controls": {
     "ce": {
       "errors": [
@@ -441,7 +441,7 @@
       "unexpectedErrors": [],
       "probes": {
         "harmony": {
-          "count": 121,
+          "count": 120,
           "patches": [
             "AbsolutelyMoreCannons.AccuracyControl|postfix|CombatExtended.Building_TurretGunCE::Tick()|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_TurretWarmupScale",
             "AbsolutelyMoreCannons.AccuracyControl|postfix|CombatExtended.Verb_LaunchProjectileCE::GetRecoilVec(Single&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_AccuracyControl::Postfix_GetRecoilVec",
@@ -460,8 +460,6 @@
             "AbsolutelyMoreCannons.BallisticsTelemetry|prefix|CombatExtended.Verb_LaunchProjectileCE::GetSwayVec(Single&,Single&)|AbsolutelyMoreCannons.HarmonyPatches_BallisticsTelemetry::Prefix_GetSwayVec",
             "AbsolutelyMoreCannons.BallisticsTelemetry|prefix|CombatExtended.Verb_LaunchProjectileCE::ShiftTarget(ShiftVecReport,Vector3,Single&,Boolean,Boolean)|AbsolutelyMoreCannons.HarmonyPatches_BallisticsTelemetry::Prefix_ShiftTarget",
             "AbsolutelyMoreCannons.ChargeBoost|postfix|CombatExtended.CompCharges::GetChargeBracket(Single,Single,Single,Vector2&)|AbsolutelyMoreCannons.HarmonyPatches_ChargeBoost::Postfix_GetChargeBracket",
-            "AbsolutelyMoreCannons.DevAgentBridge|postfix|Verse.Root::OnGUI()|AbsolutelyMoreCannons.DevAgentBridge::ProcessGUIQueue",
-            "AbsolutelyMoreCannons.DevAgentBridge|postfix|Verse.Root::Update()|AbsolutelyMoreCannons.DevAgentBridge::ProcessUpdateQueue",
             "AbsolutelyMoreCannons.LightPenalty|postfix|CombatExtended.Verb_LaunchProjectileCE::ShiftVecReportFor(LocalTargetInfo,IntVec3)|AbsolutelyMoreCannons.HarmonyPatches_LightPenalty::Postfix_ShiftVecReportFor",
             "AbsolutelyMoreCannons.PrioritizeClosest|postfix|CombatExtended.Verb_LaunchProjectileCE::TryCastShot()|AbsolutelyMoreCannons.HarmonyPatches_PrioritizeClosest::Postfix_Verb_LaunchProjectileCE_TryCastShot",
             "AbsolutelyMoreCannons.PrioritizeClosest|prefix|CombatExtended.Building_TurretGunCE::TryFindNewTarget()|AbsolutelyMoreCannons.HarmonyPatches_PrioritizeClosest::Prefix_Building_TurretGunCE_TryFindNewTarget",
@@ -508,6 +506,7 @@
             "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_LaunchProjectileCE::get_ShotHeight()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_ShotHeight",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_ShootCE::ShotsPerBurstFor(FireMode)|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_ShotsPerBurstFor",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_ShootCE::get_ShotHeight()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_ShotHeight",
+            "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|CombatExtended.Verb_ShootMortarCE::TryCastGlobalShot()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_Verb_LaunchProjectileCE_TryCastShot",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|RimWorld.Building_TurretGun::TargSearcher()|AbsolutelyMoreCannons.HarmonyPatches_TurretViewTransfer::Postfix_TargSearcher",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|RimWorld.Building_TurretGun::Tick()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_TurretGun_Tick",
             "AbsolutelyMoreCannons.TurretBarrelAnimation|postfix|RimWorld.Building_TurretGun::TryFindNewTarget()|AbsolutelyMoreCannons.HarmonyPatches::Postfix_TurretGun_TryFindNewTarget",
@@ -568,7 +567,7 @@
         },
         "thingDefs": {
           "type": "Verse.ThingDef",
-          "count": 409,
+          "count": 410,
           "defs": [
             {
               "defName": "Ammo_100mmBS3_APHE",
@@ -1281,8 +1280,18 @@
               "mod": "faryzal2020.amcce_copy"
             },
             {
+              "defName": "Airburst_Fragment_Explosive",
+              "label": "explosive airburst fragments",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
               "defName": "Airburst_Fragment_Large",
               "label": "large airburst fragments",
+              "mod": "faryzal2020.amcce_copy"
+            },
+            {
+              "defName": "Airburst_Fragment_Large_Explosive",
+              "label": "large explosive airburst fragments",
               "mod": "faryzal2020.amcce_copy"
             },
             {
@@ -1653,11 +1662,6 @@
             {
               "defName": "Turret_75mmLEIG18_indirect_Weapon",
               "label": "7.5 cm le.IG 18 Gun",
-              "mod": "faryzal2020.amcce_copy"
-            },
-            {
-              "defName": "FCSComputer",
-              "label": "Automated FCS Computer",
               "mod": "faryzal2020.amcce_copy"
             },
             {
@@ -3965,9 +3969,67 @@
           "value": "True"
         },
         "modClass": {
-          "note": "stripped: layout- and machine-dependent; compared with --ignore=modClass"
+          "mods": [
+            {
+              "packageId": "faryzal2020.amcce_copy",
+              "name": "Absolutely More Cannons 2",
+              "rootDir": "<game>/Mods/AbsolutelyMoreCannonsCE",
+              "loadOrder": 3,
+              "loadFolders": [
+                "<game>/Mods/AbsolutelyMoreCannonsCE/Common",
+                "<game>/Mods/AbsolutelyMoreCannonsCE"
+              ],
+              "assemblies": [
+                {
+                  "name": "AMC.Loader",
+                  "location": "<game>/Mods/AbsolutelyMoreCannonsCE/Assemblies/AMC.Loader.dll"
+                },
+                {
+                  "name": "AbsolutelyMoreCannons",
+                  "location": "<game>/Mods/AbsolutelyMoreCannonsCE/Payload/CE/AbsolutelyMoreCannons.dll"
+                }
+              ],
+              "modClasses": [
+                "AbsolutelyMoreCannons.TurretBarrelAnimationMod",
+                "AbsolutelyMoreCannons.Loader.AmcLoaderMod"
+              ]
+            }
+          ]
+        },
+        "mode": {
+          "found": true,
+          "value": "CE"
+        },
+        "info": {
+          "mods": [
+            {
+              "packageId": "faryzal2020.amcce_copy",
+              "name": "Absolutely More Cannons 2",
+              "rootDir": "<game>/Mods/AbsolutelyMoreCannonsCE",
+              "loadOrder": 3,
+              "loadFolders": [
+                "<game>/Mods/AbsolutelyMoreCannonsCE/Common",
+                "<game>/Mods/AbsolutelyMoreCannonsCE"
+              ],
+              "assemblies": [
+                {
+                  "name": "AMC.Loader",
+                  "location": "<game>/Mods/AbsolutelyMoreCannonsCE/Assemblies/AMC.Loader.dll"
+                },
+                {
+                  "name": "AbsolutelyMoreCannons",
+                  "location": "<game>/Mods/AbsolutelyMoreCannonsCE/Payload/CE/AbsolutelyMoreCannons.dll"
+                }
+              ],
+              "modClasses": [
+                "AbsolutelyMoreCannons.TurretBarrelAnimationMod",
+                "AbsolutelyMoreCannons.Loader.AmcLoaderMod"
+              ]
+            }
+          ]
         }
       }
     }
-  ]
+  ],
+  "launches": 2
 }

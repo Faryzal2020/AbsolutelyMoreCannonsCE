@@ -1,9 +1,9 @@
 # Plan: Standalone user-testing fixes (items 1–5)
 
-Source: [User Testing results and issues.md](file:///e:/SteamLibrary/steamapps/common/RimWorld/Mods/(Dev)%20Absolutely%20More%20Cannons%20-%20CE%20Version%201.6/docs/User%20Testing%20results%20and%20issues.md#L7-L12)
+Source: [User Testing results and issues.md](User%20Testing%20results%20and%20issues.md)
 
 > [!IMPORTANT]
-> Items 2, 3, 4 and 5 touch `Shared/` or `Common/Defs`, so **the CE payload will change** (`ce_payload.sha256` must be re-pinned). Every Shared edit below is marked **[CE]** (changes both modes) or **[gated]** (behind `!Backend.IsCE`, CE build byte-identical). Please confirm the CE changes in the questions at the end.
+> Items 2, 3, 4 and 5 touch `Shared/` or `Common/Defs`, so **the CE payload will change**. Every Shared edit below is marked **[CE]** (changes both modes) or **[gated]** (behind `!Backend.IsCE`, CE build byte-identical). Please confirm the CE changes in the questions at the end.
 
 ## Order of work
 
@@ -179,9 +179,9 @@ New fields: `pawnHitDamageScale` (default 1.0), `behindArmorTraumaFactor` (0.25)
 
 ## Gate and docs
 
-- Build both payloads; run `AMC.Kernel.Tests`; re-pin `ce_payload.sha256` with the list of CE-affecting edits.
+- Build both payloads; run `AMC.Kernel.Tests`; list the CE-affecting edits in the hand-off.
 - Update the testing doc (move items to "Implemented/Fixed by agent"), `KNOWN_ISSUES.md`, `TODO.md` (pending
-  items) and `docs/archive/` (completed/settled items). Commit on `vanilla-wip`; no push.
+  items) and `docs/archive/` (completed/settled items). Commit or push only when the owner asks.
 
 ## Questions (defaults in bold)
 
@@ -208,14 +208,14 @@ Legend used below:
 - **[test]** scenario, harness, matrix or test-only change.
 - **[defs]** XML/defs/language change.
 - **[docs]** documentation or release note only.
-- **[CE]** changes `Shared/` or `BackendCE/`: the CE payload changes and `ce_payload.sha256` must be re-pinned.
+- **[CE]** changes `Shared/` or `BackendCE/`: the CE payload changes: test CE mode too.
 - **[gated]** Standalone-only code, or a Standalone-only branch inside `Shared/` behind `!Backend.IsCE`; the CE
-  payload stays byte-identical (verify with the payload hash and `check_shared_seam.sh`).
+  payload stays byte-identical (`git status` shows `Payload/CE` unchanged after a build; `check.mjs` checks the source rules).
 - **[owner]** needs an owner decision before coding.
 
 Code paths below are relative to `Source/AbsolutelyMoreCannons/` unless they name a def (`Common/...`), a test
-script (`DevTools/dualmode/...`), a harness file, or a repository-root file. Defs such as `AMC_CombatTuning.xml` are
-under `Standalone/Defs/`; test scripts such as `combat_scenario.mjs` are under `DevTools/dualmode/`.
+script (`DevTools/test/...`), a harness file, or a repository-root file. Defs such as `AMC_CombatTuning.xml` are
+under `Standalone/Defs/`; test scripts such as `combat_scenario.mjs` are under `DevTools/test/`.
 
 **Code re-validation (2026-12-10).** Part 2 was checked against the current tree. The anchors that exist today are
 `KernelExplosions.Postfix` (and its `Prepare`) on `Explosion.GetDamageAmountAt`, `AmmoThing.PreApplyDamage`,
@@ -608,7 +608,7 @@ whitelisted. Then add the CE-mode reload case.
 
 ### TODO 7 — small gate gaps [test]
 
-Fix the forward-slash path in `phase1.matrix.json`; tighten `wins contains Dialog_MessageBox` to AMC's own dialog;
+~~Fix the forward-slash path in `phase1.matrix.json`~~ (gone with that file, 2026-12-11); tighten `wins contains Dialog_MessageBox` to AMC's own dialog;
 add the CE `_steam` case; re-record baselines on the current game version.
 
 ### TODO 42 — gate tooling limits [test]
@@ -736,11 +736,13 @@ next edited.
 
 ## Testing and hand-off rules
 
+The working rules are in [AGENTS.md](../AGENTS.md) (testing, documents, git). In short for this plan:
+
 - Every [code] item gets a unit test where the rule is pure, and a scenario case where the game is involved.
-- [gated] and [CE] items state which payload changes; a [CE] item updates `ce_payload.sha256` and the pinned
-  patch counts in the relevant matrix.
-- Run `AMC.Kernel.Tests`, the quick gate for the area, and the full `run_phase5.sh` before handing back.
-- CE comparisons are measured once after a mechanic is built and reported in `docs/parity/`; a difference is not
-  a failure unless the mechanic is broken.
+- [gated] and [CE] items state which payload changes.
+- Run `node DevTools/test/check.mjs --area=<the item's area>` while working, and `node DevTools/test/check.mjs --full`
+  before handing back.
+- CE comparisons are measured once after a mechanic is built (`node DevTools/test/compare_ce.mjs`) and reported in
+  `docs/parity/`; a difference is not a failure unless the mechanic is broken.
 - Keep one game running at a time; quit every game the tests start.
-- Commit on `vanilla-wip`; do not push.
+- Commit or push only when the owner asks.

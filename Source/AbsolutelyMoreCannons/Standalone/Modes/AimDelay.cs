@@ -4,7 +4,7 @@ namespace AbsolutelyMoreCannons.Standalone
 {
     /// <summary>
     /// Aimed Shot's aiming time (no game types): the ticks a turret aims after its warm-up before an aimed burst, as
-    /// Combat Extended's turrets measured (DevTools/dualmode/modes_scenario.mjs, first-shot-timing and burst-pacing).
+    /// Combat Extended's turrets measured (DevTools/test/modes_scenario.mjs, first-shot-timing and burst-pacing).
     /// </summary>
     public static class AimDelay
     {

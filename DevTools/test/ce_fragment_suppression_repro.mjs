@@ -2,7 +2,7 @@
 // Reproduces Combat Extended's suppression error of docs/TODO.md 35, through RimTestHarness, against an already running
 // CE-mode game (RimWorld + Harmony + Combat Extended + AMC + RimTestHarness; see the harness README for `runner.js launch`).
 //
-//   node DevTools/dualmode/ce_fragment_suppression_repro.mjs [--port=18620] [--mode=down|plain|cell] [--trials=24]
+//   node DevTools/test/ce_fragment_suppression_repro.mjs [--port=18620] [--mode=down|plain|cell] [--trials=24]
 //        [--turret=Turret_106mmM40_Base] [--ammo=Ammo_106mmM40_HEAT]
 //
 // One fresh quicktest game: the player's manned turret (a gunner capable of violence) on a cell with a clear line, then

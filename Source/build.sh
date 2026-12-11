@@ -4,7 +4,7 @@
 # class and field AMC's XML names (Common/Defs and Standalone/Defs) exists in the Standalone payload, that every type of the Standalone payload resolves and
 # none is in a CombatExtended namespace, that every Harmony attribute patch in it finds its target method, and that every
 # texture path AMC uses in Standalone mode is an AMC texture or a base-game one (check-textures; the base game's Core
-# Defs are read from the RimWorld folder AMC sits in, Mods/<this mod>/../../Data/Core/Defs, or from $AMC_CORE_DEFS).
+# Defs are read from the RimWorld folder AMC sits in, Mods/<this mod>/../../Data/Core/Defs (or RimWorld.app/Data/Core/Defs there), or from $AMC_CORE_DEFS).
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -54,6 +54,8 @@ dotnet run --project "$SRC/Tools/AmcBuildTools" -- check-patches "$STANDALONE_DL
 
 echo "Checking texture paths (no texture only Combat Extended provides)..."
 CORE_DEFS="${AMC_CORE_DEFS:-$ROOT/../../Data/Core/Defs}"
+# On macOS the game keeps Data inside RimWorld.app since 1.7.5036.
+if [ ! -d "$CORE_DEFS" ] && [ -d "$ROOT/../../RimWorld.app/Data/Core/Defs" ]; then CORE_DEFS="$ROOT/../../RimWorld.app/Data/Core/Defs"; fi
 dotnet run --project "$SRC/Tools/AmcBuildTools" -- check-textures "$ROOT" "$CORE_DEFS"
 
 echo "Build successful."

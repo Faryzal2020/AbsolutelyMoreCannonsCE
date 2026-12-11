@@ -4,7 +4,7 @@ Moved out of [docs/TODO.md](../TODO.md) on 2026-12-10. These items are closed or
 and are cited by plans and commits. Pending work is in [docs/TODO.md](../TODO.md); owner-settled decisions are in
 [docs/archive/TODO-settled.md](TODO-settled.md).
 
-Count: 56 items.
+Count: 57 items.
 
 ## Before release
 
@@ -474,3 +474,17 @@ Count: 56 items.
 - **Seen:** 2026-12-08, the phase 5 whole-branch review. Predates phase 5.
 - **Evidence:** `CompProperties_AirburstFragments`' fragment entries take an `explosionRadius` (`Shared/CompAirburstFragments.cs`: "> 0 = explode on impact"), which only the fragment class `ProjectileCE_AMCFragment` reads; no AMC def uses that class, so a radius set there has no effect with CE or without it.
 - **Idea:** the owner may want to know: either give the fragments that class where a radius is wanted, or remove the field from the specs that set it.
+
+## Tests (2026-12-11)
+
+### 147. Six cases failed on the first full `check.mjs` run (closed 2026-12-11)
+
+- **Seen:** 2026-12-11, `node DevTools/test/check.mjs --full` on `testing` at `c31e53b`: 445 results passed and 10 failed; the 10 were six cases, four of them in both modes. Each failed the same way when its scenario script was run directly.
+- **Causes and what was done** (all verified by running the case in both modes on game 1.7.5036):
+  - `features:nuclear`: since 2026-12-09 the thermal flash lights a few hundred cells picked at random instead of every cell, so the case's 48 wood stacks were almost never among them. The case now lays a wooden floor 30 cells around the target (and clears it after counting the fires).
+  - `features:sparks`: the 76 mm airburst shell now throws `Airburst_Fragment_Explosive`; the case looked for `Airburst_Fragment` by name. It now finds the fragment that carries the sparks comp from the loaded defs.
+  - `features:muzzle-edge`: the GAU-8's minimum range is 5 (the case was written for 3), so its order 4 cells away was refused. The case shortens the minimum range for its run and puts it back.
+  - `combat:casings-filth`: no AMC round names a casing filth since 2026-12-09, so nothing could drop. The case names one for its run and puts the def back.
+  - `combat:explosion-not-ours`: the check compared the ratio of vanilla's wall damage to AMC's with fixed bands (2x, 4x); the 2026-12-10 damage changes moved AMC's number. The check now states mechanics only (every shell damages the wall; vanilla's is the same before and after AMC's; AMC's two agree); the ratio is a fact.
+  - `combat:traverse-mid-burst` without CE: **a bug in the mod, fixed.** `Shared/HarmonyPatches_TurretViewTransfer.cs` `CustomLineOfSight` judged the end cell of a sight line, which vanilla's `GenSight.LineOfSight` does not. Since 2026-12-10 (`e62b480`), when every AMC turret got the view-transfer comp, no AMC turret could fire at a wall or any other thing that fills its cell without CE: it warmed up, began its burst, was refused, and warmed up again for ever. The walk now skips the end cell. The same case's failure with CE is another matter: [TODO 148](../TODO.md).
+- **Also on 2026-12-11** (the owner's rule that numbers are results, not verdicts; `AGENTS.md`): `combat_scenario.mjs` no longer fails a case for a number outside its band of CE's recorded one (it lists it in `facts.differsFromCe`; only a number CE has above zero that reads zero here fails), and `modes_scenario.mjs` records its timings beside CE's (`facts.comparedWithCe`) instead of checking them.
